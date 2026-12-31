@@ -43,15 +43,19 @@ public enum LeftOutEditKind
 public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbContext> dbContextFactory, HarmonyChangeWriter changeWriter, CrdtMergeApi mergeApi)
 {
     /// <summary>Call it after a sync, and sync again when it changed anything.</summary>
-    /// <param name="sent">In a project on Lexbox, commits without a sync date count as sent too: a sync may have been interrupted before this could run</param>
-    public async Task<LateEditsTaken> TakeAlong(IReadOnlyCollection<Commit> received, IReadOnlyCollection<Commit> sent)
+    /// <param name="withUndated">
+    /// After a sync with Lexbox, those without a sync date count too: one may have been interrupted before this could run.
+    /// Other syncs don't set the date, so there this would do everything again each time
+    /// </param>
+    public async Task<LateEditsTaken> TakeAlong(IReadOnlyCollection<Commit> received, IReadOnlyCollection<Commit> sent, bool withUndated = false)
     {
         if (changeWriter.ProjectData.IsReadonly) return new([], []);
         await using var db = await dbContextFactory.CreateDbContextAsync();
-        if (changeWriter.ProjectData.OriginDomain is not null)
+        if (withUndated)
         {
-            var unsyncedIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL");
-            sent = [.. sent.UnionBy(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => unsyncedIds.Contains(c.Id)).ToArrayAsync(), c => c.Id)];
+            var undatedIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL");
+            var undated = (await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => undatedIds.Contains(c.Id)).ToArrayAsync()).ToLookup(c => c.ClientId == changeWriter.ProjectData.ClientId);
+            (sent, received) = ([.. sent.UnionBy(undated[true], c => c.Id)], [.. received.UnionBy(undated[false], c => c.Id)]);
         }
 
         var (sentById, receivedById, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
@@ -68,37 +72,44 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             [
                 .. sentById[id].Where(c => !isMergeSent || c.CompareKey.CompareTo(merge.CompareKey) > 0),
                 // An older app leaves this to whoever merged the two
-                .. receivedById[id].Where(c => isMergeSent || (merge.ClientId == changeWriter.ProjectData.ClientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion))),
+                .. receivedById[id].Where(c => isMergeSent || (merge.ClientId == changeWriter.ProjectData.ClientId && IsFromOldApp(c))),
             ];
             // Came with an earlier sync that couldn't send the merge
             if (isMergeSent) commits = [.. commits, .. (await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).ToArrayAsync()).Where(c => !sentIds.Contains(c.Id) && c.SyncDate() > merge.DateTime)];
             commits = [.. commits.Where(c => c.Id != merge.Id).DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
             if (commits.Length == 0) continue;
+            Commit[] exchanged = [.. sentById[id], .. receivedById[id]];
             var edits = obj switch
             {
-                Entry entry => await TakeAlong(entry, merge, commits),
-                Sense sense => await TakeAlong(sense, merge, commits),
+                Entry entry => await TakeAlong(entry, merge, commits, exchanged),
+                Sense sense => await TakeAlong(sense, merge, commits, exchanged),
                 _ => null
             };
             if (edits is not null) late.Add(edits);
         }
 
         var changedIds = late.Where(l => l.TakenAlong).Select(l => l.EntryId).ToHashSet();
-        // First what both have edited, which is hardly ever anything
-        foreach (var id in sentById.Select(c => c.Key).Where(receivedById.Contains).Except(goneIds).Order())
+        if (received.Count == 0) return new([.. late], [.. changedIds]);
+        // What both have edited, which is hardly ever anything
+        var takenAlongIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.TakenAlong') IS NOT NULL");
+        var clientId = changeWriter.ProjectData.ClientId;
+        var ownTakenAlong = ByEditedId(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => c.ClientId == clientId && takenAlongIds.Contains(c.Id)).ToArrayAsync());
+        foreach (var id in receivedById.Select(c => c.Key).Where(id => sentById.Contains(id) || ownTakenAlong.Contains(id)).Order())
         {
-            if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { DeletedAt: null, MergedHere: not null } into) continue;
+            if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { MergedHere: not null } into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
             var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
             var changedId = into switch
             {
-                Entry entry => await KeepBesideMerged(entry, own, others),
-                Sense sense => await KeepBesideMerged(sense, own, others),
+                Entry entry => await KeepBesideTakenAlong(entry, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(entry, own, others),
+                Sense sense => await KeepBesideTakenAlong(sense, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(sense, own, others),
                 _ => null
             };
             if (changedId is { } entryId) changedIds.Add(entryId);
         }
         return new([.. late], [.. changedIds]);
     }
+
+    private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion);
 
     /// <summary>Also by what a merge or undo gave a chosen text, and by the senses that a merge combined</summary>
     private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => commits
@@ -107,13 +118,14 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
                 .Concat((e.Change as MergeChange<Entry>)?.CombinedSenses?.Select(combined => combined.SenseId) ?? [])).Distinct(), (Commit, Id) => (Commit, Id))
         .ToLookup(c => c.Id, c => c.Commit);
 
-    private async Task<LateEdits?> TakeAlong<T>(T merged, Commit merge, Commit[] commits) where T : class, IMergeable
+    private async Task<LateEdits?> TakeAlong<T>(T merged, Commit merge, Commit[] commits, Commit[] exchanged) where T : class, IMergeable
     {
         // Only what these commits changed: whoever merged the two has decided about the rest
         var (old, edited) = (New<T>(), New<T>());
         var partOfSpeech = (IsChanged: false, Old: (Guid?)null);
         var now = Texts(merged);
         HashSet<TextKey> changed = [];
+        Dictionary<TextKey, object> late = [];
         foreach (var commit in commits)
         {
             if (await dataModel.GetBeforeCommit<T>(commit.Id, merged.Id) is not { } stateBefore) continue;
@@ -121,14 +133,16 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             var (before, after) = (Texts(stateBefore), Texts(stateAfter));
             foreach (var key in before.Keys.Union(after.Keys).Where(key => !Equals(before.GetValueOrDefault(key), after.GetValueOrDefault(key)) && changed.Add(key)))
             {
-                if (before.TryGetValue(key, out var text)) Set(old, key, text);
-                if (now.TryGetValue(key, out var textNow)) Set(edited, key, textNow);
+                if (await LastSeen<T>(merged.Id, commit, key, before.GetValueOrDefault(key), exchanged) is { } text) Set(old, key, text);
+                if (now.TryGetValue(key, out var textNow)) late[key] = textNow;
             }
             if (!partOfSpeech.IsChanged && (stateBefore, stateAfter) is (Sense senseBefore, Sense senseAfter) && senseBefore.PartOfSpeechId != senseAfter.PartOfSpeechId)
                 partOfSpeech = (true, senseBefore.PartOfSpeechId);
         }
 
         var intoId = (await mergeApi.GetMergedInto([merged.Id])).GetValueOrDefault(merged.Id);
+        foreach (var key in await FindTakenOut<T>(intoId, merge, late)) late.Remove(key);
+        foreach (var (key, text) in late) Set(edited, key, text);
         var intoBefore = await dataModel.GetBeforeCommit<T>(merge.Id, intoId) ?? New<T>();
         List<LeftOutEdit> leftOut = [];
         var entryId = await Write<T>(intoId, (into, result, singleTexts) =>
@@ -153,6 +167,41 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     }
 
     /// <summary>
+    /// The text that the author of a commit saw when they replaced it. What somebody else wrote at the same time isn't that: where they both wrote only one is left,
+    /// but where the merge has put the other one, it must not go
+    /// </summary>
+    /// <param name="exchanged">what both sides did about it since the last sync</param>
+    private async Task<object?> LastSeen<T>(Guid id, Commit commit, TextKey key, object? text, Commit[] exchanged) where T : class, IMergeable
+    {
+        foreach (var other in exchanged.Where(c => c.ClientId != commit.ClientId && c.CompareKey.CompareTo(commit.CompareKey) < 0).OrderByDescending(c => c.CompareKey))
+        {
+            if (text is null) break;
+            var (before, after) = (await dataModel.GetBeforeCommit<T>(other.Id, id) ?? New<T>(), await dataModel.GetAtCommit<T>(other.Id, id));
+            var textBefore = Texts(before).GetValueOrDefault(key);
+            if (Equals(Texts(after).GetValueOrDefault(key), text) && !Equals(textBefore, text)) text = textBefore;
+        }
+        return text;
+    }
+
+    /// <summary>What was in it since the merge and isn't anymore: nobody needs that again. It can be a text that was taken along before</summary>
+    private async Task<TextKey[]> FindTakenOut<T>(Guid intoId, Commit merge, Dictionary<TextKey, object> late) where T : class, IMergeable
+    {
+        if (late.Count == 0) return [];
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var commits = await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == intoId)).ToArrayAsync();
+        HashSet<TextKey> found = [];
+        foreach (var commit in commits.Where(c => c.CompareKey.CompareTo(merge.CompareKey) > 0))
+        {
+            if (await dataModel.GetAtCommit<T>(commit.Id, intoId) is not { } state) continue;
+            var texts = Texts(state);
+            found.UnionWith(late.Where(e => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(e.Key)), Plain(e.Value))).Select(e => e.Key));
+        }
+        if (found.Count == 0 || await dataModel.GetLatest<T>(intoId) is not { } into) return [];
+        var now = Texts(into);
+        return [.. found.Where(key => !MergedTexts.HasPart(Plain(now.GetValueOrDefault(key)), Plain(late[key])))];
+    }
+
+    /// <summary>
     /// This device sent a text of the one that stays, and received one that has a text of what was merged into it, written by somebody who didn't know the first.
     /// Of two edits the later one wins, and this puts the other one beside it.
     /// </summary>
@@ -161,7 +210,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     /// <returns>the entry, if anything had to change</returns>
     private async Task<Guid?> KeepBesideMerged<T>(T into, Commit[] own, Commit[] others) where T : class, IMergeable
     {
-        if (await dataModel.GetBeforeCommit<T>(own[0].Id, into.Id) is not { } stateBefore) return null;
+        if (own.Length == 0 || into.DeletedAt is not null || await dataModel.GetBeforeCommit<T>(own[0].Id, into.Id) is not { } stateBefore) return null;
         var (before, written, now) = (Texts(stateBefore), Texts(await dataModel.GetAtCommit<T>(own[^1].Id, into.Id)), Texts(into));
         List<(Dictionary<TextKey, object> Before, Dictionary<TextKey, object> After)> replaced = [];
         foreach (var commit in others.Where(c => c.CompareKey.CompareTo(own[0].CompareKey) < 0))
@@ -191,7 +240,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
                 {
                     // Or the other way round. When that changed more than adding the part, somebody chose the text
                     if (!MergedTexts.HasInstead(Plain(textNow), Plain(part), Plain(textBefore)) || HasPart(now, text)) continue;
-                    if (textBefore is not null) Set(old, key, textBefore);
+                    if (await LastSeen<T>(into.Id, own[0], key, textBefore, others) is { } seen) Set(old, key, seen);
                     Set(edited, key, text);
                 }
                 break;
@@ -202,6 +251,43 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         if (Texts(edited).Count == 0) return null;
         var entry = await Write<T>(into.Id, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
         return entry.IsChanged ? entry.InEntry : null;
+    }
+
+    /// <summary>
+    /// What was taken along is dated later than what somebody had written offline in the same text of the one that stays, and replaced it without knowing.
+    /// Whoever sends that puts it beside, or, for an older app, whoever took the other one along
+    /// </summary>
+    private async Task<Guid?> KeepBesideTakenAlong<T>(T into, Commit[] own, Commit[] others, Commit[] ownTakenAlong) where T : class, IMergeable
+    {
+        if (own.Length == 0 && ownTakenAlong.Length == 0) return null;
+        // It can have been merged into another one since
+        var intoId = (await mergeApi.GetMergedInto([into.Id])).GetValueOrDefault(into.Id, into.Id);
+        if (await dataModel.GetLatest<T>(intoId) is not { } target) return null;
+        var (old, edited, now) = (New<T>(), New<T>(), Texts(target));
+        foreach (var (edits, takenAlong) in new[] { (own, others.Where(CommitHelpers.IsTakenAlong).ToArray()), (others.Where(IsFromOldApp).ToArray(), ownTakenAlong) })
+        {
+            if (takenAlong.Length == 0) continue;
+            foreach (var edit in edits.OrderBy(c => c.CompareKey))
+            {
+                var before = Texts(await dataModel.GetBeforeCommit<T>(edit.Id, into.Id) ?? New<T>());
+                var written = Texts(await dataModel.GetAtCommit<T>(edit.Id, into.Id)).Where(t => !Equals(t.Value, before.GetValueOrDefault(t.Key)) && !HasPart(now, t)).ToArray();
+                if (written.Length == 0) continue;
+                foreach (var commit in takenAlong.Where(c => c.CompareKey.CompareTo(edit.CompareKey) > 0))
+                {
+                    var (replaced, by) = (Texts(await dataModel.GetBeforeCommit<T>(commit.Id, into.Id) ?? New<T>()), Texts(await dataModel.GetAtCommit<T>(commit.Id, into.Id)));
+                    foreach (var (key, text) in written.Where(t => HasPart(replaced, t) && !HasPart(by, t)))
+                    {
+                        if (await LastSeen<T>(into.Id, edit, key, before.GetValueOrDefault(key), [.. own, .. others]) is { } seen) Set(old, key, seen);
+                        Set(edited, key, text);
+                    }
+                }
+            }
+        }
+        if (Texts(edited).Count == 0) return null;
+        var entry = await Write<T>(intoId, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
+        return entry.IsChanged ? entry.InEntry : null;
+
+        static bool HasPart(Dictionary<TextKey, object> texts, KeyValuePair<TextKey, object> text) => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(text.Key)), Plain(text.Value));
     }
 
     /// <param name="change">gets it as it is, a copy to change, and the custom fields with room for one text</param>
@@ -234,8 +320,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     {
         switch (old, edited, intoBefore, into, result)
         {
-            case (Entry o, Entry e, Entry b, Entry i, Entry r): MergedTexts.CarryOver(new(o, e), new(WithCustomFields(b), i, r, b), singleTexts, withCitationForms: true); break;
-            case (Sense o, Sense e, Sense b, Sense i, Sense r): MergedTexts.CarryOver(new(o, e), new(WithCustomFields(b), i, r, b), singleTexts); break;
+            case (Entry o, Entry e, Entry b, Entry i, Entry r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(WithCustomFields(b), i, r, b), singleTexts, withCitationForms: true); break;
+            case (Sense o, Sense e, Sense b, Sense i, Sense r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(WithCustomFields(b), i, r, b), singleTexts); break;
         }
 
         static TOwner WithCustomFields<TOwner>(TOwner o) where TOwner : IHasCustomFields

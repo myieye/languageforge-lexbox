@@ -123,7 +123,7 @@ public class SyncResultsProcessor(
     /// Syncs again if there was anything, and looks again at what that brought.
     /// </summary>
     /// <returns>what all syncs did; not synced if something couldn't be sent</returns>
-    public async Task<SyncResults> TakeLateEditsAlong(ISyncable remote, SyncResults syncResults)
+    public async Task<SyncResults> TakeLateEditsAlong(ISyncable remote, SyncResults syncResults, bool isLexbox = false)
     {
         var latest = syncResults;
         // Every round needs another merge that arrives during the sync before it
@@ -132,7 +132,7 @@ public class SyncResultsProcessor(
             var late = new LateEditsTaken([], []);
             try
             {
-                late = await lateEditsOfMerged.TakeAlong(latest.MissingFromLocal, latest.MissingFromRemote);
+                late = await lateEditsOfMerged.TakeAlong(latest.MissingFromLocal, latest.MissingFromRemote, withUndated: isLexbox && round == 0);
                 if (late.Edits.Length > 0) changeEventBus.PublishEvent(currentProjectService.Project, new LateEditsOfMergedEvent(late.Edits));
                 if (late.ChangedEntryIds.Length == 0) return syncResults;
                 logger.LogInformation("Took late edits of merged entries along to {Count} entries", late.ChangedEntryIds.Length);

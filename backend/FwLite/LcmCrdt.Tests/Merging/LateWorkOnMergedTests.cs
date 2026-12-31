@@ -45,7 +45,7 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     private static async Task<LateEdits[]> Sync(MiniLcmApiFixture device, MiniLcmApiFixture server, bool isOldApp = false)
     {
         var results = await device.DataModel.SyncWith(server.DataModel);
-        var late = isOldApp ? new([], []) : await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
+        var late = isOldApp ? new([], []) : await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: true);
         if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(server.DataModel);
         await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow, results.MissingFromLocal.Concat(results.MissingFromRemote).Select(c => c.Id));
         return late.Edits;
@@ -209,6 +209,8 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     [InlineData("", "old", "LATE", "old", "LATE")]
     [InlineData("same", "same", "LATE", "same", "same; LATE")]
     [InlineData("own", "old", "own", "own", "own")]
+    [InlineData("guest house", "", "house", "guest house", "guest house; house")]
+    [InlineData("guest house", "old", "house", "guest house; old", "guest house; house")]
     [InlineData("own", "old", "", "own; old", "own; old")] // as with edits of FieldWorks: nobody knows whether it was meant for both
     public async Task ATextGoesWhereTheMergePutTheOldOne(string own, string old, string edited, string chosen, string expected)
     {
@@ -267,13 +269,65 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         var words = await CreateSharedWords();
         await Merge(_ann.Api, words);
         await Sync(_ann, _server);
-        var commit = await _ben.DataModel.AddChanges(Guid.NewGuid(), [new JsonPatchChange<Entry>(words.Merged, (JsonPatchDocument<Entry>)new UpdateObjectInput<Entry>().Set(e => e.Note["en"], Text(Late)).Patch)]);
-        await using (var db = await _ben.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync())
-            await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commit.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
+        await WriteWithOldApp(_ben, words.Merged, Late);
         await Sync(_ben, _server, isOldApp: true);
         (await Sync(_ann, _server)).Should().ContainSingle();
         await Sync(_ben, _server, isOldApp: true);
         (await Note(_ben, words.Into)).Should().Be(Late);
+    }
+
+    /// <summary>The undo takes back what was taken along, not what somebody typed</summary>
+    [Fact]
+    public async Task AnUndo_LeavesATextThatOnlyEndsLikeThatOfTheMergedWord()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, "big cat");
+        await SetNote(_ann, words.Merged, "dog");
+        await Merge(_ann.Api, words, "big cat");
+        await SetNote(_ann, words.Into, "big dog");
+        await _ann.Api.UndoMergeEntries(words.Merged);
+        (await Note(_ann, words.Into)).Should().Be("big dog");
+    }
+
+    /// <summary>What is taken along is dated later than what somebody wrote in the same field while offline, and an older app can't put that back itself</summary>
+    [Theory]
+    [InlineData("", "own")]
+    [InlineData("first", "first; own")]
+    [InlineData("first", "changed")]
+    public async Task WhatAnOldAppWroteInTheOtherWord_IsNotReplaced(string before, string written)
+    {
+        await CreateDevices();
+        var cat = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, before);
+        await SyncAll();
+        await Sync(cat, _server, isOldApp: true);
+        await WriteWithOldApp(cat, words.Into, written);
+        await Merge(_ann.Api, words, before);
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Contain(Late);
+        await Sync(cat, _server, isOldApp: true);
+        await SyncAll();
+        await Sync(cat, _server, isOldApp: true);
+        foreach (var device in new[] { _ann, _ben, cat })
+        {
+            (await Note(device, words.Into)).Split("; ").Should().BeEquivalentTo(written.Split("; ").Append(Late));
+        }
+    }
+
+    /// <summary>Two people write their first text in the merged word at once. Only the later one is left there, but the other one came with the merge</summary>
+    [Fact]
+    public async Task WhatTheAuthorNeverSaw_IsNotReplaced()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "seen by Ann");
+        await Merge(_ann.Api, words, "seen by Ann");
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Split("; ").Should().BeEquivalentTo("seen by Ann", Late);
     }
 
     [Fact]
@@ -387,6 +441,51 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Where(_ben.Api, words)).Should().Be("other word");
     }
 
+    /// <summary>
+    /// A team with a project on Lexbox that syncs without it. Nothing gets a sync date there, so all of it still counts as not sent
+    /// </summary>
+    [Fact]
+    public async Task WithoutLexboxForAWhile_OnlyOneWrites_AndOnlyOnce()
+    {
+        await CreateDevices();
+        var cat = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await Sync(cat, _server);
+        MiniLcmApiFixture[] devices = [_ann, _ben, cat];
+        foreach (var device in devices) await device.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await Edit(_ben.Api, words.Merged, u => u.Set(e => e.LexemeForm["en"], Late));
+        await SyncNearby(_ann);
+        // Neither of the two is hers
+        (await SyncNearby(cat)).Should().BeEmpty();
+        (await SyncNearby(_ben)).Should().ContainSingle();
+        (await Note(_ben, words.Into)).Should().Be(Late);
+
+        // It doesn't belong there after all
+        await SetNote(_ben, words.Into, "");
+        (await SyncNearby(_ben)).Should().BeEmpty();
+        for (var i = 0; i < 2; i++) foreach (var device in devices)
+        {
+            (await SyncNearby(device)).Should().BeEmpty("he was told already");
+            (await Note(device, words.Into)).Should().Be("");
+        }
+        // Then Lexbox can be reached
+        foreach (var device in devices)
+        {
+            await Sync(device, _server);
+            (await Note(device, words.Into)).Should().Be("");
+        }
+
+        async Task<LateEdits[]> SyncNearby(MiniLcmApiFixture device)
+        {
+            var results = await device.DataModel.SyncWith(_server.DataModel);
+            var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
+            if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(_server.DataModel);
+            return late.Edits;
+        }
+    }
+
     /// <summary>A first download or upload has all words in it</summary>
     [Fact]
     public async Task ManyWordsAtOnce_TakeNoTime()
@@ -409,6 +508,13 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     {
         var before = (await device.Api.GetEntry(id))!;
         await device.Api.UpdateEntry(before, before with { Note = text == "" ? new() : new() { ["en"] = Text(text) } });
+    }
+
+    private static async Task WriteWithOldApp(MiniLcmApiFixture device, Guid id, string note)
+    {
+        var commit = await device.DataModel.AddChanges(Guid.NewGuid(), [new JsonPatchChange<Entry>(id, (JsonPatchDocument<Entry>)new UpdateObjectInput<Entry>().Set(e => e.Note["en"], Text(note)).Patch)]);
+        await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commit.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
     }
 
     private static async Task<string> Note(MiniLcmApiFixture device, Guid id) => (await device.Api.GetEntry(id))!.Note["en"].GetPlainText();
