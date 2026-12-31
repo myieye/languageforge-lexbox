@@ -62,14 +62,7 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
 
     public async Task<int> PendingCommitCountBothWays(FwDataProject project, string? projectCode)
     {
-        var incomingTask = PendingCommitCountIncoming(project, projectCode);
-        var outgoingTask = PendingCommitCountOutgoing(project, projectCode);
-        var incoming = await incomingTask;
-        var outgoing = await outgoingTask;
-        // -1 is used to mean "would pull/push all commits", e.g. if we don't have a local clone
-        if (incoming < 0) return incoming;
-        if (outgoing < 0) return outgoing;
-        return incoming + outgoing + await SendReceiveHelpers.CountPulledButNotUpdatedTo(project.ProjectFolder, progress);
+        return await SendReceiveHelpers.PendingMercurialCommitsBothWays(project, projectCode, config.Value.HgWebUrl, new SendReceiveHelpers.SendReceiveAuth(config.Value), progress);
     }
 
     public async Task CommitFile(string filePath, string commitMessage)
