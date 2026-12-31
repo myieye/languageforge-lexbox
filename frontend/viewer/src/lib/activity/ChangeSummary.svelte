@@ -282,7 +282,7 @@
 {:else if fact.kind === 'edit'}
   {$t`Edited ${entityNoun(fact.entity)}`}
 {:else if fact.kind === 'reviewMark'}
-  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}
+  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}{#if !lead && !grouped}{@render noHeadword()}{/if}
 {:else}
   {pt($tvt(UNKNOWN_CHANGE), viewService.currentView)}
 {/if}
