@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using FwDataMiniLcmBridge;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Models;
+using SIL.LCModel;
 
 namespace FwLiteProjectSync.Tests.Web;
 
@@ -69,6 +70,33 @@ public class LocalApiSaveOrderTests(TwoKindsLocalApiFixture server) : IClassFixt
         renamed.StatusCode.Should().Be(HttpStatusCode.OK);
         (await IsInFile("edited after that")).Should().BeTrue();
         (await IsInFile("refused", seconds: 1)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AFailedSaveIsNotAnsweredWithOk_AndTheNextSaveTakesTheEditAlong()
+    {
+        var entry = await Create("before the failure");
+        using var window = Factory.GetFwDataMiniLcmApi(Project, saveOnDispose: false);
+        var saves = window.Cache.ServiceLocator.GetInstance<IUndoStackManager>();
+        void Fail(object? sender, SaveEventArgs args) => throw new IOException("The disk is full");
+        saves.OnSave += Fail;
+        try
+        {
+            using var renamed = await Rename(entry, "failed update");
+            renamed.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            using var created = await server.Client.PostAsJsonAsync($"{Api}/entry", new JsonObject { ["lexemeForm"] = new JsonObject { ["en"] = "failed create" } });
+            created.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        }
+        finally
+        {
+            saves.OnSave -= Fail;
+        }
+        (await IsInFile("failed update", seconds: 1)).Should().BeFalse();
+
+        await Create("after the failure");
+        (await IsInFile("after the failure")).Should().BeTrue();
+        (await IsInFile("failed update", seconds: 1)).Should().BeTrue();
+        (await IsInFile("failed create", seconds: 1)).Should().BeTrue();
     }
 
     [Fact]
