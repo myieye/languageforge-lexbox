@@ -85,11 +85,8 @@ export const same = {
       await wait(400);
     }
     const found = stored.get(key) ?? '';
-    // "copy it before you leave": it is still in the field, and the app says that it isn't saved
-    if (missing.own.length && /Your last edit wasn't saved/.test(this.said.slice(saidBefore))) {
-      const shown = (await this.fields()).map((f) => f.text).join(' ') + await this.p.evaluate(() => document.querySelector('main')?.innerText ?? '').catch(() => '');
-      missing.own = missing.own.filter((t) => !shown.includes(t));
-    }
+    // "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave": said, though not with the text
+    if (missing.own.length && /Your last edit wasn't saved/.test(this.said.slice(saidBefore))) { this.note('  only announced:', missing.own); missing.own = []; }
     if (missing.own.length) this.problems.push({kind: `typed text is gone (${kind})`, place: key, expected: own, found, lost: missing.own, ...more});
     if (missing.theirs.length) this.problems.push({kind: `overwritten without a word (${kind})`, place: key, expected: theirs, found, lost: missing.theirs, ...more});
     if (cleared !== undefined && found && !/cleared somewhere else/.test(this.said.slice(cleared))) this.problems.push({kind: `cleared, and back without a word (${kind})`, place: key, expected: '', found, lost: [], ...more});
@@ -365,7 +362,7 @@ export const same = {
     if (!(await inGloss())) { this.problems.push({kind: 'Enter after the word does not lead to its meaning', place: '', expected: 'add-gloss', found: await this.p.evaluate(() => JSON.stringify([document.activeElement?.id, document.querySelector('#add-word')?.value, document.querySelector('#add-gloss')?.value, innerWidth, document.querySelector('main')?.innerText.slice(0, 300)])).catch(() => ''), lost: []}); return word; }
     const type = async () => {
       if (correct) { await this.click(input); await keyboard.press('End'); }
-      await keyboard.type((correct ? ' ' : '') + gloss, {delay});
+      await keyboard.type(gloss, {delay}); // without a space, or it becomes a phrase, which is another word
     };
     const finish = () => keyboard.press('Enter');
     if (moment === 'unseen') { const go = this.hold('holdIn'); await others(); await type(); await finish(); await wait(150); go(); }
@@ -374,9 +371,9 @@ export const same = {
     else if (moment === 'sending') { await type(); const go = this.hold('holdOut'); await finish(); await this.saveIsHeld(); await others(); await wait(speed < 0.5 ? 0 : 400); go(); }
     else { await type(); await this.freeze([0.12]); await Promise.all([others(), finish()]); await this.recover(); }
     const later = OWN_IS_LATER.includes(moment);
-    const stored = await this.bothAreThere('Add words', entry.id, {own: later || !taken ? [gloss] : [], theirs: mark ? [mark] : []}, {moment, how, word, own: gloss, correct});
+    let stored = await this.bothAreThere('Add words', entry.id, {own: later || !taken ? [gloss] : [], theirs: mark ? [mark] : []}, {moment, how, word, own: gloss, correct});
     if (correct) { // no translation
-      if (await input.inputValue({timeout: 500}).catch(() => '')) { await this.click(this.p.locator('#add-gloss')); await keyboard.press('Enter'); await wait(300); }
+      if (await input.inputValue({timeout: 500}).catch(() => '')) { await this.click(this.p.locator('#add-gloss')); await keyboard.press('Enter'); await this.quiet(); stored = await this.stored(); } // Enter adds a deleted word again
       this.model.shared.add(word); // theirs and the own correction become two words
     }
     // it can have become a word of its own, or a meaning beside theirs

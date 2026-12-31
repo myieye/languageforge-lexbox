@@ -94,3 +94,51 @@ typing (53309); a move that the app said it couldn't save (43724); buttons of "M
 Eight new ones, all noticed: move, moveExample, subsense, variant, hiddenTask, hiddenAddWord, project, stray, each in at least one of 1 to 4 histories
 made for it. At first subsense, variant, hiddenAddWord and project weren't: the histories didn't get there, and half-typed words weren't required to stay.
 The 14 older plants weren't run again.
+
+# Runs of December 31, 2026, early morning
+
+On claude/lab-batch30-lane3 (fecb06f01), built once at d82fcaecc. Each history had a backend and data of its own, three at a time, 20 actions, the first ones 28 or 32.
+
+## Seeds
+
+| Profile | Seeds | Histories |
+| --- | --- | --- |
+| same | 71000 to 71089, 77001 to 77003, 77301 to 77303 | 96 |
+| fw | 72012 to 72089, 72501 to 72514, 77101 to 77103, 77201 to 77203 | 98 |
+| wide | 73000 to 73029 | 30 |
+| rough | 74000 to 74027 | 28 |
+| media | 75000 to 75017 | 18 |
+| moves | 76000 to 76017 | 18 |
+
+72000 to 72011 aren't counted: there the second person used the HTTP API. The robot was repaired while the runs went on; the last twelve ran with all repairs.
+In `same` and `fw` the second person met the typed text 975 times.
+
+## Found in the app
+
+1. **An edit through the local web API at the same moment as one from a window breaks a FieldWorks project** (72001, 72006, 72012). liblcm takes one edit at a
+   time. Afterwards edits are refused or never answered until the project is closed, some are gone although the API said OK, and the app can hang. Reading through the
+   API saved the project too, so it was enough. Fixed on claude/local-api-in-save-order: the test hung before.
+2. **In Browse, somebody else's text is overwritten without a word if it arrives after the field was left, or before the page shows it** (first seen in 61001, then in 121 of the histories). The same
+   with two windows left shortly after each other. #185 and #399 name it as open. In a FieldWorks project there is no history to find the text in. Failing test, no fix:
+   claude/overwritten-after-leaving. In tasks and "Add words", which use #399, it never happened.
+3. **In a FieldWorks project an edit that was answered as saved can be gone if the app is killed right after** (72060, again on the first try). liblcm writes the file on
+   another thread after the answer. Not fixed: waiting for the file would make each save as slow as writing the whole project. The robot now waits before it kills the app.
+
+## Seen, and left alone
+
+- When a task's save is refused, "Not saved yet: your last changes will be saved when the connection is back" appears for a moment before the right message.
+- After a merge by somebody else the word says "Your last edit wasn't saved [...] copy it before you leave", without the text. Who presses Next word then, loses it (71069).
+
+## False alarms, all repaired
+
+A field that wasn't left, because the button wasn't there (71018, 71042, 72072); a second translation of an example (72000); an added word that somebody deleted, and that Enter
+adds again (71081); a form that a merge keeps as an allomorph (72017); the page loaded again while a new meaning was being added (73018, 74000, 75017); the search text in a
+new word (73002); a task whose text somebody wrote on (71054) or merged (72062); a window behind another one, which isn't drawn, so the focus came late (71010, 71019).
+73028 wasn't looked into further: a part of speech chosen in a word that was just being deleted; the app said that the word was deleted.
+
+## Plants
+
+All 27 are noticed: the 14 oldest, the 8 of the last night and 5 new ones (blindSave, blindAddWords, silentRefusal, silentNote, silentDeleted), each in at least one of 3 to 5 histories
+made for it. At first three weren't. `link`: the histories never linked a meaning from the side that it breaks. `hiddenAddWord`: the page has got a second way to a half-typed
+word since, so the plant had become harmless. `blindAddWords`: the other change has to come exactly between reading and saving, and the word has to be corrected there.
+In a FieldWorks project late, picture, recording, move, blindSave, silentNote and draft were run, and noticed.

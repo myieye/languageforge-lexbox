@@ -185,6 +185,7 @@ export class Model {
       for (const [place, v] of item.values) { // a task doesn't say which object it is about
         const key = [...actual.keys()].find((k) => k.endsWith('/' + place) && actual.get(k) === v);
         if (key && this.places.has(key.split('/')[0] + '/@in')) this.expect(key, v);
+        else if (!key && [...actual].some(([k, x]) => k.endsWith('/' + place) && tokens(v).every((t) => x.includes(t)))) continue; // somebody wrote more there since
         else if (!key && item.status !== 'maybe' && !screen.includes(tokens(v)[0] ?? '-')) report('text of a task', place, v, '');
       }
     }
@@ -253,7 +254,9 @@ export class Model {
         const at = mine.flatMap(([, places]) => [...places].filter(([p]) => p === place).map(([, x]) => x)).join(' ');
         report(`text of new ${item.kind}`, place, v, at);
       }
-      for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !this.loose.size && !this.items.some((i) => [...i.values].some(([p, x]) => p === place && fits(tidy(x), v))) && place !== 'file' && !(item.topic && place.startsWith('domain/')) && !(item.maybeRecording && /^sil-media:/.test(v)))
+      for (const [id, places] of mine) for (const [place, v] of places) if (!place.startsWith('@') && !later(id, place) && !this.loose.size && !this.items.some((i) => [...i.values].some(([p, x]) => p === place && (fits(tidy(x), v)
+        // the page was loaded again while the first part was being saved, and the rest is kept
+        || tokens(v).length && tidy(x).startsWith(v) && tokens(x).every((t) => v.includes(t) || drafts.includes(t) || said.includes(t))))) && place !== 'file' && !(item.topic && place.startsWith('domain/')) && !(item.maybeRecording && /^sil-media:/.test(v)))
         findings.push({kind: 'unexpected text in new ' + item.kind, place: id + '/' + place, expected: '', found: v});
       if (item.parent && item.kind !== 'word' && !mine.some(([, places]) => places.get('@in') === item.parent) && !this.removed.has(item.parent) && !this.loose.has(item.parent))
         findings.push({kind: item.kind + ' in the wrong place', expected: item.parent, found: mine.map(([, v]) => v.get('@in'))});
