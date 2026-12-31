@@ -27,6 +27,21 @@ public static class WritingSystemSync
         return updateObjectInput is null ? 0 : 1;
     }
 
+    /// <summary>
+    /// FieldWorks has one definition for a code that is vernacular and analysis, and doesn't take over everything we send, such as the font of a new one.
+    /// So what it has after a sync wrote to it goes into every writing system, or the next sync would do that.
+    /// </summary>
+    /// <param name="target">what was written to FieldWorks. An edit that arrived since isn't in there, and stays</param>
+    public static async Task<int> CopyDetails(WritingSystems target, WritingSystems from, IMiniLcmApi api)
+    {
+        var changes = 0;
+        foreach (var (after, all) in from.Vernacular.Select(ws => (ws, target.Vernacular)).Concat(from.Analysis.Select(ws => (ws, target.Analysis))))
+        {
+            if (Array.Find(all, ws => ws.WsId == after.WsId) is { } before) changes += await Sync(before, after, api);
+        }
+        return changes;
+    }
+
     public static UpdateObjectInput<WritingSystem>? WritingSystemDiffToUpdate(WritingSystem beforeWritingSystem, WritingSystem afterWritingSystem)
     {
         JsonPatchDocument<WritingSystem> patchDocument = new();
