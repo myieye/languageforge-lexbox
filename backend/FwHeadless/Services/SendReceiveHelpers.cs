@@ -145,6 +145,12 @@ public static class SendReceiveHelpers
             // hg incoming exits with 1 if there were no changes
             return 0;
         }
+        if (hgResult.ExitCode != 0)
+        {
+            // For example because hg can't be reached. If this said 0, the sync would go on without what FieldWorks users have sent, and report success.
+            progress.WriteWarning("hg {0} failed with exit code {1}, so nobody knows what is pending: {2}", hgCmd, hgResult.ExitCode, hgResult.StandardError);
+            return -1;
+        }
         var output = hgResult.StandardOutput;
         if (string.IsNullOrEmpty(output))
         {
@@ -152,6 +158,17 @@ public static class SendReceiveHelpers
         }
         var lines = output.Split('\n').Where(line => line.StartsWith("node"));
         return lines.Count();
+    }
+
+    /// <returns>-1 if there is no clone yet, or if hg failed</returns>
+    public static async Task<int> PendingMercurialCommitsBothWays(FwDataProject project, string? projectCode, string baseUrl, SendReceiveAuth? auth, IProgress progress)
+    {
+        var incomingTask = PendingMercurialCommits(project, PendingCommitDirection.Incoming, projectCode, baseUrl, auth, progress);
+        var outgoingTask = PendingMercurialCommits(project, PendingCommitDirection.Outgoing, projectCode, baseUrl, auth, progress);
+        var incoming = await incomingTask;
+        var outgoing = await outgoingTask;
+        if (incoming < 0 || outgoing < 0) return -1;
+        return incoming + outgoing + await CountPulledButNotUpdatedTo(project.ProjectFolder, progress);
     }
 
     public static Task<bool> ContainsCommit(string folder, string commitMessage, IProgress? progress = null) =>

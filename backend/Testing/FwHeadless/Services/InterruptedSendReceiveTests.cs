@@ -5,8 +5,6 @@ using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
 using FwHeadless.Services;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
 using SIL.Progress;
@@ -343,6 +341,17 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         (await project.CountPending()).Should().Be(0, "a Send/Receive wouldn't bring it in");
     }
 
+    /// <summary>Otherwise the sync merges with an old FieldWorks project and reports success</summary>
+    [Fact]
+    public async Task AHubThatDoesNotAnswer_IsNotTakenForOneWithoutChanges()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+
+        (await project.CountPending()).Should().Be(0);
+        // Nothing listens on port 1
+        (await project.CountPending("http://localhost:1/")).Should().Be(-1);
+    }
+
     /// <summary>A Send/Receive can't bring that in, and the rebuild after it would leave the project at a revision that can't be synced</summary>
     [Fact]
     public async Task ABranchThatSomebodyHasClosedIsNotPending()
@@ -469,15 +478,8 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         public void PullFromHub() => Hg($"pull {HubFolder}");
 
-        public Task<int> CountPending()
-        {
-            // There is no hub at that address, so this counts only what is here
-            var config = Options.Create(new FwHeadlessConfig
-            {
-                LexboxUrl = "http://localhost:1/", LexboxUsername = "user", LexboxPassword = "password", ProjectStorageRoot = "", MediaFileAuthority = ""
-            });
-            return new SendReceiveService(config, new SafeLoggingProgress(NullLoggerFactory.Instance, new LogSanitizerService(config))).PendingCommitCountBothWays(FwData, HubName);
-        }
+        public Task<int> CountPending(string? hubAddress = null) =>
+            SendReceiveHelpers.PendingMercurialCommitsBothWays(FwData, HubName, hubAddress ?? $"{_folder.FullName}/", auth: null, new NullProgress());
 
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>
