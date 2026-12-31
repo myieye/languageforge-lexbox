@@ -1,20 +1,27 @@
 using MiniLcm;
 using MiniLcm.Models;
 using SyncChecks.Checks;
+using SyncChecks.Projects;
 
 namespace SyncChecks.Replay;
 
+/// <summary>
+/// FwLite can't edit sorting rules, so sync doesn't bring them to FLEx. FwLite has to take over those of the FLEx project it is synced with, also when they are older.
+/// </summary>
 public static class SortingRules
 {
-    /// <summary>
-    /// In how many writing systems the sync had to replace FwLite's sorting rules with those of the FLEx project.
-    /// Zero if one of them has other rules than FLEx after it, so that the changes are reported.
-    /// </summary>
-    public static int TakenBack(ProjectSnapshot before, SyncStepResult sync)
+    /// <param name="before">FwLite before the sync</param>
+    /// <param name="takenBack">In how many writing systems the sync had to replace the rules in FwLite</param>
+    public static IEnumerable<Finding> Judge(ProjectSnapshot before, SyncStepResult sync, out int takenBack)
     {
         var (old, flex, fwLite) = (Of(before), Of(sync.FlexRead), Of(sync.FwLiteRead));
-        if (flex.Any(ws => fwLite.GetValueOrDefault(ws.Key) != ws.Value)) return 0;
-        return flex.Count(ws => old.TryGetValue(ws.Key, out var rules) && rules != ws.Value);
+        var different = flex.Count(ws => fwLite.TryGetValue(ws.Key, out var rules) && rules != ws.Value);
+        takenBack = flex.Count(ws => old.TryGetValue(ws.Key, out var rules) && rules != ws.Value);
+        var stored = sync.StoredChanges.GetValueOrDefault(FwLiteProject.SortingRulesChange);
+        List<Finding> findings = [];
+        if (different > 0) findings.Add(new(FindingKind.SidesDiffer, "WritingSystems, sorting rules", different));
+        if (stored > takenBack) findings.Add(new(FindingKind.Echo, $"Backward, {FwLiteProject.SortingRulesChange}", stored - takenBack));
+        return findings;
     }
 
     // Sync leaves out those of audio, which nothing uses

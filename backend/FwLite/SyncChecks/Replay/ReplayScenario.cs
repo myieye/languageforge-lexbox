@@ -61,17 +61,15 @@ public static class ReplayScenario
             step = "Backward";
             var backward = await SyncStep.Run(fwLite, before);
             findings.AddRange(backward.Findings);
-            // FwLite can't edit sorting rules, so sync doesn't bring them to FLEx. FwLite has to take over the ones of the older project.
-            var rulesTakenBack = SortingRules.TakenBack(forward.FlexRead, backward);
-            findings.AddRange(backward.StoredChanges.Where(c => c.Key != FwLiteProject.SortingRulesChange || c.Value != rulesTakenBack)
-                .Select(c => new Finding(FindingKind.Echo, $"Backward, {c.Key}", c.Value)));
+            findings.AddRange(backward.StoredChanges.Where(c => c.Key != FwLiteProject.SortingRulesChange).Select(c => new Finding(FindingKind.Echo, $"Backward, {c.Key}", c.Value)));
+            findings.AddRange(SortingRules.Judge(forward.FwLiteRead, backward, out var rulesTakenBack));
             var comparison = RawComparison.Compare(backward.FlexBefore, after.ReadFiles(), backward.FlexAfter);
             findings.AddRange(comparison.Findings);
 
             step = "Backward again";
             await SyncAgain(fwLite, before);
             var leftBehind = new Dictionary<string, int>(comparison.LeftBehind);
-            if (rulesTakenBack > 0) leftBehind.Add("FwLite, sorting rules", rulesTakenBack);
+            if (rulesTakenBack > 0) leftBehind.Add("(writing system file).sorting rules, taken back in FwLite", rulesTakenBack);
             return new(Finding.Sum(findings), new Dictionary<string, int>(comparison.Applied.Concat(applied)), leftBehind, [.. details, .. comparison.Details]);
         }
         catch (Exception e)

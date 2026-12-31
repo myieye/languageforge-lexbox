@@ -504,6 +504,36 @@ public class RawComparisonTests
         read.Should().Throw<InvalidDataException>();
     }
 
+    [Theory]
+    [InlineData("a", "a*", false)]
+    [InlineData("a", "b*", true)]
+    [InlineData("a b*", "a* b*", true)]
+    [InlineData("a b", "a* b", true)]
+    public async Task TheOnlyFont_IsTheDefaultWithoutAMarkToo(string before, string after, bool isFinding)
+    {
+        var folder = Directory.CreateTempSubdirectory("SyncChecks").FullName;
+        try
+        {
+            var project = new FwDataMiniLcmBridge.FwDataProject("p", folder);
+            Directory.CreateDirectory(Path.Combine(project.ProjectFolder, "WritingSystemStore"));
+            await File.WriteAllTextAsync(project.FilePath, Xml(Entry("")), Encoding.UTF8);
+            var (x, y) = (await Load(before), await Load(after));
+            RawComparison.FindDamage(x, y).Count.Should().Be(isFinding ? 1 : 0);
+
+            async Task<RawProject> Load(string fonts)
+            {
+                var elements = fonts.Split(' ').Select(f => $"""<font name="{f[0]}"{(f.EndsWith('*') ? " types=\"default\"" : "")} />""");
+                await File.WriteAllTextAsync(Path.Combine(project.ProjectFolder, "WritingSystemStore", "en.ldml"),
+                    $"<ldml><special><external-resources>{string.Concat(elements)}</external-resources></special></ldml>");
+                return RawProject.Load(project);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public async Task OtherFiles_AreCompared()
     {
