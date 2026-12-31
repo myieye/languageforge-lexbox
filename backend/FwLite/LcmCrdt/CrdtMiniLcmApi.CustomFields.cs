@@ -1,3 +1,5 @@
+using LcmCrdt.MiniLcmImp;
+
 namespace LcmCrdt;
 
 public partial class CrdtMiniLcmApi
@@ -26,4 +28,7 @@ public partial class CrdtMiniLcmApi
     {
         await customFieldApi.SetCustomFieldTexts<T>(objectId, texts);
     }
+
+    /// <inheritdoc cref="CrdtCustomFieldApi.CollectTexts"/>
+    public Task<T> CollectCustomFieldTexts<T>(Func<Task<T>> sync) => customFieldApi.CollectTexts(sync);
 }

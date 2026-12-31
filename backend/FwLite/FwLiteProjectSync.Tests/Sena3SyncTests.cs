@@ -218,12 +218,12 @@ public class Sena3SyncTests : IAsyncLifetime
         _fwDataApi.Save();
         (await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath)).AsSpan().SequenceEqual(fileBefore).Should().BeTrue("the FieldWorks file is the same");
         (await CountCommits()).Should().Be(commitsBefore);
+    }
 
-        async Task<int> CountCommits()
-        {
-            await using var dbContext = await _project.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-            return await ((ICrdtDbContext)dbContext).Commits.CountAsync();
-        }
+    private async Task<int> CountCommits()
+    {
+        await using var dbContext = await _project.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        return await ((ICrdtDbContext)dbContext).Commits.CountAsync();
     }
 
     /// <summary>The project was imported by a server from before custom fields</summary>
@@ -241,8 +241,11 @@ public class Sena3SyncTests : IAsyncLifetime
         _fwDataApi.Save();
         var fileBefore = await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath);
 
+        var commitsBefore = await CountCommits();
+
         var firstSync = await _syncService.Sync(_crdtApi, _fwDataApi, (await _snapshotService.GetProjectSnapshot(_fwDataApi.Project))!);
 
+        (await CountCommits() - commitsBefore).Should().BeLessThan(20, "the history keeps every commit for good");
         firstSync.FwdataChanges.Should().Be(0);
         (await _crdtApi.GetCustomFieldDefinitions().CountAsync()).Should().Be(3);
         var texts = await CustomTexts(_crdtApi);
