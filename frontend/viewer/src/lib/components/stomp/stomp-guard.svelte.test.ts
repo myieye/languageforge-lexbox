@@ -168,6 +168,10 @@ describe('StompGuard', () => {
       expect(guard.replacedText).toBe('theirs');
       guard.commitAndUnlock();
       vi.setSystemTime(Date.now() + 6000);
+      guard.value = 'mine!!!'; // still without a look at it
+      expect(guard.replacedText).toBe('theirs');
+      guard.commitAndUnlock();
+      guard.enter();
       guard.value = 'mine again';
       expect(guard.replacedText).toBeUndefined();
 
@@ -194,6 +198,27 @@ describe('StompGuard', () => {
       expect(guard.showReplaced('mine', 'theirs')).toBeDefined();
       expect(guard.replacedText).toBe('theirs');
       expect(guard.showReplaced('mine', 'more')).toBeDefined();
+      expect(guard.replacedText).toBeUndefined();
+    });
+
+    it('stays when the own save arrives while typing goes on', async () => {
+      guard.value = 'mine';
+      guard.commitAndUnlock();
+      guard.showReplaced('mine', 'theirs');
+      guard.value = 'mine!';
+      await arrives('mine');
+      expect(guard.value).toBe('mine!');
+      expect(guard.replacedText).toBe('theirs');
+      guard.commitAndUnlock();
+      await arrives('mine!');
+      guard.value = 'mine!!';
+      await arrives('mine!');
+      expect(guard.replacedText).toBe('theirs');
+
+      // Another change, which nothing was saved over yet
+      await arrives('theirs again');
+      expect(guard.replacedText).toBe('theirs again');
+      await arrives('mine!');
       expect(guard.replacedText).toBeUndefined();
     });
 
