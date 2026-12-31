@@ -539,6 +539,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                PromoteSubPossibilities(semanticDomain);
                 semanticDomain.Delete();
             });
         return Task.CompletedTask;
@@ -613,6 +614,7 @@ public class FwDataMiniLcmApi(
             "Revert delete",
             () =>
             {
+                PromoteSubPossibilities(type);
                 type.Delete();
                 return ValueTask.CompletedTask;
             });
@@ -1780,8 +1782,32 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Sense",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
-            () => lexSense.Delete());
+            () =>
+            {
+                PromoteSubsenses(lexSense);
+                lexSense.Delete();
+            });
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Like <see cref="PromoteSubPossibilities"/>: LCM's Delete() takes the subsenses too, but MiniLcm's senses are a flat list.
+    /// </summary>
+    private static void PromoteSubsenses(ILexSense sense)
+    {
+        var subsenses = sense.SensesOS.ToArray();
+        if (subsenses.Length == 0) return;
+        var siblings = sense.Owner switch
+        {
+            ILexSense parent => parent.SensesOS,
+            ILexEntry entry => entry.SensesOS,
+            _ => throw new InvalidOperationException($"Unexpected owner of sense {sense.Guid}: {sense.Owner?.ClassName}")
+        };
+        var index = sense.IndexInOwner;
+        for (var i = 0; i < subsenses.Length; i++)
+        {
+            siblings.Insert(index + 1 + i, subsenses[i]);
+        }
     }
 
     public Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)
