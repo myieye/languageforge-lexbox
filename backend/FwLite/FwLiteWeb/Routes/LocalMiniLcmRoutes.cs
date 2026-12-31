@@ -3,6 +3,7 @@ using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.OpenApi;
+using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.Project;
 using MiniLcm.Wrappers;
@@ -20,6 +21,7 @@ public static class LocalMiniLcmRoutes
     {
         return app.MapMiniLcmRoutes(prefix + "/{projectType}/{projectCode}", ResolveProject)
             .AddEndpointFilter(TriggerSyncAfterWrite)
+            .AddEndpointFilter(SaveInOrder)
             .AddOpenApiOperationTransformer((operation, _, _) =>
             {
                 operation.Parameters?.Add(new OpenApiParameter()
@@ -69,6 +71,25 @@ public static class LocalMiniLcmRoutes
         return result;
     }
 
+    // liblcm takes one edit at a time, so an edit waits for those from the windows, and they for it. CRDT projects don't need that.
+    private static async ValueTask<object?> SaveInOrder(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var httpContext = context.HttpContext;
+        if (HttpMethods.IsGet(httpContext.Request.Method) || httpContext.Features.Get<IMiniLcmSaveApi>() is not { } saveApi) return await next(context);
+        var project = httpContext.Features.GetRequiredFeature<IProjectIdentifier>();
+        return await httpContext.RequestServices.GetRequiredService<ProjectSaveQueue>().Run(project, async () =>
+        {
+            try
+            {
+                return await next(context);
+            }
+            finally
+            {
+                saveApi.Save();
+            }
+        });
+    }
+
     private static bool IsRefused(HttpContext context, object? result)
     {
         while (result is INestedHttpResult nested) result = nested.Result;
@@ -104,8 +125,9 @@ public static class LocalMiniLcmRoutes
         }
 
         context.Features.Set(project);
-        var api = await projectProvider.OpenProject(project, services);
-        //FwData saves on dispose
+        // SaveInOrder saves. On dispose it would be at the same time as an edit from a window, and after reading too.
+        var api = await projectProvider.OpenProject(project, services, saveChangesOnDispose: false);
+        if (api is IMiniLcmSaveApi saveApi) context.Features.Set(saveApi);
         context.Response.RegisterForDispose(api);
         var userFacingWrappers = services.GetRequiredService<MiniLcmApiUserFacingWrappers>();
         var notifyWrapper = services.GetRequiredService<MiniLcmApiNotifyWrapperFactory>();
