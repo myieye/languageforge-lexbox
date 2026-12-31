@@ -222,7 +222,7 @@ public class SenseParentSyncTests : IAsyncLifetime
 
         snapshot = await _fixture.RegenerateAndGetSnapshot();
         EditInFieldWorks(() => FwDataApi.EntriesRepository.GetObject(entryId).SensesOS.Insert(2, FwSense("p")));
-        await CrdtApi.CreateSense(entryId, restored, new BetweenPosition(_ids["p"], _ids["x"]));
+        await _fixture.Services.GetRequiredService<DataModel>().AddChange(Guid.NewGuid(), new CreateSenseChange(restored, entryId));
         await CrdtApi.CopySenseParents(new Dictionary<Guid, Guid> { [restored.Id] = _ids["p"] });
         await Sync(snapshot);
 
