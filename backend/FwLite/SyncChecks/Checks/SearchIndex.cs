@@ -1,3 +1,4 @@
+using LcmCrdt.FullTextSearch;
 using MiniLcm;
 using MiniLcm.Models;
 using SyncChecks.Upgrade;
@@ -23,6 +24,13 @@ public static class SearchIndex
             Check(nameof(Entry.CitationForm), entry.CitationForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
             Check(nameof(Sense.Gloss), entry.Senses.SelectMany(s => s.Gloss.Values.Values));
             Check(nameof(Sense.Definition), entry.Senses.SelectMany(s => s.Definition.Values).Select(text => text.GetPlainText()));
+            // these are indexed in every writing system, but not the addresses of recordings
+            var examples = entry.Senses.SelectMany(s => s.ExampleSentences).ToArray();
+            Check(nameof(EntrySearchRecord.Example), examples.SelectMany(e => Plain(e.Sentence)));
+            Check(nameof(EntrySearchRecord.Translation), examples.SelectMany(e => e.Translations).SelectMany(t => Plain(t.Text)));
+            Check(nameof(EntrySearchRecord.Note), Plain(entry.Note));
+            IEnumerable<IHasCustomFields> objects = [entry, .. entry.Senses, .. examples];
+            Check(nameof(EntrySearchRecord.CustomFields), objects.SelectMany(o => o.CustomFields?.Texts.Values ?? []).SelectMany(Plain));
 
             void Check(string column, IEnumerable<string> texts)
             {
@@ -33,5 +41,7 @@ public static class SearchIndex
         var extra = indexed.Count - shown.Entries.Length;
         if (extra > 0) findings.Add(new(FindingKind.SearchIndexDiffers, "Entry (extra)", extra));
         return Finding.Sum(findings);
+
+        static IEnumerable<string> Plain(RichMultiString texts) => texts.Where(t => !t.Key.IsAudio).Select(t => t.Value.GetPlainText());
     }
 }
