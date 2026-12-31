@@ -85,4 +85,4 @@ add the word again and move its meanings to it in FieldWorks Classic.
 
 This can also happen in a project from Lexbox, after someone merged two words in FieldWorks Classic. The page
 says which word it was merged into, and has a button that takes you there. If something you had
-typed wasn't saved yet, the page says that too, so that you can copy it.
+typed wasn't saved yet, the page shows it too, with a button to copy it.

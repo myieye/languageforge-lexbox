@@ -11,7 +11,7 @@
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {copy} from '$lib/entry-editor/copy';
   import {useEntryAutosave, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
-  import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
+  import {changedTexts, mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
@@ -71,8 +71,8 @@
   // Another window or a sync can take the word away while this is open. Then nothing is saved to it any more.
   let gone = $state(false);
   let mergedInto = $state.raw<{entry?: IEntry}>();
-  /** Something was typed that can't be saved any more */
-  let unsaved = $state(false);
+  /** The texts of an edit that can't be saved any more */
+  let unsaved = $state<string[]>();
   watch([() => entryId, () => open], () => {
     gone = false;
     mergedInto = undefined;
@@ -92,7 +92,8 @@
     mergedInto = merged;
     if (!gone) return;
     editor?.commitFields();
-    unsaved = currentMode === 'edit' && !!entry && !!saved && !same(saved, $state.snapshot(entry));
+    const edited = $state.snapshot(entry);
+    unsaved = currentMode === 'edit' && edited && saved && !same(saved, edited) ? changedTexts(saved, edited) : undefined;
   }
 
   let editor = $state<EntryEditor>();

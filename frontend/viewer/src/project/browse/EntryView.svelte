@@ -19,7 +19,7 @@
   import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useSaveOverNewer, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
-  import {changedTexts, keepStart, mergeEdit, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
+  import {changedTexts, keepStart, mergeEdit, mergeEdits, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
   import {ConnectionLostError, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -186,6 +186,7 @@
 
   /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
+  const unsentTexts = $derived(unsent.length ? changedTexts(unsent[0].before, mergeEdits(unsent, unsent[0].before).merged) : undefined);
   function sendUnsent(isBack = false) {
     // bringBack does it itself. Meanwhile the entry isn't merged any more, but not on screen again either
     if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
@@ -614,7 +615,7 @@
       <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
       {#if merged.state === 'merged'}
         <div class="mb-2 px-2">
-          <MergedEntryAlert mergedId={entryId} into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
+          <MergedEntryAlert mergedId={entryId} into={merged.entry} unsaved={unsentTexts} onundo={undoMerge} />
         </div>
       {:else if deleted && merged.state}
         <div class="mb-2 px-2">
