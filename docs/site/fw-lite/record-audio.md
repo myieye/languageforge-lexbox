@@ -43,11 +43,18 @@ device. Your team still sees it, and you still find audio in the view options.
 ## Record a word
 
 Choose the microphone at the end of a text field, then hold the button to record, or press it once
-to start and again to stop. If your device can't record, choose **Select file** instead.
+to start and again to stop. You hear it at once. If it is good, choose **Save audio**. Otherwise choose **Discard** and
+record again. If your device can't record, choose **Select file** instead.
 
 If FieldWorks Lite stops before the recording is saved, it tells you the next time you open the project.
 Choose the microphone in the same field again, and the recording is still there. It is kept for 30
 days, only on this device and only for the person who recorded it.
+
+## A recording or picture hasn't arrived yet
+
+Words reach you before their recordings and pictures do. **This file hasn't arrived yet** or **This picture hasn't
+arrived yet** means that the file is still only on the device where somebody added it. It comes when that device is
+online with FieldWorks Lite open. If it takes long, ask that person to open the app.
 
 ## I don't see a microphone
 

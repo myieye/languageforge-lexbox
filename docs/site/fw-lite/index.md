@@ -29,7 +29,7 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
   keyboard doesn't have.
 - [Add many words](/fw-lite/add-words): say them, take photos or type them, one after
   another.
-- [Work with the keyboard](/fw-lite/keyboard): shortcuts, and adding words without a mouse.
+- [Work with the keyboard](/fw-lite/keyboard): shortcuts, adding words without a mouse, and screen readers.
 - [Fill in what's missing with Tasks](/fw-lite/tasks): add glosses, example sentences and more,
   ten words at a time.
 - [Filter your words](/fw-lite/filter-words): show only the words you need, for example all birds

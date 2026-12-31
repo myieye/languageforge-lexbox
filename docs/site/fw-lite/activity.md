@@ -12,7 +12,8 @@ Classic projects that you open on your computer have no such list.
 ## See all changes in the project
 
 Choose **Activity** in the menu on the left. The newest changes come first. Choose a change to see what it
-was before and after.
+was before and after. If a word, meaning or example sentence was deleted, you can
+[restore it](/fw-lite/faq#i-deleted-a-word-by-mistake-can-i-get-it-back) there.
 
 - **All authors** shows only the changes of the people you tick. Changes without a name are listed as
   **Unknown**.

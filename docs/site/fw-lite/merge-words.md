@@ -83,6 +83,10 @@ add the word again and move its meanings to it in FieldWorks Classic.
 
 ## Someone else merged the word I was working on
 
-This can also happen in a project from Lexbox, after someone merged two words in FieldWorks Classic. The page
-says which word it was merged into, and has a button that takes you there. If something you had
-typed wasn't saved yet, the page shows it too, with a button to copy it.
+**In a project from Lexbox,** someone merged the words in FieldWorks Classic, and then somebody pressed **Sync**. The page
+says **This word was deleted**. Its meanings are in the other word now, so don't choose **Restore**: search for the other word instead. What
+you added before the sync is there too, except comments. If something you had typed wasn't saved yet, a message shows it,
+so that you can copy it.
+
+**In a FieldWorks project on your computer,** the words were merged in another window. The page says which word it was
+merged into, and has a button that takes you there. It also shows what you had typed, with a button to copy it.
