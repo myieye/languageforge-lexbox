@@ -122,6 +122,26 @@ test('the message about a merge is replaced when the merge did not last', async 
   await expect(page.getByRole('button', {name: 'Undo', exact: true})).toBeHidden();
 });
 
+test('the message about a merge goes away, but not while somebody is in it', async ({page}) => {
+  await page.clock.install();
+  await start(page);
+  await openMerge(page);
+  await mergeButton(page).click();
+  const message = page.getByText('Merged kalumba₂ into kalumba₁');
+  await expect(message).toBeVisible();
+  await page.mouse.move(1, 1); // the button that was clicked is where the message appears
+  await page.clock.runFor(20_000);
+  const undo = page.getByRole('button', {name: 'Undo', exact: true});
+  await page.keyboard.press('Tab'); // so that the browser shows where the focus is
+  await undo.focus();
+  await page.clock.runFor(60_000);
+  await expect(message).toBeVisible();
+
+  await undo.blur();
+  await page.clock.runFor(31_000);
+  await expect(message).toBeHidden();
+});
+
 test('lists what is lost, and swaps the two', async ({page}) => {
   const [stays, goes] = words();
   await start(page, [{...stays, literalMeaning: {}, components: [link(STAYS, GOES)]}, {...goes, lexemeForm: {seh: 'karumba'}, complexForms: [link(STAYS, GOES)]}]);

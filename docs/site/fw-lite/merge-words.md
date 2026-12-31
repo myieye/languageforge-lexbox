@@ -74,7 +74,7 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 ## I merged two words by mistake
 
-Choose **Undo** in the message that appears after the merge. Later, open the word that stayed, choose
+Choose **Undo** in the message that appears after the merge. It goes away after half a minute. Later, open the word that stayed, choose
 **History** in the ⋮ menu, find the merge in the list and choose **Undo merge**. Both words are then
 back, and what was edited since the merge stays.
 
