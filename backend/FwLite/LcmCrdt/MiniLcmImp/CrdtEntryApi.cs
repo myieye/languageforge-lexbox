@@ -414,7 +414,8 @@ public class CrdtEntryApi(
             {
                 await using var repo = await repoFactory.CreateRepoAsync();
                 var current = await repo.GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
-                ReplacedValues.ThrowIfAny(before, after, onlyIfStill, await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence));
+                current = await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence);
+                ReplacedValues.ThrowIfAny(before, after, onlyIfStill, current, await ReplacedValues.SingleTexts(api.GetCustomFieldDefinitions()));
             }
             await EntrySync.SyncFull(before, after, api);
             // throws when the entry is deleted by now, and then nothing may be saved

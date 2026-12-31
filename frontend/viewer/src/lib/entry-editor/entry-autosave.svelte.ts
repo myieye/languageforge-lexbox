@@ -9,7 +9,7 @@ import {ReplacedTextFields, replacedTextFields} from '$lib/components/stomp/repl
 import {AppNotification} from '$lib/notifications/notifications';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useViewService} from '$lib/views/view-service.svelte';
-import {useWritingSystemService} from '$project/data';
+import {useCustomFieldService, useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
 import {Autosave, type Removed} from './autosave.svelte';
 import {changedTexts} from './merge-edit';
@@ -31,9 +31,11 @@ export function initEntryAutosave(): void {
   const saveHandler = useSaveHandler();
   const fields = replacedTextFields.set(new ReplacedTextFields());
   const notifyReplaced = useNotifyReplaced();
+  const customFields = useCustomFieldService();
   async function saveOverNewer(before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>): Promise<IEntry> {
     const {saved, replaced} = await project.api.updateEntryOverNewer(before as IEntry, after as IEntry);
-    if (replaced) fields.show(replacedTexts(before, after, replaced), (texts) => notifyReplaced(after, texts.map(({text}) => text)));
+    const isSingle = (fieldId: string) => !!customFields.find(fieldId)?.single;
+    if (replaced) fields.show(replacedTexts(before, after, replaced, isSingle), (texts) => notifyReplaced(after, texts.map(({text}) => text)));
     return saved;
   }
   setSaveOverNewer(saveOverNewer);

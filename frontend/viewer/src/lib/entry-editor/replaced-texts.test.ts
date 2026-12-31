@@ -21,16 +21,25 @@ describe('replacedTexts', () => {
     const [before, after, theirs] = [['a', 'b'], ['mine', 'b'], ['theirs', 'c']].map(([en, fr], i) => ({
       senses: [{
         id: 'sense', gloss: {en, fr}, customFields: {texts: {field: {fr: rich(['x', 'my x', 'their x'][i], 'fr')}}},
-        exampleSentences: [{id: 'example', reference: rich(en), translations: [{id: 'translation', text: {en: rich(en)}}]}],
+        exampleSentences: [{id: 'example', customFields: {texts: {other: {en: rich(en)}}}, reference: rich(en), translations: [{id: 'translation', text: {en: rich(en)}}]}],
       }],
     }));
     expect(texts(before, after, theirs)).toEqual(expect.arrayContaining([
       {subjectId: 'sense', fieldId: 'gloss', wsId: 'en', own: 'mine', text: 'theirs'},
       {subjectId: 'sense', fieldId: 'custom-field', wsId: 'fr', own: 'my x', text: 'their x'},
+      {subjectId: 'example', fieldId: 'custom-other', wsId: 'en', own: 'mine', text: 'theirs'},
       {subjectId: 'example', fieldId: 'reference', wsId: '', own: 'mine', text: 'theirs'},
       {subjectId: 'example', fieldId: 'translations', wsId: 'en', own: 'mine', text: 'theirs'},
     ]));
-    expect(texts(before, after, theirs)).toHaveLength(4);
+    expect(texts(before, after, theirs)).toHaveLength(5);
+  });
+
+  it('has the only text of a custom field, also from another language', () => {
+    const [before, after, theirs] = [undefined, {en: rich('mine')}, {fr: rich('theirs', 'fr')}]
+      .map((field) => entry({senses: [{id: 'sense', customFields: {texts: field ? {field} : {}}}]}));
+    expect(replacedTexts(before, after, theirs, (id) => id === 'custom-field'))
+      .toEqual([{subjectId: 'sense', fieldId: 'custom-field', wsId: '', own: 'mine', text: 'theirs'}]);
+    expect(replacedTexts(before, after, theirs)).toEqual([]);
   });
 
   it('has what was changed or added in a meaning that the edit deletes, and nothing else', () => {

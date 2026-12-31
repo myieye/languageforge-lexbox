@@ -2424,7 +2424,11 @@ public partial class FwDataMiniLcmApi(
             "Revert entry",
             async () =>
             {
-                if (onlyIfStill is not null) ReplacedValues.ThrowIfAny(before, after, onlyIfStill, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
+                if (onlyIfStill is not null)
+                {
+                    var current = await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence);
+                    ReplacedValues.ThrowIfAny(before, after, onlyIfStill, current, await ReplacedValues.SingleTexts(GetCustomFieldDefinitions()));
+                }
                 _skippedRefusedLink = false;
                 await EntrySync.SyncFull(before, after, api ?? this);
                 if (_skippedRefusedLink) throw RefusedLinkException();

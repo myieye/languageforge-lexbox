@@ -20,10 +20,13 @@ type Text = Pick<ReplacedText, 'subjectId' | 'fieldId' | 'wsId'> & {value: unkno
 
 /**
  * The texts that somebody else wrote and an edit replaced or deleted. `replaced` is what the entry was right before.
- * The same rule as the backend's ReplacedValues, but only for texts.
+ * The same rule as the backend's ReplacedValues, but only for texts. `isSingle` is for custom fields: a new text replaces the
+ * only one there, in whatever language that is.
  */
-export function replacedTexts(before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>, replaced: ReadonlyDeep<IEntry>): ReplacedText[] {
-  const [old, edited, theirs] = [before, after, replaced].map(textsOf);
+export function replacedTexts(
+  before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>, replaced: ReadonlyDeep<IEntry>, isSingle: (fieldId: string) => boolean = () => false,
+): ReplacedText[] {
+  const [old, edited, theirs] = [before, after, replaced].map((entry) => textsOf(entry, isSingle));
   return [...new Map([...theirs.texts, ...edited.texts, ...old.texts])].flatMap(([key, {subjectId, fieldId, wsId, parts}]) => {
     if (!theirs.parts.has(parts.at(-1)!)) return []; // it was deleted, so nothing was replaced
     const [from, to, text] = [old, edited, theirs].map(({texts}) => texts.get(key)?.value);
@@ -35,7 +38,7 @@ export function replacedTexts(before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<
   });
 }
 
-function textsOf(entry: ReadonlyDeep<IEntry>): {texts: Map<string, Text>; parts: Set<string>} {
+function textsOf(entry: ReadonlyDeep<IEntry>, isSingle: (fieldId: string) => boolean): {texts: Map<string, Text>; parts: Set<string>} {
   const texts = new Map<string, Text>();
   const allParts = new Set<string>();
 
@@ -46,7 +49,10 @@ function textsOf(entry: ReadonlyDeep<IEntry>): {texts: Map<string, Text>; parts:
     }
   }
   function addCustom(parts: string[], subjectId: string, object: ReadonlyDeep<WithCustomFields>) {
-    for (const [id, values] of Object.entries(object.customFields?.texts ?? {})) add(parts, subjectId, customFieldId(id), values);
+    for (const [id, values] of Object.entries(object.customFields?.texts ?? {})) {
+      const fieldId = customFieldId(id);
+      add(parts, subjectId, fieldId, isSingle(fieldId) ? {'': Object.values(values)[0]} : values);
+    }
   }
 
   const {id} = entry;
