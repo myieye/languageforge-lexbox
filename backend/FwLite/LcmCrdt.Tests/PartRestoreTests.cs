@@ -298,6 +298,20 @@ public class PartRestoreTests : IAsyncLifetime
         (await Get(entry)).Senses.Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task ASenseThatWasDeletedInTwoEntries_IsOfferedInTheLastOne()
+    {
+        var (first, second) = (await CreateEntry("first", NewSense("a")), await CreateEntry("second", NewSense("b")));
+        var id = first.Senses[0].Id;
+        await Api.DeleteSense(first.Id, id);
+        await Restore(id);
+        await Api.MoveSense(second.Id, id, new(second.Senses[0].Id, null), MoveKind.Reparent);
+        await Api.DeleteSense(second.Id, id);
+
+        (await Service(_fixture).GetDeletedParts(first.Id)).Senses.Should().BeEmpty();
+        (await Service(_fixture).GetDeletedParts(second.Id)).Senses.Should().ContainSingle(s => s.Id == id);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
