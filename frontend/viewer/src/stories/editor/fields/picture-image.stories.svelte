@@ -56,8 +56,8 @@
     return Promise.resolve(successResponse(houseSvg));
   }
 
-  function notUploadedGetFileStream(): Promise<IReadFileResponseJs> {
-    return Promise.resolve({result: ReadFileResult.NotUploaded});
+  function notUploadedGetFileStream(_uri: string, downloadIfMissing: boolean): Promise<IReadFileResponseJs> {
+    return Promise.resolve({result: downloadIfMissing ? ReadFileResult.NotUploaded : ReadFileResult.NotFound});
   }
 
   function notFoundGetFileStream(): Promise<IReadFileResponseJs> {
