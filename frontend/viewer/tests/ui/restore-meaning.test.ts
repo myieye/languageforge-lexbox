@@ -175,3 +175,25 @@ for (const width of [1280, 390]) {
     await replaced.getByRole('button').first().click({trial: true});
   });
 }
+
+test('Activity names the meaning that came back, and says to which one an example came back', async ({page}) => {
+  await openWordWithDeletedMeaning(page);
+  await page.evaluate(() => {
+    const info = {entry: {headword: 'word', homographNumber: 0}, sense: {label: 'gloss', number: '2'}};
+    const activity = ['Sense', 'ExampleSentence'].map(type => ({
+      commitId: type, changeName: '', timestamp: '2026-10-02T10:00:00Z', metadata: {extraMetadata: {['RestoredEntry']: type}},
+      changes: [{entity: {commitId: type, entityId: type, index: 0, change: {$type: `jsonPatch:${type}`}}, info}],
+    }));
+    window.__PLAYWRIGHT_UTILS__.setHistoryService({
+      projectActivity: (skip: number) => Promise.resolve(skip ? [] : activity),
+      loadChangeContext: () => new Promise(() => {}),
+      listActivityAuthors: () => Promise.resolve([]),
+      listActivityChangeTypes: () => Promise.resolve([]),
+    } as unknown as IHistoryServiceJsInvokable);
+  });
+  await page.getByRole('link', {name: 'Activity'}).or(page.getByRole('button', {name: 'Activity'})).first().click();
+
+  const row = (text: RegExp) => page.getByRole('row').filter({hasText: text});
+  await expect(row(/Restored meaning\s*word\s*›\s*2 · gloss/)).toBeVisible();
+  await expect(row(/word\s*›\s*2 · gloss\s*Restored example/)).toBeVisible();
+});
