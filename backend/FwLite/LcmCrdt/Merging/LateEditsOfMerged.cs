@@ -44,13 +44,15 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     /// <summary>Call it after a sync, and sync again when it changed anything.</summary>
     /// <param name="withUndated">
     /// After a sync with Lexbox, those without a sync date count too: one may have been interrupted before this could run.
-    /// Other syncs don't set the date, so there this would do everything again each time
+    /// Other syncs don't set the date, so there this would do everything again each time.
+    /// But somebody can also have got an own one nearby, seen it, and sent it to Lexbox. A commit is later than all that its author had seen
     /// </param>
     public async Task<LateEditsTaken> TakeAlong(IReadOnlyCollection<Commit> received, IReadOnlyCollection<Commit> sent, bool withUndated = false)
     {
         if (changeWriter.ProjectData.IsReadonly) return new([], []);
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var clientId = changeWriter.ProjectData.ClientId;
+        var sentNowIds = sent.Select(c => c.Id).ToHashSet();
         // Also what this sync has sent for somebody nearby
         ILookup<Guid, Commit> receivedBefore = ByEditedId([]);
         ILookup<Guid, Commit> lastOwn = ByEditedId([]);
@@ -88,12 +90,10 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             var receivedOfIt = WithReceivedBefore(id, merge);
             Commit[] commits =
             [
-                .. sentById[id].Where(c => !isMergeSent || c.CompareKey.CompareTo(merge.CompareKey) > 0),
+                .. sentById[id].Where(c => (!isMergeSent && sentNowIds.Contains(c.Id)) || c.CompareKey.CompareTo(merge.CompareKey) > 0),
                 // An older app leaves this to whoever merged the two
                 .. receivedOfIt.Where(c => isMergeSent || (merge.ClientId == clientId && IsFromOldApp(c))),
             ];
-            // Came with an earlier sync that couldn't send the merge
-            if (isMergeSent) commits = [.. commits, .. (await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).ToArrayAsync()).Where(c => !sentIds.Contains(c.Id) && c.SyncDate() > merge.DateTime)];
             commits = [.. commits.Where(c => c.Id != merge.Id).DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
             if (commits.Length == 0) continue;
             Commit[] exchanged = [.. sentById[id], .. receivedOfIt];
@@ -118,10 +118,11 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
             var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
+            Commit[] unseen = [.. own.Where(c => sentNowIds.Contains(c.Id) || others.All(o => c.CompareKey.CompareTo(o.CompareKey) > 0))];
             var changedId = into switch
             {
-                Entry entry => await KeepBesideTakenAlong(entry, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(entry, own, others),
-                Sense sense => await KeepBesideTakenAlong(sense, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(sense, own, others),
+                Entry entry => await KeepBesideTakenAlong(entry, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(entry, unseen, others),
+                Sense sense => await KeepBesideTakenAlong(sense, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(sense, unseen, others),
                 _ => null
             };
             if (changedId is { } entryId) changedIds.Add(entryId);
