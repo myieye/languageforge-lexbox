@@ -18,7 +18,7 @@ export function mediaFileLocationLabel(location: MediaFileLocation): string {
   void currentLocale.current; // invalidate when the current locale changes
   switch (location) {
     case 'local':
-      return gt`Local only`;
+      return gt`Only on this device`;
     case 'remote':
       return gt`Remote only`;
     case 'both':

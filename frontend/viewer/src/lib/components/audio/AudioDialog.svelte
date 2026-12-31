@@ -136,7 +136,7 @@
     switch (response.result) {
       case UploadFileResult.SavedLocally:
       case UploadFileResult.AlreadyExists: // this exact audio is already saved, so reuse it
-        AppNotification.display($t`Audio saved locally`, {type: 'success', timeout: 'short'});
+        AppNotification.display($t`Audio saved on this device`, {type: 'success', timeout: 'short'});
         break;
       case UploadFileResult.SavedToLexbox:
         AppNotification.display($t`Audio saved and uploaded to Lexbox`, {type: 'success', timeout: 'short'});

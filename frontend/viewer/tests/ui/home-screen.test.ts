@@ -309,9 +309,11 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
     });
 
     test('each project is one stop with a full name', async ({page}) => {
+      const practice = fakeProject('Practice', {server: undefined});
       const classic = fakeProject('Old Lexicon', {crdt: false, fwdata: true, server: undefined});
-      await openHome(page, {local: [sena, classic], remote});
+      await openHome(page, {local: [sena, practice, classic], remote});
       await expect(localRow(page, 'Sena 3')).toHaveAccessibleName('Sena 3 (sena-3) Syncs with Lexbox');
+      await expect(localRow(page, 'Practice')).toHaveAccessibleName('Practice (practice) Only on this device');
       await expect(downloadRow(page, 'Example Dictionary')).toHaveAccessibleName('Example Dictionary (example-dictionary) Download');
       await expect(localRow(page, 'Old Lexicon')).toBeVisible();
       for (const name of ['Local', 'Lexbox server', 'Classic FieldWorks projects']) {
