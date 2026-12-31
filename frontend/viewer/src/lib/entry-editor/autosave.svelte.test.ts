@@ -142,6 +142,26 @@ describe('Autosave', () => {
       expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], undefined);
     });
 
+    it('shows a text that was refused while the edit before it was unanswered', async () => {
+      const first = {...original, lexeme: 'typed first'};
+      saved = {...first, gloss: 'newer elsewhere'};
+      let answerFirst!: () => void;
+      const save = vi.fn((_: Word, after: Word) => Promise.resolve<Word | undefined>(after))
+        .mockImplementationOnce(() => new Promise(resolve => (answerFirst = () => resolve(first))))
+        .mockResolvedValueOnce(undefined);
+      stop();
+      stop = $effect.root(() => {
+        autosave = new Autosave<Word>({storageKey: () => 'word:test', load, save, onNotSaved});
+      });
+      autosave.save(original, first);
+      autosave.save(first, {...first, gloss: 'typed'}, {onlyIfUnchanged: true});
+      await new Promise(resolve => setTimeout(resolve));
+      expect(onNotSaved).not.toHaveBeenCalled();
+      answerFirst();
+      await settled();
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed']);
+    });
+
     it('an ordinary edit wins', async () => {
       saved!.gloss = 'newer elsewhere';
       autosave.save(original, {...original, gloss: 'typed'});
