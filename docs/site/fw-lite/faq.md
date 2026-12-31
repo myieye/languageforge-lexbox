@@ -72,6 +72,9 @@ Some things may not come back:
 What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
 you yet. It comes back when your device or theirs syncs.
 
+If someone removed a meaning or example sentence from the word, or moved it to another word, and that reaches
+you only after the word was restored, it is back in the word. Remove or move it again.
+
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
 deleted it from the word list. That message goes when you delete
