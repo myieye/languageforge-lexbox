@@ -216,14 +216,14 @@ public static class MiniLcmRoutes
             var api = holder.MiniLcmApi;
             if (await api.GetEntry(id) is null) return EntryNotFound(id);
             if (await EntryRequestCheck.FindProblem(api, request.After, request.Before) is { } problem) return BadRequest(problem);
-            return TypedResults.Ok(await api.UpdateEntry(request.Before, request.After));
+            return TypedResults.Ok(await api.UpdateEntry(request.Before, request.After, api: null, onlyIfUnchanged: false));
         }
 
         public static async Task<Results<Ok, ProblemHttpResult>> DeleteEntry(Guid id, [FromServices] MiniLcmHolder holder)
         {
             var api = holder.MiniLcmApi;
             if (await api.GetEntry(id) is null) return EntryNotFound(id);
-            await api.DeleteEntry(id);
+            await api.DeleteEntry(id, onlyIfStill: null);
             return TypedResults.Ok();
         }
 

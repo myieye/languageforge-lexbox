@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TreatWarningsAsErrors>false</TreatWarningsAsErrors></PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\MiniLcm.Tests\UnconditionalSaves.cs" LinkBase="Linked" />
     <ProjectReference Include="..\FwDataMiniLcmBridge\FwDataMiniLcmBridge.csproj"/>
     <ProjectReference Include="..\FwLiteProjectSync\FwLiteProjectSync.csproj"/>
     <ProjectReference Include="..\LcmCrdt\LcmCrdt.csproj"/>

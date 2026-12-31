@@ -32,6 +32,25 @@ public static class ReplacedValues
             throw new ChangedMeanwhileException(current.Id);
     }
 
+    /// <summary>
+    /// With the senses and examples that are in another entry by now, for <see cref="ThrowIfAny"/>: an edit of those is saved there
+    /// </summary>
+    public static async Task<Entry?> WithWhatMoved(Entry before, Entry? current, Func<Guid, Task<Sense?>> getSense, Func<Guid, Task<ExampleSentence?>> getExample)
+    {
+        if (current is null) return null;
+        foreach (var sense in before.Senses.ExceptBy(current.Senses.Select(s => s.Id), s => s.Id))
+        {
+            if (await getSense(sense.Id) is { } moved) current.Senses.Add(moved);
+        }
+        foreach (var example in Examples(before).ExceptBy(Examples(current).Select(e => e.Id), e => e.Id).ToArray())
+        {
+            if (await getExample(example.Id) is { } moved) current.Senses.Add(new() { Id = moved.SenseId, ExampleSentences = [moved] });
+        }
+        return current;
+
+        static IEnumerable<ExampleSentence> Examples(Entry entry) => entry.Senses.SelectMany(s => s.ExampleSentences);
+    }
+
     /// <summary>Whether a deletion would take away more than was seen</summary>
     /// <exception cref="ChangedMeanwhileException"/>
     public static void ThrowIfNotStill(Entry seen, Entry? current)
