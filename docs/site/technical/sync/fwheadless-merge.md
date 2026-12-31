@@ -167,6 +167,8 @@ Merges made in FieldWorks Lite are always repeated in FieldWorks.
   When the headword is an allomorph of an entry with another headword, which only a merge does, the entry counts as merged into
   that one also if somebody moved, edited or deleted some of its senses before the sync.
 - When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
+- When FieldWorks merged an entry or sense into one that FieldWorks Lite deleted, only the deleted one goes, and the merged one is there as before in both.
+  What only FieldWorks knows of it, such as allomorphs, is lost. If the delete arrives after the merge was synced, both are gone.
 - When FieldWorks deleted an entry or sense that something was merged or moved into in FieldWorks Lite, it is kept and created again in FieldWorks.
   If that merge only arrives after the delete was synced, it is undone instead: the entry or sense stays deleted, and the one that was merged into it is there as before.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes

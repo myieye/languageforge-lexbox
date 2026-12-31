@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes.Merging;
@@ -93,6 +94,45 @@ public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(f
         await Crdt.UndoMergeEntries(Id("A"));
 
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb) C(c1)");
+    }
+
+    /// <summary>Nobody deleted A. It used to be gone on both sides, with everything in it. The same as when it is on</summary>
+    [Theory]
+    [InlineData("the words", null, "A(a1:ea a2) C(c1)")]
+    [InlineData("the words", "b1", "A(a1:ea a2) C(c1)")]
+    [InlineData("the words", "n1", "A(a1:ea a2) C(c1)")]
+    [InlineData("only the meaning", "b1", "A(a1:ea a2) C(c1)")]
+    [InlineData("only the meaning", "n1", "A(a1:ea a2) C(c1)")]
+    public async Task MergedIntoAWordThatLiteDeleted(string merged, string? combinedWith, string expected)
+    {
+        await CreateEntry(FwData, "D");
+        await Component(FwData, "D", "A");
+        await Sync();
+        await Crdt.DeleteEntry(Id("B"));
+        await AddSense(FwData, "B", Sense("n1", "en"));
+        if (merged == "the words") MergeInFieldWorks("A", "B", combinedWith is null ? [] : [("a1", combinedWith)]);
+        else FwData.Do(() => LexSense(combinedWith!).MergeObject(LexSense("a1"), true));
+
+        (await SyncTwice()).Should().Be(expected + " D() D>A");
+    }
+
+    [Theory]
+    [InlineData(true, "B(a2 a1:ea) C(c1)")]
+    [InlineData(false, "A(a1:ea) B(b1:eb) C(c1)")]
+    public async Task CombinedWithAMeaningThatLiteDeleted(bool withTheWords, string expected)
+    {
+        if (withTheWords)
+        {
+            await Crdt.DeleteSense(Id("B"), Id("b1"));
+            MergeInFieldWorks("A", "B", ("a1", "b1"));
+        }
+        else
+        {
+            await Crdt.DeleteSense(Id("A"), Id("a2"));
+            FwData.Do(() => LexSense("a2").MergeObject(LexSense("a1"), true));
+        }
+
+        (await SyncTwice()).Should().Be(expected);
     }
 
     /// <summary>Lite's own merges are repeated in FieldWorks all the same</summary>
