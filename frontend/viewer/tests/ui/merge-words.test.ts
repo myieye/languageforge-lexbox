@@ -555,6 +555,30 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
+  for (const to of ['page', 'word'] as const) {
+    test(`leaving a merged word for another ${to} shows the text that wasn't saved, and doesn't say that the word was deleted`, async ({page}) => {
+      await start(page);
+      await openEntry(page, GOES);
+      await page.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+      await page.keyboard.press('End');
+      await page.keyboard.type(' Soon.');
+      await page.evaluate(async ([stays, goes]) => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+        await api.mergeEntries(source, target, target, {});
+      }, [STAYS, GOES]);
+      const alert = page.getByTestId('merged-entry-alert');
+      await expect(alert).toContainText("Your last edit wasn't saved.");
+
+      if (to === 'page') await page.getByRole('button', {name: 'Dashboard'}).click();
+      else await alert.getByRole('button', {name: /^Go to/}).click();
+      await expect(alert).toBeHidden();
+      const message = page.locator('[data-sonner-toast]');
+      await expect(message).toContainText('were not saved');
+      await expect(message).toContainText('Ask again. Soon.');
+    });
+  }
+
   test('the "Edit word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
     await start(page);
     await page.evaluate(async (id) => {
