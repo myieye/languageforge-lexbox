@@ -5475,6 +5475,7 @@ msgid "No form"
 msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/browse/EntryRow.svelte
 msgid "No gloss"
 msgstr ""
