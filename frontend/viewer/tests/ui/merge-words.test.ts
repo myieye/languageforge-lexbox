@@ -69,6 +69,28 @@ async function openMerge(page: Page) {
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
 }
 
+/** The project's activity, with one change: to that word */
+async function openActivityOf(page: Page, entryId: string) {
+  await page.evaluate(async (id) => {
+    const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
+    const features = demoApi.supportedFeatures.bind(demoApi);
+    demoApi.supportedFeatures = async () => ({...await features(), history: true});
+    const metadata = {extraMetadata: {}};
+    const change = {index: 0, commitId: 'commit', entityId: id, authoredModelVersion: 1, change: {$type: 'jsonPatch:Entry', entityId: id, patchDocument: []}};
+    const entry = await demoApi.getEntry(id);
+    setHistoryService({
+      listActivityAuthors: () => Promise.resolve([]),
+      listActivityChangeTypes: () => Promise.resolve([]),
+      projectActivity: (skip: number) => Promise.resolve(skip ? [] : [{commitId: 'commit', timestamp: new Date().toISOString(), metadata, changes: [{entity: change, info: {}}]}]),
+      loadChangeContext: () => Promise.resolve({commitId: 'commit', changeIndex: 0, changeName: 'Edit', entityType: 'Entry', affectedEntries: [entry]}),
+      getDeletedEntry: () => Promise.resolve(undefined),
+    } as never);
+    await setWrite(true); // refetches the features
+    history.pushState({}, '', '/testing/project-view/activity');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, entryId);
+}
+
 test('numbers the meanings below another one as the word itself does', async ({page}) => {
   const [stays, ...others] = words();
   stays.senses[1].parentSenseId = 's1';
@@ -693,24 +715,7 @@ test.describe('when something changes meanwhile', () => {
 
   test('the "Edit word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
     await start(page);
-    await page.evaluate(async (id) => {
-      const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
-      const features = demoApi.supportedFeatures.bind(demoApi);
-      demoApi.supportedFeatures = async () => ({...await features(), history: true});
-      const metadata = {extraMetadata: {}};
-      const change = {index: 0, commitId: 'commit', entityId: id, authoredModelVersion: 1, change: {$type: 'jsonPatch:Entry', entityId: id, patchDocument: []}};
-      const entry = await demoApi.getEntry(id);
-      setHistoryService({
-        listActivityAuthors: () => Promise.resolve([]),
-        listActivityChangeTypes: () => Promise.resolve([]),
-        projectActivity: (skip: number) => Promise.resolve(skip ? [] : [{commitId: 'commit', timestamp: new Date().toISOString(), metadata, changes: [{entity: change, info: {}}]}]),
-        loadChangeContext: () => Promise.resolve({commitId: 'commit', changeIndex: 0, changeName: 'Edit', entityType: 'Entry', affectedEntries: [entry]}),
-        getDeletedEntry: () => Promise.resolve(undefined),
-      } as never);
-      await setWrite(true); // refetches the features
-      history.pushState({}, '', '/testing/project-view/activity');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }, GOES);
+    await openActivityOf(page, GOES);
     await page.getByRole('button', {name: /^Edit word/}).click();
     const dialog = page.getByRole('dialog', {name: 'Edit word'});
     await dialog.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
@@ -748,6 +753,40 @@ test.describe('when something changes meanwhile', () => {
     await expect(dialog).toBeHidden();
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
     expect((await getEntry(page, STAYS))!.note).toEqual(rich('en', 'Check the tone.'));
+  });
+
+  test('the "Edit word" dialog offers what was typed in a merged word to copy when it closes', async ({page}) => {
+    await start(page);
+    await openActivityOf(page, GOES);
+    await page.getByRole('button', {name: /^Edit word/}).click();
+    const dialog = page.getByRole('dialog', {name: 'Edit word'});
+    await dialog.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    await expect(dialog.getByTestId('merged-entry-alert')).toContainText("Your last edit wasn't saved.");
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    const message = page.locator('[data-sonner-toast]').filter({hasText: 'kalumba'});
+    await expect(message).toContainText('were not saved');
+    await expect(message).toContainText('Ask again. Soon.');
+  });
+
+  test('the "Edit word" dialog saves what was typed when a narrower window leaves no room for it', async ({page}) => {
+    await start(page);
+    await openActivityOf(page, GOES);
+    await page.getByRole('button', {name: /^Edit word/}).click();
+    const dialog = page.getByRole('dialog', {name: 'Edit word'});
+    await dialog.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.setViewportSize({width: 400, height: 800});
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
   test('says so when the word it was merged into is deleted later', async ({page}) => {
