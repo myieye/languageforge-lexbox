@@ -291,7 +291,7 @@ export class AddedWords {
   /** The line has only a photo from here, also from an earlier visit. What is said or typed now is the word for it. */
   #goOnWithPhoto(): void {
     if (!this.prompt || this.current || this.removed) return;
-    this.current = this.words.find(word => this.answers(word) && isOnlyPhoto(word.data));
+    this.current = this.words.find(word => this.answers(word) && isOnlyPhoto(word.data) && !word.removalFailed && this.#isOwn(word.data));
     if (this.current) void this.#dropIfAnswered(this.current);
   }
 
@@ -319,7 +319,11 @@ export class AddedWords {
 
   /** What another user of this device added waits for them. */
   async #stored(): Promise<StoredWord[]> {
-    return (await this.#options.store.all(this.project)).filter(({user}) => !user || user === this.user);
+    return (await this.#options.store.all(this.project)).filter(word => this.#isOwn(word));
+  }
+
+  #isOwn({user}: StoredWord): boolean {
+    return !user || user === this.user;
   }
 
   /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
@@ -337,7 +341,8 @@ export class AddedWords {
   }
 
   #open(isFree: (word: StoredWord) => boolean): AddedWord | undefined {
-    return this.current && isFree(this.current.data) && this.answers(this.current) ? this.current : undefined;
+    // Somebody else can sign in while the page is open
+    return this.current && isFree(this.current.data) && this.answers(this.current) && this.#isOwn(this.current.data) ? this.current : undefined;
   }
 
   get waitsForText(): boolean {
