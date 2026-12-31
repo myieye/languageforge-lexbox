@@ -57,6 +57,14 @@ public class SortingRulesSyncTests : IAsyncLifetime
     private void InFieldWorks(Action<LcmCache> edit) =>
         NonUndoableUnitOfWorkHelper.Do(_fixture.FwDataApi.Cache.ActionHandlerAccessor, () => edit(_fixture.FwDataApi.Cache));
 
+    private async Task DeleteInFieldWorks()
+    {
+        InFieldWorks(cache => WritingSystemServices.DeleteWritingSystem(cache, cache.ServiceLocator.WritingSystemManager.Get(_code)));
+        await ReopenFieldWorks();
+    }
+
+    private string DeletedFile => Path.Combine(_fixture.FwDataApi.Project.ProjectFolder, "WritingSystemStore", "trash", _code + ".ldml");
+
     private async Task ReopenFieldWorks()
     {
         var project = _fixture.FwDataApi.Project;
@@ -112,10 +120,10 @@ public class SortingRulesSyncTests : IAsyncLifetime
     {
         await SetSortingInFieldWorks(rules is null ? new SystemCollationDefinition { LanguageTag = locale } : new IcuRulesCollationDefinition("standard") { IcuRules = rules });
         await Sync();
-        InFieldWorks(cache => WritingSystemServices.DeleteWritingSystem(cache, cache.ServiceLocator.WritingSystemManager.Get(_code)));
-        await ReopenFieldWorks();
+        await DeleteInFieldWorks();
         (await _fixture.FwDataApi.GetWritingSystem(_code, WritingSystemType.Vernacular)).Should().BeNull();
-        // The store is empty after FwHeadless was started again
+        // FwHeadless never sees the deleted file, and the store is empty after it was started again
+        File.Delete(DeletedFile);
         var shared = SingletonsContainer.Get<CoreGlobalWritingSystemRepository>();
         shared.Remove(_code);
         shared.Save();
@@ -126,5 +134,44 @@ public class SortingRulesSyncTests : IAsyncLifetime
         (await Sorting(_fixture.FwDataApi)).Should().Be((rules, locale));
         (await Sorting(_fixture.CrdtApi)).Should().Be((rules, locale));
         (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task RulesThatFwLiteNeverGot_ComeBackWithTheDeletedWritingSystem()
+    {
+        await SetRulesInFieldWorks(BBeforeA);
+        await Sync();
+        await SetRulesInFieldWorks("&c < a");
+        await DeleteInFieldWorks();
+
+        await Sync();
+        await ReopenFieldWorks();
+
+        (await Sorting(_fixture.FwDataApi)).Should().Be(("&c < a", null));
+        await Sync(); // takes them over at the latest
+        (await Sorting(_fixture.CrdtApi)).Should().Be(("&c < a", null));
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public async Task AWritingSystemDeletedOnceMore_DoesNotGetTheRulesOfTheFirstTime()
+    {
+        await SetRulesInFieldWorks("&c < a");
+        await Sync();
+        await DeleteInFieldWorks();
+        var firstTime = await File.ReadAllTextAsync(DeletedFile);
+        await Sync();
+        await Task.Delay(TimeSpan.FromSeconds(1.5)); // the files only have full seconds
+        await SetRulesInFieldWorks(BBeforeA);
+        await Sync();
+        // On another machine, so that the file here is still the one of the first time
+        await DeleteInFieldWorks();
+        await File.WriteAllTextAsync(DeletedFile, firstTime);
+
+        await Sync();
+        await ReopenFieldWorks();
+
+        (await Sorting(_fixture.FwDataApi)).Should().Be((BBeforeA, null));
+        (await Sorting(_fixture.CrdtApi)).Should().Be((BBeforeA, null));
     }
 }
