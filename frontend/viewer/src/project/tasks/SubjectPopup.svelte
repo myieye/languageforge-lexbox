@@ -363,7 +363,7 @@
           {/if}
         {/if}
       </div>
-      <div class="flex flex-col gap-4 p-4 pb-0 short:gap-1 short:pt-1">
+      <div class="flex flex-col gap-4 p-4 pb-1 short:gap-1 short:pt-1">
         <Separator/>
         {#if taskWs}<p class="-mb-3 short:mb-0"><WritingSystemName ws={taskWs} /></p>{/if}
         {#if meaningNumber}
