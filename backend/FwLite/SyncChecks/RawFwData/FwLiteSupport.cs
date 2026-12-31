@@ -68,6 +68,7 @@ public static class FwLiteSupport
 
         "LexEntryRef.(created)",
         "LexEntryRef.(deleted)",
+        "LexEntryRef.(deleted, but only emptied)",
         "LexEntryRef.ComplexEntryTypes",
         "LexEntryRef.ComponentLexemes",
 

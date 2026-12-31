@@ -504,6 +504,36 @@ public class RawComparisonTests
         read.Should().Throw<InvalidDataException>();
     }
 
+    [Theory]
+    [InlineData("a", "a*", false)]
+    [InlineData("a", "b*", true)]
+    [InlineData("a b*", "a* b*", true)]
+    [InlineData("a b", "a* b", true)]
+    public async Task TheOnlyFont_IsTheDefaultWithoutAMarkToo(string before, string after, bool isFinding)
+    {
+        var folder = Directory.CreateTempSubdirectory("SyncChecks").FullName;
+        try
+        {
+            var project = new FwDataMiniLcmBridge.FwDataProject("p", folder);
+            Directory.CreateDirectory(Path.Combine(project.ProjectFolder, "WritingSystemStore"));
+            await File.WriteAllTextAsync(project.FilePath, Xml(Entry("")), Encoding.UTF8);
+            var (x, y) = (await Load(before), await Load(after));
+            RawComparison.FindDamage(x, y).Count.Should().Be(isFinding ? 1 : 0);
+
+            async Task<RawProject> Load(string fonts)
+            {
+                var elements = fonts.Split(' ').Select(f => $"""<font name="{f[0]}"{(f.EndsWith('*') ? " types=\"default\"" : "")} />""");
+                await File.WriteAllTextAsync(Path.Combine(project.ProjectFolder, "WritingSystemStore", "en.ldml"),
+                    $"<ldml><special><external-resources>{string.Concat(elements)}</external-resources></special></ldml>");
+                return RawProject.Load(project);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public async Task OtherFiles_AreCompared()
     {
@@ -568,4 +598,89 @@ public class RawComparisonTests
 
     private static string SharedSettings(params string[] codes) =>
         $"<Settings><WritingSystems>{string.Concat(codes.Select(c => $"""<WritingSystem id="{c}"><LanguageName>name of {c}</LanguageName></WritingSystem>"""))}</WritingSystems></Settings>";
+
+    private static string Word(string id, string headword, int number) =>
+        $"""<rt class="LexEntry" guid="{id}"><HomographNumber val="{number}" /><CitationForm><AUni ws="seh">{headword}</AUni></CitationForm></rt>""";
+
+    private static (string[] Findings, bool OnlyCorrections) Numbered((string Headword, int Number)[] before, int[] after, string? added = null)
+    {
+        const string project = """<rt class="LangProject" guid="50000000-0000-0000-0000-000000000001"><CurVernWss><Uni>seh en</Uni></CurVernWss></rt>""";
+        var words = before.Select((word, i) => (word.Headword, word.Number, After: after[i], Id: $"10000000-0000-0000-0000-00000000000{i}")).ToArray();
+        var findings = RawComparison.FindDamage(
+            Project([project, .. words.Select(w => Word(w.Id, w.Headword, w.Number))]),
+            Project([project, .. words.Select(w => Word(w.Id, w.Headword, w.After)), added ?? ""]), null, out var onlyCorrections);
+        return ([.. findings.Select(f => f.ToString())], onlyCorrections);
+    }
+
+    private const string Corrected = "Damaged: LexEntry.HomographNumber (corrected) x";
+    private const string WrongNumber = "Damaged: LexEntry.HomographNumber x";
+
+    [Fact]
+    public void AWrongHomographNumberPutRight_IsCorrected()
+    {
+        Numbered([("a", 0), ("a", 2)], [1, 2]).Should().BeEquivalentTo((new[] { Corrected + 1 }, true));
+        Numbered([("a", 0), ("a", 0)], [2, 1]).Should().BeEquivalentTo((new[] { Corrected + 2 }, true));
+        Numbered([("", 3), ("a", 0)], [0, 0]).Should().BeEquivalentTo((new[] { Corrected + 1 }, true));
+    }
+
+    [Fact]
+    public void AnyOtherNewHomographNumber_IsDamaged()
+    {
+        // It was right
+        Numbered([("a", 1), ("a", 2)], [2, 1]).Should().BeEquivalentTo((new[] { WrongNumber + 2 }, false));
+        // It isn't right now
+        Numbered([("a", 0), ("a", 2)], [3, 2]).Should().BeEquivalentTo((new[] { WrongNumber + 1 }, false));
+        Numbered([("", 3), ("a", 0)], [1, 0]).Should().BeEquivalentTo((new[] { WrongNumber + 1 }, false));
+        Numbered([("", 0), ("a", 0)], [1, 0]).Should().BeEquivalentTo((new[] { WrongNumber + 1 }, false));
+        // The homographs have changed places
+        Numbered([("a", 0), ("a", 2)], [2, 1]).Should().BeEquivalentTo((new[] { WrongNumber + 2 }, false));
+    }
+
+    [Fact]
+    public void ACorrectedHomographNumber_DoesNotExcuseAnythingElse()
+    {
+        var (findings, onlyCorrections) = Numbered([("a", 0), ("a", 2)], [1, 2], added: Sense(Gloss("new"), owner: "10000000-0000-0000-0000-000000000000"));
+        findings.Should().Contain(Corrected + 1).And.HaveCountGreaterThan(1);
+        onlyCorrections.Should().BeFalse();
+        // Another word's right number changed too
+        Numbered([("a", 0), ("a", 2), ("b", 0)], [1, 2, 1]).Should().BeEquivalentTo((new[] { Corrected + 1, WrongNumber + 1 }, false));
+    }
+
+    private static string EntryRef(int refType, string content) =>
+        $"""<rt class="LexEntryRef" guid="{MsaA}" ownerguid="{EntryId}"><RefType val="{refType}" />{content}</rt>""";
+    private static string Refers(string property, string id) => $"""<{property}><objsur guid="{id}" t="r" /></{property}>""";
+
+    [Fact]
+    public void AReferenceThatLinksNothing_MayStayAsItWas()
+    {
+        foreach (var reference in new[] { EntryRef(1, ""), EntryRef(0, Refers("VariantEntryTypes", Noun)) })
+        {
+            Compare(reference, "", reference).Findings.Should().BeEmpty();
+            Compare("", reference, "").Findings.Should().BeEmpty();
+            // Nobody asked for these
+            Compare(reference, reference, "").Findings.Should().ContainSingle();
+            Compare("", "", reference).Findings.Should().Contain(f => f.Kind == FindingKind.Damaged && f.Subject.EndsWith(RawComparison.Created));
+        }
+    }
+
+    [Fact]
+    public void AReferenceThatLinksNothing_KeepsWhatIsInIt() =>
+        Compare(EntryRef(0, Refers("VariantEntryTypes", Noun)), "", EntryRef(0, "")).Findings
+            .Should().ContainSingle().Which.Subject.Should().StartWith("LexEntryRef(variant).VariantEntryTypes");
+
+    [Fact]
+    public void AReferenceThatLinksSomething_HasToArrive()
+    {
+        foreach (var reference in new[]
+        {
+            EntryRef(1, Refers("ComponentLexemes", OtherEntryId)), EntryRef(1, Refers("ComplexEntryTypes", Noun)), EntryRef(1, """<Summary><AStr ws="en"><Run ws="en">a</Run></AStr></Summary>"""),
+            EntryRef(0, Refers("ComponentLexemes", OtherEntryId)),
+        })
+        {
+            Compare(reference, "", reference).Findings.Should().ContainSingle().Which.Subject.Should().EndWith(RawComparison.Deleted);
+            Compare("", reference, "").Findings.Should().ContainSingle().Which.Subject.Should().EndWith(RawComparison.Created);
+        }
+        Compare(EntryRef(1, Refers("ComplexEntryTypes", Noun)), "", EntryRef(1, "")).Findings
+            .Should().Equal(new Finding(FindingKind.NotApplied, $"LexEntryRef.{RawComparison.Emptied}"));
+    }
 }

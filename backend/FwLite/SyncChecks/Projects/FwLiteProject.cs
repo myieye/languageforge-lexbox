@@ -62,13 +62,21 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
         await command.ExecuteNonQueryAsync();
     }
 
+    /// <summary>A change of the sorting rules of a writing system, and of nothing else.</summary>
+    public const string SortingRulesChange = "jsonPatch:WritingSystem (sorting rules)";
+
     /// <summary>How many changes the project's history holds, by type.</summary>
     public async Task<IReadOnlyDictionary<string, int>> CountStoredChanges()
     {
         await using var connection = new SqliteConnection($"Data Source={api.Project.DbPath};Mode=ReadOnly");
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT json_extract(Change, '$.$type'), COUNT(*) FROM ChangeEntities GROUP BY 1";
+        command.CommandText = """
+            SELECT CASE WHEN json_extract(Change, '$.$type') = 'jsonPatch:WritingSystem' AND NOT EXISTS (
+                SELECT 1 FROM json_each(Change, '$.PatchDocument') WHERE json_extract(value, '$.path') NOT IN ('/IcuCollationRules', '/SystemCollationLocale'))
+                THEN $sortingRules ELSE json_extract(Change, '$.$type') END, COUNT(*) FROM ChangeEntities GROUP BY 1
+            """;
+        command.Parameters.AddWithValue("$sortingRules", SortingRulesChange);
         await using var reader = await command.ExecuteReaderAsync();
         var counts = new Dictionary<string, int>();
         while (await reader.ReadAsync()) counts.Add(reader.GetString(0), reader.GetInt32(1));
