@@ -108,7 +108,8 @@ public class SnapshotAtCommitService(
                 .ToArrayAsyncLinqToDB();
             idsAfter = idsAfter.Except(fieldWorksIds).ToArray();
         }
-        context.Set<Commit>().RemoveRange(context.Set<Commit>().Where(c => idsAfter.Contains(c.Id)));
+        // As one parameter: SQLite allows no more than 32,766
+        context.Set<Commit>().RemoveRange(context.Set<Commit>().Where(c => EF.Parameter(idsAfter).Contains(c.Id)));
         await context.SaveChangesAsync();
         return idsAfter.Length;
     }

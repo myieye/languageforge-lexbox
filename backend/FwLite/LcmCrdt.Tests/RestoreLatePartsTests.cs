@@ -618,4 +618,18 @@ public class RestoreLatePartsTests : IAsyncLifetime
         }
         return result;
     }
+
+    [Fact]
+    public async Task ManyIds_AreNotMoreThanSqliteAllows()
+    {
+        var device = await AddDevice();
+        Guid[] ids = [.. Enumerable.Range(0, 40_000).Select(_ => Guid.NewGuid())];
+
+        var (parts, deleted) = await device.Api.FindMovedIntoDeleted(ids, new Dictionary<Guid, Guid>());
+
+        parts.Should().BeEmpty();
+        deleted.Should().HaveCount(ids.Length);
+        // linq2db writes the ids into the query, so this has no limit
+        (await device.Api.GetEntriesByIds(ids)).Should().BeEmpty();
+    }
 }

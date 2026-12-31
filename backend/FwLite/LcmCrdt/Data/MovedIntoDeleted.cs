@@ -34,11 +34,15 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
         Dictionary<Guid, Step[]> history = [];
         var lost = await OnlyLost(gone);
         // FieldWorks doesn't know the examples that FW Lite added to them. It can have deleted others itself
-        var lostIds = lost.ToArray();
-        if (lostIds.Length > 0)
+        if (lost.Count > 0)
         {
-            var added = await ((ICrdtDbContext)dbContext).Snapshots.Where(s => s.TypeName == nameof(ExampleSentence) && s.References.Any(r => lostIds.Contains(r)))
-                .Select(s => s.EntityId).Distinct().ToArrayAsync();
+            HashSet<Guid> added = [];
+            // In chunks, because each id becomes a parameter, and SQLite allows no more than 32,766
+            foreach (var lostIds in lost.Chunk(500))
+            {
+                added.UnionWith(await ((ICrdtDbContext)dbContext).Snapshots.Where(s => s.TypeName == nameof(ExampleSentence) && s.References.Any(r => lostIds.Contains(r)))
+                    .Select(s => s.EntityId).Distinct().ToArrayAsync());
+            }
             lost.UnionWith((await OnlyLost([.. added.Where(id => !existing.Contains(id)).Except(gone)])).Where(id => !history[id].Any(step => step.Change is DeleteChange<ExampleSentence>)));
         }
 
@@ -65,7 +69,8 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
         {
             while (next.Length > 0)
             {
-                var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => next.Contains(c.EntityId))
+                // As one parameter: SQLite allows no more than 32,766, and somebody can have deleted more than that
+                var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => EF.Parameter(next).Contains(c.EntityId))
                     .Join(((ICrdtDbContext)dbContext).Commits, change => change.CommitId, commit => commit.Id,
                         (change, commit) => new { change.EntityId, change.Change, change.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, commit.Metadata })
                     .ToArrayAsync();
