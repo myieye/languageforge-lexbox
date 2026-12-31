@@ -1,13 +1,16 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {IProjectModel} from '$lib/dotnet-types';
 import {deleteProjectAndUnsaved, hasUnsavedOnDevice} from './unsaved-on-device';
 
+const kept = new Set<string>();
+vi.mock('$project/add-words/unsaved-words', () => ({
+  hasUnsavedWords: (project: string) => Promise.resolve(kept.has(project)),
+  forgetWords: (project: string) => Promise.resolve(void kept.delete(project)),
+}));
+
 describe('deleting a project', () => {
-  beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem('add-words-draft:session:crdt:one:word', '{"word": "text"}');
-  });
+  beforeEach(() => void kept.add('crdt:one'));
 
   function service(projects: string[], deleteProject = () => Promise.resolve()) {
     return {deleteProject, localProjects: () => Promise.resolve(projects.map((code) => ({code, crdt: true}) as IProjectModel))};
