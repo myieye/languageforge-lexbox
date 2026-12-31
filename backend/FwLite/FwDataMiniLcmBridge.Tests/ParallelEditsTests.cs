@@ -5,6 +5,7 @@ using FwDataMiniLcmBridge.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -41,13 +42,14 @@ public class ParallelEditsTests : IDisposable
     private static Entry NewEntry(string word) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = word } };
 
     /// <summary>Edits until <paramref name="release"/> is set, on a thread of its own.</summary>
-    private static Task EditSlowly(FwDataMiniLcmApi api, ManualResetEventSlim release)
+    private static Task EditSlowly(FwDataMiniLcmApi api, ManualResetEventSlim release, Action? then = null)
     {
         using var started = new ManualResetEventSlim();
         var slow = Task.Factory.StartNew(() => api.Cache.DoUsingNewOrCurrentUOW("slow", "undo slow", () =>
         {
             started.Set();
             release.Wait(Timeout);
+            then?.Invoke();
         }), TaskCreationOptions.LongRunning);
         started.Wait(Timeout).Should().BeTrue();
         return slow;
@@ -161,6 +163,105 @@ public class ParallelEditsTests : IDisposable
         await _factory.CloseProjectAsync(_project);
 
         window.Invoking(api => api.Save()).Should().Throw<ObjectDisposedException>();
+    }
+
+    [Fact]
+    public async Task EditsOfAWordThatIsDeletedWhileTheyWaitAreRefusedAndStoreNothing()
+    {
+        using var window = Open();
+        using var request = Open();
+        var word = await window.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "word" },
+            Senses =
+            [
+                new Sense { Gloss = { ["en"] = "one" }, ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = new RichString("example", "en") } }] },
+                new Sense { Gloss = { ["en"] = "two" } }
+            ]
+        });
+        window.Save();
+        var (id, sense, other, example) = (word.Id, word.Senses[0].Id, word.Senses[1].Id, word.Senses[0].ExampleSentences[0].Id);
+        var after = word.Copy();
+        after.LexemeForm["en"] = "late";
+
+        using var release = new ManualResetEventSlim();
+        var deleting = EditSlowly(window, release, () => window.DeleteEntry(id));
+        // Each has found the word already and now waits for the lock
+        var late = new Func<Task>[]
+        {
+            () => request.UpdateEntry(id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "late")),
+            () => request.UpdateEntry(word, after),
+            () => request.CreateSense(id, new Sense { Gloss = { ["en"] = "late" } }),
+            () => request.UpdateSense(id, sense, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "late")),
+            () => request.MoveSense(id, other, new BetweenPosition(null, sense)),
+            () => request.CreateExampleSentence(id, sense, new ExampleSentence { Sentence = { ["en"] = new RichString("late", "en") } }),
+            () => request.UpdateExampleSentence(id, sense, example, new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], new RichString("late", "en"))),
+            () => request.MoveExampleSentence(id, other, example, new BetweenPosition(null, null), MoveKind.Reparent),
+        }.Select(edit => Task.Factory.StartNew(() => edit().GetAwaiter().GetResult(), TaskCreationOptions.LongRunning)).ToArray();
+        foreach (var edit in late) await ShouldWait(edit);
+        release.Set();
+        await deleting.WaitAsync(Timeout);
+        foreach (var edit in late) await edit.Awaiting(e => e.WaitAsync(Timeout)).Should().ThrowAsync<Exception>();
+
+        await window.CreateEntry(NewEntry("next"));
+        window.Save();
+        await _factory.CloseProjectAsync(_project);
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(">next<").And.NotContain(">late<")
+            .And.NotContain(id.ToString()).And.NotContain(sense.ToString()).And.NotContain(example.ToString());
+    }
+
+    [Fact]
+    public async Task AnotherProjectDoesNotWait()
+    {
+        var other = new FwDataProject($"parallel-edits_{Guid.NewGuid()}", _project.ProjectsPath);
+        _services.GetRequiredService<IProjectLoader>().NewProject(other, "en", "en").Dispose();
+        try
+        {
+            using var window = Open();
+            using var release = new ManualResetEventSlim();
+            var slow = EditSlowly(window, release);
+            await Task.Run(async () =>
+            {
+                using var api = _factory.GetFwDataMiniLcmApi(other, saveOnDispose: true);
+                await api.CreateEntry(NewEntry("elsewhere"));
+            }).WaitAsync(Timeout / 2);
+            await _factory.CloseProjectAsync(other).WaitAsync(Timeout / 2);
+            slow.IsCompleted.Should().BeFalse();
+            release.Set();
+            await slow;
+        }
+        finally
+        {
+            Directory.Delete(other.ProjectFolder, true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnEditThatWaitsWhileTheAppQuitsIsStoredOrRefused(bool alreadyLoaded)
+    {
+        using var window = Open();
+        using var request = Open();
+        if (alreadyLoaded) await request.GetWritingSystems();
+        using var release = new ManualResetEventSlim();
+        var slow = EditSlowly(window, release);
+        var quit = Task.Run(() => _factory.StopAsync(CancellationToken.None));
+        await ShouldWait(quit);
+        var edit = Task.Run(async () =>
+        {
+            await request.CreateEntry(NewEntry("waited"));
+            request.Save();
+        });
+        await ShouldWait(edit);
+        release.Set();
+        await Task.WhenAll(slow, quit).WaitAsync(Timeout);
+
+        Exception? refused = null;
+        try { await edit.WaitAsync(Timeout); }
+        catch (Exception e) { refused = e; }
+        var stored = (await File.ReadAllTextAsync(_project.FilePath)).Contains(">waited<");
+        stored.Should().Be(refused is null, $"the edit ended with {refused?.Message ?? "success"}");
     }
 
     [Theory]
