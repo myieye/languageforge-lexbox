@@ -20,11 +20,11 @@ public abstract class ReplayTests(ITestOutputHelper output)
 
     private const int Parts = 4;
 
-    protected async Task Replay(string before, string after)
+    protected async Task Replay(string before, string after, bool? repeatsMerges = null)
     {
         var history = new ProjectHistory(await SeedProject.Elawa.GetRepository());
         var pair = ReplayPairs.All.Single(p => p.Before == before && p.After == after);
-        var result = await ReplayScenario.Run(history, pair);
+        var result = await ReplayScenario.Run(history, pair, repeatsMerges);
 
         output.WriteLine($"Applied: {string.Join(", ", result.Applied.OrderBy(a => a.Key))}");
         output.WriteLine($"Not supported yet, and unharmed: {string.Join(", ", result.LeftBehind.OrderBy(a => a.Key))}");
@@ -51,7 +51,15 @@ public class ReplayPart1Tests(ITestOutputHelper output) : ReplayTests(output)
 
     /// <summary>A normal run doesn't choose it. A merge isn't a kind of change of its own there, and this commit has nothing else that is rare.</summary>
     [Fact]
-    public Task EntriesMergedInFlex() => Replay("6fb5e15e24d0", "f84968209677");
+    public Task EntriesMergedInFlex() => Replay("6fb5e15e24d0", "f84968209677", repeatsMerges: true);
+
+    [Fact]
+    public async Task EntriesMergedInFlex_WithoutRepeatingTheMerge()
+    {
+        var pair = ReplayPairs.All.Single(p => p is { Before: "6fb5e15e24d0", After: "f84968209677" });
+        var result = await ReplayScenario.Run(new ProjectHistory(await SeedProject.Elawa.GetRepository()), pair, repeatsMerges: false, onlyForward: true);
+        result.Findings.Should().BeEmpty();
+    }
 }
 
 public class ReplayPart2Tests(ITestOutputHelper output) : ReplayTests(output)

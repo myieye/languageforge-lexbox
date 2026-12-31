@@ -6,6 +6,7 @@
   import {ComposableInput, Input} from '$lib/components/ui/input';
   import {Label} from '$lib/components/ui/label';
   import type {IMultiString, IPartOfSpeech} from '$lib/dotnet-types';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {usePartsOfSpeech, useWritingSystemService, type LabeledPartOfSpeech} from '$project/data';
   import {watch} from 'runed';
   import {t} from 'svelte-i18n-lingui';
@@ -91,7 +92,7 @@
   function rename() {
     return once(async () => {
       if (!renaming || !canRename) return;
-      const {label: _, ...pos} = renaming;
+      const {label, ...pos} = renaming;
       // Other writing systems, which this form doesn't show, keep their name
       const name = {...pos.name};
       for (const {wsId} of writingSystems) {
@@ -99,7 +100,8 @@
         if (value) name[wsId] = value;
         else delete name[wsId];
       }
-      await partsOfSpeech.rename(pos, name);
+      const notSaved = (await partsOfSpeech.rename(pos, name)).join('\n');
+      if (notSaved) AppNotification.error($t`Some of your last changes to "${label}" were not saved`, notSaved, notSaved);
       search = '';
       renaming = undefined;
     });

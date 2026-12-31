@@ -41,7 +41,8 @@ public sealed class HeadlessServer : IAsyncDisposable
     public FwLiteWrites FwLiteWrites => _services.GetRequiredService<FwLiteWrites>();
 
     /// <param name="storage">The folder that outlives the server, with a folder for each project</param>
-    public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox, DeviceClock clock)
+    /// <param name="repeatsMerges">Whether merges made in FLEx are repeated in FwLite</param>
+    public static async Task<HeadlessServer> Start(string storage, HgHub hgHub, LexboxHub lexbox, DeviceClock clock, bool repeatsMerges)
     {
         Directory.CreateDirectory(storage);
         // Beside the storage, because it also outlives the server, and a crash of the server doesn't take anything back in it
@@ -57,7 +58,7 @@ public sealed class HeadlessServer : IAsyncDisposable
                 ["FwHeadlessConfig:MediaFileAuthority"] = lexbox.Url.Authority,
             }).Build())
             .AddFwHeadless()
-            .Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true)
+            .Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = repeatsMerges)
             .AddLogging(logging => logging.ClearProviders())
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())

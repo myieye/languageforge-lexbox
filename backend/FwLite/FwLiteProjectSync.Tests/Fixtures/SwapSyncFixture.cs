@@ -35,9 +35,11 @@ public class SwapSyncFixture : IAsyncLifetime
     private LcmCache Cache => FieldWorks.Cache;
     private ILexEntryRepository Entries => Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
 
+    /// <summary>Whether the sync repeats merges made in FieldWorks in FW Lite. Off, as in FwHeadless, unless a test needs it</summary>
+    public bool RepeatsMerges { set => _fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = value; }
+
     public async Task InitializeAsync()
     {
-        _fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = true;
         await _fixture.InitializeAsync();
         await _fixture.Services.GetRequiredService<CurrentProjectService>().ChangeClientId(CommitHelpers.FieldWorksClientId);
         await FieldWorks.CreateWritingSystem(new WritingSystem

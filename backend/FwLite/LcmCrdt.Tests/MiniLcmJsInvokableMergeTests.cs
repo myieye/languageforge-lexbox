@@ -76,7 +76,7 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
     {
         var firstSave = new TaskCompletionSource();
         var api = new Mock<IMiniLcmApi>();
-        api.Setup(a => a.DeleteEntry(It.IsAny<Guid>())).Returns(firstSave.Task);
+        api.Setup(a => a.DeleteEntry(It.IsAny<Guid>(), null)).Returns(firstSave.Task);
         var js = Create(api: api.Object, project: new FwDataProject("sena-3", ProjectDataFormat.FwData));
         var before = js.DeleteEntry(Guid.NewGuid());
 

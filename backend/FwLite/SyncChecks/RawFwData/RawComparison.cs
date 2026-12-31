@@ -177,11 +177,18 @@ public class RawComparison
     // FwLite only knows the part of speech, so it can need another object than FLEx did
     private bool IsUsedGrammaticalInfo(string id) => _resultObjects[id].Class.EndsWith("Msa") && _usedGrammaticalInfo.Value.Contains(id);
 
+    // liblcm deletes a lexical relation that has only one word left, and dates that word. The relation belongs to its type, not to the word
+    private IEnumerable<string> LeftByDeletedRelations() => _before.Objects.Values
+        .Where(o => o.Class == "LexReference" && !_resultObjects.ContainsKey(o.Id))
+        .Select(o => o.Parts.GetValueOrDefault(new("Targets"))?.Elements("objsur").Select(t => t.Attribute("guid")!.Value).ToArray() ?? [])
+        .Where(targets => targets.Any(id => !_resultObjects.ContainsKey(id)))
+        .SelectMany(targets => targets.Where(_resultObjects.ContainsKey));
+
     // Sync sets it to the time of the sync, which is right only on an entry that did change, itself or in an object it owns
     private void JudgeDateModified()
     {
         var changed = new HashSet<string>();
-        foreach (var changedId in _changedObjects)
+        foreach (var changedId in _changedObjects.Concat(LeftByDeletedRelations()))
         {
             for (var id = changedId; id is not null && changed.Add(id); id = _resultObjects.GetValueOrDefault(id)?.OwnerId) { }
         }
