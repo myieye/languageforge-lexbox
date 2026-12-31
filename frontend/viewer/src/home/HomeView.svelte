@@ -12,7 +12,7 @@
   import {t} from 'svelte-i18n-lingui';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import type {IProjectModel} from '$lib/dotnet-types';
-  import {forgetProject} from '$lib/utils/try-storage';
+  import {deleteProjectAndUnsaved, hasUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
   import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
@@ -62,14 +62,17 @@
     const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
     if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
       isDangerous: true,
-      details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+      details: [
+        await hasUnsavedOnDevice('crdt', project.code) &&
+          $t`Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first.`,
+        $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+      ].filter(Boolean).join('\n\n'),
     })) return;
     deleting.add(project.code);
     try {
-      await projectsService.deleteProject(project.code);
-      forgetProject('crdt', project.code);
-      await refreshProjects();
+      await deleteProjectAndUnsaved(projectsService, project.code);
     } finally {
+      await refreshProjects();
       deleting.delete(project.code);
     }
   }
