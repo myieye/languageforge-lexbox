@@ -346,6 +346,76 @@ public class SenseParentSyncTests : IAsyncLifetime
         (await CrdtTree(entryId)).Should().Be("p,a,b");
     }
 
+    /// <summary>What is under a sense that FieldWorks puts elsewhere keeps FW Lite's order, and a new subsense is where FieldWorks has it</summary>
+    [Theory]
+    [InlineData("a(b,c),d", "a", "d", 0, "acbd", "d(a(c,b))")]
+    [InlineData("a(b,c),d", "a", "d", 0, "acbd", "d(a(c,b))", true)]
+    [InlineData("a(b(c,d))", "b", null, 0, "abdc", "b(d,c),a")]
+    [InlineData("a(b(c,d,e))", "b", null, 1, "abced", "a,b(c,e,d)")]
+    [InlineData("a(b),c", "c", "a", 1, "cab", "a(b,c)")]
+    [InlineData("a(b),c,d", "d", "a", 0, "cabd", "c,a(d,b)")]
+    // the tree is the same, only the order isn't
+    [InlineData("a(b,c,d),e,f", "a", null, 2, "acbdef", "e,f,a(c,b,d)")]
+    [InlineData("a(b,c,d),e,f", "a", null, 2, "acbdef", "e,f,a(c,b,d)", true)]
+    public async Task SenseMovedInTheTreeInFieldWorks_WhileFwLiteReorders(
+        string senses, string moved, string? parent, int index, string order, string expected, bool fromAnOldVersion = false)
+    {
+        var entryId = await CreateEntry(senses);
+        var snapshot = fromAnOldVersion ? await ImportWithoutParents() : await ImportAndGetSnapshot();
+
+        EditInFieldWorks(() =>
+        {
+            var siblings = parent is null ? FwDataApi.EntriesRepository.GetObject(entryId).SensesOS : FwSense(parent).SensesOS;
+            var others = siblings.Where(s => s != FwSense(moved)).ToList();
+            siblings.Insert(index < others.Count ? siblings.IndexOf(others[index]) : siblings.Count, FwSense(moved));
+        });
+        var before = (await CrdtApi.GetEntry(entryId))!;
+        await CrdtApi.UpdateEntry(before, before with { Senses = [.. order.Select(name => before.Senses.Single(s => s.Id == _ids[$"{name}"]))] });
+        await Sync(snapshot);
+
+        (await FwTree(entryId)).Should().Be(expected);
+        (await CrdtTree(entryId)).Should().Be(expected);
+        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal((await FwDataApi.GetEntry(entryId))!.Senses.Select(s => s.Id));
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task SenseMovedInFieldWorksAndDeletedInFwLite_LeavesItsSubsensesInItsNewPlace()
+    {
+        var entryId = await CreateEntry("a(b(c,d)),e");
+        var snapshot = await ImportAndGetSnapshot();
+
+        EditInFieldWorks(() => FwDataApi.EntriesRepository.GetObject(entryId).SensesOS.Insert(0, FwSense("b")));
+        await CrdtApi.DeleteSense(entryId, _ids["b"]);
+        await Sync(snapshot);
+
+        (await FwTree(entryId)).Should().Be("c,d,a,e");
+        (await CrdtTree(entryId)).Should().Be("c,d,a,e");
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    [Fact]
+    public async Task ParentMergedIntoItsParentInFieldWorks_KeepsTheOrderOfItsSubsensesFromFwLite()
+    {
+        var entryId = await CreateEntry("a(b(c,d)),e");
+        var snapshot = await ImportAndGetSnapshot();
+
+        EditInFieldWorks(() => FwSense("a").MergeObject(FwSense("b"), true));
+        await CrdtApi.MoveSense(entryId, _ids["d"], new BetweenPosition(_ids["b"], _ids["c"]));
+        await Sync(snapshot);
+
+        Guid[] expected = [_ids["a"], _ids["d"], _ids["c"], _ids["e"]];
+        (await FwDataApi.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal(expected);
+        (await CrdtApi.GetEntry(entryId))!.Senses.Select(s => s.Id).Should().Equal(expected);
+        (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
+    }
+
+    private async Task<ProjectSnapshot> ImportAndGetSnapshot()
+    {
+        await _fixture.SyncService.Import(CrdtApi, FwDataApi);
+        return await _fixture.RegenerateAndGetSnapshot();
+    }
+
     private async Task<ProjectSnapshot> ImportWithoutParents()
     {
         await _fixture.SyncService.Import(CrdtApi, FwDataApi);

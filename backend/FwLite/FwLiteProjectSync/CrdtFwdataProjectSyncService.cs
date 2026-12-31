@@ -157,7 +157,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
+        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi, treeIsArrangedLater: true);
 
         // both sides get the order that fits FieldWorks' tree, so that moving senses in FW Lite never changes the tree
         var currentCrdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();

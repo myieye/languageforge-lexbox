@@ -85,8 +85,9 @@ each subsense's parent, to number them 1, 1.1, 1.2. Neither diff writes the pare
 reads the tree from FwData, compares it with the parents stored in Harmony, not with the snapshot, and stores what
 is different. So a project from before this existed gets its parents at its next merge, and FwData never changes because of them.
 
-When FieldWorks gives a sense another parent, the first diff takes that sense for the one that moved. The flat list alone doesn't tell:
+The first diff compares the order of senses with the same parent only. The flat list alone doesn't tell what was moved:
 `a, b, c` becomes `a, c, b` by a move of `c` as well as of `b`, and a move of `b` would replace one that was made in FieldWorks Lite.
+A sense that FieldWorks gave another parent is placed there like a new one, and the order of its own subsenses isn't touched.
 
 Moving senses in FieldWorks Lite only changes the order of senses with the same parent. Between the two steps, the merge
 puts each entry's senses in the nearest order that fits FwData's tree, and writes that order to Harmony too. A new sense is at the top level.

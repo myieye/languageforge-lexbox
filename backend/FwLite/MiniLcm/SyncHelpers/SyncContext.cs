@@ -18,16 +18,26 @@ public class SyncContext
         _after = after;
     }
 
+    /// <summary>See <see cref="EntrySync.SyncFull(Entry[], Entry[], IMiniLcmApi, bool)"/></summary>
+    public bool TreeIsArrangedLater { get; private init; }
+
+    /// <summary>False for data from before FW Lite stored the parents of senses, and when there were no subsenses</summary>
+    public bool KnowsParentsBefore { get; private init; }
+
     private record Descendants(
         IReadOnlyDictionary<Guid, Sense> Senses,
         IReadOnlyDictionary<Guid, ExampleSentence> Examples,
         IReadOnlyDictionary<Guid, Picture> Pictures);
 
     /// <summary>Always defers deletes so descendants can move between entries; the caller must call <see cref="FlushDeletes"/>.</summary>
-    public static SyncContext For(Entry[] beforeEntries, Entry[] afterEntries)
+    public static SyncContext For(Entry[] beforeEntries, Entry[] afterEntries, bool treeIsArrangedLater = false)
     {
         VerifyNoUnsupportedMoves(beforeEntries, afterEntries);
-        return new SyncContext(deferDeletes: true, All(beforeEntries), All(afterEntries));
+        return new SyncContext(deferDeletes: true, All(beforeEntries), All(afterEntries))
+        {
+            TreeIsArrangedLater = treeIsArrangedLater,
+            KnowsParentsBefore = treeIsArrangedLater && beforeEntries.Any(e => e.Senses.Exists(s => s.ParentSenseId is not null)),
+        };
     }
 
     public static SyncContext For(Entry beforeEntry, Entry afterEntry)
