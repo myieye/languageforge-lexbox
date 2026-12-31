@@ -35,6 +35,7 @@
   aria-selected={selected && !skeleton && !disabled}
   disabled={disabled || loading}
   data-skeleton={skeleton || undefined}
+  tabindex={skeleton ? -1 : undefined}
   class={cn(
     'w-full max-w-full px-4 py-3 flex text-left overflow-hidden items-center gap-4',
     'bg-muted rounded outline-hidden shadow-sm hover:shadow-md hover:z-10',

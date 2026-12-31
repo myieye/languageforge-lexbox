@@ -63,7 +63,7 @@
     partOfSpeech?: IPartOfSpeech;
     semanticDomain?: ISemanticDomain;
     sort?: SortConfig;
-    onSelectEntry: (entry?: IEntry) => void;
+    onSelectEntry: (entry?: IEntry, stepped?: boolean) => void;
     gridifyFilter?: string;
     /** What is left of `gridifyFilter` after `onClearFilters`. */
     clearedGridifyFilter?: string;
@@ -549,7 +549,7 @@
         : moreLoader?.getOrLoadEntryByIndex(place - from.count));
       if (abandoned()) return;
       if (from !== results) continue;
-      if (entry) onSelectEntry(entry);
+      if (entry) onSelectEntry(entry, true);
       return;
     }
   }
@@ -563,14 +563,88 @@
 
   /** Up and down move between the rows, so a long list doesn't take a Tab per row. Enter opens the row, as before. */
   function onListKeydown(event: KeyboardEvent) {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const fromLabel = (event.target as Element).matches('[data-more-label]');
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && !(fromLabel && event.key === 'Tab')) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (fromLabel) {
+      if (event.key === 'ArrowUp' ? focusRowAboveLabel() : focusMoreRow()) event.preventDefault();
+      return;
+    }
+    // The list itself has the focus when no row could take it, because they were still loading
+    if (event.target === tableElem) {
+      if (focusRow()) event.preventDefault();
+      return;
+    }
     const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton]), [data-more-label] button') ?? []];
     const current = rows.findIndex(row => row === event.target);
     if (current < 0) return;
     event.preventDefault();
     rows[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
   }
+
+  function focusRowAboveLabel(): boolean {
+    const row = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton], [data-more-row] *)') ?? []].at(-1);
+    row?.focus();
+    return !!row && row === document.activeElement;
+  }
+
+  /** The first result from definitions and examples: showing those moves the focus to the label above them. */
+  function focusMoreRow(): boolean {
+    const row = tableElem?.querySelector<HTMLElement>('[data-more-row] [role="row"]:not([data-skeleton])');
+    row?.focus();
+    return !!row && row === document.activeElement;
+  }
+
+  // The rows are one Tab stop: a long list would take a Tab per row, and none would ever reach the word beside it.
+  // The list is the stop and hands the focus to a row, because which rows exist changes as it scrolls.
+  function onListFocus() {
+    if (tableElem?.matches(':focus-visible')) focusRow();
+  }
+  function onListTab(event: KeyboardEvent) {
+    if (event.key !== 'Tab' || !event.shiftKey || !tableElem || event.target === tableElem) return;
+    tableElem.tabIndex = -1; // until the focus is gone, or it would hand it back
+  }
+  function onListFocusOut() {
+    if (tableElem) tableElem.tabIndex = 0;
+  }
+
+  /** The open word, or else the first row in sight */
+  function focusRow(): boolean {
+    const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton])') ?? []];
+    const top = tableElem?.getBoundingClientRect().top ?? 0;
+    const row = rows.find(row => row.ariaSelected === 'true') ?? rows.find(row => row.getBoundingClientRect().top >= top);
+    row?.focus();
+    return !!row && row === document.activeElement;
+  }
+
+  // The list hides new rows until it has measured them, and a hidden row can't take the focus.
+  function enterFirstRow(from: Element, framesLeft = 30) {
+    if (enterFrom !== from) return;
+    if (document.activeElement !== from) enterFrom = undefined;
+    else if (focusRow()) {
+      enterFrom = undefined;
+      if (openEntered) (document.activeElement as HTMLElement).click();
+    } else if (framesLeft) requestAnimationFrame(() => enterFirstRow(from, framesLeft - 1));
+  }
+
+  // Down in the search box, perhaps before the results are in
+  let enterFrom = $state.raw<Element>();
+  let openEntered = false;
+  export function enter(from: Element): void {
+    enterFrom = from;
+    openEntered = false;
+  }
+  /** Enter that comes before the row has the focus opens it all the same. Returns whether a row is awaited. */
+  export function openOnceEntered(): boolean {
+    openEntered = !!enterFrom;
+    return openEntered;
+  }
+  watch(() => search, () => { enterFrom = undefined; });
+  const upToDate = $derived(!!entryLoader && !entryLoader.querying && results?.query.search === (search ?? ''));
+  watch(() => [enterFrom, upToDate, results] as const, ([from]) => {
+    if (!from || !upToDate) return;
+    void tick().then(() => enterFirstRow(from));
+  });
 
   export async function selectNextEntry(): Promise<IEntry | undefined> {
     const next = await entryLoader?.getNextEntry(selectedEntryId);
@@ -581,7 +655,7 @@
 
 {#snippet newEntryFromSearchRow()}
   <!-- The result that isn't there yet: shaped like a row (headword, then a line under it), dashed and a size smaller. -->
-  <ListItem
+  <ListItem tabindex={-1}
     class="mb-2 py-2.5 ps-5 bg-transparent shadow-none hover:shadow-none border-[1.5px] border-dashed border-muted-foreground/45 border-l-[1.5px] border-l-muted-foreground/45"
     onclick={() => handleNewEntry(shownSearch, shownFilters)}>
     {#snippet icon()}
@@ -680,8 +754,9 @@
   </p>
 {/if}
 <!-- The keys come from the rows, which are buttons. -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem} onkeydown={onListKeydown}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}
+  tabindex="0" onfocus={onListFocus} onfocusout={onListFocusOut} onkeydown={(event) => { onListKeydown(event); onListTab(event); }}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>
@@ -724,6 +799,7 @@
       <VList bind:this={vList}
             data={rowIndexes}
             getKey={rowKey}
+            tabindex={-1}
             class="h-full p-0.5 md:pr-3 after:h-24 after:block"
             onscroll={() => follower.onLayoutChange()}
             onresize={() => follower.onLayoutChange()}
@@ -744,7 +820,7 @@
               <!-- Rows of an earlier search stay until the new ones are in, dimmed once that takes longer than a blink. -->
               <div class={cn('pb-2', morePending && 'late-dim')} data-more-row>
                 <EntryMenu entry={moreEntry} contextMenu>
-                  <EntryRow entry={moreEntry}
+                  <EntryRow entry={moreEntry} tabindex={-1}
                             selected={selectedEntryId === moreEntry.id}
                             onclick={() => onSelectEntry(moreEntry)}
                             sortWs={shownSortWs}
@@ -760,7 +836,7 @@
             {/if}
           {:else if entry}
             <EntryMenu {entry} contextMenu>
-              <EntryRow {entry}
+              <EntryRow {entry} tabindex={-1}
                         class="mb-2"
                         selected={selectedEntryId === entry.id}
                         onclick={() => onSelectEntry(entry)}

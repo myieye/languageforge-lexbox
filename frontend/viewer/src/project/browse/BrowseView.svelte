@@ -122,6 +122,8 @@
     });
   });
 
+  /** The word that Next or Previous went to last */
+  let steppedTo = $state<string>();
   const step = {
     to: (direction: 1 | -1) => {
       // On a phone, Back would close the comments and bring back the word they were opened for.
@@ -130,6 +132,7 @@
     },
     can: (direction: 1 | -1) => !!entriesList?.canStep(direction),
     place: () => entriesList?.place(),
+    reached: (id: string) => steppedTo === id,
   };
 
   async function onClose() {
@@ -155,7 +158,7 @@
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
         <div class="md:mr-3">
-          <SearchFilter bind:this={searchFilter} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
+          <SearchFilter bind:this={searchFilter} onArrowDown={(from) => entriesList?.enter(from)} onEnter={() => !!entriesList?.openOnceEntered()} {filtersActive} bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:moreFieldsMode={() => moreFieldsMode, setMoreFieldsMode} />
           <div class="my-2 flex items-center gap-2">
             <SortMenu bind:choice={query.sort} autoField={autoSortField} />
             <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => query.sortWs = v} />
@@ -185,7 +188,7 @@
                        {clearedGridifyFilter}
                        onClearFilters={() => query.filters = clearedFilters(query.filters)}
                        onShowAll={showAll}
-                       onSelectEntry={(e) => select(e?.id ?? '')}
+                       onSelectEntry={(e, stepped) => { steppedTo = stepped ? e?.id : undefined; select(e?.id ?? ''); }}
                        previewDictionary={entryMode === 'preview'}/>
         {/if}
       </div>
