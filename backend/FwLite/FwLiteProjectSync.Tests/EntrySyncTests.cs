@@ -782,6 +782,36 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
         actualComplexForm.LexemeForm.Should().NotBeEquivalentTo(complexFormAfter.LexemeForm);
     }
 
+    [Theory]
+    [InlineData(0, 1, 2)]
+    [InlineData(0, 2, 1)]
+    [InlineData(1, 0, 2)]
+    [InlineData(1, 2, 0)]
+    [InlineData(2, 0, 1)]
+    [InlineData(2, 1, 0)]
+    public async Task SyncComplexFormsAndComponents_KeepsALinkThatOnlyLoopsWithARemovedOne(params int[] order)
+    {
+        var a = await Api.CreateEntry(new() { LexemeForm = { { "en", "a" } } });
+        var b = await Api.CreateEntry(new() { LexemeForm = { { "en", "b" } } });
+        var c = await Api.CreateEntry(new() { LexemeForm = { { "en", "c" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, c));
+        Entry[] before = [(await Api.GetEntry(a.Id))!, (await Api.GetEntry(b.Id))!, (await Api.GetEntry(c.Id))!];
+        Entry[] after = [.. before.Select(e => e.Copy())];
+        // a→b→c becomes c→a→b
+        var added = ComplexFormComponent.FromEntries(c, a);
+        after[1].Components = [];
+        after[2].ComplexForms = [];
+        after[2].Components = [added];
+        after[0].ComplexForms = [added];
+
+        await EntrySync.SyncComplexFormsAndComponents([.. order.Select(i => before[i])], [.. order.Select(i => after[i])], Api);
+
+        (await Api.GetEntry(a.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(b.Id);
+        (await Api.GetEntry(b.Id))!.Components.Should().BeEmpty();
+        (await Api.GetEntry(c.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(a.Id);
+    }
+
     [Fact]
     public async Task SyncComplexFormsAndComponents_ThrowsExceptionIfEntryNotInBefore()
     {
