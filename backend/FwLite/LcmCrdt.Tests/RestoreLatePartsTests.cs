@@ -1,5 +1,6 @@
 using System.Text;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Tests.Utils;
 using LcmCrdt.Utils;
@@ -396,6 +397,77 @@ public class RestoreLatePartsTests : IAsyncLifetime
         var entry = (await restorer.Api.GetEntry(words.Word))!;
         entry.Components.Should().BeEmpty();
         entry.ComplexForms.Should().ContainSingle();
+    }
+
+    /// <summary>What a sync with FieldWorks looks into takes up to a second for each word, and would again in every later sync.</summary>
+    [Fact]
+    public async Task OnlyWordsThatGetSomethingBackAreLookedInto()
+    {
+        var staysAway = new Dictionary<string, Func<MiniLcmApiFixture, Words, Task>>
+        {
+            ["nothing happened"] = (_, _) => Task.CompletedTask,
+            ["meaning with an example deleted"] = (d, w) => d.Api.DeleteSense(w.Word, w.Sense),
+            ["the same link twice"] = async (d, w) => await AddLinks(d, (w.Word, w.Other, null), (w.Word, w.Other, null)),
+            ["the same link twice, then removed"] = async (d, w) =>
+            {
+                await AddLinks(d, (w.Word, w.Other, null), (w.Word, w.Other, null));
+                await d.Api.DeleteComplexFormComponent((await d.Api.GetEntry(w.Word))!.Components.Single());
+            },
+            ["a link that closes a loop"] = async (d, w) =>
+            {
+                await AddLinks(d, (w.Word, w.Other, null), (w.Other, w.Word, null));
+                // tried once, because it could have been dropped with the word
+                await d.Api.RestoreEverybodysLateParts();
+            },
+            ["meaning moved out, and that word deleted"] = async (d, w) =>
+            {
+                await d.Api.MoveSense(w.Other, w.Sense, new(null, null), MoveKind.Reparent);
+                await d.Api.DeleteEntry(w.Other);
+            },
+            ["example moved to a meaning that is deleted"] = async (d, w) =>
+            {
+                await d.Api.MoveExampleSentence(w.Word, w.SecondSense, w.Example, new(null, null), MoveKind.Reparent);
+                await d.Api.DeleteSense(w.Word, w.SecondSense);
+            },
+            ["link to a meaning that is deleted"] = async (d, w) =>
+            {
+                await AddLinks(d, (w.Word, w.Other, w.OtherSense));
+                await d.Api.DeleteSense(w.Other, w.OtherSense);
+            },
+            ["link from a word that is deleted to its meaning"] = async (d, w) =>
+            {
+                await AddLinks(d, (w.Other, w.Word, w.Sense));
+                await d.Api.DeleteEntry(w.Other);
+            },
+        };
+        var device = await AddDevice();
+        var words = new Dictionary<Guid, string>();
+        foreach (var (name, work) in staysAway)
+        {
+            var w = await CreateWords(device.Api, name);
+            words[w.Word] = name;
+            await device.Api.DeleteEntry(w.Word);
+            await Restore(device, w.Word);
+            await work(device, w);
+        }
+        var late = await CreateWords(device.Api, "late");
+        words[late.Word] = "late";
+        await device.Api.DeleteEntry(late.Word);
+        await device.DataModel.AddChange(Guid.NewGuid(), new CreateSenseChange(NewSense("new"), late.Word));
+        await device.DataModel.AddChange(Guid.NewGuid(), Undelete.Entry(late.Word));
+
+        (await EntryRestoreService.GetEntryIdsWithLostParts(device.DbContext)).Where(words.ContainsKey).Select(id => words[id]).Should().Equal("late");
+
+        async Task AddLinks(MiniLcmApiFixture d, params (Guid ComplexForm, Guid Component, Guid? Sense)[] links)
+        {
+            foreach (var (complexForm, component, sense) in links)
+            {
+                await d.DataModel.AddChange(Guid.NewGuid(), new AddEntryComponentChange(new ComplexFormComponent
+                {
+                    Id = Guid.NewGuid(), ComplexFormEntryId = complexForm, ComponentEntryId = component, ComponentSenseId = sense,
+                }));
+            }
+        }
     }
 
     [Fact]
