@@ -68,7 +68,6 @@ public static class FwLiteSupport
 
         "LexEntryRef.(created)",
         "LexEntryRef.(deleted)",
-        "LexEntryRef.(deleted, but only emptied)",
         "LexEntryRef.ComplexEntryTypes",
         "LexEntryRef.ComponentLexemes",
 
@@ -271,6 +270,8 @@ public static class FwLiteSupport
     /// <param name="subject"><c>Class.Property</c></param>
     public static Support Of(string subject)
     {
+        // Something that sync did, not a kind of edit, so it isn't in the list
+        if (subject == $"LexEntryRef.{RawComparison.Emptied}") subject = $"LexEntryRef.{RawComparison.Deleted}";
         if (Supported.Contains(subject)) return Support.Supported;
         if (Backlog.ContainsKey(subject) || BacklogClasses.ContainsKey(ClassOf(subject))) return Support.Backlog;
         return Support.Unlisted;
