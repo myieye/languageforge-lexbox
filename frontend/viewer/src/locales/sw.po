@@ -527,6 +527,11 @@ msgstr "Ongeza Neno"
 msgid "Add your first entry to start building your dictionary."
 msgstr "Ongeza ingizo lako la kwanza ili kuanza kujenga kamusi yako."
 
+#. Dashboard of a dictionary without any words. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Add your first word to start building your dictionary."
+msgstr ""
+
 #. In a plugin's change preview, after a field path like "Sense 2 Example 1": this item is new
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "added"
@@ -1016,7 +1021,6 @@ msgstr "Chagua mandhari"
 #. Field label: form for citing in dictionary
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
 msgstr "Fomu ya Manukuu"
 
@@ -1812,10 +1816,6 @@ msgid "Entries missing..."
 msgstr "Ingizo linalokosa..."
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
-msgstr ""
-
-#: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
 msgstr "Maingizo yenye mifano"
 
@@ -2569,6 +2569,14 @@ msgstr ""
 msgid "Keep previewing"
 msgstr ""
 
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the meanings"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the words"
+msgstr ""
+
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -2619,7 +2627,6 @@ msgstr ""
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Fomu ya Neno"
 
@@ -3144,6 +3151,14 @@ msgstr ""
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
 msgstr "Hakuna kitu kilichopatikana"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the meanings."
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the words."
+msgstr ""
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte
@@ -5056,6 +5071,13 @@ msgstr ""
 msgid "Total entries"
 msgstr "Jumla ya maingizo"
 
+#. Dashboard, below the number of words in the dictionary. Lite view; the Classic view says 'Total entries'
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+msgid "Total words"
+msgstr ""
+
 #. Task instruction. The sentence to translate is highlighted in the entry shown above it.
 #: src/project/tasks/tasks-service.ts
 msgid "Translate the Example sentence"
@@ -5568,6 +5590,26 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have a part of speech. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with a part of speech"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with examples"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with meanings"
+msgstr ""
+
+#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with semantic domains"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte

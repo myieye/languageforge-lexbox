@@ -522,6 +522,11 @@ msgstr "Add Word"
 msgid "Add your first entry to start building your dictionary."
 msgstr "Add your first entry to start building your dictionary."
 
+#. Dashboard of a dictionary without any words. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Add your first word to start building your dictionary."
+msgstr "Add your first word to start building your dictionary."
+
 #. In a plugin's change preview, after a field path like "Sense 2 Example 1": this item is new
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "added"
@@ -1011,7 +1016,6 @@ msgstr "Choose theme"
 #. Field label: form for citing in dictionary
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
 msgstr "Citation form"
 
@@ -1807,10 +1811,6 @@ msgid "Entries missing..."
 msgstr "Entries missing..."
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
-msgstr "Entries with a part of speech"
-
-#: src/project/dashboard/DashboardView.svelte
 msgid "Entries with examples"
 msgstr "Entries with examples"
 
@@ -2564,6 +2564,14 @@ msgstr "Keep it"
 msgid "Keep previewing"
 msgstr "Keep previewing"
 
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the meanings"
+msgstr "Languages of the meanings"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the words"
+msgstr "Languages of the words"
+
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -2614,7 +2622,6 @@ msgstr "Let this version use the internet?"
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
 #: src/lib/views/entity-config.ts
-#: src/project/dashboard/DashboardView.svelte
 msgid "Lexeme form"
 msgstr "Lexeme form"
 
@@ -3139,6 +3146,14 @@ msgstr "No internet"
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
 msgstr "No items found"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the meanings."
+msgstr "No language set up for the meanings."
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the words."
+msgstr "No language set up for the words."
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte
@@ -5051,6 +5066,13 @@ msgstr "Topics the sense belongs to"
 msgid "Total entries"
 msgstr "Total entries"
 
+#. Dashboard, below the number of words in the dictionary. Lite view; the Classic view says 'Total entries'
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+#: src/project/dashboard/DashboardView.svelte
+msgid "Total words"
+msgstr "Total words"
+
 #. Task instruction. The sentence to translate is highlighted in the entry shown above it.
 #: src/project/tasks/tasks-service.ts
 msgid "Translate the Example sentence"
@@ -5564,6 +5586,26 @@ msgstr "words"
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
 msgstr "Words and phrases"
+
+#. Title of a card on the dashboard: how many words have a part of speech. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with a part of speech"
+msgstr "Words with a part of speech"
+
+#. Title of a card on the dashboard: how many words have at least one example sentence. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with examples"
+msgstr "Words with examples"
+
+#. Title of a card on the dashboard: how many words have at least one meaning. Lite view; the Classic view says 'Entries with senses'
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with meanings"
+msgstr "Words with meanings"
+
+#. Title of a card on the dashboard: how many words have at least one semantic domain. Lite view
+#: src/project/dashboard/DashboardView.svelte
+msgid "Words with semantic domains"
+msgstr "Words with semantic domains"
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"
