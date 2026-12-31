@@ -392,24 +392,29 @@ function mediaResourceFact(action: 'add' | 'delete' | 'upload' | 'update', chang
   return {kind: 'mediaResource', action, resourceId: resourceIdOf(change), audio: !mimeType || mimeType.startsWith('audio/')};
 }
 
+/** The project's writing systems, in their order */
+export type ProjectWsIds = Record<'vernacular' | 'analysis', readonly string[]>;
+
+const NAMED_IN_VERNACULAR = ['CreateEntryChange', 'CreateExampleSentenceChange'];
+
 /** A change lists the alternatives of a text by their code. Puts the project's first writing system first, so that a label shows that one. */
-function inProjectOrder(value: unknown, wsIds: readonly string[]): unknown {
+function inOrder(value: unknown, wsIds: readonly string[]): unknown {
   if (!value || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((item) => inProjectOrder(item, wsIds));
+  if (Array.isArray(value)) return value.map((item) => inOrder(item, wsIds));
   function rank(key: string) {
     const index = wsIds.indexOf(key);
     return index < 0 ? wsIds.length : index;
   }
-  return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => rank(a) - rank(b)).map(([key, item]) => [key, inProjectOrder(item, wsIds)]));
+  return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => rank(a) - rank(b)).map(([key, item]) => [key, inOrder(item, wsIds)]));
 }
 
 /**
  * Describes everything a single change did. A JSON-patch change yields one fact per operation.
- * @param wsIds the project's writing systems in their order, for labels
+ * @param wsIds for labels
  */
-export function describeChange(changeEntity: IChangeEntity, wsIds: readonly string[] = []): ChangeFact[] {
-  const change = inProjectOrder(changeEntity.change, wsIds);
-  const type = changeType(change);
+export function describeChange(changeEntity: IChangeEntity, wsIds: ProjectWsIds = {vernacular: [], analysis: []}): ChangeFact[] {
+  const type = changeType(changeEntity.change);
+  const change = inOrder(changeEntity.change, NAMED_IN_VERNACULAR.includes(type) ? [...wsIds.vernacular, ...wsIds.analysis] : [...wsIds.analysis, ...wsIds.vernacular]);
 
   if (type === 'create:remote-resource' || type === 'create:pendingUpload') return [mediaResourceFact('add', change)];
   if (type === 'uploaded:RemoteResource') return [mediaResourceFact('upload', change)];
@@ -442,7 +447,7 @@ export interface ChangeFactWithInfo {
   info?: IActivityChangeInfo;
 }
 
-function factsWithInfo(change: IChangeEntity, info: IActivityChangeInfo | undefined, wsIds?: readonly string[]): ChangeFactWithInfo[] {
+function factsWithInfo(change: IChangeEntity, info: IActivityChangeInfo | undefined, wsIds?: ProjectWsIds): ChangeFactWithInfo[] {
   return describeChange(change, wsIds).map((fact) => ({fact, info}));
 }
 
@@ -664,7 +669,7 @@ export function describeActivityCapped(
   changes: readonly IChangeEntity[],
   changeInfo: readonly IActivityChangeInfo[] | undefined,
   maxFacts: number,
-  wsIds?: readonly string[],
+  wsIds?: ProjectWsIds,
 ): {entries: ChangeFactWithInfo[]; remaining: number} {
   const entries: ChangeFactWithInfo[] = [];
   let consumed = 0;
@@ -692,7 +697,7 @@ function restoreFact(type: string): ChangeFact {
  * entry- or sense-creation commit is NOT collapsed, so it renders grouped under its entry header exactly
  * like the same tree inside a bigger commit. A restore is one line: the parts came back with the entry. Never parses more changes than it shows.
  */
-export function summarizeActivity(activityChanges: readonly IActivityChange[], metadata?: ICommitMetadata, wsIds?: readonly string[]): {entries: ChangeFactWithInfo[]; remaining: number} {
+export function summarizeActivity(activityChanges: readonly IActivityChange[], metadata?: ICommitMetadata, wsIds?: ProjectWsIds): {entries: ChangeFactWithInfo[]; remaining: number} {
   const restoredId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
   const restored = restoredId && activityChanges.find((c) => c.entity.entityId === restoredId);
   if (restored) return {entries: [{fact: restoreFact(changeType(restored.entity.change)), info: restored.info}], remaining: 0};

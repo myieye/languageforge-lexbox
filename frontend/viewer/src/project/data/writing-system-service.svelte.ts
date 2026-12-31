@@ -79,6 +79,10 @@ export class WritingSystemService {
       .filter((ws, index, all) => all.findIndex((other) => other.wsId === ws.wsId) === index);
   }
 
+  get wsIds() {
+    return {vernacular: this.vernacular.map(ws => ws.wsId), analysis: this.analysis.map(ws => ws.wsId)};
+  }
+
   get analysis(): IWritingSystem[] {
     return this.pickWritingSystems('analysis');
   }

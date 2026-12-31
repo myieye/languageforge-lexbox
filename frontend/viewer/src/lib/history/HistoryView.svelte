@@ -52,7 +52,7 @@
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
-  const wsIds = $derived(writingSystemService.allWritingSystems().map(ws => ws.wsId));
+  const wsIds = $derived(writingSystemService.wsIds);
   const historyService = useHistoryService();
   const loadedDeletedParts = resource(
     () => open ? entry?.id : undefined,
