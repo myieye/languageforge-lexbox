@@ -124,6 +124,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await notes(page).getByRole('button', {name: 'Copy'}).click();
     if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('theirs');
 
+    await page.clock.setFixedTime(Date.now() + 6000); // there was time to read it
     await gloss.fill('mine again');
     await expect(notes(page)).toHaveCount(0);
   });
