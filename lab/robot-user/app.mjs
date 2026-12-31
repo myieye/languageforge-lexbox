@@ -71,5 +71,8 @@ print(json.dumps([dict(r) for r in c.execute(sys.argv[2])],default=str))`, `${th
     if (!r.ok) throw new Error(`${method} ${where}: ${r.status} ${text.slice(0, 300)}`);
     return text ? JSON.parse(text) : undefined;
   }
-  api(code, method, where, body) { return this.request(method, `/api/mini-lcm/${this.kind}/${code}/${where}`, body); }
+  api(code, method, where, body) {
+    if (this.colleague?.robot.code === code) return this.colleague.api(method, where, body);
+    return this.request(method, `/api/mini-lcm/${this.kind}/${code}/${where}`, body);
+  }
 }

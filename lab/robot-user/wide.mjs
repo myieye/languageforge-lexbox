@@ -291,7 +291,12 @@ export const wide = {
       const item = this.model.items.find((i) => i.values.get('lexemeForm/seh') === half);
       await this.p.keyboard.press('Enter');
       if (item) item.status = 'submitted';
-      return `"${half}", continued`;
+      const box = this.p.locator('#add-gloss'), gloss = this.token();
+      if (await box.inputValue({timeout: 500}).catch(() => 'gone') || !(await box.evaluate((e) => e === document.activeElement).catch(() => false))) return `"${half}", continued`;
+      await this.p.keyboard.type(gloss, {delay: Math.floor(speed * 25)});
+      await this.p.keyboard.press('Enter');
+      if (item) item.values.set('gloss/en', gloss);
+      return `"${half}", continued with "${gloss}"`;
     }
     const word = this.token(), gloss = this.token(), {keyboard} = this.p, delay = Math.floor(speed * 25);
     const item = {kind: 'word', page: this.p, status: 'maybe', values: new Map([['lexemeForm/seh', word]])};

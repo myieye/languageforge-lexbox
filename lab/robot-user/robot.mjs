@@ -5,6 +5,7 @@ import {lists} from './lists.mjs';
 import {media} from './media.mjs';
 import {moves} from './moves.mjs';
 import {same} from './same.mjs';
+import {Colleague} from './colleague.mjs';
 import {shownDrafts} from './drafts.mjs';
 import {flatten, Model, tidy, tokens} from './model.mjs';
 import {plants} from './plants.mjs';
@@ -43,7 +44,7 @@ export const profiles = {
   /** A FieldWorks project opened directly: no comments, history of a meaning or restoring, but merging */
   fw: {type: 15, leave: 3, openWord: 7, step: 3, addMeaning: 3, addExample: 3, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 1.5, back: 3, forward: 1, reload: 2, page: 1, size: 1.5, filter: 0.5, view: 0.7,
     deleteMeaning: 1.2, deleteExample: 1, deleteWord: 1, otherText: 3, otherAdds: 1, otherDeletes: 1, otherPicks: 1, window: 2, freeze: 2, killApp: 1, crashTab: 0.4, closeTab: 0.7, project: 1, addWords: 2.5, task: 3, merge: 2.5, undoMerge: 1,
-    picture: 2, caption: 1.5, deletePicture: 0.5, record: 1.5, partOfSpeech: 2, domains: 2, link: 2.5, unlink: 0.8, addToExisting: 2, lostAnswer: 0.5, move: 3, variant: 2, typeOver: 1.5, otherProject: 0.7, sameText: 6, sameWindows: 1.5, sameTask: 2, sameAdd: 2},
+    picture: 2, caption: 1.5, deletePicture: 0.5, record: 1.5, partOfSpeech: 2, domains: 2, link: 2.5, unlink: 0.8, addToExisting: 2, lostAnswer: 0.5, move: 3, variant: 2, typeOver: 1.5, sameText: 6, sameWindows: 1.5, sameTask: 2, sameAdd: 2},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
@@ -74,11 +75,13 @@ export class Robot {
   async start() {
     this.note('start');
     this.app.addProject(this.template, this.code);
+    this.app.colleague = undefined;
+    this.browser = await chromium.launch({executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
+    await this.newContext();
+    if (this.app.kind === 'FwData') await (this.app.colleague = new Colleague(this)).start();
     const stored = await this.stored();
     this.model = new Model(stored);
     this.initialMedia = new Set([...stored.values()].filter((v) => /^sil-media:/.test(v)));
-    this.browser = await chromium.launch({executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
-    await this.newContext();
     await this.newPage();
   }
   async newContext() {
@@ -115,7 +118,9 @@ export class Robot {
       ws.onMessage((m) => {
         if (p.robot.deafAfter && Buffer.from(m).includes(p.robot.deafAfter)) p.robot.deaf = true;
         const send = () => server.send(m);
-        p.robot.holdOut ? p.robot.holdOut.push(send) : send();
+        // from the first save on, so that what the page reads before it is as old as it can be
+        const held = p.robot.holdOut;
+        if (held && (held.length || /UpdateEntry|CreateEntry|CreateSense|CreateExample/.test(Buffer.from(m).toString('latin1', 0, 400)))) held.push(send); else send();
       });
       server.onMessage((m) => {
         const send = () => { if (!p.robot.deaf) ws.send(m); };
@@ -170,6 +175,7 @@ export class Robot {
       const anchors = [...document.querySelectorAll('[id^=sense],[id^=example]')].filter((e) => /^(sense\d+|example\d+-\d+)$/.test(e.id));
       document.querySelectorAll('[data-robot]').forEach((e) => e.removeAttribute('data-robot'));
       const loose = dialogs.length ? ', [contenteditable=true]' : ''; // the caption of a picture has no id
+      const seen = {}; // an example can have several translations, one below the other
       return [...root.querySelectorAll('[data-field-id] input:not([type=file]), [data-field-id] [contenteditable=true]' + loose)]
         .filter((e) => e.checkVisibility() && !e.readOnly && !e.disabled).map((e, i) => {
           e.setAttribute('data-robot', i);
@@ -177,7 +183,8 @@ export class Robot {
           const own = {lexemeForm: 0, citationForm: 0, literalMeaning: 0, note: 0, gloss: 1, definition: 1, sentence: 2, translations: 2, reference: 2}[field];
           const above = anchors.filter((a) => a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.id.match(/\d+/g)?.map((n) => n - 1);
           const object = !json ? undefined : !above || own === 0 ? json : above.length === 1 ? json.senses[above[0]] : json.senses[above[0]]?.exampleSentences[above[1]];
-          return {i, dialog: !!dialogs.length, id: dialogs.length ? undefined : object?.id, field, ws: e.dataset.ws ?? e.getAttribute('lang'), text: e.value ?? e.innerText, focused: e === document.activeElement};
+          const ws = e.dataset.ws ?? e.getAttribute('lang'), n = field === 'translations' ? (seen[`${above}/${ws}`] = (seen[`${above}/${ws}`] ?? -1) + 1) : 0;
+          return {i, dialog: !!dialogs.length, id: dialogs.length ? undefined : object?.id, field: field + (n || ''), ws, text: e.value ?? e.innerText, focused: e === document.activeElement};
         });
     });
   }
@@ -273,7 +280,11 @@ export class Robot {
         const again = this.model.items.find((i) => i.kind === kind && i.page === this.p && ['kept', 'submitted', 'maybe'].includes(i.status) && [...i.values.values()].some((v) => tokens(v).some((t) => shown.includes(t))));
         robot.item = again ?? {kind, values: new Map(), page: this.p, parent: undefined};
         if (again) this.note('  offered again:', again.kind, Object.fromEntries(values));
-        else this.model.items.push(robot.item);
+        else {
+          this.model.items.push(robot.item);
+          // the text that was looked for is in the new word already
+          if (kind === 'word') for (const [place, text] of values) if (text && !tokens(text).length) robot.item.values.set(place, text);
+        }
         robot.item.status = 'open';
         robot.item.trying = robot.item.dropping = false;
         if (kind === 'meaning') robot.item.parent ??= this.openEntry();
@@ -548,7 +559,7 @@ export async function history(app, template, actions, options = {}) {
   }
   findings.forEach((f) => robot.note('FINDING', f));
   notes.forEach((f) => robot.note('explained:', f));
-  if (options.shot && findings.length) await robot.p?.screenshot({path: options.shot}).catch(() => {});
+  if (options.shot && findings.length) for (const [i, p] of (robot.pages ?? []).entries()) await p.screenshot({path: options.shot.replace('.png', `${i || ''}.png`)}).catch(() => {});
   await robot.browser?.close().catch(() => {});
   await robot.recover();
   return {findings, notes, log: robot.log, done, planted: robot.planted, met: robot.met};

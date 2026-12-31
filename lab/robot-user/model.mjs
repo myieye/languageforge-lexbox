@@ -182,7 +182,7 @@ export class Model {
       for (const [place, v] of item.values) { // a task doesn't say which object it is about
         const key = [...actual.keys()].find((k) => k.endsWith('/' + place) && actual.get(k) === v);
         if (key && this.places.has(key.split('/')[0] + '/@in')) this.expect(key, v);
-        else if (!key && item.status !== 'maybe' && !(item.status === 'open' && screen.includes(tokens(v)[0]))) report('text of a task', place, v, '');
+        else if (!key && item.status !== 'maybe' && !screen.includes(tokens(v)[0] ?? '-')) report('text of a task', place, v, '');
       }
     }
     // text typed later in what was added since is compared with that object

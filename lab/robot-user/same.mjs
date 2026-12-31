@@ -23,7 +23,7 @@ export const same = {
     const [id, field, ws] = key.split('/');
     for (const entry of await this.app.api(this.code, 'GET', 'entries?count=100000')) {
       const o = [entry, ...entry.senses, ...entry.senses.flatMap((s) => s.exampleSentences)].find((o) => o.id === id);
-      if (o) return {entry, id, field, ws, text: text(field === 'translations' ? o.translations?.[0]?.text?.[ws] : field === 'reference' ? o.reference : o[field]?.[ws])};
+      if (o) return {entry, id, field, ws, text: text(/^translations/.test(field) ? o.translations?.[+field.slice(12)]?.text?.[ws] : field === 'reference' ? o.reference : o[field]?.[ws])};
     }
     return undefined;
   },
@@ -36,8 +36,9 @@ export const same = {
     const o = [after, ...after.senses, ...after.senses.flatMap((s) => s.exampleSentences)].find((o) => o.id === id);
     if (field === 'reference') o.reference = written ? rich(written, 'en') : undefined;
     else {
-      if (field === 'translations' && !o.translations?.length) return undefined;
-      const texts = field === 'translations' ? o.translations[0].text : (o[field] ??= {});
+      const translation = /^translations/.test(field) && o.translations?.[+field.slice(12)];
+      if (translation === undefined) return undefined;
+      const texts = translation ? translation.text : (o[field] ??= {});
       if (!written) delete texts[ws]; else texts[ws] = /note|definition|literalMeaning|sentence|translations/.test(field) ? rich(written, ws) : written;
     }
     await this.app.api(this.code, 'PUT', 'entry/' + entry.id, {before: entry, after});
@@ -152,14 +153,14 @@ export const same = {
     await this.recover();
     if (!(await this.atKnownWord(which))) return 'nowhere';
     const group = (what * 100) % 1 < 0.4 ? /sentence|translations|reference/ : (what * 100) % 1 < 0.7 ? /gloss|definition/ : /lexemeForm|citationForm|note|literalMeaning/;
-    const all = (await this.fields()).filter((f) => f.id && this.model.places.has(f.id + '/@in') && /^(sentence|translations|reference|gloss|definition|lexemeForm|citationForm|note|literalMeaning)$/.test(f.field) && !/audio/.test(f.ws ?? ''));
+    const all = (await this.fields()).filter((f) => f.id && this.model.places.has(f.id + '/@in') && /^(sentence|translations\d*|reference|gloss|definition|lexemeForm|citationForm|note|literalMeaning)$/.test(f.field) && !/audio/.test(f.ws ?? ''));
     const field = pick(all.filter((f) => group.test(f.field)), which) ?? pick(all, which);
     if (!field) return 'nowhere';
     const key = `${field.id}/${field.field}/${field.ws}`, only = (f) => `${f.id}/${f.field}/${f.ws}` === key;
     if (!this.model.places.has(field.id + '/@in') || this.elsewhere(field.id)) return `instead: ${await this.type([which, 0.6, 0, speed], only)}`;
     const at = await this.placeOf(key);
-    if (!at || at.field === 'translations' && !at.text && !at.entry.senses.flatMap((s) => s.exampleSentences).find((x) => x.id === at.id)?.translations?.length) return `instead: ${await this.type([which, 0.6, 0, speed], only)}`;
-    const moment = pick(MOMENTS, when), how = what < 0.4 ? 'append' : what < 0.62 ? 'replace' : what < 0.7 ? 'clear' : what < 0.82 ? 'delete' : what < 0.89 ? 'delete part' : 'merge';
+    if (!at || /^translations/.test(at.field) && !at.text && !at.entry.senses.flatMap((s) => s.exampleSentences).find((x) => x.id === at.id)?.translations?.length) return `instead: ${await this.type([which, 0.6, 0, speed], only)}`;
+    const moment = pick(MOMENTS, when), how = what < 0.4 || !at.text && what >= 0.62 && what < 0.7 ? 'append' : what < 0.62 ? 'replace' : what < 0.7 ? 'clear' : what < 0.82 ? 'delete' : what < 0.89 ? 'delete part' : 'merge';
     this.contended.add(key);
     const said = this.said.length, before = new Set(tokens(at.text)), out = [];
     let other, taken;
@@ -346,7 +347,7 @@ export const same = {
     };
     const inGloss = () => this.p.evaluate(() => document.activeElement?.id === 'add-gloss').catch(() => false);
     for (let i = 0; i < 10 && !(await inGloss()); i++) await wait(100);
-    if (!(await inGloss())) { this.problems.push({kind: 'Enter after the word does not lead to its meaning', place: '', expected: 'add-gloss', found: await this.p.evaluate(() => document.activeElement?.outerHTML.slice(0, 200)).catch(() => ''), lost: []}); return word; }
+    if (!(await inGloss())) { this.problems.push({kind: 'Enter after the word does not lead to its meaning', place: '', expected: 'add-gloss', found: await this.p.evaluate(() => JSON.stringify([document.activeElement?.id, document.querySelector('#add-word')?.value, document.querySelector('#add-gloss')?.value, innerWidth, document.querySelector('main')?.innerText.slice(0, 300)])).catch(() => ''), lost: []}); return word; }
     const type = () => keyboard.type(gloss, {delay}), finish = () => keyboard.press('Enter');
     if (moment === 'unseen') { const go = this.hold('holdIn'); await others(); await type(); await finish(); await wait(150); go(); }
     else if (moment === 'typing') { await type(); await others(); await wait(speed < 0.5 ? 0 : 500); await finish(); }

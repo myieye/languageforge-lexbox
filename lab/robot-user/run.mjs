@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node run.mjs <first seed> [count] [--actions 25] [--profile wide] [--plant name] [--verbose] [--replay file.json] [--shrink]
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {parseArgs} from 'node:util';
 import {App} from './app.mjs';
 import {history, plan} from './robot.mjs';
@@ -23,7 +23,7 @@ try {
   if (o.replay) {
     let actions = JSON.parse(readFileSync(o.replay)).actions;
     const fails = async (list) => {
-      for (let i = 0; i < +o.tries; i++) { const r = await once(list); if (r.findings.length && !/robot broke/.test(signature(r))) return r; }
+      for (let i = 0; i < +o.tries; i++) { const r = await once(list, {shot: o.replay.replace(/\.json$/, '.replay.png')}); if (r.findings.length && !/robot broke/.test(signature(r))) { copyFileSync(app.dir + '/web.log', o.replay.replace(/\.json$/, '.replay.log')); return r; } }
       return undefined;
     };
     let last = await fails(actions);
@@ -43,6 +43,7 @@ try {
     const r = await once(actions, {shot: `${out}/${seed}.png`});
     total.histories++; total.actions += r.done; total.found += r.findings.length ? 1 : 0; total.explained += r.notes.length;
     writeFileSync(`${out}/${seed}.json`, JSON.stringify({seed, profile: o.profile, actions, findings: r.findings, notes: r.notes, log: r.log, met: r.met}, null, 1));
+    if (r.findings.length) copyFileSync(app.dir + '/web.log', `${out}/${seed}.web.log`);
     console.log(`seed ${seed}: ${((Date.now() - started) / 1000).toFixed(1)} s`, o.plant ? `planted in ${r.planted}` : '', r.findings.length ? 'FOUND ' + JSON.stringify(r.findings).slice(0, 700) : 'ok', r.notes.length ? `(${r.notes.map((n) => n.why)})` : '');
   }
   if (!o.replay) console.log(JSON.stringify(total));
