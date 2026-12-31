@@ -74,7 +74,7 @@ public static class EntrySync
         var context = SyncContext.For(beforeEntry, afterEntry);
         var changes = await SyncWithoutComplexFormsAndComponents(beforeEntry, afterEntry, api, context);
         changes += await context.FlushDeletes();
-        changes += await SyncComplexFormsAndComponents(beforeEntry, afterEntry, api);
+        changes += await SyncComplexFormsAndComponents([beforeEntry], [afterEntry], api);
         return changes;
     }
 

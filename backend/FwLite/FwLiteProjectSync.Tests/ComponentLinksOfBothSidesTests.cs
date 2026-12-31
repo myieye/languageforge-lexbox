@@ -60,6 +60,72 @@ public class ComponentLinksOfBothSidesTests : IAsyncLifetime
         foreach (var entry in await OnBothSides(c)) entry.ComplexForms.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALinkTurnedAroundOrDeletedOnBothSides_Settles(bool turnAround)
+    {
+        var a = await CreateInFieldWorks("a");
+        var b = await CreateInFieldWorks("b");
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b));
+        await Import();
+        foreach (IMiniLcmApi api in new IMiniLcmApi[] { _fixture.FwDataApi, _fixture.CrdtApi })
+        {
+            await api.DeleteComplexFormComponent((await api.GetEntry(a.Id))!.Components.Single());
+            if (turnAround) await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, a));
+        }
+
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        foreach (var entry in await OnBothSides(a)) entry.Components.Should().BeEmpty();
+        foreach (var entry in await OnBothSides(b))
+            entry.Components.Select(c => c.ComponentEntryId).Should().Equal(turnAround ? [a.Id] : []);
+    }
+
+    /// <summary>Only one of the two links can stay. Which one doesn't matter, but both sides must have the same one.</summary>
+    [Fact]
+    public async Task LinksInOppositeDirections_LeaveTheSameOneOnBothSides()
+    {
+        var a = await CreateInFieldWorks("a");
+        var b = await CreateInFieldWorks("b");
+        await Import();
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b));
+        await _fixture.CrdtApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, a));
+
+        await Sync();
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        var ofA = (await OnBothSides(a)).Select(e => e.Components.Count).ToArray();
+        var ofB = (await OnBothSides(b)).Select(e => e.Components.Count).ToArray();
+        ofA[0].Should().Be(ofA[1]);
+        ofB[0].Should().Be(ofB[1]);
+        (ofA[0] + ofB[0]).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ALinkedSenseThatFieldWorksMoves_KeepsItsPlaceAmongTheComponents()
+    {
+        var senseId = Guid.NewGuid();
+        var complexForm = await CreateInFieldWorks("complex form");
+        var first = await CreateInFieldWorks("first");
+        var oldOwner = await CreateInFieldWorks("old owner", new Sense { Id = senseId, Gloss = { { "en", "moves" } } });
+        var last = await CreateInFieldWorks("last");
+        var newOwner = await CreateInFieldWorks("new owner");
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, first));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldOwner, senseId));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, last));
+        await Import();
+        await _fixture.FwDataApi.MoveSense(newOwner.Id, senseId, new(null, null), MoveKind.Reparent);
+
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        foreach (var entry in await OnBothSides(complexForm))
+            entry.Components.Select(c => c.ComponentEntryId).Should().Equal(first.Id, newOwner.Id, last.Id);
+    }
+
     private async Task<Entry> CreateInFieldWorks(string headword, params Sense[] senses) =>
         await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", headword } }, Senses = [.. senses] });
 
