@@ -2,7 +2,7 @@
 
 The sync checks can replay 521 commits of a FieldWorks history. A normal run takes 26. This lists every commit that has been through it, so that the next one can continue. State of December 31, 2026, on `claude/lab-replays-3`.
 
-**408 replayed, 113 never.** No replay crashed. The first 272 have no finding that isn't on the list in `Replay/ReplayKnownFailures.cs`. Of the 136 after them, 11 have findings that are only proposed below, so these fail until somebody has judged them. No person has approved the entries under `OutsideTheNormalRun`.
+**443 replayed, 78 never.** No replay crashed. The first 272 have no finding that isn't on the list in `Replay/ReplayKnownFailures.cs`. Of the 171 after them, 17 have findings that are only proposed below, so these fail until somebody has judged them. No person has approved the entries under `OutsideTheNormalRun`.
 
 ## Normal run
 
@@ -77,34 +77,40 @@ Each was traced in the raw files of the two commits, twice and independently. Th
 - **FLEx deleted a word and gave another word its headword.** A third word with that headword has the number 2 in both commits. Sync numbers homographs one after the other, so liblcm dated it on the way. FLEx dated it in this commit too. Known kind.
   - `Damaged`, `LexEntry.DateModified (nothing else changed)`: d95016652f26 (1)
 
-## The 136 after them
+## The 171 after them
 
 On `claude/lab-batch32` at fc22d76ea. First, 12 replays from before ran again there, 6 without and 6 with findings on the list: all passed, with the same findings.
 
-- No finding (125): 76069c7587e6 35501684ca9d 931191ed3814 37a2db4d6399 e9d276ece6a0 c1eac09884fa c868174ac89b d3c6200688c7 f4579d94d026 926ee543c867 be806ab198a1 dcd013b65b83 915cc8769587 0eea655bf53e 4102ac2177d2 e052b6fe30f5 260d5f784c66 257fd0fe776f a7af3b4292bc 61678e73fadf 0ca749f42b4a 9c023dd97395 e3140fd2fd90 6606dab32664 fd636461647e 56ed9d7e45f8 fa903e71e869 c6891da9b654 7ccde7eec0d0 b41d5a63ebc1 92d45e073859 3294d6c6a14a d8ba6a3601dc f4c1135f1be6 a136e87d4482 005c628f872a a34a7c581b65 e25f787e9b97 62b444dd5fcb 5fd8f983c91a b7bcf56c4782 081b77f4d848 489338fa6204 bed0f6748fd1 755538df488b 138150e12ee0 bbf6f508be5f f00900baaf77 2f211a06308a 931023e658d5 4ca6740ff37f 42223561a45e 29e49637d678 96399829abe8 b7dd66965df8 a5885acfe1ef 3de30db190c0 dd73a4d5d1ef b130a90d8b53 c9f3c1a4c6ac 1e0012679872 93e5c06e429e 6f96a68f4753 bf86de31bb4d 7a11e0b67c21 524e90fb1ef9 2cea0deb43d0 3e70d601c3c7 26b4a6c0fc9d 80099a6dde0a f4e5dcb3b177 5208b2497d94 155c0c14ae9a 289f018c5a36 1d33bdd65fe3 518e53431068 962d36651f18 c6a06900599d cede42fdedb8 ff0015c9b103 de85e478b57a 68c04700a832 98386656c1b3 83ddf70531c0 fdc24576f0b4 1c6b8af242cc 45e5efdf3ff0 2cf7ca615467 6aa24dea3384 f64718a484b1 70a2398692d6 695fe4cc2664 ef17033f5655 5041cd1b6310 b621662ad718 e37533fb333e b4b8bf2c24cb dc4d4d7efd47 479ddf761248 9641a0811ec6 35d5820ccba7 a8514ed7c967 7f7af29b2982 42e31c2a1ae0 e8310e4aa9b3 d4d453bb9c90 eb9152e2d86a 2c0668d2a6db 3428d3a0cb02 f7e756b53f15 3aab5d120ce5 15ad005bfd4e d0a0ddf4196a 1b73f0e042db f7bb445625f6 772fcb5c3939 5d55aa0313a3 40a5e1d53654 809fb7ebdf20 391160e02631 d4aaf872a956 47414067ccc9 90aa7cadb8ae 0bf1d333d0b3 008f83e7ff44
-- Findings, see below (11): f188666e6051 5098742b99d4 fd0370e20c45 68247cf94b24 e672cfa8db3f cb65fd4e63a9 e861825e69ec 66d4ece1d2ad ddab6594f395 ad3472e8d25c 5624239f198a
-- Not traced yet: 68247cf94b24 e861825e69ec
+- No finding (154): 755231cf4c83 e8bd972ea329 327879690a25 7dd67d11dfa1 76069c7587e6 197eee04d616 35501684ca9d 931191ed3814 37a2db4d6399 6df1887b80d1 af1431887b93 d02973666983 e9d276ece6a0 c1eac09884fa c868174ac89b d3c6200688c7 f4579d94d026 926ee543c867 be806ab198a1 dcd013b65b83 915cc8769587 0eea655bf53e 4102ac2177d2 e052b6fe30f5 260d5f784c66 257fd0fe776f a7af3b4292bc 61678e73fadf 0ca749f42b4a 9c023dd97395 e3140fd2fd90 6606dab32664 fd636461647e 56ed9d7e45f8 fa903e71e869 c6891da9b654 7ccde7eec0d0 b41d5a63ebc1 f59800dd38e6 92d45e073859 3294d6c6a14a d8ba6a3601dc f4c1135f1be6 289f2268bd19 a136e87d4482 005c628f872a a34a7c581b65 e25f787e9b97 62b444dd5fcb 5fd8f983c91a ec889f2c4a86 b7bcf56c4782 081b77f4d848 489338fa6204 bed0f6748fd1 755538df488b 138150e12ee0 bbf6f508be5f f00900baaf77 2f211a06308a 931023e658d5 4ca6740ff37f 42223561a45e 29e49637d678 96399829abe8 b7dd66965df8 a5885acfe1ef 3de30db190c0 dd73a4d5d1ef b130a90d8b53 c9f3c1a4c6ac 1e0012679872 93e5c06e429e 6f96a68f4753 bf86de31bb4d 7a11e0b67c21 524e90fb1ef9 2cea0deb43d0 3e70d601c3c7 26b4a6c0fc9d 80099a6dde0a f4e5dcb3b177 956defe3f1e3 5208b2497d94 155c0c14ae9a 289f018c5a36 1d33bdd65fe3 518e53431068 962d36651f18 c6a06900599d cede42fdedb8 ff0015c9b103 de85e478b57a 68c04700a832 98386656c1b3 83ddf70531c0 fdc24576f0b4 7c740c9dc9f3 1c6b8af242cc 45e5efdf3ff0 57fc6c2940cc 2cf7ca615467 8557172a0f8e 6aa24dea3384 f64718a484b1 70a2398692d6 ac9d02aa6af7 426fd2a77e1a 40a735c4f96d 695fe4cc2664 ef17033f5655 5041cd1b6310 b621662ad718 e37533fb333e b4b8bf2c24cb dc4d4d7efd47 479ddf761248 9641a0811ec6 35d5820ccba7 a8514ed7c967 7f7af29b2982 42e31c2a1ae0 e8310e4aa9b3 d4d453bb9c90 eb9152e2d86a 2c0668d2a6db 3428d3a0cb02 f7e756b53f15 3aab5d120ce5 15ad005bfd4e d0a0ddf4196a 1b73f0e042db 288ace5f48f1 f7bb445625f6 801a97f49352 772fcb5c3939 5d55aa0313a3 54a5ed99b1cf 40a5e1d53654 fea202801d11 809fb7ebdf20 391160e02631 284d5151ec72 d4aaf872a956 8d3a5f8a9640 47414067ccc9 90aa7cadb8ae 4d3a07eeeae1 9f39e0ce2a48 e21860b522c0 725b25a20628 0bf1d333d0b3 008f83e7ff44 75a411ba2ba1
+- Findings, see below (17): d865cc282407 f188666e6051 a26ee69f958b 5098742b99d4 fd0370e20c45 68247cf94b24 e672cfa8db3f d53ec8d70cc1 cb65fd4e63a9 e861825e69ec 66d4ece1d2ad ddab6594f395 25bfade147cb 8cb3a3e2f8c0 1022298e07e8 ad3472e8d25c 5624239f198a
 
 ### Proposed for the list, not judged yet
 
-The count is behind the replay. Each was looked at in the raw files of both commits. All are kinds that are on the list already.
+The count is behind the replay. Each was looked at in the raw files of both commits. None loses anything that a user entered.
 
-- **FLEx deleted a complex form reference that says nothing.** It has no type, component or comment in the older commit, so FwLite doesn't show it, and sync leaves it. The entry is in both commits.
-  - `NotApplied`, `LexEntryRef.(deleted)`: fd0370e20c45 (1), e672cfa8db3f (1), cb65fd4e63a9 (1)
-- **FLEx deleted a complex form reference that had a type and no components.** Sync takes out the type and leaves the empty reference, as liblcm does. The entry is in both commits.
+- **FLEx added or deleted a complex form reference that says nothing.** It has no type, component or comment, so FwLite doesn't show it, and sync leaves it. The entry is in both commits. Known kind.
+  - `NotApplied`, `LexEntryRef.(deleted)`: fd0370e20c45 (1), e672cfa8db3f (1), cb65fd4e63a9 (1), 68247cf94b24 (1), d53ec8d70cc1 (1)
+  - `NotApplied`, `LexEntryRef.(created)`: 25bfade147cb (2), 8cb3a3e2f8c0 (2)
+- **FLEx deleted a complex form reference that had a type and no components.** Sync takes out the type and leaves the empty reference, as liblcm does. The entry is in both commits. Known kind.
   - `NotApplied`, `LexEntryRef.(deleted)`: ddab6594f395 (1), 66d4ece1d2ad (1), 5624239f198a (1), ad3472e8d25c (1)
-- **FLEx left a homograph number on a word without a headword.** Both commits have no text and no citation form in the writing system that FLEx numbers by, only in others. The number went from 0 to 1. Sync corrects it to 0 in FLEx.
-  - `DiffersFromImport`, `Entries.HomographNumber`: f188666e6051 (1)
-  - `Echo`, `Forward, FLEx files`: f188666e6051 (1)
-  - `Damaged`, `LexEntry.HomographNumber`: f188666e6051 (1)
-- **FLEx chose another default font for a writing system.** Apart from keyboards and dates, the font is the only thing that differs in the file. Sync adds the new one, and the old one stays marked as the default.
-  - `WrongValue`, `(writing system file).special/external-resources`: 5098742b99d4 (1)
+- **FLEx left a homograph number on a word without a headword.** Both commits have no text and no citation form in the writing system that FLEx numbers by, only in others. The number went from 0 to 1 or 3, and nothing else in the entry changed. Control with liblcm alone: typing a headword there and taking it out again leaves exactly this number, and liblcm's own correction makes it 0, as sync does. Known kind.
+  - `DiffersFromImport`, `Entries.HomographNumber`: f188666e6051 (1), a26ee69f958b (1)
+  - `Echo`, `Forward, FLEx files`: f188666e6051 (1), a26ee69f958b (1)
+  - `Damaged`, `LexEntry.HomographNumber`: f188666e6051 (1), a26ee69f958b (1)
+- **New variant: FLEx left the numbers 0 and 2 on two homographs.** They had 1 and 2 in the older commit, with the same headword and morph type. FLEx shows no number for 0. Sync makes them 1 and 2 again, which is what liblcm's own correction does alone with this commit (control). The list has the same with twice 0.
+  - `DiffersFromImport`, `Entries.HomographNumber`: e861825e69ec (1)
+  - `Echo`, `Forward, FLEx files`: e861825e69ec (1)
+  - `Damaged`, `LexEntry.HomographNumber`: e861825e69ec (1)
+- **FLEx chose another default font for a writing system.** In each file the default font is another one. Sync adds the new one, and the old one stays marked as the default. Known kind.
+  - `WrongValue`, `(writing system file).special/external-resources`: 5098742b99d4 (1), 25bfade147cb (3), 8cb3a3e2f8c0 (3), d865cc282407 (3), 1022298e07e8 (1)
+- **New kind: FLEx gave a writing system its own sorting rules.** These only go from FLEx to FwLite, by design (`UpdateWritingSystemProxy`), and no FwLite user can edit them. FwLite gets them. On the way back, sync can't bring them to the older FLEx project, so it gives FwLite the state of that one again: the stored change takes `IcuCollationRules` out. The same as with reversal entries. 8cb3a3e2f8c0 is the merge that follows 25bfade147cb two minutes later and holds the same edits.
+  - `Echo`, `Backward, jsonPatch:WritingSystem`: 25bfade147cb (1), 8cb3a3e2f8c0 (1)
 
 ## Never replayed
 
 Those that differ most from the replayed ones first, so start at the top.
 
-284d5151ec72 fea202801d11 801a97f49352 725b25a20628 d53ec8d70cc1 8cb3a3e2f8c0 7c740c9dc9f3 a26ee69f958b 40a735c4f96d 54a5ed99b1cf 8589cdc12eb3 25bfade147cb e21860b522c0 57fc6c2940cc 327879690a25 d865cc282407 755231cf4c83 8557172a0f8e 8604805cf891 77b809007af5 a0e549c71d8e 8d3a5f8a9640 437927e1c472 cdcd598158aa f59800dd38e6 0889b4e296eb e530366291c8 7dd67d11dfa1 ab6ad450a054 1022298e07e8 e8bd972ea329 197eee04d616 289f2268bd19 6df1887b80d1 80e262c447e8 75a411ba2ba1 02537975cb57 3e1761a60b5f 9dc54cab1e4b af1431887b93 d02973666983 4d65738ca7a4 b2c5ece17034 c2ca67ab6157 8708dd2ad1c1 af32a4e93de0 09b0f242c1e5 358466cac1e9 a45f93bd4583 956defe3f1e3 fab76e525690 43b5b4b53aeb 288ace5f48f1 a416783a140e 4d3a07eeeae1 0783ed6122a5 9f39e0ce2a48 86b95610ef58 7c430b3fb822 4f1e5cd0aab2 ca14d6192afa 0d5b01302ef7 4b65a1bae194 dc3829db23cb 8a45f07000f8 ec889f2c4a86 7c8fbb3ffde2 4375880126b8 2e3ae5e0aa5a ac9d02aa6af7 4df06e08424d 426fd2a77e1a ee1ee897bc7e fed5c412e3d1 e5cf61f6015f df7d77966dec 7c8fa88ef2ee 5e00c5185350 0901589bef11 6fa9aa0b1fb6 8079fb975670 83f141fcb5b1 0900074c9023 3e47337cbfd3 a3f9a0578b14 73c810bb17b6 39a4aae8fc82 82137d2967c7 31a6d2faf8bd 634427159629 a4b125fdbd3c d845f10ba03e 6bc844b91ec5 85fc555b514a 4e067cd42607 abfeccb48853 b1e58fbff1aa 39ed3f2772fe 1d3618840fe6 ec041251f81a a01be7c0a2f9 8e18975a1509 78b7995a8421 90ae71cc506d 3bc37209cbde 17f61eb92625 de785e3a81e7 b255af832543 2a484a6c86f0 d5c06338afd1 d8369e11045a 199e14d65eb3 a5bd863abcd1
+8589cdc12eb3 8604805cf891 77b809007af5 a0e549c71d8e 437927e1c472 cdcd598158aa 0889b4e296eb e530366291c8 ab6ad450a054 80e262c447e8 02537975cb57 3e1761a60b5f 9dc54cab1e4b 4d65738ca7a4 b2c5ece17034 c2ca67ab6157 8708dd2ad1c1 af32a4e93de0 09b0f242c1e5 358466cac1e9 a45f93bd4583 fab76e525690 43b5b4b53aeb a416783a140e 0783ed6122a5 86b95610ef58 7c430b3fb822 4f1e5cd0aab2 ca14d6192afa 0d5b01302ef7 4b65a1bae194 dc3829db23cb 8a45f07000f8 7c8fbb3ffde2 4375880126b8 2e3ae5e0aa5a 4df06e08424d ee1ee897bc7e fed5c412e3d1 e5cf61f6015f df7d77966dec 7c8fa88ef2ee 5e00c5185350 0901589bef11 6fa9aa0b1fb6 8079fb975670 83f141fcb5b1 0900074c9023 3e47337cbfd3 a3f9a0578b14 73c810bb17b6 39a4aae8fc82 82137d2967c7 31a6d2faf8bd 634427159629 a4b125fdbd3c d845f10ba03e 6bc844b91ec5 85fc555b514a 4e067cd42607 abfeccb48853 b1e58fbff1aa 39ed3f2772fe 1d3618840fe6 ec041251f81a a01be7c0a2f9 8e18975a1509 78b7995a8421 90ae71cc506d 3bc37209cbde 17f61eb92625 de785e3a81e7 b255af832543 2a484a6c86f0 d5c06338afd1 d8369e11045a 199e14d65eb3 a5bd863abcd1
 
 ## How to go on
 
