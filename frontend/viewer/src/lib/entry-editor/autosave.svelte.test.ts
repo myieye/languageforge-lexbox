@@ -158,6 +158,20 @@ describe('Autosave', () => {
       expect(saved?.gloss).toBe('of the second');
     });
 
+    it('keeps the edits of two users apart that wait in the same page', async () => {
+      user = 'first';
+      connection('lost');
+      const first = {...original, gloss: 'of the first'};
+      autosave.save(original, first);
+      user = 'second';
+      autosave.save(first, {...first, lexeme: 'of the second'});
+
+      await reopen('second');
+      expect(saved).toEqual({id: 'word', lexeme: 'of the second', gloss: 'gloss'});
+      await reopen('first');
+      expect(saved).toEqual({id: 'word', lexeme: 'of the second', gloss: 'of the first'});
+    });
+
     it('redoes every edit where nobody signs in', async () => {
       user = 'first';
       connection('lost');
