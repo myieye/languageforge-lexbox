@@ -1,5 +1,6 @@
 <script lang="ts">
   import {onDestroy, tick} from 'svelte';
+  import {initSaveOwnPart} from '$lib/entry-editor/own-part-saves';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -108,6 +109,8 @@
   const reviewsInUse = useReviewsInUse();
   const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews, () => reviewsInUse.current);
   onDestroy(() => openWord.destroy());
+  initSaveOwnPart((save, after) => openWord.savingPart(save, after));
+
   /** The entry as last put on screen. */
   let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
   /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
