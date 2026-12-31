@@ -60,10 +60,12 @@ public class SwapSyncFixture : IAsyncLifetime
         await SaveSnapshot(new(FieldWorks.GetLexemeFormIds(), FieldWorks.GetAllomorphIds(), []));
     }
 
-    public async Task<SyncResult> SyncWithFieldWorks()
+    public Task<SyncResult> SyncWithFieldWorks() => SyncWithFieldWorks(_fixture.SyncService);
+
+    public async Task<SyncResult> SyncWithFieldWorks(CrdtFwdataProjectSyncService service)
     {
         LexemeFormRecord lexemeForms = null!;
-        var result = await _fixture.SyncService.Sync(Server, FieldWorks, _lastSync, beforeSave: record =>
+        var result = await service.Sync(Server, FieldWorks, _lastSync, beforeSave: record =>
         {
             lexemeForms = record;
             return Task.CompletedTask;
