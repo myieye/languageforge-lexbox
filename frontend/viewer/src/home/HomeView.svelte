@@ -173,6 +173,11 @@
       <p>{$t`loading...`}</p>
     {:then projects}
       <div class="space-y-4 md:space-y-8">
+        {#if !projects.length}
+          <p class="mx-2 mt-4 md:mt-0">
+            {$t`Is your dictionary on Lexbox? You can download it below. To look around first, create the example project.`}
+          </p>
+        {/if}
         <div>
           <div class="flex flex-row items-end">
             <p class="sub-title">{$t`Local`}</p>

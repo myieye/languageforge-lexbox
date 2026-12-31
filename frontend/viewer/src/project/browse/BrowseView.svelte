@@ -5,6 +5,7 @@
   import EntryView from './EntryView.svelte';
   import SearchFilter from './SearchFilter.svelte';
   import EntriesList from './EntriesList.svelte';
+  import StartViewCard from './StartViewCard.svelte';
   import {t} from 'svelte-i18n-lingui';
   import SidebarPrimaryAction from '../SidebarPrimaryAction.svelte';
   import {useDialogsService} from '$lib/services/dialogs-service';
@@ -85,6 +86,7 @@
   }
 
   let entriesList: EntriesList | undefined = $state();
+  let viewOptions = $state<HTMLElement>();
 
   async function onClose() {
     // Selected id is preserved by MasterDetailView so we can scroll back to it.
@@ -115,11 +117,14 @@
             {#if features.comments}
               <UnreadCommentBadge bind:unreadComments/>
             {/if}
-            <div class="ms-auto">
+            <div class="ms-auto" bind:this={viewOptions}>
               <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
             </div>
           </div>
         </div>
+        {#if !search}
+          <StartViewCard class="mb-3 md:mr-3" returnFocus={() => viewOptions?.querySelector('button')?.focus()} />
+        {/if}
         <EntriesList bind:this={entriesList}
                      {search}
                      selectedEntryId={masterSelectedId}
