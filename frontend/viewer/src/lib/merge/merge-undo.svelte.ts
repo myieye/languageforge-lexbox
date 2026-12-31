@@ -1,5 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
+import {useOpenNotice, type OpenNotice} from '$lib/restore/open-notice';
 import {onConnectionRestored} from '$lib/services/backend-connection';
 import {type EventBus, useEventBus, useProjectEventBus} from '$lib/services/event-bus';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
@@ -12,25 +13,20 @@ export function useMergeUndo(): MergeUndo {
   const projectContext = useProjectContext();
   const saveHandler = useSaveHandler();
   const eventBus = useEventBus();
-  return projectContext.getOrAdd(symbol, () => new MergeUndo(projectContext, saveHandler, eventBus));
+  const openNotice = useOpenNotice();
+  return projectContext.getOrAdd(symbol, () => new MergeUndo(projectContext, saveHandler, eventBus, openNotice));
 }
 
 export class MergeUndo {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
   #running = new Map<string, Promise<void>>();
-  /** The open message. There is only one, or they would pile up over the page while somebody works through duplicates */
-  #offer?: {mergedId: string, dismiss: () => void};
   /** How to stop watching a merged word. The message goes after a while, but a merge can still turn out not to have lasted. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
   #watched = new Map<string, () => void>();
 
   constructor(private projectContext: ProjectContext, private saveHandler: ReturnType<typeof useSaveHandler>,
-    private eventBus: Pick<EventBus, 'onProjectEntriesChanged'>) {
-    // Undoing needs its project
-    $effect(() => () => {
-      this.#offer?.dismiss();
-      this.#watched.forEach(stop => stop());
-    });
+    private eventBus: Pick<EventBus, 'onProjectEntriesChanged'>, private openNotice: Pick<OpenNotice, 'show' | 'dismiss'>) {
+    $effect(() => () => this.#watched.forEach(stop => stop()));
   }
 
   /** Brings a merged word back. Pressing twice does it once. */
@@ -46,9 +42,8 @@ export class MergeUndo {
 
   /** @param name the merged word */
   offer(message: string, mergedId: string, name: string, onundone: () => void): void {
-    this.#offer?.dismiss();
     this.#forget(mergedId);
-    const dismiss = AppNotification.displayAction(message, {
+    this.openNotice.show(mergedId, () => AppNotification.displayAction(message, {
       label: gt`Undo`,
       callback: () => {
         void this.undo(mergedId).then(onundone);
@@ -56,8 +51,7 @@ export class MergeUndo {
       },
     }, {type: 'success', timeout: 'long', description: this.projectContext.projectData?.fwProjectId
       ? gt`You can also undo it later in the history of the word that stayed. Once FieldWorks Classic has the merge, some of its information can't come back.`
-      : gt`You can also undo it later in the history of the word that stayed.`});
-    this.#offer = {mergedId, dismiss};
+      : gt`You can also undo it later in the history of the word that stayed.`}));
     this.#watched.set(mergedId, this.eventBus.onProjectEntriesChanged(this.projectContext.projectCode, ({changedEntryIds}) => {
       if (changedEntryIds.includes(mergedId)) void this.#checkStillMerged(mergedId, name);
     }));
@@ -72,10 +66,7 @@ export class MergeUndo {
   }
 
   #forget(mergedId: string): void {
-    if (this.#offer?.mergedId === mergedId) {
-      this.#offer.dismiss();
-      this.#offer = undefined;
-    }
+    this.openNotice.dismiss(mergedId);
     this.#watched.get(mergedId)?.();
     this.#watched.delete(mergedId);
   }

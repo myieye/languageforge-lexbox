@@ -10,7 +10,7 @@ import {useReportLeftOut} from './report-left-out';
 import {useRestoreEntry} from './use-restore-entry';
 import {useOpenNotice} from './open-notice';
 
-/** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it until it is closed or another entry is deleted. */
+/** For a deletion that leaves nothing on the screen: says what was deleted, and offers to restore it. */
 export function useDeletedNotice() {
   const projectContext = useProjectContext();
   const historyService = useHistoryService();
@@ -49,7 +49,8 @@ export function useDeletedNotice() {
       // The same text as in RestoreNote
       description: projectContext.projectType === 'fwdata'
         ? gt`Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`
-        : undefined,
+        : known ? undefined : gt`You can also restore it later in Activity.`,
+      timeout: known ? 'infinite' : 'long',
     }));
   }
 }

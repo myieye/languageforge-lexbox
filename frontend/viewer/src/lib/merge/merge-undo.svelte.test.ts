@@ -3,9 +3,11 @@ import type {ProjectContext} from '$project/project-context.svelte';
 import type {IEntriesChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IEntriesChangedEvent';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
+import {OpenNotice} from '$lib/restore/open-notice';
 import {MergeUndo} from './merge-undo.svelte';
 
 const dismiss = vi.fn();
+const dismissOther = vi.fn();
 const display = vi.fn();
 let pressUndo: () => void;
 vi.mock('$lib/notifications/notifications', () => ({
@@ -27,11 +29,13 @@ describe('MergeUndo', () => {
   };
   function create() {
     let mergeUndo!: MergeUndo;
-    const closeProject = $effect.root(() => {
-      mergeUndo = new MergeUndo({api: {undoMergeEntries, getEntry}, projectCode: 'test'} as unknown as ProjectContext, new SaveHandler(), {onProjectEntriesChanged});
+    const projectContext = {api: {undoMergeEntries, getEntry}, projectCode: 'test'} as unknown as ProjectContext;
+    const openNotice = new OpenNotice(projectContext);
+    const stop = $effect.root(() => {
+      mergeUndo = new MergeUndo(projectContext, new SaveHandler(), {onProjectEntriesChanged}, openNotice);
     });
     flushSync();
-    return {mergeUndo, closeProject};
+    return {mergeUndo, openNotice, closeProject: () => { stop(); openNotice.closeProject(); }};
   }
   beforeEach(() => vi.clearAllMocks());
 
@@ -81,6 +85,16 @@ describe('MergeUndo', () => {
     notifyChanged('first');
     await vi.waitFor(() => expect(display).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('numba is there again')));
     expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares its place with the message about a deletion', () => {
+    const {mergeUndo, openNotice, closeProject} = create();
+    mergeUndo.offer('Merged', 'source', 'numba', () => {});
+    openNotice.show('deleted', () => dismissOther);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    mergeUndo.offer('Merged', 'other', 'numba', () => {});
+    expect(dismissOther).toHaveBeenCalledTimes(1);
+    closeProject();
   });
 
   it('says nothing about it when the user undid the merge', async () => {

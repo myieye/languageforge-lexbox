@@ -69,7 +69,7 @@ On Android and Windows, your other apps get bigger text too.
 
 ## I deleted a word by mistake. Can I get it back?
 
-Yes, if you can edit the project. When you delete a word from the word list, a message says so. Choose
+Yes, if you can edit the project. When you delete a word from the word list, a message says so for half a minute. Choose
 **Restore** in it. If the word is still open, **Restore** is also above it. If both are gone, open **Activity**, choose the line that says the word was
 deleted, and choose **Restore** there. The word comes back with its meanings, example sentences and links
 to other words, and with any changes that others made to it in the meantime. If you open a
@@ -90,7 +90,7 @@ you only after the word was restored, it is back in the word. Remove or move it 
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
-deleted it from the word list. That message goes when you delete
+deleted it from the word list. That message stays until you delete
 another word or close the project. **Restore** adds the word again with
 what FieldWorks Lite shows. A meaning, example sentence or picture that was moved to another word before
 the deletion stays there, and a message lists it. Everything that only FieldWorks Classic knows is lost, such as

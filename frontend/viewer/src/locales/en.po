@@ -9851,6 +9851,10 @@ msgstr "You are running the latest version."
 msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
 msgstr "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
 
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
+msgstr "You can also restore it later in Activity."
+
 #. Under the message "Merged {0} into {1}". "History" is an item in a word's menu
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "You can also undo it later in the history of the word that stayed."

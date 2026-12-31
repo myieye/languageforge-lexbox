@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {IEntry, ISense} from '$lib/dotnet-types';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import {DemoProjectPage} from './demo-project.page';
 
 const rich = (ws: string, text: string) => ({[ws]: {spans: [{ws, text}]}});
@@ -781,6 +782,32 @@ test('custom fields that only FieldWorks can show are named', async ({page}) => 
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 780}});
+
+  test('the message about a merge takes the place of the one about a deleted word, and both go after the same time', async ({page}) => {
+    await start(page, [...words(), word('0b6e4c5a-0000-4000-8000-000000000300', 'qdeleted', [])]);
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHistoryService({getDeletedParts: () => Promise.resolve({senses: [], exampleSentences: []})} as unknown as IHistoryServiceJsInvokable));
+    const messages = page.locator('[data-sonner-toast]');
+    async function deleteWord() {
+      await page.getByRole('row').filter({hasText: 'qdeleted'}).first().click({button: 'right'});
+      await page.getByText('Delete word', {exact: true}).click();
+      await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+      await expect(messages).toContainText('You can also restore it later in Activity.');
+    }
+    await new DemoProjectPage(page).entriesList.filterByText('qdeleted');
+    await deleteWord();
+
+    await openMerge(page);
+    await page.clock.install(); // earlier, the menu wouldn't open on a phone
+    await mergeButton(page).click();
+    await expect(messages.filter({hasText: 'Merged kalumba₂ into kalumba₁'})).toBeInViewport({ratio: 1});
+    await page.clock.runFor(1_000);
+    await expect(messages).toHaveCount(1);
+    await expect(messages.getByRole('button', {name: 'Undo'})).toBeInViewport({ratio: 1});
+
+    await page.mouse.move(1, 1);
+    await page.clock.runFor(31_000);
+    await expect(messages).toHaveCount(0);
+  });
 
   test('merges with long texts without sideways scrolling', async ({page}) => {
     const [stays, goes] = words();
