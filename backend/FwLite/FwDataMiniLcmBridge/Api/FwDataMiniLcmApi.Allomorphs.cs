@@ -12,7 +12,7 @@ public partial class FwDataMiniLcmApi
     public IAsyncEnumerable<Allomorph> GetAllomorphs(Guid entryId)
     {
         if (!EntriesRepository.TryGetObject(entryId, out var entry)) return AsyncEnumerable.Empty<Allomorph>();
-        return entry.AllAllomorphs.ToAsyncEnumerable().Select(FromLcmAllomorph);
+        return ReadList(() => entry.AllAllomorphs.Select(FromLcmAllomorph));
     }
 
     public Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)

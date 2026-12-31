@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Options;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -109,6 +111,82 @@ public class ParallelEditsTests : IDisposable
 
         (await reading.MoveNextAsync()).Should().BeTrue();
         reading.Current.LexemeForm["en"].Should().Be("word 2");
+    }
+
+    [Theory]
+    [InlineData(nameof(PartOfSpeech))]
+    [InlineData(nameof(SemanticDomain))]
+    [InlineData(nameof(Publication))]
+    [InlineData(nameof(ComplexFormType))]
+    public async Task ASmallListShowsNoHalfEditAndCanBeReadWhileItsItemsAreDeleted(string list)
+    {
+        using var window = Open();
+        var id = Guid.NewGuid();
+        var name = new MultiString { ["en"] = "zzz" };
+        Func<IAsyncEnumerable<(Guid Id, MultiString Name)>> read = list switch
+        {
+            nameof(PartOfSpeech) => () => window.GetPartsOfSpeech().Select(p => (p.Id, p.Name)),
+            nameof(SemanticDomain) => () => window.GetSemanticDomains().Select(d => (d.Id, d.Name)),
+            nameof(Publication) => () => window.GetPublications().Select(p => (p.Id, p.Name)),
+            _ => () => window.GetComplexFormTypes().Select(t => (t.Id, t.Name)),
+        };
+        Func<Task> create = list switch
+        {
+            nameof(PartOfSpeech) => () => window.CreatePartOfSpeech(new PartOfSpeech { Id = id, Name = name }),
+            nameof(SemanticDomain) => () => window.CreateSemanticDomain(new SemanticDomain { Id = id, Name = name, Code = "9.9.9", Abbreviation = { ["en"] = "9.9.9" } }),
+            nameof(Publication) => () => window.CreatePublication(new Publication { Id = id, Name = name }),
+            _ => () => window.CreateComplexFormType(new ComplexFormType { Id = id, Name = name }),
+        };
+        Func<Task> delete = list switch
+        {
+            nameof(PartOfSpeech) => () => window.DeletePartOfSpeech(id),
+            nameof(SemanticDomain) => () => window.DeleteSemanticDomain(id),
+            nameof(Publication) => () => window.DeletePublication(id),
+            _ => () => window.DeleteComplexFormType(id),
+        };
+
+        await create();
+        await using (var reading = read().GetAsyncEnumerator())
+        {
+            (await reading.MoveNextAsync()).Should().BeTrue();
+            await delete();
+            while (await reading.MoveNextAsync()) reading.Current.Name.Values.Should().NotBeEmpty();
+        }
+        (await read().ToArrayAsync()).Should().NotContain(item => item.Id == id);
+
+        using var release = new ManualResetEventSlim();
+        // Creating is an edit within this one, which takes it back
+        var undone = EditSlowly(window, release, () =>
+        {
+            create().GetAwaiter().GetResult();
+            throw new OperationCanceledException();
+        });
+        var whole = Task.Run(() => read().ToArrayAsync().AsTask());
+        await ShouldWait(whole);
+        release.Set();
+        await undone.Awaiting(u => u.WaitAsync(Timeout)).Should().ThrowAsync<OperationCanceledException>();
+        (await whole.WaitAsync(Timeout)).Should().NotContain(item => item.Id == id);
+    }
+
+    [Fact]
+    public async Task ReadingWithinReadingDoesNotWaitForAnEditThatWaits()
+    {
+        using var window = Open();
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var read = Task.Factory.StartNew(() => window.Cache.Read(() =>
+        {
+            reading.Set();
+            release.Wait(Timeout);
+            return window.Cache.Read(() => 1);
+        }), TaskCreationOptions.LongRunning);
+        reading.Wait(Timeout).Should().BeTrue();
+        var edit = Task.Run(() => window.CreateEntry(NewEntry("waits")));
+        await ShouldWait(edit);
+        release.Set();
+
+        // Each would wait for the other for ever
+        await Task.WhenAll(read, edit).WaitAsync(Timeout / 6);
     }
 
     [Fact]
@@ -306,6 +384,54 @@ public class ParallelEditsTests : IDisposable
         stored.Should().Be(refused is null, $"the edit ended with {refused?.Message ?? "success"}");
     }
 
+    [Fact]
+    public async Task AfterAFailedSaveAndClosingTheNextSaveIsAnError()
+    {
+        using var window = Open();
+        await window.CreateEntry(NewEntry("lost"));
+        window.Cache.ServiceLocator.GetInstance<IUndoStackManager>().OnSave += (_, _) => throw new IOException("The disk is full");
+        window.Invoking(api => api.Save()).Should().Throw<IOException>();
+        await _factory.CloseProjectAsync(_project);
+
+        window.Invoking(api => api.Save()).Should().Throw<ObjectDisposedException>();
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().NotContain(">lost<");
+    }
+
+    private sealed class SlowLoader(IOptions<FwDataBridgeConfig> config) : ProjectLoader(config)
+    {
+        public readonly ManualResetEventSlim Started = new(), Release = new();
+        public LcmCache? Loaded { get; private set; }
+
+        public override LcmCache LoadCache(FwDataProject project)
+        {
+            Started.Set();
+            Release.Wait(Timeout);
+            return Loaded = base.LoadCache(project);
+        }
+    }
+
+    [Fact]
+    public async Task AProjectThatIsStillLoadingWhenTheAppQuitsIsClosedAndTakesNoEdits()
+    {
+        var loader = new SlowLoader(_services.GetRequiredService<IOptions<FwDataBridgeConfig>>());
+        await using var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false)
+            .AddSingleton<IProjectLoader>(loader).BuildServiceProvider();
+        var factory = services.GetRequiredService<FwDataFactory>();
+        using var window = factory.GetFwDataMiniLcmApi(_project, saveOnDispose: false);
+        var edit = Task.Run(async () =>
+        {
+            await window.CreateEntry(NewEntry("late"));
+            window.Save();
+        });
+        loader.Started.Wait(Timeout).Should().BeTrue();
+        await factory.StopAsync(CancellationToken.None).WaitAsync(Timeout);
+        loader.Release.Set();
+
+        // Nobody would close it any more, so the process could end before the edit is in the file
+        await edit.Awaiting(e => e.WaitAsync(Timeout)).Should().ThrowAsync<ObjectDisposedException>();
+        loader.Loaded!.IsDisposed.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("update")]
     [InlineData("delete")]
@@ -379,6 +505,37 @@ public class ParallelEditsTests : IDisposable
                 }
             }
         }
+    }
+
+    [Theory]
+    [InlineData("entry")]
+    [InlineData("sense")]
+    [InlineData("example")]
+    public async Task OneOfTwoCreatesWithTheSameIdAtTheSameTimeIsRefused(string kind)
+    {
+        using var window = Open();
+        using var request = Open();
+        var word = await window.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, Senses = [new Sense { Gloss = { ["en"] = "one" } }] });
+        var (id, sense) = (Guid.NewGuid(), word.Senses[0].Id);
+        using var release = new ManualResetEventSlim();
+        var slow = EditSlowly(window, release);
+        // Like a request that is sent again before it is answered
+        var creates = new[] { window, request }.Select(api => Task.Factory.StartNew(() => (kind switch
+        {
+            "entry" => (Task)api.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = "twice" } }),
+            "sense" => api.CreateSense(word.Id, new Sense { Id = id, Gloss = { ["en"] = "twice" } }),
+            _ => api.CreateExampleSentence(word.Id, sense, new ExampleSentence { Id = id, Sentence = { ["en"] = new RichString("twice", "en") } }),
+        }).GetAwaiter().GetResult(), TaskCreationOptions.LongRunning)).ToArray();
+        foreach (var create in creates) await ShouldWait(create);
+        release.Set();
+        await slow.WaitAsync(Timeout);
+
+        await Task.WhenAll(creates).Awaiting(c => c.WaitAsync(Timeout)).Should().ThrowAsync<DuplicateObjectException>();
+        creates.Count(c => c.IsCompletedSuccessfully).Should().Be(1);
+        window.Save();
+        await _factory.CloseProjectAsync(_project);
+        // Once as itself, and once in the list of its owner or, for an entry, as the owner of its form
+        Regex.Count(await File.ReadAllTextAsync(_project.FilePath), $"guid=\"{id}\"").Should().Be(2);
     }
 
     [Theory]

@@ -170,11 +170,11 @@ public partial class FwDataMiniLcmApi(
 
     public Task<WritingSystems> GetWritingSystems()
     {
-        var writingSystems = new WritingSystems
+        var writingSystems = Cache.Read(() => new WritingSystems
         {
             Vernacular = Current(Cache.LangProject.CurVernWss, WritingSystemType.Vernacular),
             Analysis = Current(Cache.LangProject.CurAnalysisWss, WritingSystemType.Analysis),
-        };
+        });
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
@@ -417,12 +417,14 @@ public partial class FwDataMiniLcmApi(
         return Cache.TryGetCoreWritingSystem(id, type);
     }
 
+    /// <summary>All at once: these lists are small, and an item that is deleted in between can't be read</summary>
+    private IAsyncEnumerable<T> ReadList<T>(Func<IEnumerable<T>> read) => Cache.Read(() => read().ToArray()).ToAsyncEnumerable();
+
     public IAsyncEnumerable<PartOfSpeech> GetPartsOfSpeech()
     {
-        return Cache.LangProject.AllPartsOfSpeech
+        return ReadList(() => Cache.LangProject.AllPartsOfSpeech
             .OrderBy(p => p.Name.BestAnalysisAlternative.Text)
-            .ToAsyncEnumerable()
-            .Select(FromLcmPartOfSpeech);
+            .Select(FromLcmPartOfSpeech));
     }
 
     public Task<PartOfSpeech?> GetPartOfSpeech(Guid id)
@@ -601,12 +603,10 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<SemanticDomain> GetSemanticDomains()
     {
-        return
-            SemanticDomainRepository
+        return ReadList(() => SemanticDomainRepository
             .AllInstances()
             .OrderBy(LcmHelpers.GetSemanticDomainCode)
-            .ToAsyncEnumerable()
-            .Select(FromLcmSemanticDomain);
+            .Select(FromLcmSemanticDomain));
     }
 
     public Task<SemanticDomain?> GetSemanticDomain(Guid id)
@@ -673,7 +673,7 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<ComplexFormType> GetComplexFormTypes()
     {
-        return ComplexFormTypesFlattened.Select(ToComplexFormType).ToAsyncEnumerable();
+        return ReadList(() => ComplexFormTypesFlattened.Select(ToComplexFormType));
     }
 
     public Task<ComplexFormType?> GetComplexFormType(Guid id)
@@ -740,11 +740,9 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<MorphType> GetMorphTypes()
     {
-        return
-            MorphTypeRepository
+        return ReadList(() => MorphTypeRepository
             .AllInstances()
-            .ToAsyncEnumerable()
-            .Select(FromLcmMorphType);
+            .Select(FromLcmMorphType));
     }
 
     public Task<MorphType?> GetMorphType(Guid id)
@@ -814,7 +812,7 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<VariantType> GetVariantTypes()
     {
-        return VariantTypesFlattened.Select(ToVariantType).ToAsyncEnumerable();
+        return ReadList(() => VariantTypesFlattened.Select(ToVariantType));
     }
 
     public Task<VariantType?> GetVariantType(Guid id)
@@ -891,9 +889,8 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<Publication> GetPublications()
     {
-        return Publications.PossibilitiesOS
-            .Select(FromLcmPossibility)
-            .ToAsyncEnumerable();
+        return ReadList(() => Publications.PossibilitiesOS
+            .Select(FromLcmPossibility));
     }
     public Task<Publication?> GetPublication(Guid id)
     {
@@ -919,7 +916,7 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
     {
-        return ReadReversalEntries(writingSystem).Entries.ToAsyncEnumerable();
+        return ReadList(() => ReadReversalEntries(writingSystem).Entries);
     }
 
     /// <param name="UnreadIds">
@@ -982,10 +979,9 @@ public partial class FwDataMiniLcmApi(
     public IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
     {
         if (!SenseRepository.TryGetObject(senseId, out var sense)) return AsyncEnumerable.Empty<ReversalEntry>();
-        return sense.ReferringReversalIndexEntries
+        return ReadList(() => sense.ReferringReversalIndexEntries
             .Distinct()
-            .ToAsyncEnumerable()
-            .Select(FromLcmReversalEntry);
+            .Select(FromLcmReversalEntry));
     }
 
     public Task<ReversalIndex[]> GetReversalIndexes()
@@ -1763,7 +1759,6 @@ public partial class FwDataMiniLcmApi(
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
-        if (options is { AllowExistingIds: false, LeaveOutExistingParts: false }) ThrowIfInUse(CreatedIds.Of(entry));
         entry.Id = entry.Id == default ? Guid.NewGuid() : entry.Id;
         if (options.AutoAddMainPublication)
         {
@@ -1779,6 +1774,7 @@ public partial class FwDataMiniLcmApi(
                 "Remove entry",
                 () =>
                 {
+                    if (options is { AllowExistingIds: false, LeaveOutExistingParts: false }) ThrowIfInUse(CreatedIds.Of(entry));
                     if (options.LeaveOutExistingParts)
                     {
                         if (EntriesRepository.TryGetObject(entry.Id, out _)) return;
@@ -1833,7 +1829,7 @@ public partial class FwDataMiniLcmApi(
                     }
                 });
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not DuplicateObjectException)
         {
             throw new CreateObjectException($"Failed to create entry {entry}", e);
         }
@@ -1875,6 +1871,7 @@ public partial class FwDataMiniLcmApi(
     }
 
     // LCM accepts a reused entry id without complaint. It keeps no trace of deleted objects, so unlike CRDT this only catches live ones.
+    // Must be called in the edit that creates the object, or two creates at the same moment both pass.
     private void ThrowIfInUse(IEnumerable<Guid> ids)
     {
         foreach (var id in ids)
@@ -2826,13 +2823,16 @@ public partial class FwDataMiniLcmApi(
 
     public Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
-        ThrowIfInUse(CreatedIds.Of(sense));
         if (sense.Id == default) sense.Id = Guid.NewGuid();
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
             throw new InvalidOperationException("Entry not found");
         Cache.DoUsingNewOrCurrentUOW("Create Sense",
             "Remove sense",
-            () => CreateSense(lexEntry, sense, between));
+            () =>
+            {
+                ThrowIfInUse(CreatedIds.Of(sense));
+                CreateSense(lexEntry, sense, between);
+            });
         return Task.FromResult(FromLexSense(SenseRepository.GetObject(sense.Id)));
     }
 
@@ -3040,13 +3040,16 @@ public partial class FwDataMiniLcmApi(
 
     public Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? between = null)
     {
-        ThrowIfInUse([exampleSentence.Id]);
         if (exampleSentence.Id == default) exampleSentence.Id = Guid.NewGuid();
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
         Cache.DoUsingNewOrCurrentUOW("Create Example Sentence",
             "Remove example sentence",
-            () => CreateExampleSentence(lexSense, exampleSentence, between));
+            () =>
+            {
+                ThrowIfInUse([exampleSentence.Id]);
+                CreateExampleSentence(lexSense, exampleSentence, between);
+            });
         return Task.FromResult(
             FromLexExampleSentence(senseId, ExampleSentenceRepository.GetObject(exampleSentence.Id)));
     }
