@@ -4542,6 +4542,11 @@ msgstr "Let this version use the internet?"
 msgid "Letters"
 msgstr "Letters"
 
+#. Shown in the FwLite↔Classic sync panel instead of a number of commits, when Lexbox can't reach the project's Mercurial repository or has no copy of it yet.
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "Lexbox couldn't count the new FieldWorks Classic commits"
+msgstr "Lexbox couldn't count the new FieldWorks Classic commits"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
@@ -9339,6 +9344,7 @@ msgstr "Unfinished word: {0}"
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
 #: src/lib/merge/merge-labels.ts
+#: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Unknown"

@@ -81,7 +81,8 @@ state (per client the number of commits, the newest date and a hash) of the comm
 those it wrote from FieldWorks' changes. FwHeadless also fetches commits between merges, so its Harmony database can't tell what
 FieldWorks still lacks. The Sync dialog's **New data** for FieldWorks Classic counts from this record. For a project that was last
 merged before the record existed, it counts the commits dated after the snapshot, until the next merge. Until a project's first
-merge is finished, it counts everything on Lexbox.
+merge is finished, it counts everything on Lexbox. For FieldWorks' own new commits the dialog says **Unknown** when FwHeadless
+can't reach the Mercurial repository or has no clone of it yet. Syncing is still possible then.
 
 ## Merge semantics
 
