@@ -1,0 +1,72 @@
+== all OK {
+ "problems": [],
+ "failedEdits": [
+  "new1 component w1 w13 g13a: FluentValidation.ValidationException: This link would create a loop: an entry can't be a component or a variant of itself, also not through other entries.",
+  "mid newexample g2a: System.Exception: g2a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w1.ComplexForms: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"6ce27bae-a7da-ca42-1480-68d5ac90eaca\", \"Order\": 1.5, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {},  <> [{\"Id\": \"6ce27bae-a7da-ca42-1480-68d5ac90eaca\", \"Order\": 1.5, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {}, ",
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w4.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentEntryId: \"0bc0a7e6-30c1-435c-8ca7-0c85678b1d33\" <> \"623cf604-5366-4602-8c94-5ed3f45a3975\"",
+   "w4.Components[1].ComponentHeadword: \"w2\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentSenseId: \"34a22037-49cd-4f6b-8fd1-389f79cd4d45\" <> \"35269bff-75da-4413-b51f-3a923d7a220f\""
+  ],
+  "mid": []
+ },
+ "notShown": [
+  "mid-1-1: definition g2a (only on something deleted)",
+  "mid-1-3: note w2 (only on something deleted)",
+  "rel-2-3: gloss g2a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 7/45",
+   "new: 0/0"
+  ]
+ }
+}
+   102s {'mid history': (1, 12), 'mid edit': (23, 12), 'new edit': (40, 11), 'rel edit': (17, 9), 'new headless': (2, 8), 'new download': (1, 6), 'mid sync': (6, 5), 'rel history': (1, 5), 'new sync': (12, 5), 'new regen': (3, 4), 'mid open': (1, 3), 'rel sync': (6, 3), 'rel regen': (1, 3), 'new open': (3, 3), 'mid regen': (1, 2), 'mid read': (1, 1), 'rel read': (1, 1), 'new read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel close': (2, 0), 'rel skipped': (1, 0)}
+== all + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "new1 component w1 w13 g13a: FluentValidation.ValidationException: This link would create a loop: an entry can't be a component or a variant of itself, also not through other entries.",
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "w1.ComplexForms: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"5cb4f9c1-009d-3abd-2daa-311655b1607f\", \"Order\": 3, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {}, \"G <> [{\"Id\": \"34a22037-49cd-4f6b-8fd1-389f79cd4d45\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {\"en\":",
+   "w4.Components: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "comment threads 0 <> 1"
+  ],
+  "mid": []
+ },
+ "notShown": [
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 5/26",
+   "new: 0/0"
+  ]
+ }
+}
+   26s {'mid history': (1, 6), 'new headless': (2, 3), 'new edit': (39, 2), 'rel history': (1, 2), 'new regen': (3, 2), 'new sync': (12, 1), 'new download': (1, 1), 'mid open': (1, 1), 'new open': (3, 1), 'rel edit': (12, 1), 'mid edit': (12, 1), 'mid sync': (6, 1), 'rel sync': (6, 1), 'mid read': (1, 0), 'rel regen': (1, 0), 'mid regen': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel close': (2, 0), 'rel skipped': (1, 0)}

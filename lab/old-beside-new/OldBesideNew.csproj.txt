@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The same two files are built in worktrees of different versions. ObnVersion: rel (develop), mid (batch 27) or new -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <WarningsAsErrors></WarningsAsErrors>
+    <DefineConstants Condition="'$(ObnVersion)' == 'new'">$(DefineConstants);NEW;MIDUP;B29</DefineConstants>
+    <DefineConstants Condition="'$(ObnVersion)' == 'mid'">$(DefineConstants);NEW;MIDUP;B27</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FwDataMiniLcmBridge\FwDataMiniLcmBridge.csproj"/>
+    <ProjectReference Include="..\FwLiteProjectSync\FwLiteProjectSync.csproj"/>
+    <ProjectReference Include="..\LcmCrdt\LcmCrdt.csproj"/>
+  </ItemGroup>
+  <ItemGroup><PackageReference Include="Microsoft.Extensions.Hosting"/></ItemGroup>
+</Project>

@@ -1,0 +1,591 @@
+== merge OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g2a: System.Exception: g2a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w2\"}",
+   "w1.ComplexForms: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"35269bff-75da-4413-b51f-3a923d7a220f\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {\"en\": <> [{\"Id\": \"35269bff-75da-4413-b51f-3a923d7a220f\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {\"en\":",
+   "w4.Components[0].ComponentHeadword: \"w1\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentHeadword: \"w2\" <> \"new1 merged citation\"",
+   "w4.Components[1].ComponentSenseId: \"34a22037-49cd-4f6b-8fd1-389f79cd4d45\" <> \"35269bff-75da-4413-b51f-3a923d7a220f\"",
+   "w4.Components[1].ComponentEntryId: \"0bc0a7e6-30c1-435c-8ca7-0c85678b1d33\" <> \"623cf604-5366-4602-8c94-5ed3f45a3975\""
+  ],
+  "mid": []
+ },
+ "notShown": [
+  "mid-1-1: definition g2a (only on something deleted)",
+  "mid-1-3: note w2 (only on something deleted)",
+  "rel-2-3: gloss g2a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 2/29",
+   "new: 0/0"
+  ]
+ }
+}
+   83s {'new download': (1, 14), 'mid history': (1, 8), 'new headless': (2, 7), 'mid edit': (23, 7), 'new edit': (8, 5), 'new regen': (3, 5), 'rel edit': (17, 5), 'new open': (3, 5), 'new sync': (12, 3), 'mid open': (1, 3), 'rel regen': (1, 2), 'mid sync': (6, 2), 'rel history': (1, 2), 'rel sync': (6, 2), 'mid regen': (1, 1), 'new read': (1, 1), 'mid read': (1, 1), 'rel read': (1, 0), 'new close': (11, 0), 'rel close': (2, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== merge + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "w1.ComplexForms: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w1.Senses: [{\"Id\": \"5cb4f9c1-009d-3abd-2daa-311655b1607f\", \"Order\": 3, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {}, \"G <> [{\"Id\": \"34a22037-49cd-4f6b-8fd1-389f79cd4d45\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"623cf604-5366-4602-8c94-5ed3f45a3975\", \"Definition\": {\"en\":",
+   "w4.Components: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\""
+  ],
+  "mid": []
+ },
+ "notShown": [
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/17",
+   "new: 0/0"
+  ]
+ }
+}
+   37s {'new headless': (2, 4), 'new download': (1, 4), 'mid history': (1, 4), 'new regen': (3, 2), 'mid edit': (12, 2), 'new open': (3, 2), 'new edit': (7, 2), 'new sync': (12, 2), 'rel regen': (1, 1), 'mid open': (1, 1), 'mid regen': (1, 1), 'rel edit': (12, 1), 'mid sync': (6, 1), 'rel history': (1, 1), 'rel sync': (6, 1), 'mid read': (1, 0), 'rel read': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== merge, undone OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/34",
+   "new: 0/0"
+  ]
+ }
+}
+   29s {'mid history': (1, 4), 'new headless': (2, 4), 'mid edit': (23, 3), 'new regen': (3, 2), 'new edit': (9, 2), 'new sync': (12, 2), 'new download': (1, 2), 'rel edit': (17, 1), 'mid open': (1, 1), 'rel regen': (1, 1), 'mid sync': (6, 1), 'new open': (3, 1), 'rel sync': (6, 1), 'mid regen': (1, 1), 'rel history': (1, 0), 'mid read': (1, 0), 'new close': (11, 0), 'rel read': (1, 0), 'new read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== merge, undone + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/18",
+   "new: 0/0"
+  ]
+ }
+}
+   16s {'new headless': (2, 2), 'new regen': (3, 1), 'mid history': (1, 1), 'new edit': (8, 1), 'new download': (1, 1), 'rel edit': (12, 1), 'new sync': (12, 1), 'mid open': (1, 1), 'mid edit': (12, 1), 'new open': (3, 1), 'rel sync': (6, 0), 'mid sync': (6, 0), 'rel history': (1, 0), 'mid regen': (1, 0), 'rel regen': (1, 0), 'mid read': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel close': (2, 0), 'rel skipped': (1, 0)}
+== merge, deleted OK {
+ "problems": [],
+ "failedEdits": [
+  "mid citation w1: MiniLcm.Exceptions.NotFoundException: Not found: 623cf604-5366-4602-8c94-5ed3f45a3975 (Entry)",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "mid between w1 g1a g1b m2: MiniLcm.Exceptions.NotFoundException: Not found: 99f8f2aa-3792-0597-dac8-44c0a2a1d45f (Sense)"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w1\"}",
+   "word only here: {\"seh\": \"w2\"}",
+   "w4.Components: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"b3f4f09d-4cb1-4cd6-9c01-2111bb0ec922\", \"MaybeId\": \"b3f4f09d-4cb1-4cd6-9c01-2111bb0ec922\", \"Order\": 3, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w3.Senses: [{\"Id\": \"b51df9f3-9676-4c65-8301-4a1105e873f7\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"d5005b76-c76c-44bc-acc9-288be60f1705\", \"Definition\": {\"en\": <> [{\"Id\": \"b51df9f3-9676-4c65-8301-4a1105e873f7\", \"Order\": 1, \"DeletedAt\": null, \"EntryId\": \"d5005b76-c76c-44bc-acc9-288be60f1705\", \"Definition\": {\"en\":",
+   "comment threads 1 <> 0"
+  ],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-0: note w1 (only on something deleted)",
+  "rel-1-1: gloss g1a (only on something deleted)",
+  "rel-1-2: newsense w2 (only on something deleted)",
+  "mid-1-0: litmeaning w1 (only on something deleted)",
+  "mid-1-1: definition g2a (only on something deleted)",
+  "mid-1-2: gloss g1b (only on something deleted)",
+  "mid-1-3: note w2 (only on something deleted)",
+  "mid-1-6: example g1a (only on something deleted)",
+  "new2-1-1: newsense w1 (only on something deleted)",
+  "rel-2-0: definition g1a (only on something deleted)",
+  "rel-2-1: newexample g1b (only on something deleted)",
+  "rel-2-3: gloss g2a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/21",
+   "new: 0/0"
+  ]
+ }
+}
+   17s {'new headless': (2, 3), 'mid history': (1, 2), 'new regen': (3, 1), 'mid edit': (23, 1), 'new download': (1, 1), 'new sync': (12, 1), 'new edit': (9, 1), 'new open': (3, 1), 'mid open': (1, 1), 'rel edit': (17, 1), 'rel regen': (1, 1), 'mid sync': (6, 1), 'mid regen': (1, 1), 'rel sync': (6, 0), 'rel history': (1, 0), 'rel read': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'mid read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== merge, deleted + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid citation w1: MiniLcm.Exceptions.NotFoundException: Not found: 623cf604-5366-4602-8c94-5ed3f45a3975 (Entry)",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "mid between w1 g1a g1b m2: MiniLcm.Exceptions.NotFoundException: Not found: 99f8f2aa-3792-0597-dac8-44c0a2a1d45f (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "word only here: {\"seh\": \"w1\"}",
+   "w4.Components: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> []"
+  ],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-0: note w1 (only on something deleted)",
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)",
+  "new2-1-2: newsense w1 (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/14",
+   "new: 0/0"
+  ]
+ }
+}
+   14s {'new headless': (2, 2), 'new regen': (3, 1), 'new download': (1, 1), 'mid history': (1, 1), 'new open': (3, 1), 'rel regen': (1, 1), 'new sync': (12, 1), 'mid regen': (1, 1), 'mid open': (1, 1), 'mid edit': (12, 1), 'mid sync': (6, 1), 'new edit': (8, 1), 'rel edit': (12, 0), 'rel sync': (6, 0), 'rel history': (1, 0), 'mid read': (1, 0), 'new close': (11, 0), 'new read': (1, 0), 'rel read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== links to meanings OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [
+   "w1.ComplexForms: [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"MaybeId\": \"1e0c617a-528d-4bd7-9272-5d803fbeab80\", \"Order\": 1, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w2.ComplexForms: [{\"Id\": \"0392f59e-17fd-479f-8334-f18a9cb4afb5\", \"MaybeId\": \"0392f59e-17fd-479f-8334-f18a9cb4afb5\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\" <> [{\"Id\": \"0392f59e-17fd-479f-8334-f18a9cb4afb5\", \"MaybeId\": \"0392f59e-17fd-479f-8334-f18a9cb4afb5\", \"Order\": 2, \"DeletedAt\": null, \"ComplexFormEntryId\"",
+   "w8.Components[0].ComponentHeadword: \"w1\" <> \"w2\"",
+   "w8.Components[0].ComponentEntryId: \"623cf604-5366-4602-8c94-5ed3f45a3975\" <> \"0bc0a7e6-30c1-435c-8ca7-0c85678b1d33\""
+  ],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/39",
+   "new: 0/0"
+  ]
+ }
+}
+   16s {'new headless': (2, 3), 'new regen': (3, 1), 'new edit': (10, 1), 'mid edit': (23, 1), 'new download': (1, 1), 'mid history': (1, 1), 'rel edit': (17, 1), 'new open': (3, 1), 'mid open': (1, 1), 'new sync': (12, 1), 'rel history': (1, 1), 'rel regen': (1, 1), 'mid regen': (1, 1), 'mid sync': (6, 0), 'rel sync': (6, 0), 'mid read': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'rel close': (2, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== links to meanings + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/20",
+   "new: 0/0"
+  ]
+ }
+}
+   15s {'new headless': (2, 2), 'new regen': (3, 2), 'new download': (1, 1), 'mid open': (1, 1), 'new open': (3, 1), 'new edit': (9, 1), 'mid history': (1, 1), 'rel regen': (1, 1), 'mid edit': (12, 1), 'new sync': (12, 1), 'rel edit': (12, 1), 'mid sync': (6, 0), 'mid regen': (1, 0), 'rel sync': (6, 0), 'rel history': (1, 0), 'new read': (1, 0), 'mid read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== subsenses OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 3/34",
+   "new: 0/0"
+  ]
+ }
+}
+   13s {'new headless': (2, 2), 'new regen': (3, 1), 'mid history': (1, 1), 'mid edit': (23, 1), 'new download': (1, 1), 'new open': (3, 1), 'new sync': (12, 1), 'new edit': (10, 1), 'rel edit': (17, 1), 'rel regen': (1, 1), 'mid open': (1, 0), 'mid regen': (1, 0), 'mid sync': (6, 0), 'rel sync': (6, 0), 'rel history': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'rel read': (1, 0), 'mid read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== subsenses + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/18",
+   "new: 0/0"
+  ]
+ }
+}
+   11s {'new headless': (2, 2), 'new regen': (3, 1), 'new download': (1, 1), 'new open': (3, 1), 'mid history': (1, 1), 'mid regen': (1, 0), 'mid open': (1, 0), 'new edit': (9, 0), 'new sync': (12, 0), 'mid edit': (12, 0), 'rel edit': (12, 0), 'rel regen': (1, 0), 'rel sync': (6, 0), 'mid sync': (6, 0), 'new read': (1, 0), 'rel history': (1, 0), 'mid read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel close': (2, 0), 'rel skipped': (1, 0)}
+== where items land OK {
+ "problems": [],
+ "failedEdits": [
+  "mid gloss g3a: System.Exception: g3a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/42",
+   "new: 0/0"
+  ]
+ }
+}
+   15s {'new headless': (2, 2), 'new regen': (3, 1), 'mid history': (1, 1), 'new download': (1, 1), 'mid edit': (23, 1), 'mid regen': (1, 1), 'rel history': (1, 1), 'new edit': (20, 1), 'new sync': (12, 1), 'rel edit': (17, 1), 'new open': (3, 0), 'rel sync': (6, 0), 'mid sync': (6, 0), 'mid open': (1, 0), 'rel regen': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'mid read': (1, 0), 'new close': (11, 0), 'rel close': (2, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== where items land + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "mid gloss g3a: System.Exception: g3a is gone",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/26",
+   "new: 0/0"
+  ]
+ }
+}
+   11s {'new headless': (2, 2), 'new regen': (3, 2), 'new download': (1, 1), 'new edit': (19, 1), 'mid history': (1, 1), 'new open': (3, 1), 'rel regen': (1, 0), 'mid open': (1, 0), 'mid regen': (1, 0), 'new sync': (12, 0), 'rel sync': (6, 0), 'mid edit': (12, 0), 'rel history': (1, 0), 'rel edit': (12, 0), 'mid sync': (6, 0), 'mid read': (1, 0), 'new close': (11, 0), 'new read': (1, 0), 'rel read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== pictures OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/40",
+   "new: 0/0"
+  ]
+ }
+}
+   13s {'new headless': (2, 2), 'new regen': (3, 1), 'new download': (1, 1), 'mid edit': (23, 1), 'mid history': (1, 1), 'mid open': (1, 1), 'rel regen': (1, 1), 'new edit': (15, 1), 'rel edit': (17, 1), 'new open': (3, 0), 'new sync': (12, 0), 'rel history': (1, 0), 'mid regen': (1, 0), 'mid sync': (6, 0), 'rel sync': (6, 0), 'new read': (1, 0), 'mid read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== pictures + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/18",
+   "new: 0/0"
+  ]
+ }
+}
+   15s {'new headless': (2, 3), 'new regen': (3, 2), 'new download': (1, 1), 'mid history': (1, 1), 'rel edit': (12, 1), 'mid regen': (1, 1), 'mid edit': (12, 1), 'new edit': (14, 1), 'new sync': (12, 1), 'mid open': (1, 0), 'rel regen': (1, 0), 'new open': (3, 0), 'rel sync': (6, 0), 'mid sync': (6, 0), 'rel history': (1, 0), 'mid read': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'rel read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== saves that can be refused OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/35",
+   "new: 0/0"
+  ]
+ }
+}
+   19s {'new headless': (2, 2), 'new regen': (3, 2), 'new download': (1, 1), 'new edit': (11, 1), 'mid edit': (23, 1), 'mid history': (1, 1), 'rel edit': (17, 1), 'rel history': (1, 1), 'new sync': (12, 1), 'new open': (3, 1), 'mid sync': (6, 1), 'mid open': (1, 1), 'rel regen': (1, 1), 'mid regen': (1, 1), 'rel sync': (6, 1), 'mid read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'new read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'rel skipped': (1, 0), 'mid skipped': (1, 0)}
+== saves that can be refused + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/19",
+   "new: 0/0"
+  ]
+ }
+}
+   15s {'new headless': (2, 3), 'new regen': (3, 1), 'new edit': (10, 1), 'mid history': (1, 1), 'new open': (3, 1), 'new sync': (12, 1), 'new download': (1, 1), 'mid regen': (1, 1), 'rel edit': (12, 1), 'mid edit': (12, 0), 'rel regen': (1, 0), 'mid sync': (6, 0), 'mid open': (1, 0), 'rel sync': (6, 0), 'mid read': (1, 0), 'rel history': (1, 0), 'rel read': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'rel close': (2, 0), 'mid close': (3, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== variant loses its main word OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-9: gloss g7a (only on something deleted)",
+  "mid-1-8: lexeme w7 (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/35",
+   "new: 0/0"
+  ]
+ }
+}
+   17s {'new headless': (2, 2), 'new regen': (3, 2), 'mid history': (1, 2), 'rel history': (1, 1), 'new download': (1, 1), 'mid edit': (23, 1), 'new open': (3, 1), 'mid regen': (1, 1), 'new edit': (11, 1), 'new sync': (12, 1), 'rel regen': (1, 1), 'rel edit': (17, 0), 'mid open': (1, 0), 'mid sync': (6, 0), 'rel sync': (6, 0), 'mid read': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'rel read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== variant loses its main word + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/19",
+   "new: 0/0"
+  ]
+ }
+}
+   14s {'new headless': (2, 2), 'new regen': (3, 2), 'new download': (1, 1), 'new edit': (10, 1), 'mid open': (1, 1), 'mid history': (1, 1), 'rel regen': (1, 1), 'new sync': (12, 1), 'rel edit': (12, 1), 'mid edit': (12, 0), 'mid regen': (1, 0), 'new open': (3, 0), 'mid sync': (6, 0), 'rel sync': (6, 0), 'rel history': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+== variant, main word restored OK {
+ "problems": [],
+ "failedEdits": [],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 1/34",
+   "new: 0/0"
+  ]
+ }
+}
+   20s {'new headless': (2, 3), 'new regen': (3, 2), 'mid history': (1, 1), 'rel regen': (1, 1), 'new edit': (9, 1), 'new download': (1, 1), 'mid regen': (1, 1), 'mid edit': (23, 1), 'new sync': (12, 1), 'mid open': (1, 1), 'new open': (3, 1), 'rel edit': (17, 1), 'rel history': (1, 1), 'mid sync': (6, 0), 'rel sync': (6, 0), 'mid read': (1, 0), 'new read': (1, 0), 'new close': (11, 0), 'rel read': (1, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'rel skipped': (1, 0), 'mid skipped': (1, 0)}
+== variant, main word restored + deletes OK {
+ "problems": [],
+ "failedEdits": [
+  "mid newexample g1a: System.Exception: g1a is gone",
+  "rel definition g1a: System.Exception: g1a is gone",
+  "rel newexample g1b: System.Exception: g1b is gone",
+  "rel gloss g2a: System.Exception: g2a is gone",
+  "rel delsense g2b: System.Exception: g2b is gone",
+  "mid newexample g2a: System.Exception: g2a is gone",
+  "mid movesense g1b w3: MiniLcm.Exceptions.NotFoundException: Not found: 32ab100d-ac7e-4785-a0de-83ecce400557 (Sense)",
+  "new2 definition g8a: System.Exception: g8a is gone"
+ ],
+ "skipped": {
+  "rel": "this version can't say",
+  "mid": null
+ },
+ "older app shows": {
+  "rel": [],
+  "mid": []
+ },
+ "notShown": [
+  "rel-1-1: gloss g2a (only on something deleted)",
+  "mid-1-2: gloss g2b (only on something deleted)",
+  "new2-1-1: gloss g8a (only on something deleted)"
+ ],
+ "fieldworks": {
+  "fwh-new": [
+   "new: 0/18",
+   "new: 0/0"
+  ]
+ }
+}
+   17s {'new headless': (2, 3), 'mid history': (1, 1), 'new regen': (3, 1), 'new download': (1, 1), 'mid regen': (1, 1), 'mid edit': (12, 1), 'new edit': (8, 1), 'new sync': (12, 1), 'mid open': (1, 1), 'new open': (3, 1), 'rel edit': (12, 0), 'mid sync': (6, 0), 'rel history': (1, 0), 'rel sync': (6, 0), 'rel regen': (1, 0), 'mid read': (1, 0), 'new read': (1, 0), 'rel read': (1, 0), 'new close': (11, 0), 'mid close': (3, 0), 'rel close': (2, 0), 'mid skipped': (1, 0), 'rel skipped': (1, 0)}
+
+real	6m47.822s
+user	0m37.708s
+sys	0m1.282s

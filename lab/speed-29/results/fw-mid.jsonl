@@ -1,0 +1,10 @@
+{"load":14.10,"round":1,"op":"fwsync","ms":60705,"sync":51288,"cpu":48021,"opened":2814,"crdt":0,"fw":0}
+{"load":14.10,"round":1,"op":"phase:fwsync","ms":64475.5,"peakMb":1553,"rssMb":1076,"gcMb":24,"dbMb":359}
+{"load":14.10,"round":1,"op":"phase:fwedits","ms":6696.2,"peakMb":637,"rssMb":466,"gcMb":29,"dbMb":361}
+{"load":14.10,"round":1,"op":"fwsync","ms":32712,"sync":27434,"cpu":29536,"opened":23,"crdt":50,"fw":50}
+{"load":14.10,"round":1,"op":"phase:fwsync","ms":32754.3,"peakMb":1825,"rssMb":1825,"gcMb":26,"dbMb":361}
+{"load":33.47,"round":2,"op":"fwsync","ms":90232,"sync":73653,"cpu":51489,"opened":3108,"crdt":0,"fw":0}
+{"load":33.47,"round":2,"op":"phase:fwsync","ms":94278.4,"peakMb":1545,"rssMb":1108,"gcMb":24,"dbMb":359}
+{"load":33.47,"round":2,"op":"phase:fwedits","ms":13065.2,"peakMb":568,"rssMb":458,"gcMb":29,"dbMb":361}
+{"load":33.47,"round":2,"op":"fwsync","ms":62633,"sync":49301,"cpu":37036,"opened":22,"crdt":50,"fw":50}
+{"load":33.47,"round":2,"op":"phase:fwsync","ms":62666.9,"peakMb":1639,"rssMb":1174,"gcMb":26,"dbMb":361}

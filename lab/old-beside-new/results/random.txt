@@ -1,0 +1,20 @@
+100 ["(the second sync still changed 2/0)"]
+101 equal
+102 equal
+103 equal
+104 equal
+105 equal
+106 equal
+107 equal
+108 equal
+109 equal
+110 equal
+111 equal
+112 equal
+113 equal
+114 equal
+115 equal
+
+real	9m26.632s
+user	0m16.063s
+sys	0m0.622s

@@ -1,0 +1,6 @@
+{"load":35.36,"round":1,"op":"phase:fwlarge","ms":106705.2,"peakMb":800,"rssMb":782,"gcMb":85,"dbMb":365}
+{"load":35.36,"round":1,"op":"fwsync","ms":247952,"sync":223265,"cpu":107475,"opened":92,"crdt":2266,"fw":800}
+{"load":35.36,"round":1,"op":"phase:fwsync","ms":248086.5,"peakMb":1933,"rssMb":1108,"gcMb":27,"dbMb":370}
+{"load":37.18,"round":1,"op":"phase:fwlarge","ms":79727.7,"peakMb":792,"rssMb":792,"gcMb":85,"dbMb":365}
+{"load":37.18,"round":1,"op":"fwsync","ms":148187,"sync":141527,"cpu":90759,"opened":45,"crdt":2266,"fw":800}
+{"load":37.18,"round":1,"op":"phase:fwsync","ms":148503.4,"peakMb":2018,"rssMb":1501,"gcMb":27,"dbMb":370}
