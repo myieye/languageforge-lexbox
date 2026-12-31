@@ -25,3 +25,6 @@ R13 required params: other wrappers/implementations that pass a constant
 - 03:36 PRs pushed: #303 01efecdf8, #336 735eb0b4d, #157, #167 03571e2bb, merged up: #185 04874a464 #390 65157952c #400 705f20e26 #186 46df0cbf7 #354 129ef4ed1; R9 also on #251 0db0b47fc and #375. #321/#325/#397 NOT given the newest #303: they were behind already (conflict in the model snapshot).
 - Worktree b31p (mine) for the PR branches, local branches b31/*.
 - 03:45 coordinator: also merge lab-reader30 (101c25566) and lab-reader30-lane2 (64b73f4ad or newer), compare first; NOT lab-shipped-setting
+- 04:10 reader30 + reader30-lane2 merged; tests green (LcmCrdt 81, MiniLcm 93, FwData 14, vitest 2309, playwright 108). Coordinator: now merge lab-shipped-setting c93dded4a + #143 ad2cf7b9c as last, targeted tests, push, start the 3 CI workflows, cancel run 52896895725 if still queued, write b31-section/rows/changed.md, hand back
+- 04:16 DONE. Final f1b4dfba8. CI: FwLite 52899515067, API 52899517720, everything 52899520136; 52896895725 cancelled. b31-section/rows/changed written. #399 (table), #303 #157 #167 #336 descriptions updated. Backups of the bodies in /tmp/run/b31/bodies.
+- Open: plugin code / custom view saved by two people; sign-in inside an open project; #321/#325/#397 lack newest #303.
