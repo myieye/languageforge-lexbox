@@ -915,6 +915,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         }
     }
 
+    /// <summary>Its meanings aren't: whoever merged it wanted to keep them</summary>
     [Fact]
     public async Task ATextOfAWordThatLiteDeleted_IsGone()
     {
@@ -922,8 +923,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await Crdt.DeleteEntry(Id("A"));
         MergeInFieldWorks("A", "B");
 
-        await SyncTwice();
-
+        (await SyncTwice()).Should().Be("B(b1:eb b2 a1:ea a2) C(c1:ec)");
         (await Entry(FwData, "B")).Note.Should().BeEmpty();
     }
 

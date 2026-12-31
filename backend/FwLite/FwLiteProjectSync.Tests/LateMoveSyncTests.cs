@@ -337,6 +337,51 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await SyncShouldGive("From(last)");
     }
 
+    /// <summary>Whoever deleted the word in FW Lite didn't know that FieldWorks had taken the sense out of it, for example with a merge. It used to be deleted there on both sides</summary>
+    [Theory]
+    [InlineData("Into", false)]
+    [InlineData("Into", true)]
+    [InlineData("New", false)]
+    [InlineData("New", true)]
+    public async Task WhatFieldWorksTookOutOfAnEntryThatFwLiteDeleted_Stays(string into, bool isMoveSyncedFirst)
+    {
+        await Import("Complex()", "From(moved:example last)", "Into(own)");
+        await FwData.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = Id("Complex"), ComponentEntryId = Id("From"), ComponentSenseId = Id("moved") });
+        await Sync();
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        await Task.Delay(10);
+        if (into == "New") await FwData.CreateEntry(new Entry { Id = Id("New"), LexemeForm = { ["en"] = "New" } });
+        await FwData.MoveSense(Id(into), Id("moved"), new(null, null), MoveKind.Reparent);
+        if (isMoveSyncedFirst) await Sync();
+
+        await Receive(time, (Id("From"), new DeleteChange<Entry>(Id("From"))));
+
+        await SyncShouldGive(into == "New" ? "Complex() Into(own) New(moved:example)" : "Complex() Into(own moved:example)");
+        (await FwData.GetEntry(Id(into)))!.ComplexForms.Select(c => (c.ComplexFormEntryId, c.ComponentSenseId)).Should().Equal((Id("Complex"), Id("moved")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatFwLiteDeletedByItself_StaysDeletedWhereFieldWorksTookIt(bool isMoveSyncedFirst)
+    {
+        await Import("From(moved:example:gone also-gone:kept)", "Into(own)");
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        await Task.Delay(10);
+        await FwData.MoveSense(Id("Into"), Id("moved"), new(null, null), MoveKind.Reparent);
+        await FwData.MoveSense(Id("Into"), Id("also-gone"), new(null, null), MoveKind.Reparent);
+        if (isMoveSyncedFirst) await Sync();
+
+        await Receive(time,
+            (Id("gone"), new DeleteChange<ExampleSentence>(Id("gone"))),
+            (Id("also-gone"), new DeleteChange<Sense>(Id("also-gone"))),
+            (Id("From"), new DeleteChange<Entry>(Id("From"))));
+
+        await SyncShouldGive("Into(own moved:example)");
+    }
+
     /// <summary>Whoever deleted the entry in FW Lite saw the sense in it</summary>
     [Theory]
     [InlineData(true)]

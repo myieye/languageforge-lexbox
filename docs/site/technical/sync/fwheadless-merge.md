@@ -105,6 +105,9 @@ where it was at the last merge, with what FieldWorks Lite changed in it since th
 It doesn't do that when somebody in FieldWorks Lite deleted it, or what it was in at that time.
 If somebody has restored the deleted entry in FieldWorks Lite meanwhile, what was moved goes into the restored entry instead.
 
+The same goes for the opposite: FieldWorks Lite deletes an entry that FieldWorks merged into another one, or took a sense out of. The senses stay where
+FieldWorks put them, as they do between two FieldWorks users, whichever of the two arrives first. A sense or example that was deleted by itself in FieldWorks Lite stays deleted.
+
 **When FieldWorks swaps a lexeme form.** "Swap Lexeme Form with Allomorph" makes another object the lexeme form, but FieldWorks Lite
 only stores the lexeme form's text, not which form it is. So the snapshot also has the id of each word's lexeme form. Before the entries are
 compared, [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LexemeFormSwaps.cs)

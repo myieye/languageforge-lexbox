@@ -12,16 +12,18 @@ namespace LcmCrdt.Data;
 
 /// <summary>
 /// Somebody who moves a sense or example into something that was deleted in FieldWorks, and hasn't heard of that yet, loses it: it is deleted along with that.
-/// FieldWorks still has it where it was, so nobody wanted to delete it.
+/// FieldWorks still has it where it was, so nobody wanted to delete it. The same goes for what somebody in FieldWorks took out of something that FW Lite deleted,
+/// for example with a merge: whoever deleted that didn't know that it is wanted elsewhere.
 /// </summary>
-/// <param name="Parts">What is gone because FieldWorks deleted what it was in, and not because anybody in FW Lite deleted that or it, with everything FW Lite changed in it. By id</param>
+/// <param name="Parts">What is gone because FieldWorks deleted what it was in, and not because anybody in FW Lite deleted that or it, unless FieldWorks had taken it out of that. With everything FW Lite changed in it. By id</param>
 /// <param name="Deleted">The others that are gone</param>
 public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Guid> Deleted)
 {
     private record Step(IChange Change, (DateTimeOffset, long, Guid, int) Time, bool ByFieldWorks);
 
     /// <param name="ids">Senses, examples, complex form components and variant links that FieldWorks still has</param>
-    internal static async Task<MovedIntoDeleted> Find(LcmCrdtDbContext dbContext, IEnumerable<Guid> ids)
+    /// <param name="leftInFieldWorks">What senses and examples were in before FieldWorks moved them since the last sync</param>
+    internal static async Task<MovedIntoDeleted> Find(LcmCrdtDbContext dbContext, IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, Guid> leftInFieldWorks)
     {
         var existing = await dbContext.Senses.Select(s => s.Id).ToHashSetAsync();
         existing.UnionWith(await dbContext.ExampleSentences.Select(e => e.Id).ToArrayAsync());
@@ -79,7 +81,15 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
 
             // A delete of something that it had left by then doesn't matter
             var moves = Array.FindAll(steps, step => NewParent(step.Change) is not null);
-            return own.Concat(moves.Index().SelectMany(move => Deletes(NewParent(move.Item.Change)!.Value, move.Index + 1 < moves.Length ? moves[move.Index + 1].Time : until)));
+            return own.Concat(moves.Index().SelectMany(move =>
+            {
+                var parentId = NewParent(move.Item.Change)!.Value;
+                Step? next = move.Index + 1 < moves.Length ? moves[move.Index + 1] : null;
+                var deletes = Deletes(parentId, next?.Time ?? until);
+                var wasTakenOutByFieldWorks = next?.ByFieldWorks ?? (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
+                // Not a merge in FW Lite: it moved this too, and somebody can have deleted it there
+                return wasTakenOutByFieldWorks ? deletes.Select(d => d.Change is MergeChange<Entry> or MergeChange<Sense> ? d : d with { ByFieldWorks = true }) : deletes;
+            }));
         }
     }
 

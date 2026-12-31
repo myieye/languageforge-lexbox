@@ -8,6 +8,7 @@ namespace FwLiteProjectSync;
 /// <summary>
 /// A move in FW Lite can arrive after the sync that brought the delete of its target from FieldWorks, for example from a device that was offline.
 /// The CRDT then deletes what was moved, and the sync would delete it in FieldWorks too, where it still is in its old place.
+/// The other way round, FW Lite can delete a word that FieldWorks merged into another one, or took a meaning out of. What FieldWorks took out stays too, unless FW Lite deleted it by itself.
 /// </summary>
 internal static class LateMoves
 {
@@ -19,8 +20,10 @@ internal static class LateMoves
     public static async Task<(int Changes, Entry[] FwData)> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
     {
         var inFwData = Parts(fwData).ToHashSet();
+        var parentsInFwData = Parents(fwData);
+        var leftInFieldWorks = Parents(snapshot).Where(part => parentsInFwData.TryGetValue(part.Key, out var parentId) && parentId != part.Value).ToDictionary();
         var (lost, deleted) = await crdt.FindMovedIntoDeleted([.. Parts(snapshot).Where(inFwData.Contains), .. snapshot.SelectMany(e => e.Components).Select(c => c.MaybeId).OfType<Guid>(),
-            .. snapshot.SelectMany(e => e.VariantOf).Select(v => v.MaybeId).OfType<Guid>()]);
+            .. snapshot.SelectMany(e => e.VariantOf).Select(v => v.MaybeId).OfType<Guid>()], leftInFieldWorks);
         if (lost.Count == 0) return (0, fwData);
 
         var changes = 0;
@@ -102,4 +105,8 @@ internal static class LateMoves
 
     private static IEnumerable<Guid> Parts(IEnumerable<Entry> entries) =>
         entries.SelectMany(entry => entry.Senses).SelectMany(sense => sense.ExampleSentences.Select(example => example.Id).Prepend(sense.Id));
+
+    private static Dictionary<Guid, Guid> Parents(IEnumerable<Entry> entries) => entries
+        .SelectMany(entry => entry.Senses.SelectMany(sense => sense.ExampleSentences.Select(example => (example.Id, ParentId: sense.Id)).Prepend((sense.Id, ParentId: entry.Id))))
+        .DistinctBy(part => part.Id).ToDictionary(part => part.Id, part => part.ParentId);
 }
