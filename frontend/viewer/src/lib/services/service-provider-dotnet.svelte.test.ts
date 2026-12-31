@@ -1,4 +1,5 @@
 import type {DotNet} from '@microsoft/dotnet-js-interop';
+import {flushSync} from 'svelte';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
 import {DotnetService} from '$lib/dotnet-types';
@@ -26,4 +27,20 @@ it('shows what was sent and returned on the dev channel', async () => {
   featureFlags.channel = 'dev';
   await api.getEntries();
   expect(debug.mock.calls.map(([, value]) => value as unknown)).toEqual([[], answer]);
+});
+
+it('does not run an effect again when the channel changes', () => {
+  vi.stubEnv('DEV', false);
+  let runs = 0;
+  const stop = $effect.root(() => {
+    $effect(() => {
+      runs++;
+      void api.getEntries();
+    });
+  });
+  flushSync();
+  featureFlags.channel = 'dev';
+  flushSync();
+  stop();
+  expect(runs).toBe(1);
 });
