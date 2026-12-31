@@ -111,6 +111,61 @@ public class ParallelEditsTests : IDisposable
         reading.Current.LexemeForm["en"].Should().Be("word 2");
     }
 
+    [Theory]
+    [InlineData(nameof(PartOfSpeech))]
+    [InlineData(nameof(SemanticDomain))]
+    [InlineData(nameof(Publication))]
+    [InlineData(nameof(ComplexFormType))]
+    public async Task ASmallListShowsNoHalfEditAndCanBeReadWhileItsItemsAreDeleted(string list)
+    {
+        using var window = Open();
+        var id = Guid.NewGuid();
+        var name = new MultiString { ["en"] = "zzz" };
+        Func<IAsyncEnumerable<(Guid Id, MultiString Name)>> read = list switch
+        {
+            nameof(PartOfSpeech) => () => window.GetPartsOfSpeech().Select(p => (p.Id, p.Name)),
+            nameof(SemanticDomain) => () => window.GetSemanticDomains().Select(d => (d.Id, d.Name)),
+            nameof(Publication) => () => window.GetPublications().Select(p => (p.Id, p.Name)),
+            _ => () => window.GetComplexFormTypes().Select(t => (t.Id, t.Name)),
+        };
+        Func<Task> create = list switch
+        {
+            nameof(PartOfSpeech) => () => window.CreatePartOfSpeech(new PartOfSpeech { Id = id, Name = name }),
+            nameof(SemanticDomain) => () => window.CreateSemanticDomain(new SemanticDomain { Id = id, Name = name, Code = "9.9.9", Abbreviation = { ["en"] = "9.9.9" } }),
+            nameof(Publication) => () => window.CreatePublication(new Publication { Id = id, Name = name }),
+            _ => () => window.CreateComplexFormType(new ComplexFormType { Id = id, Name = name }),
+        };
+        Func<Task> delete = list switch
+        {
+            nameof(PartOfSpeech) => () => window.DeletePartOfSpeech(id),
+            nameof(SemanticDomain) => () => window.DeleteSemanticDomain(id),
+            nameof(Publication) => () => window.DeletePublication(id),
+            _ => () => window.DeleteComplexFormType(id),
+        };
+
+        await create();
+        await using (var reading = read().GetAsyncEnumerator())
+        {
+            (await reading.MoveNextAsync()).Should().BeTrue();
+            await delete();
+            while (await reading.MoveNextAsync()) reading.Current.Name.Values.Should().NotBeEmpty();
+        }
+        (await read().ToArrayAsync()).Should().NotContain(item => item.Id == id);
+
+        using var release = new ManualResetEventSlim();
+        // Creating is an edit within this one, which takes it back
+        var undone = EditSlowly(window, release, () =>
+        {
+            create().GetAwaiter().GetResult();
+            throw new OperationCanceledException();
+        });
+        var whole = Task.Run(() => read().ToArrayAsync().AsTask());
+        await ShouldWait(whole);
+        release.Set();
+        await undone.Awaiting(u => u.WaitAsync(Timeout)).Should().ThrowAsync<OperationCanceledException>();
+        (await whole.WaitAsync(Timeout)).Should().NotContain(item => item.Id == id);
+    }
+
     [Fact]
     public async Task ReadingAListOfAProjectThatIsClosedMeanwhileIsAnError()
     {

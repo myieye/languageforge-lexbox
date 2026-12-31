@@ -109,13 +109,13 @@ public class FwDataMiniLcmApi(
 
     public Task<WritingSystems> GetWritingSystems()
     {
-        var writingSystems = new WritingSystems
+        var writingSystems = Cache.Read(() => new WritingSystems
         {
             Vernacular = WritingSystemContainer.CurrentVernacularWritingSystems.Select((definition, index) =>
                 FromLcmWritingSystem(definition, WritingSystemType.Vernacular, index)).ToArray(),
             Analysis = WritingSystemContainer.CurrentAnalysisWritingSystems.Select((definition, index) =>
                 FromLcmWritingSystem(definition, WritingSystemType.Analysis, index)).ToArray()
-        };
+        });
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
@@ -300,12 +300,14 @@ public class FwDataMiniLcmApi(
         return Cache.TryGetCoreWritingSystem(id, type);
     }
 
+    /// <summary>All at once: these lists are small, and an item that is deleted in between can't be read</summary>
+    private IAsyncEnumerable<T> ReadList<T>(Func<IEnumerable<T>> read) => Cache.Read(() => read().ToArray()).ToAsyncEnumerable();
+
     public IAsyncEnumerable<PartOfSpeech> GetPartsOfSpeech()
     {
-        return Cache.LangProject.AllPartsOfSpeech
+        return ReadList(() => Cache.LangProject.AllPartsOfSpeech
             .OrderBy(p => p.Name.BestAnalysisAlternative.Text)
-            .ToAsyncEnumerable()
-            .Select(FromLcmPartOfSpeech);
+            .Select(FromLcmPartOfSpeech));
     }
 
     public Task<PartOfSpeech?> GetPartOfSpeech(Guid id)
@@ -472,12 +474,10 @@ public class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<SemanticDomain> GetSemanticDomains()
     {
-        return
-            SemanticDomainRepository
+        return ReadList(() => SemanticDomainRepository
             .AllInstances()
             .OrderBy(LcmHelpers.GetSemanticDomainCode)
-            .ToAsyncEnumerable()
-            .Select(FromLcmSemanticDomain);
+            .Select(FromLcmSemanticDomain));
     }
 
     public Task<SemanticDomain?> GetSemanticDomain(Guid id)
@@ -543,7 +543,7 @@ public class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<ComplexFormType> GetComplexFormTypes()
     {
-        return ComplexFormTypesFlattened.Select(ToComplexFormType).ToAsyncEnumerable();
+        return ReadList(() => ComplexFormTypesFlattened.Select(ToComplexFormType));
     }
 
     public Task<ComplexFormType?> GetComplexFormType(Guid id)
@@ -609,11 +609,9 @@ public class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<MorphType> GetMorphTypes()
     {
-        return
-            MorphTypeRepository
+        return ReadList(() => MorphTypeRepository
             .AllInstances()
-            .ToAsyncEnumerable()
-            .Select(FromLcmMorphType);
+            .Select(FromLcmMorphType));
     }
 
     public Task<MorphType?> GetMorphType(Guid id)
@@ -689,9 +687,8 @@ public class FwDataMiniLcmApi(
     }
     public IAsyncEnumerable<Publication> GetPublications()
     {
-        return Publications.PossibilitiesOS
-            .Select(FromLcmPossibility)
-            .ToAsyncEnumerable();
+        return ReadList(() => Publications.PossibilitiesOS
+            .Select(FromLcmPossibility));
     }
     public Task<Publication?> GetPublication(Guid id)
     {
