@@ -3162,6 +3162,10 @@ msgstr ""
 msgid "No longer runs from an entry's menu"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "No longer under another sense in FieldWorks Classic"
+msgstr ""
+
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "No longer uses the internet"
 msgstr ""
@@ -3600,6 +3604,10 @@ msgstr "Gambar"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Pinned"
 msgstr "Disemat"
+
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Placed under another sense in FieldWorks Classic"
+msgstr ""
 
 #. Field label for operating system/platform
 #: src/lib/updates/UpdateDialog.svelte

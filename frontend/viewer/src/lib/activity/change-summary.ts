@@ -45,6 +45,7 @@ export type ChangeFact =
   | {kind: 'replaceItem'; entity: SummaryEntity; fieldId: FieldId; label?: string}
   | {kind: 'reorder'; collection: CollectionKind}
   | {kind: 'moveSense'}
+  | {kind: 'senseParent', isSubsense: boolean}
   | {kind: 'moveExample'}
   | {kind: 'componentLink'; action: 'add' | 'remove'}
   | {kind: 'setDefaultTranslation'}
@@ -266,6 +267,7 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
   ReplacePublicationChange: (c) => [{kind: 'replaceItem', entity: 'entry', fieldId: 'publishIn', label: labelOf(prop(prop(c, 'newPublication'), 'name'))}],
 
   MoveSenseToEntryChange: () => [{kind: 'moveSense'}],
+  'SetParentChange:Sense': (c) => [{kind: 'senseParent', isSubsense: !!prop(c, 'parentId')}],
   MoveExampleSentenceToSenseChange: () => [{kind: 'moveExample'}],
 
   AddEntryComponentChange: () => [{kind: 'componentLink', action: 'add'}],
@@ -470,6 +472,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
     case 'editObject':
     case 'editObjectField':
     case 'moveSense':
+    case 'senseParent':
     case 'moveExample':
     case 'setDefaultTranslation':
     case 'setMainPublication':

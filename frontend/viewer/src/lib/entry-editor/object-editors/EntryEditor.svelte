@@ -36,6 +36,7 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {moveSenseTo, senseDepth, senseNumbers, senseSiblings} from '../sense-numbers';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -141,9 +142,8 @@
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
-  function moveSense(sense: ISense, i: number) {
-    entry.senses.splice(entry.senses.indexOf(sense), 1);
-    entry.senses.splice(i, 0, sense);
+  function moveSense(sense: ISense, siblingIndex: number) {
+    entry.senses = moveSenseTo(entry.senses, sense, siblingIndex);
     onSenseChange(sense);
     highlighted = { entity: sense };
   }
@@ -176,6 +176,13 @@
   }
   function replaceExample(sense: ISense, example: IExampleSentence) {
     sense.exampleSentences = sense.exampleSentences.map(e => e.id === example.id ? example : e);
+  }
+
+  const numbers = $derived(senseNumbers(entry.senses));
+  // Only where there's room: on a phone the number alone says it. Deeper levels aren't indented any further.
+  const SENSE_INDENTS = ['', '@lg/editor:ml-6', '@lg/editor:ml-12'];
+  function senseIndent(number: string) {
+    return SENSE_INDENTS[Math.min(senseDepth(number), SENSE_INDENTS.length - 1)];
   }
 
   let editorElem: HTMLDivElement | null = $state(null);
@@ -228,14 +235,16 @@
 
     {#if showSenses}
       {#each entry.senses as sense, i (sense.id)}
-        <Editor.SubGrid class={cn(sense.id === highlighted?.entity.id && 'highlight')}>
+        {@const siblings = senseSiblings(entry.senses, sense)}
+        <Editor.SubGrid class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
-          <ObjectHeader type="sense" index={i + 1} class={cn(modalMode || 'sticky',
+          <ObjectHeader type="sense" index={numbers[i]} class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
-            <EntityListItemActions {i}
-                items={entry.senses}
+            <EntityListItemActions i={siblings.indexOf(sense)}
+                items={siblings}
                 getDisplayName={(sense) => writingSystemService.firstDefOrGlossVal(sense)}
+                getNumbers={() => siblings.map(s => numbers[entry.senses.indexOf(s)])}
                 {readonly}
                 onmove={(newIndex) => moveSense(sense, newIndex)}
                 ondelete={() => deleteSense(sense)} id={sense.id} />

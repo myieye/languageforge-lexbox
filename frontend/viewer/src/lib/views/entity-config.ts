@@ -24,7 +24,7 @@ type EntityModels = {entry: IEntry; sense: ISense; example: IExampleSentence};
 type NotEditorFields = {
   // homographNumber isn't shown anywhere yet
   entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber';
-  sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences';
+  sense: 'id' | 'deletedAt' | 'entryId' | 'parentSenseId' | 'partOfSpeech' | 'exampleSentences';
   example: 'id' | 'deletedAt' | 'senseId';
 };
 

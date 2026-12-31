@@ -337,14 +337,16 @@ public partial class MiniLcmApiValidationWrapper(
         await _api.SubmitCreateSense(entryId, sense, position);
     }
 
-    public Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
+    public async Task<Sense> UpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
-        return _api.UpdateSense(entryId, senseId, update);
+        await validators.ValidateAndThrow(update);
+        return await _api.UpdateSense(entryId, senseId, update);
     }
 
-    public Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
+    public async Task SubmitUpdateSense(Guid entryId, Guid senseId, UpdateObjectInput<Sense> update)
     {
-        return _api.SubmitUpdateSense(entryId, senseId, update);
+        await validators.ValidateAndThrow(update);
+        await _api.SubmitUpdateSense(entryId, senseId, update);
     }
 
     public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after, IMiniLcmApi? api = null)

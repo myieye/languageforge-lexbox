@@ -112,11 +112,11 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         {
             // SetOrder doesn't re-parent, so an order picked against another entry's senses would be silently wrong
             VerifySenseBelongsToEntry(entryId, sense);
-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, between)));
+            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, between)));
             return;
         }
         if (!await repo.Entries.AnyAsyncEF(e => e.Id == entryId)) throw NotFoundException.ForType<Entry>(entryId);
-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, between)));
+        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, senseId, between)));
     }
 
     public async Task SubmitMoveSense(Guid entryId, Guid senseId, BetweenPosition position, MoveKind kind = MoveKind.Reorder)
@@ -127,16 +127,31 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             // the sense is gone or was reparented on this side: the reorder is moot, skip it
             var sense = await repo.GetSense(senseId);
             if (sense is null || sense.EntryId != entryId) return;
-            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, position)));
+            await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<Sense>(senseId, await PickSenseOrder(repo, entryId, senseId, position)));
             return;
         }
         // no target check: a deleted target entry is fine, the move change then deletes the sense (delete wins)
-        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, position)));
+        await harmonyChangeWriter.AddChange(new MoveSenseToEntryChange(senseId, entryId, await PickSenseOrder(repo, entryId, senseId, position)));
     }
 
-    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, BetweenPosition between)
+    private static async Task<double> PickSenseOrder(MiniLcmRepository repo, Guid entryId, Guid movedId, BetweenPosition between)
     {
-        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
+        return await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between, movedId);
+    }
+
+    /// <summary>Stores FieldWorks' tree. Only for the sync with FieldWorks, which owns it.</summary>
+    /// <param name="parents">the parent of every subsense in FieldWorks</param>
+    /// <returns>the changes that were needed</returns>
+    internal async Task<IReadOnlyList<SetSenseParentChange>> CopySenseParents(IReadOnlyDictionary<Guid, Guid> parents)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var senses = await AsyncExtensions.ToListAsync(repo.Senses.Select(s => new { s.Id, s.ParentSenseId }));
+        SetSenseParentChange[] changes = [.. senses
+            .Select(s => (s.Id, Stored: s.ParentSenseId, Actual: parents.TryGetValue(s.Id, out var parentId) ? parentId : (Guid?)null))
+            .Where(s => s.Stored != s.Actual)
+            .Select(s => new SetSenseParentChange(s.Id, s.Actual))];
+        if (changes.Length > 0) await harmonyChangeWriter.AddChanges(changes);
+        return changes;
     }
 
     public async Task DeleteSense(Guid entryId, Guid senseId)

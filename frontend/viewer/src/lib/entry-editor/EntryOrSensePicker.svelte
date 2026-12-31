@@ -31,6 +31,7 @@
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
+  import {senseNumbers} from './sense-numbers';
   import {linkLabel, senseLabelInEntry} from './sense-ref';
 
   const viewService = useViewService();
@@ -244,11 +245,12 @@
                   </Badge>
                 {/if}
               </ListItem>
+              {@const numbers = senseNumbers(selectedEntry.senses)}
               {#each selectedEntry.senses as sense, i (sense.id)}
                 {@const disabledSense = disableSense?.(sense, selectedEntry)}
                 <SenseRow
                   {sense}
-                  number={selectedEntry.senses.length > 1 ? i + 1 : undefined}
+                  number={selectedEntry.senses.length > 1 ? numbers[i] : undefined}
                   selected={selectedSense?.id === sense.id}
                   disabled={!!disabledSense}
                   onclick={() => select(selectedEntry, sense)}>

@@ -190,6 +190,10 @@ describe('describeChange', () => {
   it('describes moving a sense or example', () => {
     expect(describeChange(changeEntity({'$type': 'MoveSenseToEntryChange', EntryId: 'x', EntityId: 'e'})))
       .toEqual([{kind: 'moveSense'}]);
+    expect(describeChange(changeEntity({'$type': 'SetParentChange:Sense', ParentId: 'p', EntityId: 'e'})))
+      .toEqual([{kind: 'senseParent', isSubsense: true}]);
+    expect(describeChange(changeEntity({'$type': 'SetParentChange:Sense', ParentId: null, EntityId: 'e'})))
+      .toEqual([{kind: 'senseParent', isSubsense: false}]);
     expect(describeChange(changeEntity({'$type': 'MoveExampleSentenceToSenseChange', SenseId: 'x', EntityId: 'e'})))
       .toEqual([{kind: 'moveExample'}]);
   });
@@ -509,7 +513,7 @@ describe('subjectLead', () => {
   const bank = entryName('e1', 'Bank', 2);
 
   it('leads with the entry and its sense', () => {
-    expect(subjectLead(senseEdit, {entry: bank, sense: {label: 'shore', number: 1}}, false)).toEqual({entry: bank, sense: {label: 'shore', number: 1}});
+    expect(subjectLead(senseEdit, {entry: bank, sense: {label: 'shore', number: '1'}}, false)).toEqual({entry: bank, sense: {label: 'shore', number: '1'}});
   });
 
   it('drops the entry under a group header that shows it', () => {
@@ -520,7 +524,7 @@ describe('subjectLead', () => {
   it('shows an unnamed sense only when the fact is about the sense, unless it has a number', () => {
     expect(subjectLead(senseEdit, {entry: bank, sense: {}}, false)).toEqual({entry: bank, sense: {}});
     expect(subjectLead(comment, {entry: bank, sense: {}}, false)).toEqual({entry: bank, sense: undefined});
-    expect(subjectLead(comment, {entry: bank, sense: {number: 2}}, true)).toEqual({entry: undefined, sense: {number: 2}});
+    expect(subjectLead(comment, {entry: bank, sense: {number: '2'}}, true)).toEqual({entry: undefined, sense: {number: '2'}});
   });
 
   it('keeps a sense create on its parent entry', () => {

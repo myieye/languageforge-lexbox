@@ -104,7 +104,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot);
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, dryRun ? null : fwdata);
+
+        // last, when both sides have all senses: FieldWorks owns the tree, FW Lite only keeps a copy
+        var senseParentChanges = await crdt.CopySenseParents(fwdata.GetSenseParents());
+        if (projectSnapshot is not null) syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + senseParentChanges.Count };
 
         if (!dryRun)
         {
@@ -112,6 +116,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             return syncResult;
         }
 
+        ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(senseParentChanges.Select(change =>
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentId?.ToString() ?? "none"}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,
@@ -124,7 +130,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, FwDataMiniLcmApi? writableFwdata)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -151,8 +157,19 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi);
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(), fwdataApi);
+        crdtChanges += await EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi, treeIsArrangedLater: true);
+
+        // both sides get the order that fits FieldWorks' tree, so that moving senses in FW Lite never changes the tree
+        var currentCrdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        var senseTree = new SenseTree(currentFwDataEntries);
+        foreach (var entry in currentCrdtEntries)
+        {
+            var arranged = senseTree.Arrange(entry);
+            crdtChanges += await EntrySync.ReorderSenses(entry, arranged, senseTree.Subsenses(entry), crdtApi);
+            entry.Senses = arranged;
+        }
+        writableFwdata?.PrepareSenseTree(senseTree.LeavingSenses(currentCrdtEntries), senseTree.RestoredSubsenses(currentCrdtEntries));
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, currentCrdtEntries, fwdataApi);
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

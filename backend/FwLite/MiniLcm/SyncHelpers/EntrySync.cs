@@ -7,11 +7,16 @@ namespace MiniLcm.SyncHelpers;
 
 public static class EntrySync
 {
+    /// <param name="treeIsArrangedLater">
+    /// For FieldWorks' changes: only the order of senses with the same parent is synced,
+    /// and the caller puts them in the order of the tree with <see cref="ReorderSenses"/>
+    /// </param>
     public static async Task<int> SyncFull(Entry[] beforeEntries,
         Entry[] afterEntries,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        bool treeIsArrangedLater = false)
     {
-        var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api);
+        var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api, treeIsArrangedLater);
         var updatedBeforeEntries = beforeEntries.Where(before => afterEntries.Any(after => after.Id == before.Id));
         changes += await SyncComplexFormsAndComponents([.. updatedBeforeEntries, .. addedEntries], afterEntries, api);
         return changes;
@@ -19,9 +24,10 @@ public static class EntrySync
 
     public static async Task<(int Changes, ICollection<Entry> Added)> SyncWithoutComplexFormsAndComponents(Entry[] beforeEntries,
         Entry[] afterEntries,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        bool treeIsArrangedLater = false)
     {
-        var context = SyncContext.For(beforeEntries, afterEntries);
+        var context = SyncContext.For(beforeEntries, afterEntries, treeIsArrangedLater);
         var (changes, added) = await DiffCollection.DiffAndGetAdded(beforeEntries, afterEntries, new EntriesDiffApi(api, context));
         changes += await context.FlushDeletes();
         return (changes, added);
@@ -131,7 +137,52 @@ public static class EntrySync
         IMiniLcmApi api,
         SyncContext context)
     {
-        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context));
+        var places = context.TreeIsArrangedLater
+            ? await SenseTree.FindPlaces(beforeSenses, afterSenses, context.KnowsParentsBefore, async id => (await api.GetSense(id))?.EntryId == entryId)
+            : null;
+        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context), places);
+    }
+
+    /// <summary>Changes nothing but the order of the entry's senses.</summary>
+    /// <param name="subsenses">
+    /// They are moved rather than another sense, although that can be more changes: a sense that is moved here stays where it is
+    /// when an older move or merge arrives from an offline device, and the ones around it wouldn't.
+    /// </param>
+    public static async Task<int> ReorderSenses(Entry entry, IList<Sense> ordered, IReadOnlySet<Guid> subsenses, IMiniLcmApi api)
+    {
+        if (entry.Senses.Select(s => s.Id).SequenceEqual(ordered.Select(s => s.Id))) return 0;
+        var stays = FindSensesThatStay(entry.Senses, ordered, subsenses);
+        var start = 0;
+        for (var i = 0; i <= ordered.Count; i++)
+        {
+            if (i < ordered.Count && !stays.Contains(ordered[i].Id)) continue;
+            await PlaceBetweenNeighbours(start, i - 1);
+            start = i + 1;
+        }
+        return ordered.Count - stays.Count;
+
+        // The middle one first: one after the other, each would halve the space that is left, and after about 50 there is none
+        async Task PlaceBetweenNeighbours(int first, int last)
+        {
+            if (first > last) return;
+            var middle = (first + last) / 2;
+            await api.SubmitMoveSense(entry.Id, ordered[middle].Id, new BetweenPosition(ordered.ElementAtOrDefault(first - 1)?.Id, ordered.ElementAtOrDefault(last + 1)?.Id));
+            await PlaceBetweenNeighbours(first, middle - 1);
+            await PlaceBetweenNeighbours(middle + 1, last);
+        }
+    }
+
+    /// <summary>
+    /// As many top level senses as possible that are in the right order already, and then as many subsenses.
+    /// Only one of those that share a position, which two devices can give them: nothing can be put between them.
+    /// </summary>
+    private static HashSet<Guid> FindSensesThatStay(IList<Sense> before, IList<Sense> ordered, IReadOnlySet<Guid> subsenses)
+    {
+        var positions = before.ToDictionary(s => s.Id, s => s.Order);
+        var stays = DiffCollection.LongestChain(ordered.Count,
+            i => subsenses.Contains(ordered[i].Id) ? 1 : ordered.Count + 1,
+            (i, j) => positions[ordered[i].Id] < positions[ordered[j].Id]);
+        return [.. stays.Select(i => ordered[i].Id)];
     }
 
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)

@@ -47,6 +47,25 @@ public abstract class SenseTestsBase : MiniLcmTestBase
         sense.PartOfSpeechId.Should().Be(_nounPosId);
     }
 
+    [Fact]
+    public async Task ParentSense_CantBeWritten()
+    {
+        // FieldWorks owns the tree of senses
+        var created = await Api.CreateSense(_entryId, new Sense { Gloss = { { "en", "new" } }, ParentSenseId = _senseId });
+        created.ParentSenseId.Should().BeNull();
+
+        var before = (await Api.GetEntry(_entryId))!;
+        var after = before.Copy();
+        after.Senses.Single(s => s.Id == created.Id).ParentSenseId = _senseId;
+        after.Senses.Add(new Sense { Id = Guid.NewGuid(), EntryId = _entryId, Gloss = { { "en", "another" } }, ParentSenseId = _senseId });
+        var updated = await Api.UpdateEntry(before, after);
+        updated.Senses.Should().HaveCount(3).And.OnlyContain(s => s.ParentSenseId == null);
+
+        var update = () => Api.UpdateSense(_entryId, created.Id, new UpdateObjectInput<Sense>().Set(s => s.ParentSenseId, _senseId));
+        await update.Should().ThrowAsync<FluentValidation.ValidationException>();
+        (await Api.GetSense(_entryId, created.Id))!.ParentSenseId.Should().BeNull();
+    }
+
     /// <summary>
     /// Tests that a deleted sense can be recreated.
     /// This is necessary if Chorus recreates a sense due to a merge conflict.

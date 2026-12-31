@@ -43,6 +43,7 @@ export type ChangeType =
   | 'SetOrderChange:ExampleSentence'
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
+  | 'SetParentChange:Sense'
   | 'SetPartOfSpeechChange'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
@@ -114,6 +115,7 @@ export const knownChangeTypes = [
   'SetOrderChange:ExampleSentence',
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
+  'SetParentChange:Sense',
   'SetPartOfSpeechChange',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',

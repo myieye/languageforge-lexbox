@@ -41,6 +41,27 @@ public class DiffCollectionTests
         ], options => options.WithStrictOrdering());
     }
 
+    /// <summary>a, b, c became a, c, b: the lists don't say whether b or c was moved</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SwappedValues_TheOneThatIsKnownToBeMovedIsMoved(int movedIndex)
+    {
+        TestOrderable[] values = [.. Enumerable.Range(1, 4).Select(i => new TestOrderable(i, Guid.NewGuid()))];
+        var (added, removed) = (new TestOrderable(5, Guid.NewGuid()), values[3]);
+        TestOrderable[] after = [added, values[0], values[2], values[1]];
+        var diffApi = new TestOrderableDiffApi(values);
+
+        await DiffCollection.DiffOrderable(values, after, diffApi, new KnownPlaces<TestOrderable>(v => v != added && v != values[movedIndex], _ => null));
+
+        diffApi.Current.Should().BeEquivalentTo(after, options => options.WithStrictOrdering());
+        diffApi.DiffOperations.Should().BeEquivalentTo([
+            Remove(removed),
+            Add(added, Between(null, values[0])),
+            movedIndex == 2 ? Move(values[2], Between(values[0], values[1])) : Move(values[1], Between(values[2], null)),
+        ], options => options.WithStrictOrdering());
+    }
+
     [Fact]
     public async Task RemovedValues()
     {
