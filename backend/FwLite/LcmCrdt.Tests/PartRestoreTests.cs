@@ -175,6 +175,34 @@ public class PartRestoreTests : IAsyncLifetime
         (await Restore(entry.Senses[1].Id)).Entry.Senses.Select(s => s.Gloss["en"]).Should().Equal("first", "a", "b", "c", "new");
     }
 
+    // What is added last gets the number that the deleted one had, and then the ids would decide which one is first
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheLastOneComesBackBeforeWhatWasAddedSince(bool addedHasSmallerId)
+    {
+        var (deletedId, addedId) = addedHasSmallerId ? (new Guid("f0000000-0000-0000-0000-000000000001"), new Guid("00000000-0000-0000-0000-000000000001"))
+            : (new Guid("00000000-0000-0000-0000-000000000002"), new Guid("f0000000-0000-0000-0000-000000000002"));
+        var (exampleId, addedExampleId) = addedHasSmallerId ? (new Guid("f0000000-0000-0000-0000-000000000003"), new Guid("00000000-0000-0000-0000-000000000003"))
+            : (new Guid("00000000-0000-0000-0000-000000000004"), new Guid("f0000000-0000-0000-0000-000000000004"));
+        var (last, added, lastExample, addedExample) = (NewSense("last"), NewSense("added"), NewExample("last"), NewExample("added"));
+        (last.Id, added.Id, lastExample.Id, addedExample.Id) = (deletedId, addedId, exampleId, addedExampleId);
+        var entry = await CreateEntry("word", NewSense("a", "one"), last);
+        var senseId = entry.Senses[0].Id;
+        await Api.CreateExampleSentence(entry.Id, senseId, lastExample);
+        await Api.DeleteSense(entry.Id, last.Id);
+        await Api.DeleteExampleSentence(entry.Id, senseId, lastExample.Id);
+        await Api.CreateSense(entry.Id, added);
+        await Api.CreateExampleSentence(entry.Id, senseId, addedExample);
+
+        await Restore(last.Id);
+        var restored = (await Restore(lastExample.Id)).Entry;
+
+        restored.Senses.Select(s => s.Gloss["en"]).Should().Equal("a", "last", "added");
+        restored.Senses[0].ExampleSentences.Select(e => e.Sentence["en"].GetPlainText()).Should().Equal("one", "last", "added");
+        restored.Senses.Select(s => s.Order).Should().OnlyHaveUniqueItems("something can still be put between them");
+    }
+
     [Fact]
     public async Task ReferencesToThingsDeletedMeanwhile_AreLeftOutAndNamed()
     {

@@ -169,7 +169,7 @@ public class EntryRestoreService(
                 [
                     Undelete.Example(partId, senseId),
                     // deletes it again if a delete of its sense arrives later
-                    new MoveExampleSentenceToSenseChange(partId, senseId, example.Order),
+                    new MoveExampleSentenceToSenseChange(partId, senseId, await OldPlace(db.ExampleSentences.Where(e => e.SenseId == senseId), example.Order)),
                 ], metadata => metadata[CommitHelpers.RestoredEntryProp] = partId.ToString());
                 return await Restored((await dataModel.GetLatest<Sense>(senseId))!.EntryId, []);
             }
@@ -188,7 +188,7 @@ public class EntryRestoreService(
             Undelete.Sense(sense.Id, entryId),
             ..examples.Select(e => Undelete.Example(e.Child.Id, e.ParentId)),
             // deletes it again, with its examples, if a delete of its entry arrives later
-            new MoveSenseToEntryChange(sense.Id, entryId, sense.Order),
+            new MoveSenseToEntryChange(sense.Id, entryId, await OldPlace(db.Senses.Where(s => s.EntryId == entryId), sense.Order)),
             ..examples.Where(e => e.MovedTo is not null).Select(e => new MoveExampleSentenceToSenseChange(e.Child.Id, e.MovedTo!.Value, e.Child.Order)),
             ..links,
         ], metadata => metadata[CommitHelpers.RestoredEntryProp] = sense.Id.ToString());
@@ -203,6 +203,13 @@ public class EntryRestoreService(
 
     private async Task<RestoredEntry> Restored(Guid entryId, IEnumerable<LeftOutPart> leftOut) =>
         new(await api.GetEntry(entryId) ?? throw NotFoundException.ForType<Entry>(entryId), [.. leftOut]);
+
+    /// <summary>One that was added last meanwhile has the order that the deleted one had. That one goes after it, or their ids would decide.</summary>
+    private static async Task<double> OldPlace<T>(IQueryable<T> siblings, double order) where T : class, IOrderableNoId
+    {
+        var taken = await siblings.Select(s => s.Order).ToArrayAsync();
+        return taken.Contains(order) ? (taken.Where(o => o < order).DefaultIfEmpty(order - 1).Max() + order) / 2 : order;
+    }
 
     private static async Task<Guid?> FindExisting<T>(IQueryable<T> existing, params Guid?[] ids) where T : class, IObjectWithId
     {
