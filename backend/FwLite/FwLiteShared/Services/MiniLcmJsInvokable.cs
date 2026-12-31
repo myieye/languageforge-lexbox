@@ -438,12 +438,6 @@ public class MiniLcmJsInvokable(
         return Save(() => _wrappedApi.CreateEntry(entry, options));
     }
 
-    [JSInvokable]
-    public Task<Entry> UpdateEntry(Entry before, Entry after)
-    {
-        return Save(() => _wrappedApi.UpdateEntry(before, after, api: null, onlyIfStill: null));
-    }
-
     /// <returns>Null, and nothing is saved, if the edit would replace something that isn't as it was in <paramref name="before"/> any more</returns>
     [JSInvokable]
     public Task<Entry?> UpdateEntryIfUnchanged(Entry before, Entry after)
