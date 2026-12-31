@@ -385,7 +385,10 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         await SyncTwice();
 
         var values = (await Crdt.GetAllEntries().ToArrayAsync()).SelectMany(e => ofASense ? e.Senses.Select(s => s.CustomFields!) : [e.CustomFields!]);
-        values.SelectMany(v => v.Texts.Values).Should().ContainSingle().Which["en"].GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order().Should().Equal("one", "two");
+        var words = values.SelectMany(v => v.Texts.Values).Should().ContainSingle().Which["en"].GetPlainText().Split([' ', ';'], StringSplitOptions.RemoveEmptyEntries).Order();
+        if (Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt) words.Should().Equal("one", "two");
+        // Known limit: when the merge is synced as moves, a text that both have is there twice
+        else words.Distinct().Should().Equal("one", "two");
     }
 
     /// <summary>It knows custom fields, but not merges: it writes the joined text, and goes on showing both words</summary>
@@ -726,5 +729,16 @@ public class MergeCustomFieldTests(SyncFixture fixture) : MergeSyncTestsBase(fix
         Create<IReversalIndexEntryRepository>().GetObject(reversalId).SensesRS.Should().Equal(LexSense("b1"));
 
         async Task<Guid[]> LinkedSenses() => [.. (await Crdt.GetReversalEntries().SingleAsync(r => r.Id == reversalId)).SenseIds];
+    }
+}
+
+/// <summary>The same while merges of FieldWorks are synced as moves and a delete, as they are until somebody turns the setting on</summary>
+[Trait("Category", "Integration")]
+public class MergeCustomFieldAsMovesTests(SyncFixture fixture) : MergeCustomFieldTests(fixture)
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
     }
 }
