@@ -50,3 +50,10 @@ Lab = #352 (one Tab stop) + word stepping (arrows) + row count/index from #412. 
 ## Heads
 
 #412 46ffa96f8, CI Fork FwLite 52937520942, Fork UI 52937520917 (52934324635 cancelled, older head). Lab claude/lab-review-accessibility f0d1ea53e = + batch32-lane2 03bd5803e
+
+## Final (12:03)
+
+- #412 d4d5bf650 (CI: Fork UI 52941510423, Fork FwLite 52941510433: only WebKit entries-list "adding entry at end" red = flaky on develop too, 4/16 each; failed job started again). Lab 2d980e960, pushed.
+- A fault of mine found by CI and fixed in d4d5bf650: the wrong field of a refused new word wasn't focused when the button was clicked
+- Whole Chromium suite (1491 tests incl. plugins) on the lab was NOT one unbroken run. a-photo ran before the restart (log lost, failures kept), partly at f0d1ea53e while files changed; picker-z on the final head: 594 passed, 5 failed by load, pass alone. 101 tests of the files that failed or matter again on the final head: 99 passed, 2 failed: language test (time-out, passes with more time), home-screen "stays busy while another one is deleted" (fails 3 of 12 before this work too: Escape right after a dialog opens)
+- 5 more tests looked for getByRole('table') (drafts, lost-access, open-in-fieldworks, photo-and-sound): now grid
