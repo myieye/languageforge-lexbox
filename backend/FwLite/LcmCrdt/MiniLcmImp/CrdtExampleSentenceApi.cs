@@ -27,8 +27,10 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         ExampleSentence exampleSentence,
         BetweenPosition? between = null)
     {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        await repo.ThrowIfInUse([exampleSentence.Id]);
         await SubmitCreateExampleSentence(entryId, senseId, exampleSentence, between);
-        return await GetExampleSentence(entryId, senseId, exampleSentence.Id) ?? throw NotFoundException.ForType<ExampleSentence>(exampleSentence.Id);
+        return await GetExampleSentence(repo, entryId, senseId, exampleSentence.Id) ?? throw NotFoundException.ForType<ExampleSentence>(exampleSentence.Id);
     }
 
     public async Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)

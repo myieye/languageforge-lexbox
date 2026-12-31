@@ -1181,6 +1181,7 @@ public class FwDataMiniLcmApi(
                 Cache.ServiceLocator.ActionHandler,
                 () =>
                 {
+                    if (!options.AllowExistingIds) ThrowIfInUse(CreatedIds.Of(entry));
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
@@ -1220,12 +1221,22 @@ public class FwDataMiniLcmApi(
                     }
                 });
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not DuplicateObjectException)
         {
             throw new CreateObjectException($"Failed to create entry {entry}", e);
         }
 
         return await GetEntry(entry.Id) ?? throw new InvalidOperationException("Entry was not created");
+    }
+
+    // LCM accepts a reused entry id without complaint. It keeps no trace of deleted objects, so unlike CRDT this only catches live ones.
+    // Must be called in the edit that creates the object, or two creates at the same moment both pass.
+    private void ThrowIfInUse(IEnumerable<Guid> ids)
+    {
+        foreach (var id in ids)
+        {
+            if (Cache.ServiceLocator.ObjectRepository.IsValidObjectId(id)) throw DuplicateObjectException.ForId(id);
+        }
     }
 
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
@@ -1658,7 +1669,11 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Sense",
             "Remove sense",
             Cache.ServiceLocator.ActionHandler,
-            () => CreateSense(lexEntry, sense, between));
+            () =>
+            {
+                ThrowIfInUse(CreatedIds.Of(sense));
+                CreateSense(lexEntry, sense, between);
+            });
         return Task.FromResult(FromLexSense(SenseRepository.GetObject(sense.Id)));
     }
 
@@ -1831,7 +1846,11 @@ public class FwDataMiniLcmApi(
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Example Sentence",
             "Remove example sentence",
             Cache.ServiceLocator.ActionHandler,
-            () => CreateExampleSentence(lexSense, exampleSentence, between));
+            () =>
+            {
+                ThrowIfInUse([exampleSentence.Id]);
+                CreateExampleSentence(lexSense, exampleSentence, between);
+            });
         return Task.FromResult(
             FromLexExampleSentence(senseId, ExampleSentenceRepository.GetObject(exampleSentence.Id)));
     }

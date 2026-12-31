@@ -255,7 +255,7 @@ Sync applies a diff of the stale last-synced snapshot vs current FwData onto CRD
 
 Hence the `Submit*` write variants. Sync calls a `Submit*` where the plain method would throw on a concurrency-produced state — a `Create*`/`Update*` that reads back a deleted target, or a guard like `MoveExampleSentence`'s target-sense check. On CRDT the `Submit*` drops that and records the intent (delete-wins resolves it); on FwData it forwards to the strict method. Where the plain method is already tolerant (deletes), sync calls it directly — no variant.
 
-So: add a `Submit*` only when the plain path throws on concurrency, route sync through it, keep the plain method strict. Never fix a sync wedge by weakening a strict method or making FwData forgiving.
+So: add a `Submit*` only when the plain path throws on concurrency, route sync through it, keep the plain method strict. Never fix a sync wedge by weakening a strict method or making FwData forgiving. `CreateEntry` is the exception: sync needs the created entry back, so it passes `CreateEntryOptions.ForSync` to accept ids already in use.
 
 ### Testing Sync
 
