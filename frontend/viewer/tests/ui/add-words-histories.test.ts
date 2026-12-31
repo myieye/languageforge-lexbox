@@ -257,7 +257,10 @@ class History {
       if (!(await this.#press(page, 'button[title="Remove this word"]')).possible) return false;
       let removed: string[] | undefined;
       await expect.poll(async () => removed = (await this.#stored(page)).find(word => word.removed && !before.includes(word.id))?.parts, {intervals: [20], message: 'The removal is stored at once'}).toBeDefined();
-      for (const part of removed!) if (this.answers.has(part)) this.answers.get(part)!.removed = page;
+      const answers = removed!.map(part => this.answers.get(part)).filter(answer => !!answer);
+      // A note that somebody wrote earlier also keeps what the word got since
+      const noted = answers.some(({noted}) => noted);
+      for (const answer of answers) Object.assign(answer, noted ? {noted} : {removed: page});
       this.#undo.set(page, removed!);
       return removed!.join();
     }],
@@ -544,8 +547,7 @@ class History {
   async #isKept(page: Page) {
     await expect.poll(async () => {
       const kept = [...this.dictionary.entries.values(), ...await this.#stored(page)].map(word => JSON.stringify(word)).join();
-      const waiting = this.dictionary.fault === 'stalled' ? await this.#drafts(page) : [];
-      return [...this.answers].filter(([part, {entered, complete, removed}]) => entered && !removed && !new RegExp(`${part}\\b`).test(kept) && (complete || !waiting.includes(part)))
+      return [...this.answers].filter(([part, {entered, removed}]) => entered && !removed && !new RegExp(`${part}\\b`).test(kept))
         .map(([part]) => part);
     }, {timeout: 3000, intervals: [20], message: 'It is stored at once'}).toEqual([]);
   }
