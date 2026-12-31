@@ -1,8 +1,14 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
 
 const phone = {width: 390, height: 800};
 const phoneWithKeyboard = {width: 390, height: 460};
+
+/** What is typed before the page has become smaller scrolls nothing, and only the next letter would */
+async function openKeyboard(page: Page) {
+  await page.setViewportSize(phoneWithKeyboard);
+  await page.waitForFunction((height) => window.innerHeight === height, phoneWithKeyboard.height);
+}
 
 test.describe('The add button on a phone', () => {
   test.use({viewport: phone, hasTouch: true});
@@ -18,7 +24,7 @@ test.describe('The add button on a phone', () => {
       await field.evaluate((element) => element.scrollIntoView({block: 'center'}));
       await field.tap();
       await expect(field).toBeFocused();
-      await page.setViewportSize(phoneWithKeyboard);
+      await openKeyboard(page);
       await page.keyboard.type('abc');
       await expect(field).toBeInViewport({ratio: 1});
 
@@ -42,7 +48,7 @@ test.describe('The add button on a phone', () => {
       }, top);
       await field.tap();
       await expect(field).toBeFocused();
-      await page.setViewportSize(phoneWithKeyboard);
+      await openKeyboard(page);
       await page.keyboard.type('abc');
       await expect(field).toBeInViewport({ratio: 1});
     }
