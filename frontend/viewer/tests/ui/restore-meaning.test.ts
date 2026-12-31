@@ -197,3 +197,27 @@ test('Activity names the meaning that came back, and says to which one an exampl
   await expect(row(/Restored meaning\s*word\s*›\s*2 · gloss/)).toBeVisible();
   await expect(row(/word\s*›\s*2 · gloss\s*Restored example/)).toBeVisible();
 });
+
+test('the history of a meaning says that it was restored, without calling it like its word', async ({page}) => {
+  await openWordWithDeletedMeaning(page);
+  await page.evaluate(() => {
+    const change = {$type: 'jsonPatch:Sense', patchDocument: [{op: 'replace', path: '/DeletedAt', value: null}]};
+    window.__PLAYWRIGHT_UTILS__.setHistoryService({
+      getDeletedParts: () => Promise.resolve({senses: [], exampleSentences: []}),
+      getHistory: (objectId: string) => Promise.resolve([{
+        commitId: 'r', entityId: objectId, changeIndex: 0, changeName: '', timestamp: '2026-10-02T10:00:00Z', metadata: {extraMetadata: {}},
+        change: {commitId: 'r', entityId: objectId, index: 0, change}, info: {entry: {headword: 'word', homographNumber: 0}, sense: {label: 'gloss', number: '1'}},
+      }]),
+      loadChangeContext: () => new Promise(() => {}),
+      getVersionRestores: () => Promise.resolve({}),
+    } as unknown as IHistoryServiceJsInvokable);
+  });
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'See history of meanings and examples'}).click();
+  await dialog.getByRole('row').first().click();
+
+  const restored = dialog.getByRole('row').filter({hasText: 'Restored meaning'});
+  await expect(restored).toBeVisible();
+  await expect(restored).not.toContainText('word');
+});
