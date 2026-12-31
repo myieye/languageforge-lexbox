@@ -266,9 +266,9 @@ export class AddedWords {
       return word;
     }
     this.words = [word, ...this.words];
+    void this.#store({...word.data}); // as this window's, or the next one that waits would take it too
     if (isOnlyPhoto(data) && isSaved(data)) {
       word.status = 'saved';
-      void this.#store({...word.data});
       void this.#dropIfAnswered(word);
       this.#goOnWithPhoto();
       return word;
