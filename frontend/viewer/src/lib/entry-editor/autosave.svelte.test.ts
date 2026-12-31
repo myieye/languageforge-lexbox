@@ -80,6 +80,17 @@ describe('Autosave', () => {
     expect(saved).toEqual({id: 'word', lexeme: 'mine', gloss: 'theirs'});
   });
 
+  it('leaves nothing behind when the browser brings the page back', async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    autosave.leaveToNextPage({before: original, after: {...original, gloss: 'typed'}});
+    window.dispatchEvent(new Event('pageshow'));
+    stop();
+    start();
+    autosave.start();
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('keeps an offline edit when the next one was not made on top of it', async () => {
     connection('lost');
     autosave.save(original, {...original, gloss: 'offline'});
