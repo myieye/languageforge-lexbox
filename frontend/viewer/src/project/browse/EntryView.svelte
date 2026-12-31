@@ -2,7 +2,7 @@
   import {onDestroy, tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
-  import {resource, watch} from 'runed';
+  import {resource, useEventListener, watch} from 'runed';
   import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
@@ -190,6 +190,10 @@
   }
   // A closing page can't wait until it is known whether the entry was merged
   useIdleService().onLeaving(() => sendUnsent());
+  // Its message about the merged word goes with it
+  useEventListener(() => window, 'pagehide', () => {
+    if (!bringingBack.has(entryId)) unsent.forEach((edit) => autosave.leaveToNextPage(edit));
+  });
   /** Kept when the entry is left: nothing derived says any more then that it was merged */
   let mergedId: string | undefined;
   onDestroy(() => {
