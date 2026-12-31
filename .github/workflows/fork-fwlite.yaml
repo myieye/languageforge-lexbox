@@ -32,7 +32,7 @@ jobs:
     name: ${{ matrix.name }}
     timeout-minutes: 45
     # Every test runs in exactly one of these jobs. The two largest test projects need 25 and 33 minutes side by side,
-    # and half as long again on a slow runner, so each has a job of its own.
+    # and half as long again on a slow runner, so each has a job of its own. The simulator's tests are split so that both parts take about 30 minutes.
     strategy:
       fail-fast: false
       matrix:
@@ -41,8 +41,8 @@ jobs:
           - { name: LcmCrdt tests, tests: 'FullyQualifiedName~LcmCrdt.Tests.&FullyQualifiedName!~SyncChecks.' }
           - { name: FwLiteProjectSync tests, tests: 'FullyQualifiedName~FwLiteProjectSync.Tests.&FullyQualifiedName!~SyncChecks.' }
           - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
-          - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios' }
-          - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~FaultScenarios' }
+          - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios&FullyQualifiedName!~KilledMergeScenarios' }
+          - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&(FullyQualifiedName~FaultScenarios|FullyQualifiedName~KilledMergeScenarios)' }
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
     steps:
       - name: Checkout
