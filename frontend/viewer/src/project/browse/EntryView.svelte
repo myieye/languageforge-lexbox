@@ -392,7 +392,8 @@
 
   // The button that brought the word back goes with the alert
   watch(() => deleted, (_, before) => {
-    if (before && !deleted) void tick().then(() => focusArea(editorRef, headwordTitle));
+    // Others can bring it back too, while a new word is being typed in a dialog
+    if (before && !deleted) void tick().then(() => { if (document.activeElement === document.body) focusArea(editorRef, headwordTitle); });
   }, {lazy: true});
 
   let entry = $derived(entryResource.current ?? undefined);

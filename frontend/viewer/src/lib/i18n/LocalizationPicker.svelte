@@ -30,7 +30,7 @@
           <Icon icon="i-mdi-menu-down"/>
         </SidebarMenuButton>
       {:else}
-        <Button {...props} icon="i-mdi-translate" size={IsMobile.value ? 'icon' : undefined} variant="ghost">
+        <Button {...props} aria-label={currentLanguage} icon="i-mdi-translate" size={IsMobile.value ? 'icon' : undefined} variant="ghost">
           {#if !IsMobile.value}
             {currentLanguage}
             <Icon icon="i-mdi-menu-down"/>

@@ -23,6 +23,7 @@
   import {findObject, objectOf, withSubject, type SubjectObject} from './task-edit.svelte';
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
+  import {senseNumbers} from '$lib/entry-editor/sense-numbers';
   import AudioInput from '$lib/components/field-editors/audio-input.svelte';
   import PictureImage from '$lib/entry-editor/field-editors/PictureImage.svelte';
   import {recordingsOf, unwrittenKind} from '$lib/components/dictionary/unwritten-word';
@@ -279,6 +280,9 @@
     return task.isComplete(subjectEntity);
   }
 
+  const uid = $props.id();
+  // The preview marks the meaning by its colour only
+  const meaningNumber = $derived(entry && entry.senses.length > 1 && subject?.sense ? senseNumbers(entry.senses)[entry.senses.findIndex(s => s.id === subject?.sense?.id)] : undefined);
   let form = $state<HTMLFormElement>();
   $effect(() => {
     if (!form) return;
@@ -287,7 +291,8 @@
     untrack(() => {
       const candidates = [...inputs].filter(input => input.checkVisibility()
         && (input instanceof HTMLInputElement ? !input.readOnly : input.isContentEditable));
-      const target = candidates.find(input => !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0];
+      const target = candidates.find(input => !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0]
+        ?? form?.querySelector<HTMLElement>('[role="combobox"]'); // nothing to type in, such as a part of speech
       target?.focus();
       // WebKit scrolls only a contenteditable's caret line into view, leaving the field's bottom cut off
       target?.scrollIntoView({block: 'nearest'});
@@ -318,7 +323,7 @@
 </script>
 
 <Drawer.Root bind:open={() => !!entry, open => {if (!open) close();}}>
-  <Drawer.Content class="mx-auto max-w-4xl" data-short={IsShort.value || undefined}>
+  <Drawer.Content aria-labelledby="{uid}-prompt" class="mx-auto max-w-4xl" data-short={IsShort.value || undefined}>
     <XButton onclick={close} class="absolute right-2 top-2 z-10" />
     <Drawer.Header class="flex-row flex-nowrap items-center gap-3 pe-10 short:py-1">
       <Progress value={completed} max={shownTotal ?? total} class="h-3 flex-1" aria-label={$t`Progress`} aria-valuetext={progressText} />
@@ -330,7 +335,7 @@
     <!-- Without this a tall entry on a short screen pushes the field and buttons off the bottom. -->
     <div class="min-h-0 overflow-y-auto">
       <!-- On a short screen, i.e. above the keyboard of a phone, the word stays while the rest scrolls -->
-      <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4 short:sticky short:top-0 short:z-10 {entry && unwrittenKind(entry, writingSystemService.vernacular) ? 'short:max-h-32' : 'short:max-h-20'} short:overflow-y-auto short:bg-background short:py-1">
+      <div id="{uid}-word" class="mx-2 md:mx-4 shadow-inner rounded-md p-4 short:sticky short:top-0 short:z-10 {entry && unwrittenKind(entry, writingSystemService.vernacular) ? 'short:max-h-32' : 'short:max-h-20'} short:overflow-y-auto short:bg-background short:py-1">
         {#if entry}
           <!-- A task can need a field the view hides, e.g. the sentence to translate -->
           <RootFields>
@@ -352,14 +357,18 @@
       <div class="flex flex-col gap-4 p-4 pb-0 short:gap-1 short:pt-1">
         <Separator/>
         {#if taskWs}<p class="-mb-3 short:mb-0"><WritingSystemName ws={taskWs} /></p>{/if}
-        <p class="text-lg">
+        {#if meaningNumber}
+          <span id="{uid}-meaning" class="sr-only">{pt($t`Sense`, $t`Meaning`, viewService.currentView)} {meaningNumber}</span>
+        {/if}
+        <p id="{uid}-prompt" class="text-lg">
           {pt(currentTask.prompt, viewService.currentView)}
         </p>
         <!-- Not #if and #key: a removed field still reads its subject, which is gone from `subject` by then -->
         {#each subject ? [subject] : [] as shown (shown)}
           <!-- Only listens for typing -->
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-          <form bind:this={form} oninput={() => (typing = true)} onkeydown={() => (typing = true)} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
+          <!-- Named after the word: the focus goes into the form of each next one, and nothing else says which word that is -->
+          <form bind:this={form} role="group" aria-labelledby="{uid}-word {uid}-meaning" oninput={() => (typing = true)} onkeydown={() => (typing = true)} onsubmit={(e) => {e.preventDefault(); void onNext()}}>
             <!--        lets us submit by pressing enter on any field-->
             <input type="submit" style="display: none;"/>
             <Editor.Root bind:this={editor}>

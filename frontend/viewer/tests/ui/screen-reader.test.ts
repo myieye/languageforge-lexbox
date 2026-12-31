@@ -4,6 +4,7 @@ import {expect, test, type Page} from '@playwright/test';
 import type Axe from 'axe-core';
 
 import {DemoProjectPage} from './demo-project.page';
+import {fakeProject, loggedIn, loggedOut, openHome, otherServer} from './home-fakes';
 
 // Both engines show the same page, and only Chromium can be asked for the names that it gives to screen readers.
 test.skip(({browserName}) => browserName !== 'chromium');
@@ -100,14 +101,32 @@ for (const {device, viewport} of [
   });
 }
 
+test('the home screen follows the automatic accessibility rules', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await openHome(page, {
+    local: [fakeProject('One'), fakeProject('Two', {crdt: false, fwdata: true})],
+    remote: {lexbox: [fakeProject('Three')]},
+    servers: [loggedIn, {...loggedOut, server: otherServer, displayName: 'Other'}],
+  });
+  await expect(page.getByRole('button', {name: 'Three'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('Dictionaries');
+  await expectNoViolations(page, 'home');
+});
+
 test('a word in the list, a field and its meaning say what they are', async ({page}) => {
   const project = new DemoProjectPage(page);
   await project.goto();
+  // Only the rows in sight exist, so the list says how many there are, and each row which one it is
+  await project.entriesList.scrollToEnd();
+  const last = await project.entriesList.entryRows.last().getAttribute('aria-rowindex');
+  expect(Number(last)).toBeGreaterThan(1000);
+  await expect(project.entriesList.table).toHaveAttribute('aria-rowcount', last!);
+  await project.entriesList.scrollToPercent(0);
+
   const row = project.entriesList.entryRows.filter({hasText: 'to cross a body of water'}).first();
   await row.focus();
   expect(await focused(page)).toMatchObject({role: 'row', name: 'ambuka to cross a body of water Verb'});
 
-  await expect(project.entriesList.table).toHaveAttribute('aria-rowcount', String(await project.api.countEntries()));
   const number = Number(await row.getAttribute('aria-rowindex'));
   await row.press('ArrowDown');
   await expect(page.locator(':focus')).toHaveAttribute('aria-rowindex', String(number + 1));
@@ -206,17 +225,27 @@ test('bringing back a deleted word puts the focus on it', async ({page}) => {
   await expect(page.getByRole('group', {name: 'adidi'})).toBeFocused();
 });
 
-test('the focus goes to the name of the task that was opened, and back', async ({page}) => {
+test('the focus goes to the name of the task that was opened, to the word, and back', async ({page}) => {
   await new DemoProjectPage(page).goto();
   await page.getByRole('button', {name: /^Tasks/}).click();
   const main = page.getByRole('main');
   await main.getByRole('button', {name: /^Part of speech/}).press('Enter');
   await expect(main.getByRole('heading', {name: 'Part of speech', level: 1})).toBeFocused();
+
+  await main.getByRole('row', {name: /^anji/}).press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('combobox', {name: /^Part of speech/})).toBeFocused();
+  // Nothing else says which word and meaning it is about
+  expect((await focused(page)).groups[0]).toMatch(/^anji 1 · Interrogative Eng what\?.* Meaning 2$/);
+  await expectNoViolations(page, 'word of a task');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
   await main.getByRole('button', {name: 'Back to tasks'}).press('Enter');
   await expect(page.locator(':focus')).toContainText('Part of speech');
 });
 
-test('the focus stays in the box after a reply to a comment', async ({page}) => {
+test('the focus stays in the box after a reply to a comment, and goes to the resolved ones', async ({page}) => {
   const project = new DemoProjectPage(page);
   await project.goto();
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
@@ -231,6 +260,10 @@ test('the focus stays in the box after a reply to a comment', async ({page}) => 
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(reply).toHaveValue('');
   await expect(reply).toBeFocused();
+  await expectNoViolations(page, 'comments'); // such as a button in the button that opens a conversation
+  await expect(page.getByRole('button', {name: /: Is this right\?$/, expanded: true})).toBeVisible();
+  await page.getByRole('button', {name: 'Resolve'}).press('Enter');
+  await expect(page.getByRole('button', {name: '1 resolved'})).toBeFocused();
 });
 
 test('closing a word on a phone puts the focus on it in the list', async ({page}) => {

@@ -4910,6 +4910,7 @@ msgstr "Significado"
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Meaning"
 msgstr "Significado"
 
@@ -7602,6 +7603,7 @@ msgstr "Acepción"
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Sense"
 msgstr "Acepción"
 

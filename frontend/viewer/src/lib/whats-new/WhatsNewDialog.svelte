@@ -46,6 +46,9 @@
     event.preventDefault();
     returnFocusTo.focus();
   }
+
+  /** Plain primary fails 4.5:1 as text in the dark blue theme */
+  const LINK = 'px-0 h-11 md:h-8 dark:text-[color-mix(in_oklab,var(--primary)_70%,white)]';
 </script>
 
 {#snippet list(entries: readonly WhatsNewEntry[])}
@@ -57,14 +60,14 @@
         <div class="flex flex-wrap gap-x-6">
           {#if entry.showMe && views.includes(entry.showMe)}
             {@const view = entry.showMe}
-            <Button variant="link" class="px-0 h-11 md:h-8" aria-describedby={headlineId} onclick={() => showMe(view)}>
+            <Button variant="link" class={LINK} aria-describedby={headlineId} onclick={() => showMe(view)}>
               {$t`Show me`}
             </Button>
           {/if}
           {#if entry.docs}
             <Button
               variant="link"
-              class="px-0 h-11 md:h-8"
+              class={LINK}
               aria-describedby={headlineId}
               href={docsUrl(entry.docs)}
               target="_blank"

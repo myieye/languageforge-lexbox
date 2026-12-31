@@ -19,7 +19,7 @@
 <script lang="ts">
   import {Icon} from '$lib/components/ui/icon';
 
-  // Give the list around the items role="grid": elsewhere a row has no name, so a screen reader says nothing
+  // Give the list around the items role="grid" and onkeydown={moveBetweenRows}, or the item role={undefined}: elsewhere a row has no name, so a screen reader says nothing
   let {
     class: className,
     ref = $bindable(null),
