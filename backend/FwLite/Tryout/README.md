@@ -31,3 +31,7 @@ Only generated projects and sena-3. Switch analytics off before starting the app
 `scripts/t27`: `start.sh A|B <port>` starts a backend with its own data, `p1.mjs` to `p12.mjs` are the scenes, and `soak.mjs <seed> <steps> <A|B> <code>` lets two windows work at random, with syncs, stalls and kills. `explain.py` tells for each typed text that is gone whether something it belonged to was deleted. `round.sh <A|B> <code>` syncs twice, replays the history and compares app, server, FieldWorks and replay.
 
 **Never sync the app's own database while it is open.** Edits made during the sync end up in its snapshot but not in FieldWorks, and the next sync takes them back. `fwsync.sh` keeps a copy for the server, as FwHeadless does.
+
+## Try-out 29: a FieldWorks project with everything, its sync, and an update
+
+`Tryout.dll seed29 <name>` (`Seed29.cs`) makes 30 words with everything FieldWorks can hold on them; `world <w> fw op29 …` changes lists, fields and writing systems. `scripts/t29`: `new.sh <world> [old]` makes a team, `app.sh A|B|D new|old <data>` starts a device, `repl.mjs` with `p.sh` drives the pages, `fwdiff.py` and `integrity.py` read the raw .fwdata. `soakfw.sh` lets two windows work at random in a FieldWorks project, `round3.sh` does it on two synced devices while FieldWorks edits and syncs, and `killtest.sh` kills the first start after an update. Change the paths in `env.sh` and `lib.mjs` first.
