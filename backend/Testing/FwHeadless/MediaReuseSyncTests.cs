@@ -522,7 +522,7 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         await ShouldHaveTheFileEverywhere(other, Kind.Recording, uri);
     }
 
-    /// <summary>Components from FieldWorks have no id, and reading it fails an assertion</summary>
+    /// <summary>Components and variants from FieldWorks have no id, and reading it fails an assertion</summary>
     [Fact]
     public async Task AFileThatAComplexFormInFieldWorksStillUses_ComesBack()
     {
@@ -533,10 +533,15 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         var complexForm = Word("complex form", Kind.Recording, uri);
         await _fwData.CreateEntry(complexForm.Copy());
         await _fwData.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = complexForm.Id, ComponentEntryId = component.Id });
-        var link = (await _fwData.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Subject;
+        await _fwData.CreateVariant(new Variant { VariantEntryId = complexForm.Id, MainEntryId = component.Id });
+        var inFieldWorks = (await _fwData.GetEntry(complexForm.Id))!;
+        var link = inFieldWorks.Components.Should().ContainSingle().Subject;
+        var variant = inFieldWorks.VariantOf.Should().ContainSingle().Subject;
         link.MaybeId.Should().BeNull();
+        variant.MaybeId.Should().BeNull();
 #if DEBUG
         FluentActions.Invoking(() => link.Id).Should().Throw<Exception>("otherwise this test shows nothing");
+        FluentActions.Invoking(() => variant.Id).Should().Throw<Exception>("otherwise this test shows nothing");
 #endif
 
         await DeleteInFieldWorks(word, Kind.Recording);
@@ -545,7 +550,9 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         await device.Sync();
 
         await ShouldHaveTheFileEverywhere(complexForm, Kind.Recording, uri);
-        (await _serverCrdt.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
+        var onServer = (await _serverCrdt.GetEntry(complexForm.Id))!;
+        onServer.Components.Should().ContainSingle();
+        onServer.VariantOf.Should().ContainSingle();
     }
 
     [Theory, ClassData(typeof(Kinds))]
