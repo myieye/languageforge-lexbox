@@ -63,6 +63,8 @@ switch (args[0])
     case "http": await Http(args[1], args[2], args[3]); break;       // crdtDir code url
     case "join": await Join(args[1], args[2], args[3]); break;       // new dir, dir of the server, code
     case "serve": await LabServer.Serve(args[1], args[2]); break;    // url, Postgres
+    case "seedempty": WithCache(args[1], _ => { }, create: true); break;
+    case "seedbig": SeedBig(args[1], int.Parse(args[2])); break;
     case "bulk": await Bulk(args[1], args[2], int.Parse(args[3])); break;
     case "fwedit": FwEdit(args[1], args[2], args[3..]); break;
     case "lab": await Scenarios.Run(args[1..], root, Services, () => Seed("lab")); break;
@@ -217,6 +219,33 @@ void Seed(string name) => WithCache(name, c =>
         pic.UpdatePicture(Path.Combine(dir, "Pictures", "photo.png"), T($"caption {i}", seh), "Local Pictures", seh);
         pic.ScaleFactor = 77;
         pic.Description.set_String(en, T($"picture description {i}", en));
+    }
+}, create: true);
+
+void SeedBig(string name, int count) => WithCache(name, c =>
+{
+    var en = c.DefaultAnalWs; var fr = c.WritingSystemFactory.GetWsFromStr("fr"); var ar = c.DefaultVernWs;
+    int W(string id) => c.WritingSystemFactory.GetWsFromStr(id); var sw = W("sw"); var hi = W("hi"); var am = W("am");
+    ITsString T(string t, int ws) => TsStringUtils.MakeString(t, ws);
+    var r = new Random(7);
+    string Pick(string[] a, int n) => string.Concat(Enumerable.Range(0, n).Select(_ => a[r.Next(a.Length)]));
+    string[] arL = ["ب","ت","ج","ح","د","ر","س","ش","ع","ف","ق","ك","ل","م","ن","ه","و","ي","ا","\u0628\u064e"], hiL = ["क","खा","गि","ची","जु","टे","डो","ता","नी","पु","मे","रो","ला","सि","\u0915\u094d\u0937"], amL = ["ሀ","ለ","ሐ","መ","ሰ","ረ","ቀ","በ","ተ","ነ","አ","ከ","ወ","ደ"], swL = ["ba","chi","da","fu","ga","ki","la","mbu","ng'o","nya","pi","tsa","wé","zẽ"];
+    var stem = c.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphStem);
+    var pos = c.LangProject.PartsOfSpeechOA.PossibilitiesOS.OfType<IPartOfSpeech>().ToArray(); var doms = c.LangProject.SemanticDomainListOA.ReallyReallyAllPossibilities.OfType<ICmSemanticDomain>().ToArray();
+    for (var i = 0; i < count; i++)
+    {
+        var form = i % 100 == 99 ? null : Pick(arL, 3 + r.Next(5));
+        var e = c.ServiceLocator.GetInstance<ILexEntryFactory>().Create(stem, form is null ? T("", ar) : T(form, ar), $"gloss {i}", new SandboxGenericMSA { MsaType = MsaType.kStem, MainPOS = pos.Length > 0 && i % 4 != 0 ? pos[r.Next(pos.Length)] : null });
+        if (i % 200 != 199) { e.LexemeFormOA.Form.set_String(sw, T(Pick(swL, 2 + r.Next(3)), sw)); }
+        if (i % 3 == 0) e.LexemeFormOA.Form.set_String(hi, T(Pick(hiL, 2 + r.Next(4)), hi));
+        if (i % 5 == 0) e.LexemeFormOA.Form.set_String(am, T(Pick(amL, 2 + r.Next(4)), am));
+        if (i % 13 == 0 && form != null) e.CitationForm.set_String(ar, T("ال" + form, ar));
+        var s = e.SensesOS[0]; s.Gloss.set_String(fr, T($"glose {i}", fr));
+        if (i % 2 == 0) s.Definition.set_String(en, T($"Definition {i} with العربية inside, 12:30 (a/b).", en));
+        if (i % 50 == 7) { var lng = string.Join("\u2028", Enumerable.Range(0, 40).Select(k => $"Paragraph {k} of {i}: " + string.Concat(Enumerable.Repeat("a long text about how the word is used ", 6)) + form)); s.Definition.set_String(en, T(lng, en)); e.Comment.set_String(en, T(lng, en)); }
+        if (i % 3 == 0 && doms.Length > 0) s.SemanticDomainsRC.Add(doms[r.Next(doms.Length)]);
+        if (i % 6 == 0) { var ex = c.ServiceLocator.GetInstance<ILexExampleSentenceFactory>().Create(Guid.NewGuid(), s); ex.Example.set_String(ar, T(string.Join(" ", Enumerable.Range(0, 8).Select(_ => Pick(arL, 4))) + ".", ar)); var tr = c.ServiceLocator.GetInstance<ICmTranslationFactory>().Create(ex, c.ServiceLocator.GetInstance<ICmPossibilityRepository>().GetObject(CmPossibilityTags.kguidTranFreeTranslation)); tr.Translation.set_String(en, T($"example {i}", en)); }
+        if (i % 10 == 0) { var s2 = c.ServiceLocator.GetInstance<ILexSenseFactory>().Create(); e.SensesOS.Add(s2); s2.Gloss.set_String(en, T($"second gloss {i}", en)); }
     }
 }, create: true);
 
