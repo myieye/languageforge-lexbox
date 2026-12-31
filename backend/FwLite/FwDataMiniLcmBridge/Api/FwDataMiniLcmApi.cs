@@ -1779,6 +1779,11 @@ public partial class FwDataMiniLcmApi(
                     {
                         if (EntriesRepository.TryGetObject(entry.Id, out _)) return;
                         entry = WithoutExistingParts(entry);
+                        // Subsenses come after their parents
+                        foreach (var sense in entry.Senses)
+                        {
+                            if (sense.ParentSenseId is { } parentId && entry.Senses.Exists(s => s.Id == parentId)) _absentSubsenseParents[sense.Id] = parentId;
+                        }
                     }
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
