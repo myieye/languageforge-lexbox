@@ -10,6 +10,9 @@ public static class CommitHelpers
     public const string TemplateProp = "Template";
     // On a commit that restores a deleted entry: the entry's id. Mirrored by RESTORED_ENTRY_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string RestoredEntryProp = "RestoredEntry";
+    // On a commit that undoes or redoes an edit: the id of the first commit it takes back. Mirrored in frontend/viewer/src/lib/activity/utils.ts
+    public const string UndoProp = "Undo";
+    public const string RedoProp = "Redo";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
 

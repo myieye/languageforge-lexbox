@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {useUndo} from '$lib/undo/use-undo.svelte';
   import Hotkey from '$lib/components/hotkey/hotkey.svelte';
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
@@ -84,6 +85,8 @@
     selectedId = entry.id;
   }
 
+  const undo = useUndo((entryId) => selectedId = entryId);
+
   let entriesList: EntriesList | undefined = $state();
 
   async function onClose() {
@@ -92,6 +95,9 @@
   }
 </script>
 <Hotkey key="e" disabled={!features.write} onHotkey={() => void newEntry()} />
+<!-- Text fields keep their own undo of what was typed -->
+<Hotkey key="z" ignoreInTextFields disabled={!undo.available} onHotkey={() => void undo.undo()} />
+<Hotkey key="z" modifier="primary+shift" ignoreInTextFields disabled={!undo.available} onHotkey={() => void undo.redo()} />
 <SidebarPrimaryAction>
   {#snippet children(isOpen: boolean)}
     <PrimaryNewEntryButton active={!IsMobile.value && isOpen} onclick={newEntry}/>
@@ -140,6 +146,7 @@
             entryId={detailSelectedId}
             onClose={close}
             {showClose}
+            {undo}
             bind:showComments={() => commentsOpen.current, (v) => commentsOpen.current = v}
           />
         </div>

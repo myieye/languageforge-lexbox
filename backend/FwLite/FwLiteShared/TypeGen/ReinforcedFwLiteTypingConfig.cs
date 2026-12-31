@@ -207,6 +207,8 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ActivityQuery),
             typeof(DeletedEntry),
             typeof(RestoredEntry),
+            typeof(UndoResult),
+            typeof(UndoDepth),
             typeof(LeftOutPart),
             typeof(ChangeContext),
             typeof(ChangeEntity<IChange>),
@@ -243,6 +245,7 @@ public static class ReinforcedFwLiteTypingConfig
 
         builder.ExportAsEnum<ActivitySort>().UseString();
         builder.ExportAsEnum<LeftOutPartKind>().UseString();
+        builder.ExportAsEnum<UndoOutcome>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
         builder.ExportAsEnum<UserNotificationType>().UseString();
         builder.ExportAsEnum<UserNotificationDuration>().UseString();

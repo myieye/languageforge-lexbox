@@ -9,7 +9,7 @@ export function isApplePlatform(): boolean {
 }
 
 /** Primary modifier for app shortcuts: Cmd on Apple, Ctrl elsewhere. */
-export function hasPrimaryModifier(e: KeyboardEvent): boolean {
-  if (e.altKey || e.shiftKey) return false;
+export function hasPrimaryModifier(e: KeyboardEvent, withShift = false): boolean {
+  if (e.altKey || e.shiftKey !== withShift) return false;
   return isApplePlatform() ? e.metaKey : e.ctrlKey;
 }
