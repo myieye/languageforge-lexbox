@@ -8628,6 +8628,11 @@ msgstr ""
 msgid "This file can't be used as a photo"
 msgstr ""
 
+#: src/lib/components/audio/load-recording.ts
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr ""
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "Fail ini hanya tersedia secara jauh."
@@ -8683,6 +8688,10 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "This name is already in the list."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte

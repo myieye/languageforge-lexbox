@@ -56,6 +56,10 @@
     return Promise.resolve(successResponse(houseSvg));
   }
 
+  function notUploadedGetFileStream(): Promise<IReadFileResponseJs> {
+    return Promise.resolve({result: ReadFileResult.NotUploaded});
+  }
+
   function notFoundGetFileStream(): Promise<IReadFileResponseJs> {
     return Promise.resolve({result: ReadFileResult.NotFound});
   }
@@ -146,6 +150,21 @@
 >
   {#snippet template(args: PictureArgs)}
     <PictureImageHarness getFileStream={notFoundGetFileStream}>
+      <PictureImage {...args} />
+    </PictureImageHarness>
+  {/snippet}
+</Story>
+
+<Story
+  name="Not uploaded yet"
+  play={async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', {name: 'Load picture'}));
+    await expect(canvas.findByText("This picture hasn't arrived yet")).resolves.toBeInTheDocument();
+  }}
+>
+  {#snippet template(args: PictureArgs)}
+    <PictureImageHarness getFileStream={notUploadedGetFileStream}>
       <PictureImage {...args} />
     </PictureImageHarness>
   {/snippet}

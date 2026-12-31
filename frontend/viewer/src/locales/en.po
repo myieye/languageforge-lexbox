@@ -8623,6 +8623,11 @@ msgstr "This file can't be read. Save it as a text or CSV file, or copy the mean
 msgid "This file can't be used as a photo"
 msgstr "This file can't be used as a photo"
 
+#: src/lib/components/audio/load-recording.ts
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr "This file hasn't arrived yet. The device it was added on still has to send it."
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "This file is only available remotely."
@@ -8679,6 +8684,10 @@ msgstr "This merge was not undone. Somebody else merged or deleted one of the tw
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "This name is already in the list."
 msgstr "This name is already in the list."
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
+msgstr "This picture hasn't arrived yet"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try reducing the resolution and uploading again."
