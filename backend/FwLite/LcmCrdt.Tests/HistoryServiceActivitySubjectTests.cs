@@ -52,6 +52,27 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
         activities.Should().Contain(a => a.Changes.Count == 1 && a.Changes[0].Info.EntryHeadword() == "nyumba" && a.Changes[0].Info.EntryHomographNumber() == 0 && a.Changes[0].Info.Sense == null);
     }
 
+    [Theory]
+    [InlineData(null, "first gloss")]
+    [InlineData("nyumba", null)]
+    public async Task ProjectActivity_ChangeInfo_ReviewMark_NamesAWordWithOnlyARecordingByItsMeaning(string? headword, string? expected)
+    {
+        var entryId = Guid.NewGuid();
+        var form = new MultiString { ["en-Zxxx-x-audio"] = "recording.wav" };
+        if (headword is not null) form["en"] = headword;
+        await DataModel.AddChange(ClientId, new CreateEntryChange(new Entry { Id = entryId, LexemeForm = form }), Meta());
+        await CreateSense(entryId, "later gloss", order: 3);
+        await CreateSense(entryId, null, order: 1);
+        await CreateSense(entryId, "first gloss", order: 2);
+        await DataModel.AddChange(ClientId, new SetReviewMarkChange(ReviewMark.IdFor(entryId), entryId, []), Meta());
+
+        var activities = await Service.ProjectActivity(0, 100, new ActivityQuery());
+
+        var info = activities.SelectMany(a => a.Changes).Single(c => c.Entity.Change is SetReviewMarkChange).Info;
+        info.EntryHeadword().Should().Be(headword);
+        info.Sense.Should().Be(expected is null ? null : new ActivitySenseName(expected, null));
+    }
+
     [Fact]
     public async Task ProjectActivity_ChangeInfo_AppliesMorphTypeMarkers()
     {

@@ -134,13 +134,17 @@ export class OpenWordReview {
     const before = this.#newest;
     this.#savingParts++;
     const running = save();
-    // A part that isn't saved is not on the screen either, so it's no reason against a mark
+    // A part that isn't saved is not on the screen either, so it's no reason against a mark. Text that isn't still is.
+    const textFailed = this.#saveFailed;
     if (before) void this.saving(before, () => running.then(() => undefined, () => undefined));
+    this.#saveFailed = textFailed;
     try {
       const saved = await running;
       if (before) {
-        const expected = contentOf(after(before, saved));
+        const withPart = after(before, saved);
+        const expected = contentOf(withPart);
         if (before.id === this.#entryId) this.#known.add(expected);
+        if (before === this.#newest) this.#newest = withPart;
         if (before.id === this.#pressed?.id) this.#pressed.known.add(expected);
         this.#unexplained.delete(expected);
       }
