@@ -56,6 +56,12 @@ public record UpdateWritingSystemProxy : WritingSystem
                 // Those that SIL suggests for the language say where to get them
                 if (old.Roles == 0 && old.Urls.Count == 0) fonts.Remove(old);
             }
+            // libpalaso can't read a font without a name
+            if (string.IsNullOrEmpty(value))
+            {
+                _lcmWritingSystem.DefaultFont = null;
+                return;
+            }
             if (!fonts.TryGet(value, out var font)) font = new FontDefinition(value);
             font.Roles |= FontRoles.Default;
             _lcmWritingSystem.DefaultFont = font;

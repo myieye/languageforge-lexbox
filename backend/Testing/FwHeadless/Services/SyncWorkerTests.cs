@@ -6,6 +6,7 @@ using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Moq;
+using SIL.Lexicon;
 using static Testing.FwHeadless.Services.SyncStep;
 
 namespace Testing.FwHeadless.Services;
@@ -13,6 +14,20 @@ namespace Testing.FwHeadless.Services;
 [Collection(LiblcmCollection.Name)]
 public class SyncWorkerTests
 {
+    [Fact]
+    public async Task ExecuteSync_ForgetsThePersonalSettingsOfThisServer()
+    {
+        using var h = new SyncWorkerTestHarness();
+        // Another font in FieldWorks wouldn't reach FwLite otherwise
+        var file = LexiconSettingsFileHelper.GetUserLexiconSettingsPath(h.FwDataProject.ProjectFolder);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "<LexiconUserSettings />");
+
+        await h.RunAsync(new SyncResult(CrdtChanges: 1, FwdataChanges: 1));
+
+        File.Exists(file).Should().BeFalse();
+    }
+
     [Fact]
     public async Task ExecuteSync_UnreadableFwData_TellsWhyAndMergesNothing()
     {

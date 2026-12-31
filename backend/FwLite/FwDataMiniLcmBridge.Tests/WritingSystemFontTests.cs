@@ -58,4 +58,15 @@ public class WritingSystemFontTests
 
         FontsInFile(ws).Should().BeEquivalentTo([("Charis SIL", "emphasis"), ("Andika", "default")]);
     }
+
+    [Fact]
+    public void WithoutAFont_NothingIsInTheFile()
+    {
+        var ws = new CoreWritingSystemDefinition("qaa-x-font") { DefaultFont = new FontDefinition("Charis SIL") { Roles = FontRoles.Default } };
+
+        SetFont(ws, "");
+
+        ws.DefaultFontName.Should().BeEmpty();
+        FontsInFile(ws).Should().BeEmpty();
+    }
 }

@@ -16,6 +16,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using SIL.Harmony;
+using SIL.Lexicon;
 
 namespace FwHeadless.Services;
 
@@ -740,8 +741,18 @@ public class SyncWorker(
         if (pendingMerge is not null && !leavePendingMerge) await MarkSentOrAbandon(pendingMerge, fwDataProject);
         if (outdatedMerge is not null) pendingMergeService.SetAside(fwDataProject, outdatedMerge);
 
+        ForgetPersonalSettings(fwDataProject);
         var fwdataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, true);
         return fwdataApi;
+    }
+
+    /// <summary>
+    /// liblcm notes the font of each writing system it saves as this user's own choice. Here that would hide a font that is later chosen in FieldWorks.
+    /// </summary>
+    private static void ForgetPersonalSettings(FwDataProject fwDataProject)
+    {
+        var file = LexiconSettingsFileHelper.GetUserLexiconSettingsPath(fwDataProject.ProjectFolder);
+        if (File.Exists(file)) File.Delete(file);
     }
 
     /// <summary>
