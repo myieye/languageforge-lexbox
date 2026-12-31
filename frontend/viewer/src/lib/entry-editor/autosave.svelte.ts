@@ -132,7 +132,10 @@ export class Autosave<T extends {id: string}> {
     const edits = this.#unsaved.get(id);
     if (!edits || !isInterrupted(edits)) return;
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
-    if (conflicts.length) this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts));
+    if (conflicts.length) {
+      this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts));
+      this.#keepWhileRead(edits);
+    }
     if (!current || !merged || same(current, merged)) {
       this.#settle(id, []);
       return;
@@ -155,8 +158,7 @@ export class Autosave<T extends {id: string}> {
         return;
       }
       this.options.onNotSaved(after, changedTexts(before, after));
-      this.#justRefused.push(edit);
-      setTimeout(() => (this.#justRefused = this.#justRefused.filter((e) => e !== edit)), READING_TIME_MS);
+      this.#keepWhileRead([edit]);
       this.#refusedCallbacks.forEach((callback) => callback({before, after}));
       logError(error); // not shown, as it would cover the message with the text
     }
@@ -166,6 +168,12 @@ export class Autosave<T extends {id: string}> {
   #settle(id: string, left: UnsavedEdit<T>[]): void {
     this.#keep(id, left);
     if (!left.length) this.#settledCallbacks.forEach((callback) => callback(id));
+  }
+
+  #keepWhileRead(edits: Edit<T>[]): void {
+    if (this.#isClosing) edits.forEach((edit) => this.leaveToNextPage(edit));
+    this.#justRefused.push(...edits);
+    setTimeout(() => (this.#justRefused = this.#justRefused.filter((e) => !edits.includes(e))), READING_TIME_MS);
   }
 
   // A page that lost its backend reloads by itself. Session storage survives that, but not closing the tab, so an
