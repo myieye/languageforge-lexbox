@@ -635,9 +635,9 @@ public class FwDataMiniLcmApi(
     public Task<Dictionary<MorphTypeKind, int>> CountEntriesByMorphType()
     {
         //the morph type FromLexEntry reads an entry with
-        var counts = EntriesRepository.AllInstances()
+        var counts = Cache.Read(() => EntriesRepository.AllInstances()
             .GroupBy(e => LcmHelpers.FromLcmMorphType(e.PrimaryMorphType))
-            .ToDictionary(g => g.Key, g => g.Count());
+            .ToDictionary(g => g.Key, g => g.Count()));
         return Task.FromResult(counts);
     }
 
@@ -993,7 +993,7 @@ public class FwDataMiniLcmApi(
     public Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
         if (options?.HasFilter == true || query?.Length is > 0)
-            return Task.FromResult(GetLexEntries(EntrySearchPredicate(query, options), options).Count());
+            return Task.FromResult(Cache.Read(() => GetLexEntries(EntrySearchPredicate(query, options), options).Count()));
         return Task.FromResult(EntriesRepository.Count);
     }
 
@@ -1040,10 +1040,12 @@ public class FwDataMiniLcmApi(
         Func<ILexEntry, bool>? predicate, QueryOptions? options = null, string? query = null)
     {
         options ??= QueryOptions.Default;
-        var entries = GetFilteredAndSortedEntries(predicate, options, options.Order, query);
-        entries = options.ApplyPaging(entries);
+        var entries = Cache.Read(() => options.ApplyPaging(GetFilteredAndSortedEntries(predicate, options, options.Order, query)).ToArray());
 
-        return entries.ToAsyncEnumerable().Select(FromLexEntry);
+        // One at a time, so that an edit doesn't have to wait for all of them. Some may be deleted by then
+        return entries.ToAsyncEnumerable()
+            .Select(entry => Cache.Read(() => entry.IsValidObject ? FromLexEntry(entry) : null))
+            .OfType<Entry>();
     }
 
     private IEnumerable<ILexEntry> GetFilteredAndSortedEntries(Func<ILexEntry, bool>? predicate, FilterQueryOptions? filterOptions, SortOptions order, string? query)
@@ -1120,27 +1122,26 @@ public class FwDataMiniLcmApi(
 
     public Task<Entry?> GetEntry(Guid id)
     {
-        EntriesRepository.TryGetObject(id, out var lexEntry);
-        return Task.FromResult(lexEntry is null ? null : FromLexEntry(lexEntry));
+        return Task.FromResult(Cache.Read(() => EntriesRepository.TryGetObject(id, out var lexEntry) ? FromLexEntry(lexEntry) : null));
     }
 
     public Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
     {
-        return Task.FromResult(ids.Distinct()
+        return Task.FromResult(Cache.Read(() => ids.Distinct()
             .Select(id => EntriesRepository.TryGetObject(id, out var lexEntry) ? FromLexEntry(lexEntry) : null)
             .OfType<Entry>()
-            .ToArray());
+            .ToArray()));
     }
 
     public Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         var predicate = EntrySearchPredicate(query, options);
-        var entries = GetFilteredAndSortedEntries(predicate, options, options?.Order ?? SortOptions.Default, query);
+        var entries = Cache.Read(() => GetFilteredAndSortedEntries(predicate, options, options?.Order ?? SortOptions.Default, query).Select(e => e.Guid).ToArray());
 
         var rowIndex = 0;
         foreach (var entry in entries)
         {
-            if (entry.Guid == entryId)
+            if (entry == entryId)
             {
                 return Task.FromResult(rowIndex);
             }
@@ -1612,15 +1613,17 @@ public class FwDataMiniLcmApi(
 
     public Task<Sense?> GetSense(Guid id)
     {
-        SenseRepository.TryGetObject(id, out var lcmSense);
-        return Task.FromResult(lcmSense is null ? null : FromLexSense(lcmSense));
+        return Task.FromResult(Cache.Read(() => SenseRepository.TryGetObject(id, out var lcmSense) ? FromLexSense(lcmSense) : null));
     }
 
     public Task<Sense?> GetSense(Guid entryId, Guid id)
     {
-        SenseRepository.TryGetObject(id, out var lcmSense);
-        if (lcmSense is not null) ValidateOwnership(entryId, lcmSense);
-        return Task.FromResult(lcmSense is null ? null : FromLexSense(lcmSense));
+        return Task.FromResult(Cache.Read(() =>
+        {
+            if (!SenseRepository.TryGetObject(id, out var lcmSense)) return null;
+            ValidateOwnership(entryId, lcmSense);
+            return FromLexSense(lcmSense);
+        }));
     }
 
     private void ValidateOwnership(Guid entryId, ILexSense sense)

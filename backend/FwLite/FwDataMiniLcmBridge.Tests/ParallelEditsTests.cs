@@ -74,6 +74,41 @@ public class ParallelEditsTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadingWaitsForTheEditThatIsRunning_ButNotForOtherReading()
+    {
+        using var window = Open();
+        using var request = Open();
+        await window.CreateEntry(NewEntry("one"));
+        using var release = new ManualResetEventSlim();
+        var slowRead = Task.Factory.StartNew(() => window.Cache.Read(() => release.Wait(Timeout)), TaskCreationOptions.LongRunning);
+        (await Task.Run(() => request.GetEntries().CountAsync().AsTask()).WaitAsync(Timeout)).Should().Be(1);
+        release.Set();
+        await slowRead;
+
+        release.Reset();
+        var slow = EditSlowly(window, release);
+        var read = Task.Run(() => request.GetEntries().CountAsync().AsTask());
+        await ShouldWait(read);
+        release.Set();
+        await Task.WhenAll(slow, read).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task AnEntryThatIsDeletedWhileTheListIsReadIsLeftOut()
+    {
+        using var window = Open();
+        for (var i = 0; i < 3; i++) await window.CreateEntry(NewEntry($"word {i}"));
+        await using var reading = window.GetEntries().GetAsyncEnumerator();
+        (await reading.MoveNextAsync()).Should().BeTrue();
+
+        foreach (var entry in await window.GetEntries().ToArrayAsync())
+            if (entry.LexemeForm["en"] == "word 1") await window.DeleteEntry(entry.Id);
+
+        (await reading.MoveNextAsync()).Should().BeTrue();
+        reading.Current.LexemeForm["en"].Should().Be("word 2");
+    }
+
+    [Fact]
     public async Task ClosingWaitsForTheEditThatIsRunning()
     {
         using var window = Open();
@@ -139,10 +174,26 @@ public class ParallelEditsTests : IDisposable
         var partsOfSpeech = new ConcurrentDictionary<Guid, bool>();
         var unexpected = new ConcurrentQueue<Exception>();
 
+        using var done = new CancellationTokenSource();
+        var reader = Task.Factory.StartNew(() =>
+        {
+            using var api = Open();
+            while (!done.IsCancellationRequested)
+            {
+                try
+                {
+                    var some = api.GetEntries().ToBlockingEnumerable().FirstOrDefault();
+                    if (some is not null) api.GetEntriesByIds([some.Id]).GetAwaiter().GetResult();
+                }
+                catch (Exception e) { unexpected.Enqueue(e); }
+            }
+        }, TaskCreationOptions.LongRunning);
         // Threads of their own: the pool would start them one by one, and block when the edits do
         var editing = Enumerable.Range(0, editors).Select(editor => Task.Factory.StartNew(
             () => Edit(editor, new Random(seed * 100 + editor)).GetAwaiter().GetResult(), TaskCreationOptions.LongRunning)).ToArray();
         await Task.WhenAll(editing).WaitAsync(Timeout);
+        await done.CancelAsync();
+        await reader.WaitAsync(Timeout);
         await _factory.CloseProjectAsync(_project).WaitAsync(Timeout);
 
         unexpected.Should().BeEmpty();
