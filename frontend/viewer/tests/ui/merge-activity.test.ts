@@ -130,6 +130,9 @@ for (const {of, info, note} of [
     await expect(row).toContainText('Ben');
     await expect(row).toContainText(note);
     await expect(page.getByTestId('kept-after-merge')).toHaveText([note, note]);
+    await expect(page.getByRole('row', {name: note})).toBeVisible();
+    // The arrow only repeats it
+    await expect(page.getByTestId('kept-after-merge').getByRole('img')).toHaveCount(0);
   });
 }
 
