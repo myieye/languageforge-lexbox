@@ -4908,6 +4908,11 @@ msgstr "This entry may already exist"
 msgid "This example doesn't exist."
 msgstr "This example doesn't exist."
 
+#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr "This file hasn't arrived yet. The device it was added on still has to send it."
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "This file is only available remotely."
@@ -4941,6 +4946,10 @@ msgstr "This is a preview, so nothing is saved. Once added, \"{0}\" would ask to
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
 msgstr "This lets others see which changes you made."
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
+msgstr "This picture hasn't arrived yet"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try reducing the resolution and uploading again."

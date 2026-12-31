@@ -81,10 +81,13 @@ public class LcmMediaService(
         if (localResource is null)
         {
             if (!downloadIfMissing) return new ReadFileResponse(ReadFileResult.NotFound);
-            // nothing to download: deleted or unknown (null), or added on a device that hasn't uploaded it yet
-            // (e.g. it reached us through local sync)
-            if (await resourceService.GetResource(fileId) is null or { RemoteId: null })
-                return new ReadFileResponse(ReadFileResult.NotFound);
+            switch (await resourceService.GetResource(fileId))
+            {
+                case null: // deleted or unknown
+                    return new ReadFileResponse(ReadFileResult.NotFound);
+                case { Remote: false }:
+                    return new ReadFileResponse(ReadFileResult.NotUploaded);
+            }
             try
             {
                 localResource = await GetOrStartDownload(fileId);

@@ -99,6 +99,12 @@
         case ReadFileResult.NotFound:
           AppNotification.display($t`File not found`, {type: 'warning', timeout: 'long'});
           break;
+        case ReadFileResult.NotUploaded:
+          AppNotification.display($t`This file hasn't arrived yet. The device it was added on still has to send it.`, {
+            type: 'warning',
+            timeout: 'long',
+          });
+          break;
         case ReadFileResult.Offline:
           AppNotification.display($t`Offline, unable to download`, {type: 'warning', timeout: 'long'});
           break;

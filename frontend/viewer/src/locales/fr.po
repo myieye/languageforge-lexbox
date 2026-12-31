@@ -4913,6 +4913,11 @@ msgstr "Cette entrée peut déjà exister"
 msgid "This example doesn't exist."
 msgstr ""
 
+#: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr ""
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "Ce fichier n'est disponible qu'à distance."
@@ -4945,6 +4950,10 @@ msgstr ""
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
