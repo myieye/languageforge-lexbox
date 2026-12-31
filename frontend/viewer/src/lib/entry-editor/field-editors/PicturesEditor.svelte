@@ -140,7 +140,7 @@
   async function save<T>(call: () => Promise<T>, after: (pictures: readonly IPicture[], saved: T) => IPicture[]): Promise<void> {
     const saved = await saveOwnPart(call, (entry, result) => ({
       ...entry,
-      senses: entry.senses.map((s) => (s.id === senseId ? {...s, pictures: after(s.pictures as IPicture[], result)} : s)),
+      senses: entry.senses.map((s) => (s.id === senseId ? {...s, pictures: after((s.pictures ?? []) as IPicture[], result)} : s)),
     }));
     pictures = after(pictures, saved);
   }
