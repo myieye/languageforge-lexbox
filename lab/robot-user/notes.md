@@ -169,9 +169,12 @@ and #410 (the API saves before it answers). They replace claude/local-api-in-sav
 
 1. Reading the words while another one is deleted broke off in the middle with an error (82023). Nothing was lost. #409.
 2. "Overwritten after leaving", also with two windows: as in the last night, nothing new.
-3. **Open: an example that was moved was back in its old place** (84028), without a message. Not again in a replay nor in 9 histories with only moving and opening words.
-   A guess from reading the code, not proven: `moveExample` in `EntryEditor.svelte` uses the object from before a refresh, unlike `deleteExample`, which looks it up again.
-4. Open: 85014 found a meaning it didn't expect, after "Add words" and somebody else's merge, in a FW Lite project. Nothing was lost. Probably the robot; not looked into.
+3. An example that was moved was back in its old place (84028): **the robot's mistake.** The log has every save with its text. The one after "Move Example 1" moved
+   meaning 1, and no save ever changed the examples: the page moved in the last moment, and the robot hit "Move Meaning 1", whose menu also had two places.
+   Now it looks which menu is open. `moved-example.orders.ts` forces the orders in which a move, its save, eight changes from elsewhere and a refusal can meet:
+   64 cases, and none loses a move without a message. The object in `moveExample` is always the one on the screen, because the menu asks for it when a place is chosen.
+4. A meaning that wasn't expected (85014): **the robot's mistake.** The app did right: somebody else changed the added word while its translation was typed, and the
+   translation was saved after that. The robot had taken the draft of the translation for its final place, and noted the word without the meaning 0.1 s before it was saved.
 
 An edit of a word that somebody just deleted is answered with 500 instead of 404 (82023).
 

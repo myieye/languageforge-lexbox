@@ -81,7 +81,8 @@ export const same = {
       everything = [...stored.values()].join(' ') + (this.app.kind === 'FwData' ? (await this.comments()).join(' ') : '');
       const drafts = (await Promise.all(this.pages.map((p) => this.drafts(p)))).join('');
       missing = {own: own.filter((t) => !everything.includes(t) && !this.said.includes(t) && !drafts.includes(t)), theirs: theirs.filter((t) => !everything.includes(t) && !this.said.includes(t))};
-      if (!missing.own.length && !missing.theirs.length) break;
+      // What is only in a draft may be stored in the next moment. Then the word isn't what it will be yet (85014)
+      if (!missing.own.length && !missing.theirs.length && own.every((t) => everything.includes(t) || this.said.includes(t))) break;
       await wait(400);
     }
     const found = stored.get(key) ?? '';

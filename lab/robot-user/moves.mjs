@@ -23,6 +23,9 @@ export const moves = {
     const json = (await this.shownIds())?.json, here = json && siblings(json, s.id);
     if (!here || !(await this.click(this.spot(s)))) return 'nowhere';
     await wait(250);
+    // The page can move under the pointer in the last moment, and another menu looks the same (84028)
+    const opened = await this.p.evaluate(() => { const b = document.querySelector('button[title^="Move "][data-state=open]'); return b && {i: b.dataset.robotSpot, title: b.title}; });
+    if (opened?.i !== String(s.i)) { await this.p.keyboard.press('Escape'); return `instead of ${s.text} opened ${opened?.title ?? 'nothing'}`; }
     const items = this.p.getByRole('menuitem'), n = await items.count(), at = here.ids.indexOf(s.id);
     if (n !== here.ids.length) { await this.p.keyboard.press('Escape'); return `no menu of ${here.ids.length}: ${n}`; }
     const places = here.ids.map((_, i) => i).filter((i) => i !== at), target = pick(places, to);
