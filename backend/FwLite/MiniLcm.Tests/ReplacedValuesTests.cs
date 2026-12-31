@@ -202,6 +202,7 @@ public class ReplacedValuesTests
         newer = theirs.Copy();
         newer.Senses[0].ExampleSentences.Add(new() { Id = Guid.NewGuid() });
         FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutSense, theirs, newer)).Should().Throw<ChangedMeanwhileException>();
+        ReplacedValues.ThrowIfAny(Base, withoutSense, newer, newer);
     }
 
     private static void ThrowIfAny(Entry before, Entry after, Entry? current) => ReplacedValues.ThrowIfAny(before, after, seen: before, current);
