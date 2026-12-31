@@ -171,4 +171,5 @@ test('a text typed in a task for a word that was merged meanwhile is shown, with
   await dialog.getByRole('button', {name: 'Next'}).click();
   await expect(page.getByText('"!!elsewhere" was merged into "!!remaining" while you were changing it')).toBeVisible();
   await expect(page.getByText('my own text')).toBeVisible();
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
 });
