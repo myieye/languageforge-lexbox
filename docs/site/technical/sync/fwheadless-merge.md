@@ -176,6 +176,12 @@ stop anything: liblcm copies them to the new file as they are.
 Two cases go unnoticed, in FieldWorks too: elements that liblcm doesn't know, and `AUni` texts in a writing system
 that the project doesn't have.
 
+**A stopped Send/Receive.** LfMergeBridge first merges or updates the files in hg, and then rebuilds the project's
+`.fwdata` file from them. If FwHeadless is stopped in between, the next sync rebuilds that file before it does anything
+else. Otherwise the next Send/Receive would write the old file over what FieldWorks users have sent. The same goes for a
+Send/Receive that failed on the way. If FieldWorks users have upgraded the project to a newer data model since, such a
+project can't sync until FwHeadless supports that model.
+
 Other landmines worth knowing: a stale snapshot makes every subsequent diff wrong; a stale hg lock hangs
 Send/Receive; and a FieldWorks data-model version that doesn't match FwHeadless's risks corrupt data. When FieldWorks users have upgraded
 the project to a newer data model than FwHeadless has, every Send/Receive fails until FwHeadless is updated too, or

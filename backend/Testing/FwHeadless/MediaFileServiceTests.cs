@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Media;
+using Moq;
 using SIL.LCModel;
 using SIL.Progress;
 using Testing.Fixtures;
@@ -344,6 +345,23 @@ public class MediaFileServiceTests : IDisposable
         await _service.SaveMediaFile(actualFile, SimpleStream("updated"));
 
         (await File.ReadAllTextAsync(_service.FilePath(actualFile))).Should().Be("updated");
+    }
+
+    [Fact]
+    public async Task SaveMediaFile_FailsWhenASendReceiveResetsTheFileBeforeItIsCommitted()
+    {
+        var mediaFile = new MediaFile { Filename = "test.txt", ProjectId = _projectId };
+        await _service.SaveMediaFile(mediaFile, SimpleStream("test"));
+        var revision = mediaFile.Revision;
+        var sendReceive = new Mock<ISendReceiveService>();
+        sendReceive.Setup(s => s.CommitFile(It.IsAny<string>(), It.IsAny<string>()))
+            .Callback((string path, string _) => File.WriteAllText(path, "test")).Returns(Task.CompletedTask);
+        var service = new MediaFileService(_lexBoxDbContext, new OptionsWrapper<FwHeadlessConfig>(_fwHeadlessConfig), sendReceive.Object);
+
+        await Assert.ThrowsAsync<IOException>(() => service.SaveMediaFile(mediaFile, SimpleStream("updated")));
+
+        _lexBoxDbContext.ChangeTracker.Clear();
+        (await _service.FindMediaFileAsync(mediaFile.Id))!.Revision.Should().Be(revision);
     }
 
     [Fact]

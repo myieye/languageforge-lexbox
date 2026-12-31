@@ -185,6 +185,9 @@ internal sealed class FakeHgHub : ISendReceiveService
         return Task.FromResult(ancestors.Except(undone).Any(revision => revision.Message == commitMessage));
     }
 
+    // Nothing is ever left unfinished here
+    public Task RecoverInterruptedSendReceive(FwDataProject project) => Task.CompletedTask;
+
     public Task<bool> EverHadCommit(FwDataProject project, string commitMessage) =>
         Task.FromResult(_local.Any(revision => revision.Message == commitMessage));
 
