@@ -31,7 +31,7 @@ export const whatsNewEntries: readonly WhatsNewEntry[] = [
   {id: 'word-list', headline: msg`Go to a letter in the word list, or sort the words by meaning`, docs: 'fw-lite/getting-started#work-through-the-list'},
   {id: 'sync-status', headline: msg`See if your changes were sent, and if FieldWorks Classic has them`, docs: 'fw-lite/how-sync-works'},
   {id: 'custom-fields', headline: msg`See and change the text fields that your team added in FieldWorks Classic`, docs: 'fw-lite/custom-fields'},
-  {id: 'comments', headline: msg`Write comments and questions about a word for your team`},
+  {id: 'comments', headline: msg`Write comments and questions about a word for your team`, docs: 'fw-lite/comments'},
   {id: 'pictures', headline: msg`Add pictures to a meaning`},
   {id: 'dashboard', headline: msg`See how complete your dictionary is, and what is still missing`, showMe: 'dashboard'},
   {id: 'tasks', headline: msg`Fill in what is missing, one word after another`, showMe: 'tasks', docs: 'fw-lite/tasks'},

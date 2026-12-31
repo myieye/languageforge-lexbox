@@ -142,6 +142,10 @@ msgstr "(no form)"
 msgid "(no headword)"
 msgstr "(no headword)"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(no text)"
+msgstr "(no text)"
+
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "(unavailable view)"
 msgstr "(unavailable view)"
@@ -1479,10 +1483,10 @@ msgstr "audio recording"
 msgid "Audio saved and uploaded to Lexbox"
 msgstr "Audio saved and uploaded to Lexbox"
 
-#. Status message for local audio save
+#. Success message: the recording is kept, but isn't on Lexbox yet.
 #: src/lib/components/audio/AudioDialog.svelte
-msgid "Audio saved locally"
-msgstr "Audio saved locally"
+msgid "Audio saved on this device"
+msgstr "Audio saved on this device"
 
 #: src/lib/components/audio/FieldAudioDialog.svelte
 msgid "Audio was not saved: {0}"
@@ -4757,12 +4761,6 @@ msgstr "Local"
 msgid "Local and remote"
 msgstr "Local and remote"
 
-#. Subtitle shown on a project card when the project has no server configured (no sync partner).
-#: src/home/HomeView.svelte
-#: src/lib/media-manager/media-file-utils.ts
-msgid "Local only"
-msgstr "Local only"
-
 #. Button, a verb: starts logging in to Lexbox
 #: src/lib/open-project/OpenProjectDialog.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -6033,6 +6031,8 @@ msgstr "Only in FieldWorks"
 msgid "Only in FieldWorks: {0}"
 msgstr "Only in FieldWorks: {0}"
 
+#: src/home/HomeView.svelte
+#: src/lib/media-manager/media-file-utils.ts
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Only on this device"
