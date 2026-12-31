@@ -21,8 +21,8 @@ function call<T>(name: string, action: () => T): Promise<T> {
 const api = {
   getEntry: (id: string) => call('getEntry', () => structuredClone(entries.get(id))),
   createEntry: (entry: IEntry) => call('createEntry', () => void entries.set(entry.id, structuredClone(entry))),
-  updateEntry: (_: IEntry, after: IEntry) => call('updateEntry', () => void entries.set(after.id, structuredClone(after))),
-  deleteEntry: (id: string) => call('deleteEntry', () => void entries.delete(id)),
+  updateEntryIfUnchanged: (_: IEntry, after: IEntry) => call('updateEntry', () => (entries.set(after.id, structuredClone(after)), after)),
+  deleteEntryIfUnchanged: ({id}: IEntry) => call('deleteEntry', () => entries.delete(id)),
   countEntries: () => call('countEntries', () => entries.size),
   getEntryOutlines: (offset: number, count: number) => call('getEntryOutlines', () =>
     [...entries.values()].sort((a, b) => a.id < b.id ? -1 : 1).slice(offset, offset + count)),

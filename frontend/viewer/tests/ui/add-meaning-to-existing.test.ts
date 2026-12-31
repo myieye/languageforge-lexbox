@@ -68,6 +68,9 @@ test('adds what was typed as the last meaning, and shows it', async ({page}) => 
   await addButton(page).dblclick();
 
   await expectAtNewMeaning(page, 'student');
+  // Not in the gloss, where somebody still typing for the dialog would change it
+  await expect(page.locator('.highlight').getByRole('group', {name: 'Gloss'})).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(field(page.locator('.highlight'), 'gloss')).toBeFocused();
   expect(await glosses(page)).toEqual(['child', 'beginner', 'pupil', 'apprentice', 'student']);
 });
@@ -103,6 +106,35 @@ for (const isClosed of [false, true]) {
     await expect.poll(() => glosses(page)).toHaveLength(4);
   });
 }
+
+test('what is typed while the dialog closes is not added to anything', async ({page}) => {
+  await start(page);
+  const dialog = await typeWord(page, 'kalumba', 'student');
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const createSense = api.createSense.bind(api);
+    api.createSense = async (...args) => {
+      await new Promise(resolve => (window as {answer?: (value: unknown) => void}).answer = resolve);
+      return createSense(...args);
+    };
+  });
+  await addButton(page).click();
+  await dialog.locator('[data-field-id="definition"] .ProseMirror').first().click();
+  await page.keyboard.type('some ');
+  await page.waitForFunction(() => (window as {answer?: () => void}).answer);
+  await page.evaluate(() => (window as {answer?: () => void}).answer!());
+  // Only highlighted for a moment
+  let isShown = false;
+  const shown = page.locator('.highlight').waitFor().then(() => isShown = true);
+  while (await dialog.isVisible() || !isShown) await page.keyboard.type('letters ');
+  await shown;
+  await page.keyboard.type('and more of them', {delay: 30});
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // saves what was typed
+  const all = ['child', 'beginner', 'pupil', 'apprentice', 'student'];
+  expect(await page.locator('[data-field-id="gloss"] input').evaluateAll((inputs: HTMLInputElement[]) => inputs.map(({value}) => value).filter(Boolean))).toEqual(all);
+  expect(await glosses(page)).toEqual(all);
+  await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('kalumba');
+});
 
 test('two clicks before the button is disabled add one meaning', async ({page}) => {
   await start(page);

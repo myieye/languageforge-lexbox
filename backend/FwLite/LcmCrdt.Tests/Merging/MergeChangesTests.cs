@@ -31,6 +31,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
     public async Task InitializeAsync()
     {
+        await devices.RenewWhenLong();
         await devices.Server.Commit(devices.Now(),
         [
             Entry("A"), Entry("B"), Entry("C"), Entry("D"),

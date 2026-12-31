@@ -55,8 +55,8 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id);
     }
 
-    /// <inheritdoc cref="MovedIntoDeleted.Find"/>
-    public async Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<Guid> ids)
+    /// <inheritdoc cref="MovedIntoDeleted"/>
+    public async Task<MovedIntoDeleted> FindMovedIntoDeleted(IEnumerable<Guid> ids)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.FindMovedIntoDeleted(ids);
@@ -405,14 +405,27 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged = false)
     {
         _shown.Value = before;
         return await harmonyChangeWriter.SaveTogether(async () =>
         {
+            if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await WithMovedSenses(await GetEntry(after.Id)));
             await EntrySync.SyncFull(before, after, api);
             // throws when the entry is deleted by now, and then nothing may be saved
             return await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
         });
+
+        // An edit of a sense that is in another entry by now is saved there
+        async Task<Entry?> WithMovedSenses(Entry? current)
+        {
+            if (current is null) return null;
+            await using var repo = await repoFactory.CreateRepoAsync();
+            foreach (var sense in before.Senses.ExceptBy(current.Senses.Select(s => s.Id), s => s.Id))
+            {
+                if (await repo.GetSense(sense.Id) is { } moved) current.Senses.Add(moved);
+            }
+            return current;
+        }
     }
 }

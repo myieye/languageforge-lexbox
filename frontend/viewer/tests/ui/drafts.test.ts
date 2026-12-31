@@ -519,6 +519,110 @@ test.describe('A half-filled new word', () => {
     await expect(form).toHaveValue('zznext');
   });
 
+  /** Types on while the word is added, the dialog closes and the word opens. */
+  async function typeOverTheClosing(page: Page) {
+    const opened = page.locator('h2[title="zzslow"]');
+    await page.keyboard.type('some ');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+    while (!(await opened.isVisible()) || await dialog.isVisible()) await page.keyboard.type('letters ');
+    await page.keyboard.type('and more of them', {delay: 30});
+    await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('zzslow');
+  }
+
+  test('does not get the letters that are typed while the dialog closes', async ({page}) => {
+    await holdNextWord(page);
+    await openDialog();
+    await form.fill('zzslow');
+    await page.keyboard.press('Enter');
+    await gloss.click();
+    await typeOverTheClosing(page);
+    await expect(page.getByRole('group', {name: 'zzslow'})).toBeFocused();
+    // the spaces didn't scroll the new word away
+    expect(await page.locator('[data-slot="scroll-area-viewport"]', {has: page.locator('[data-field-id="lexemeForm"]')}).evaluate((e) => [e.scrollTop, e.scrollHeight > e.clientHeight])).toEqual([0, true]);
+    // another window has the focus for a while
+    await page.evaluate(() => document.activeElement!.dispatchEvent(new FocusEvent('blur')));
+    await expect(page.getByRole('group', {name: 'zzslow'})).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();
+    expect(await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzslow').then((words) => words.map((w) => w.lexemeForm.seh)))).toEqual(['zzslow']);
+  });
+
+  test('opens in its first field again from the list, once another word was open', async ({page}) => {
+    await openDialog();
+    await form.fill('zzagain');
+    await page.keyboard.press('Enter');
+    const word = page.getByRole('group', {name: 'zzagain'});
+    await expect(word).toBeFocused();
+    await page.keyboard.press('Tab');
+    // Beside a field is nothing that takes the focus
+    await page.locator('[data-field-id="lexemeForm"]').first().evaluate((e) => e.parentElement!.setAttribute('data-test-word', ''));
+    await page.locator('[data-test-word]').click({position: {x: 1, y: 1}});
+    await expect(page.locator('body')).toBeFocused();
+
+    const {entryRows, searchInput} = projectPage.entriesList;
+    const field = page.locator('[data-field-id="lexemeForm"] input').first();
+    const added = entryRows.filter({hasText: 'zzagain'});
+    await added.click(); // it is open already
+    await entryRows.filter({hasNotText: 'zzagain'}).first().click();
+    await expect(field).not.toHaveValue('zzagain');
+    await searchInput.fill('zzagain');
+    await added.first().click();
+    await expect(field).toHaveValue('zzagain');
+    await expect(field).toBeFocused();
+  });
+
+  test('opens in its first field again after another page', async ({page}) => {
+    await openDialog();
+    await form.fill('zzagain');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('group', {name: 'zzagain'})).toBeFocused();
+    await page.getByRole('button', {name: 'Dashboard'}).click();
+    await page.getByRole('button', {name: 'Browse'}).click(); // the last word is still open there
+    const field = page.locator('[data-field-id="lexemeForm"] input').first();
+    await expect(field).toHaveValue('zzagain');
+    await expect(field).toBeFocused();
+  });
+
+  test('does not change the word whose field had the focus before the dialog', async ({page}) => {
+    await projectPage.entriesList.entryRows.nth(1).click();
+    const field = page.locator('[data-field-id="lexemeForm"] input').first();
+    await field.focus();
+    const word = await field.inputValue();
+    // the next word takes a while to load, so its field is still on the screen
+    await holdNextWord(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => { await new Promise((resolve) => setTimeout(resolve, 700)); return getEntry(id); };
+    });
+    await page.keyboard.press('ControlOrMeta+e');
+    await expect(form).toBeFocused();
+    await form.fill('zzslow');
+    await page.keyboard.press('Enter');
+    await gloss.click();
+    await typeOverTheClosing(page);
+    expect(await page.evaluate((word) => window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries(word).then((words) => words.filter((w) => w.lexemeForm.seh === word).length), word)).toBeGreaterThan(0);
+  });
+
+  test('leaves the focus where the user went while it was being opened', async ({page}) => {
+    await holdNextWord(page);
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const getEntry = api.getEntry.bind(api);
+      api.getEntry = async (id) => { await new Promise((resolve) => setTimeout(resolve, 1000)); return getEntry(id); };
+    });
+    await openDialog();
+    await form.fill('zzslow');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.dispatchEvent(new Event('test-create')));
+    await expect(dialog).toBeHidden();
+    const search = page.locator('input.real-input').first();
+    await search.click();
+    await expect(page.locator('[data-field-id="lexemeForm"] input').first()).toHaveValue('zzslow');
+    await expect(search).toBeFocused();
+  });
+
   for (const isClosed of [false, true]) {
     test(`gets what was typed while it was being added${isClosed ? ' before closing' : ''}`, async ({page}) => {
       await holdNextWord(page);
@@ -768,6 +872,31 @@ test('a half-filled new meaning is there again after Escape, for its own word on
   await projectPage.entryView.addSenseButton.click();
   await expect(gloss).toHaveValue('');
 });
+
+for (const [what, fieldId] of [['meaning', 'gloss'], ['example', 'sentence']]) {
+  test(`a half-filled new ${what} is there again when a narrower window left no room for its word`, async ({page}) => {
+    await page.setViewportSize({width: 400, height: 800});
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    // On a phone, the word stays selected when the list is back. Beside the list it is shown again, but it doesn't count as open.
+    await projectPage.entriesList.entryRows.first().click();
+    const add = what === 'meaning' ? projectPage.entryView.addSenseButton : page.getByRole('button', {name: /^Add example$/i}).first();
+    const word = page.locator('[data-field-id="lexemeForm"] input').first();
+    await expect(word).toBeVisible();
+    await page.locator('button:has(.i-mdi-close)').first().click();
+    await expect(word).toBeHidden();
+    await page.setViewportSize({width: 1280, height: 800});
+    await add.click();
+    const field = page.getByRole('dialog').locator(`[data-field-id="${fieldId}"] :is(input, [contenteditable="true"])`).first();
+    await field.click();
+    await page.keyboard.type('half');
+    await page.setViewportSize({width: 400, height: 800});
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.setViewportSize({width: 1280, height: 800});
+    await add.click();
+    await expect(async () => expect(await field.evaluate((e: HTMLInputElement) => e.value ?? e.textContent)).toBe('half')).toPass({timeout: 3000});
+  });
+}
 
 test('a new meaning that another window added a copy of is not added again', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
@@ -1063,6 +1192,62 @@ test.describe('An entry edited in a dialog', () => {
     await expect(dialog).toBeHidden();
     await page.waitForTimeout(1000);
     expect(await api.getEntryLexeme(id)).toBe('!!newer');
+  });
+
+  for (const isSaved of [true, false]) {
+    test(`Cancel does not undo a change from elsewhere that arrives while ${isSaved ? 'it undoes the own one' : 'the own one is still being saved'}`, async ({page}) => {
+      const {id, dialog, lexeme} = await openDialog(page);
+      const {api} = new DemoProjectPage(page);
+      await lexeme.fill('!!changed');
+      const hidePage = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      if (isSaved) {
+        await hidePage();
+        await expect.poll(() => api.getEntryLexeme(id)).toBe('!!changed');
+        await page.waitForTimeout(300);
+      }
+      // Their change is stored before any save that is sent from here on
+      await page.evaluate((id) => {
+        const demoApi = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const updateEntry = demoApi.updateEntry.bind(demoApi);
+        const updateIfUnchanged = demoApi.updateEntryIfUnchanged.bind(demoApi);
+        let theirs: Promise<unknown> | undefined;
+        const theirsFirst = () => theirs ??= (async () => {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          const entry = (await demoApi.getEntry(id))!;
+          await updateEntry(entry, {...entry, lexemeForm: {seh: '!!newer'}});
+        })();
+        demoApi.updateEntry = async (before, after) => {
+          await theirsFirst();
+          return updateEntry(before, after);
+        };
+        demoApi.updateEntryIfUnchanged = async (before, after) => {
+          await theirsFirst();
+          return updateIfUnchanged(before, after);
+        };
+      }, id);
+      if (!isSaved) await hidePage();
+      await dialog.getByRole('button', {name: 'Cancel'}).click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => api.getEntryLexeme(id)).toBe('!!newer');
+      await page.waitForTimeout(500);
+      expect(await api.getEntryLexeme(id)).toBe('!!newer');
+    });
+  }
+
+  test('a meaning that just got a photo here can be deleted', async ({page}) => {
+    const {id, dialog} = await openDialog(page);
+    await dialog.locator('[data-field-id="pictures"] input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')});
+    const addPicture = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Add picture'})});
+    await addPicture.getByRole('button', {name: 'Add picture'}).click();
+    const senses = () => page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.map(s => s.pictures.length), id);
+    await expect.poll(senses).toEqual([1]);
+    await dialog.getByRole('button', {name: 'Delete'}).first().click();
+    await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+    await expect(dialog.locator('[data-field-id="pictures"]')).toHaveCount(0);
+    await dialog.getByRole('button', {name: 'Save'}).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(senses).toEqual([]);
   });
 
   test('is not undone by Cancel while it loads the next time', async ({page}) => {

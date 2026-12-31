@@ -24,6 +24,8 @@
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {keepFocus} from '$lib/utils/keep-focus';
   import {findFirstTabbable} from '$lib/utils/tabbable';
+  import {useDialogsService} from '$lib/services/dialogs-service';
+  import {focusArea} from '$lib/utils/focus-area';
   import {findField, focusedField, type FieldPlace} from '$lib/utils/field-place';
   import {useFeatures} from '$lib/services/feature-service';
   import type {ReadonlyDeep} from 'type-fest';
@@ -34,7 +36,6 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {useAddedMeanings} from '$lib/entry-editor/added-meanings.svelte';
-  import {firstTruthy} from '$lib/utils';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
   import {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -63,6 +64,7 @@
   const miniLcmApi = useMiniLcmApi();
   const features = useFeatures();
   const platform = usePlatformFeaturesService();
+  const dialogsService = useDialogsService();
   const viewService = useViewService();
   const mergeUndo = useMergeUndo();
   const addedMeanings = useAddedMeanings();
@@ -471,6 +473,8 @@
     if (entry?.id !== entryId) return;
     const senseElement = senseId && entry.senses.length > 1 ? editor?.showSense(senseId) : undefined;
     if (!senseElement) entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
+    if (dialogsService.addedEntryId === entry.id) return focusArea(editorRef, headwordTitle);
+    dialogsService.addedEntryId = undefined;
     // Pressed again, a Next button without the focus would type into the word instead
     if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement) && !reviewBar?.hasFocus()) {
       // by field, since a sense starts with buttons to move and delete it; the view can hide some fields
@@ -483,9 +487,10 @@
   const senseIdToShow = $derived(addedMeanings.toShow?.entryId === entry?.id ? addedMeanings.toShow?.senseId : undefined);
   function onSenseShown(sense?: Element) {
     addedMeanings.toShow = undefined;
-    if (!sense || !platform.features.hasHardwareKeyboard) return;
-    firstTruthy([...sense.querySelectorAll('[data-field-id]')], field => findFirstTabbable(field))?.focus({preventScroll: true});
+    const field = [...sense?.querySelectorAll<HTMLElement>('[data-field-id]') ?? []].find(field => findFirstTabbable(field));
+    focusArea(field ?? editorRef, field?.querySelector('[id]')?.textContent ?? headwordTitle);
   }
+  onDestroy(() => dialogsService.addedEntryId = undefined);
 </script>
 
 <svelte:document oncompositionstart={(e) => composingIn = e.target} oncompositionend={onCompositionEnd} />

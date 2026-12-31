@@ -12,54 +12,84 @@ namespace FwLiteProjectSync;
 internal static class LateMoves
 {
     /// <summary>
-    /// Creates what was lost that way again in the CRDT, as it was at the last sync, so that the sync has nothing special to do.
+    /// Creates what was lost that way again in the CRDT where it was at the last sync, with what FW Lite changed in it since, so that the sync has nothing special to do.
     /// If its old place is gone too, it is taken out of the snapshot instead, and the sync creates it where FieldWorks has it.
     /// </summary>
-    public static async Task<int> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
+    /// <returns>also what the CRDT gets from FieldWorks: without examples that FW Lite deleted, which it would create along with those</returns>
+    public static async Task<(int Changes, Entry[] FwData)> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
     {
         var inFwData = Parts(fwData).ToHashSet();
-        var lost = await crdt.FindMovedIntoDeleted([.. Parts(snapshot).Where(inFwData.Contains), .. snapshot.SelectMany(e => e.Components).Select(c => c.MaybeId).OfType<Guid>()]);
-        if (lost.Count == 0) return 0;
+        var (lost, deleted) = await crdt.FindMovedIntoDeleted([.. Parts(snapshot).Where(inFwData.Contains), .. snapshot.SelectMany(e => e.Components).Select(c => c.MaybeId).OfType<Guid>(),
+            .. snapshot.SelectMany(e => e.VariantOf).Select(v => v.MaybeId).OfType<Guid>()]);
+        if (lost.Count == 0) return (0, fwData);
 
         var changes = 0;
+        HashSet<Guid> toLeaveOut = [];
+        var inSnapshot = Parts(snapshot).ToHashSet();
+        // Not what FieldWorks deleted in the meantime
+        var examples = lost.Values.OfType<ExampleSentence>().Where(example => inFwData.Contains(example.Id) || !inSnapshot.Contains(example.Id)).ToDictionary(example => example.Id);
         foreach (var entry in snapshot)
         foreach (var sense in entry.Senses.ToArray())
         {
-            if (lost.Contains(sense.Id))
+            if (lost.GetValueOrDefault(sense.Id) is not Sense lostSense) continue;
+            if (await crdt.GetEntry(entry.Id) is not { } current)
             {
-                if (await crdt.GetEntry(entry.Id) is not { } current)
-                {
-                    entry.Senses.Remove(sense);
-                    continue;
-                }
-                var copy = sense.Copy();
-                // the others were deleted or moved elsewhere
-                copy.ExampleSentences.RemoveAll(example => !lost.Contains(example.Id));
-                await crdtApi.SubmitCreateSense(entry.Id, copy, Between(sense, entry.Senses, current.Senses));
-                changes++;
+                entry.Senses.Remove(sense);
+                toLeaveOut.UnionWith(sense.ExampleSentences.Select(example => example.Id).Where(deleted.Contains));
                 continue;
             }
-            foreach (var example in sense.ExampleSentences.Where(e => lost.Contains(e.Id)).ToArray())
+            // Examples that aren't lost were deleted, or are still somewhere
+            lostSense.ExampleSentences = [.. examples.Values.Where(example => example.SenseId == sense.Id).OrderBy(example => example.Order)];
+            foreach (var (index, example) in sense.ExampleSentences.Index())
             {
-                if (await crdt.GetSense(sense.Id) is not { } current)
-                {
-                    sense.ExampleSentences.Remove(example);
-                    continue;
-                }
-                await crdtApi.SubmitCreateExampleSentence(entry.Id, sense.Id, example.Copy(), Between(example, sense.ExampleSentences, current.ExampleSentences));
-                changes++;
+                // moved into something else that is gone
+                if (!examples.TryGetValue(example.Id, out var movedAway) || lost.GetValueOrDefault(movedAway.SenseId) is Sense) continue;
+                var previous = sense.ExampleSentences.Take(index).LastOrDefault(e => lostSense.ExampleSentences.Exists(own => own.Id == e.Id));
+                lostSense.ExampleSentences.Insert(lostSense.ExampleSentences.FindIndex(own => own.Id == previous?.Id) + 1, movedAway);
             }
-        }
-
-        // They were deleted along with their sense
-        foreach (var entry in snapshot)
-        foreach (var (index, component) in entry.Components.Index())
-        {
-            if (component.ComponentSenseId is not { } senseId || !lost.Contains(senseId) || component.MaybeId is not { } id || !lost.Contains(id)) continue;
-            await crdtApi.SubmitCreateComplexFormComponent(component.Copy(), new(entry.Components.ElementAtOrDefault(index - 1), entry.Components.ElementAtOrDefault(index + 1)));
+            foreach (var example in lostSense.ExampleSentences) examples.Remove(BackIn(sense, example).Id);
+            lostSense.EntryId = entry.Id;
+            lostSense.DeletedAt = null;
+            await crdtApi.SubmitCreateSense(entry.Id, lostSense, Between(sense, entry.Senses, current.Senses));
             changes++;
         }
-        return changes;
+
+        foreach (var entry in snapshot)
+        foreach (var sense in entry.Senses)
+        foreach (var example in sense.ExampleSentences.ToArray())
+        {
+            if (!examples.TryGetValue(example.Id, out var lostExample)) continue;
+            if (await crdt.GetSense(sense.Id) is not { } current)
+            {
+                sense.ExampleSentences.Remove(example);
+                continue;
+            }
+            await crdtApi.SubmitCreateExampleSentence(entry.Id, sense.Id, BackIn(sense, lostExample), Between(example, sense.ExampleSentences, current.ExampleSentences));
+            changes++;
+        }
+
+        // They were deleted along with their sense. The sync creates those that FieldWorks still has
+        foreach (var entry in snapshot)
+        {
+            entry.Components.RemoveAll(component => component.MaybeId is { } id && lost.ContainsKey(id));
+            entry.VariantOf.RemoveAll(variant => variant.MaybeId is { } id && lost.ContainsKey(id));
+            entry.Variants.RemoveAll(variant => variant.MaybeId is { } id && lost.ContainsKey(id));
+        }
+        return (changes, toLeaveOut.Count == 0 ? fwData : [.. fwData.Select(WithoutThose)]);
+
+        Entry WithoutThose(Entry entry)
+        {
+            var copy = entry.Copy();
+            foreach (var sense in copy.Senses) sense.ExampleSentences.RemoveAll(example => toLeaveOut.Contains(example.Id));
+            return copy;
+        }
+
+        static ExampleSentence BackIn(Sense sense, ExampleSentence example)
+        {
+            example.SenseId = sense.Id;
+            example.DeletedAt = null;
+            return example;
+        }
     }
 
     /// <summary>Next to the nearest ones that are still there</summary>

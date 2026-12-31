@@ -606,7 +606,7 @@
     }, {
       semanticDomains: filters.semanticDomain ? [filters.semanticDomain] : [],
       partOfSpeech: filters.partOfSpeech,
-    }, {allowAnother: true});
+    }, {allowAnother: true, opensEntry: true});
     if (!entry) return;
     onSelectEntry(entry);
   }

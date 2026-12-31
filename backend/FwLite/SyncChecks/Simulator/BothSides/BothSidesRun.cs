@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LexCore.Utils;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
@@ -25,6 +26,12 @@ public enum Timing
     FwLiteDuringTheSync,
     /// <summary>The server has merged the FieldWorks edits and can't send that. Then come the FwLite edits, and it restarts before it tries again.</summary>
     FwLiteWhileAMergeWaits,
+    /// <summary>The server can't send a merge, and restarts. Only then do both edit, and both edits are there when it tries again.</summary>
+    AfterARestart,
+    /// <summary>As <see cref="BeforeTheSync"/>, but Chorus finds a broken file when the server sends, undoes its commit and puts its FieldWorks project back.</summary>
+    AfterARolledBackCommit,
+    /// <summary>As <see cref="WhileAMergeWaits"/>, but it is the merge with the FieldWorks edits that fails, so Chorus rolls it back.</summary>
+    AfterARolledBackMerge,
     /// <summary>For comparison: two FieldWorks users, one of whom does what the FwLite user does, and is the second to send like the server in <see cref="DuringTheSync"/>.</summary>
     OnlyFlexXFirst,
     /// <summary>The same for <see cref="AfterTheSync"/></summary>
@@ -52,7 +59,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
     private Rules Rules => timing switch
     {
         // Whoever comes to Chorus second has the last word, and an edit brings back what was deleted
-        Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.OnlyFlexXFirst => new(FlexWinsTexts: false, DeleteWins: false),
+        Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.AfterARolledBackMerge or Timing.OnlyFlexXFirst => new(FlexWinsTexts: false, DeleteWins: false),
         Timing.AfterTheSync or Timing.OnlyFlexXSecond => new(FlexWinsTexts: true, DeleteWins: false),
         // The clocks decide, and what the server has merged is older
         Timing.FwLiteWhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: true),
@@ -79,6 +86,14 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         foreach (var word in cases)
             foreach (var difference in Differences(before[word.Word.Case], beforeInFwLite[word.Word.Case])) findings.Add((word, $"BEFORE {difference}"));
 
+        if (timing == Timing.AfterARestart)
+        {
+            await l.SetGloss(0, 0, "something to send");
+            await l.Sync();
+            await FailToSend(simulation.Server.SendReceives.DisconnectHub);
+            await simulation.RestartServer();
+        }
+
         EditInFlex(x, "x", word => word.InFlex);
         if (y is not null) EditInFlex(y, OnlyFlex ? "l" : "y", word => OnlyFlex ? word.InFwLite : word.ByAnother);
         var afterX = await ReadFlex(x);
@@ -86,10 +101,9 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         if (!OnlyFlex && timing != Timing.FwLiteWhileAMergeWaits) await EditInFwLite();
         Log("edited");
 
-        IDisposable? broken = null;
         switch (timing)
         {
-            case Timing.BeforeTheSync:
+            case Timing.BeforeTheSync or Timing.AfterARestart:
                 await x.SendReceive();
                 await l.Sync();
                 await l.UploadFiles();
@@ -106,15 +120,27 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 break;
             case Timing.WhileAMergeWaits:
                 await l.Sync();
-                simulation.Server.Steps.At(MergeStep.Synced, async () =>
-                {
-                    await x.SendReceive();
-                    broken = simulation.Server.SendReceives.DisconnectHub();
-                });
-                (await simulation.Server.Merge()).Error.Should().NotBeNull("the server can't send");
-                broken!.Dispose();
-                simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
+                await FailToSend(simulation.Server.SendReceives.DisconnectHub, x.SendReceive);
                 await l.UploadFiles();
+                break;
+            case Timing.AfterARolledBackCommit:
+                await x.SendReceive();
+                await l.Sync();
+                await l.UploadFiles();
+                await FailToSend(() =>
+                {
+                    simulation.Server.CutSettingsShort();
+                    // Chorus puts the settings back too
+                    return Defer.Action(() => { });
+                });
+                await Merge();
+                break;
+            case Timing.AfterARolledBackMerge:
+                await l.Sync();
+                await l.UploadFiles();
+                await FailToSend(() => new BrokenTool(BrokenTool.MergeTool), x.SendReceive);
+                simulation.Server.SendReceives.Reports[^1].ChorusRolledBack.Should().BeTrue("this needs a real rollback");
+                await Merge();
                 break;
             case Timing.FwLiteDuringTheSync:
                 await x.SendReceive();
@@ -130,14 +156,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 // So that the server has something to send
                 await l.SetGloss(0, 0, "something to send");
                 await l.Sync();
-                simulation.Server.Steps.At(MergeStep.Synced, () =>
-                {
-                    broken = simulation.Server.SendReceives.DisconnectHub();
-                    return Task.CompletedTask;
-                });
-                (await simulation.Server.Merge()).Error.Should().NotBeNull("the server can't send");
-                broken!.Dispose();
-                simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
+                await FailToSend(simulation.Server.SendReceives.DisconnectHub);
                 await EditInFwLite();
                 await l.Sync();
                 // Its scheduler does this without waiting for the merge
@@ -175,7 +194,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 break;
         }
         Log("met");
-        if (timing is Timing.BeforeTheSync or Timing.AfterAnotherFlexUser)
+        if (timing is Timing.BeforeTheSync or Timing.AfterAnotherFlexUser or Timing.AfterARestart or Timing.AfterARolledBackCommit)
         {
             var commits = CountCommits();
             await Merge();
@@ -241,6 +260,20 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 catch (Exception e) { throw new InvalidOperationException($"{word}: {edit.Name} in FwLite", e); }
             }
             afterL = await ReadFwLiteOffline(l);
+        }
+
+        async Task FailToSend(Func<IDisposable> cause, Func<Task>? meanwhile = null)
+        {
+            IDisposable? broken = null;
+            simulation.Server.Steps.At(MergeStep.Synced, async () =>
+            {
+                if (meanwhile is not null) await meanwhile();
+                broken = cause();
+            });
+            (await simulation.Server.Merge()).Error.Should().NotBeNull("the server can't send");
+            broken!.Dispose();
+            simulation.Server.TakeLoggedErrors().Should().NotBeEmpty();
+            if (await simulation.Server.IsBlocked()) await simulation.Server.Unblock();
         }
 
         async Task Merge()

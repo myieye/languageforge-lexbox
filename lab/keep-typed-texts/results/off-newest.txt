@@ -1,0 +1,47 @@
+== off | rel | online: types into w2 | syncs 10/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== off | rel | online: types into w2 | undone | syncs 10/2 0/0 0/0 ['undo refused: MiniLcm.Exceptions.NotFoundException: Not found: b77b7081-cc']
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== off | rel | online: types every text of w2 | syncs 11/3 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a*de g1b g2b)+Note,CitationForm,LiteralMeaning w3(g3a g3b) w4(g4a g4b)>typed citation,typed citation
+      typed in FieldWorks: 7 | new, updated, replay, FwHeadless: equal
+== off | rel | online: types the note of both | syncs 10/1 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== off | rel | online: moves and adds a meaning | syncs 10/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b NEW*) w3(g3a g3b g2b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== off | mid | online: types into w2 | syncs 10/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== off | mid | online: types every text of w2 | syncs 11/3 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a*de g1b g2b)+Note,CitationForm,LiteralMeaning w3(g3a g3b) w4(g4a g4b)>typed citation,typed citation
+      typed in FieldWorks: 7 | new, updated, replay, FwHeadless: equal
+== off | mid | online: types the note of both | syncs 10/1 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== off | mid | online: moves and adds a meaning | syncs 10/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b NEW*) w3(g3a g3b g2b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== off | new1 | online: types into w2 | syncs 10/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== off | new1 | online: types every text of w2 | syncs 11/3 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a*de g1b g2b)+Note,CitationForm,LiteralMeaning w3(g3a g3b) w4(g4a g4b)>typed citation,typed citation
+      typed in FieldWorks: 7 | new, updated, replay, FwHeadless: equal
+== off | new1 | online: types the note of both | syncs 10/1 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+== off | new1 | online: moves and adds a meaning | syncs 10/2 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b NEW*) w3(g3a g3b g2b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 1 | new, updated, replay, FwHeadless: equal
+done
+== off | rel | nothing | syncs 10/0 0/0 0/0 
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== off | rel | nothing | undone | syncs 10/0 0/0 0/0 ['undo refused: MiniLcm.Exceptions.NotFoundException: Not found: b77b7081-cc']
+     rel/mid/new1/new2  w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+done2

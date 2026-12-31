@@ -199,7 +199,7 @@ test.describe('The word list by keyboard', () => {
     await expect(page.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first()).toBeFocused();
   });
 
-  test('a new word opens at the first field, wherever the focus was', async ({page}) => {
+  test('a new word opens as a whole, and Tab goes to its first field, wherever the focus was', async ({page}) => {
     await projectPage.entriesList.entryRows.first().click();
     await gloss(page).focus();
     await page.keyboard.press('ControlOrMeta+e');
@@ -209,6 +209,25 @@ test.describe('The word list by keyboard', () => {
     await expect(word(page, 'zznew')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.waitForTimeout(500);
+    await expect(page.getByRole('group', {name: 'zznew'})).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first()).toBeFocused();
+  });
+
+  test('closing the dialog after one word after another opens the last one, and types into nothing', async ({page}) => {
+    await projectPage.entriesList.entryRows.first().click();
+    await gloss(page).focus();
+    await page.keyboard.press('ControlOrMeta+e');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('[data-field-id="lexemeForm"] input').first()).toBeFocused();
+    await page.keyboard.type('zznew');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(dialog.getByText('Added "zznew"')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.keyboard.type('letters');
+    await expect(word(page, 'zznew')).toBeVisible();
+    await expect(page.getByRole('group', {name: 'zznew'})).toBeFocused();
+    await expect(page.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first()).toHaveValue('zznew');
   });
 });
