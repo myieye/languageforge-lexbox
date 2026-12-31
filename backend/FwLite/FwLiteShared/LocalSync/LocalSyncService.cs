@@ -32,6 +32,7 @@ public class LocalSyncService(
         if (syncResults.IsSynced)
         {
             syncResults = await syncResultsProcessor.RestoreLateParts(remote, syncResults, [.. syncResults.MissingFromLocal, .. syncResults.MissingFromRemote]);
+            syncResults = await syncResultsProcessor.TakeLateEditsAlong(remote, syncResults);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncResultsProcessor.SendNotifications(syncResults);
         }

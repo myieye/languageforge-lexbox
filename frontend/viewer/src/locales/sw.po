@@ -350,6 +350,10 @@ msgstr ""
 msgid "{0} was deleted"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{0} was merged into {1}"
+msgstr ""
+
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was restored"
@@ -410,6 +414,10 @@ msgstr ""
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# ingizo limebaki} other {# maingizo yaliyobaki}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
+msgstr ""
 
 #. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
 #: src/project/browse/EntriesList.svelte
@@ -526,6 +534,10 @@ msgstr ""
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# neno limebaki} other {# maneno yaliyobaki}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# word was merged into another} other {# words were merged into others}}"
+msgstr ""
 
 #. How many words the word list shows, in the FieldWorks Lite view. The FieldWorks Classic view says "# entries"
 #: src/project/browse/EntriesList.svelte
@@ -667,6 +679,10 @@ msgstr ""
 
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "a recording"
 msgstr ""
 
 #. Relevant view: Classic
@@ -3927,6 +3943,10 @@ msgstr "Nenda kwa {0}"
 msgid "Go to a letter in the word list, or sort the words by meaning"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Go to activity"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
 msgstr ""
@@ -3941,6 +3961,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to entry"
 msgstr "Nenda kwenye ingizo"
 
@@ -3993,6 +4014,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to word"
 msgstr "Nenda kwenye neno"
 
@@ -4011,6 +4033,10 @@ msgstr ""
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Taarifa ya sarufi"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "grammatical info. \"{0}\""
+msgstr ""
 
 #. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̀
 #: src/lib/special-letters/SpecialLetterRow.svelte
@@ -4536,6 +4562,10 @@ msgstr ""
 msgid "Lexeme form"
 msgstr "Fomu ya Neno"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "lexeme form \"{0}\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as"
 #. Name of the task that fills in entries where both fields are empty; filling in either one is enough. Use the same terms as for the two field labels.
@@ -4947,6 +4977,10 @@ msgstr ""
 #: src/lib/merge/MergeResult.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Meanings of {0} were combined"
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -5646,6 +5680,14 @@ msgstr "Hakuna neno liliyopatikana"
 msgid "None"
 msgstr "Hamna"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because {0} has its own: {1}"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because the other word has its own: {0}"
+msgstr ""
+
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Not allowed to use the internet"
 msgstr ""
@@ -6141,6 +6183,10 @@ msgstr ""
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Sehemu za mazungumzo"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "part of speech \"{0}\""
+msgstr ""
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -7633,6 +7679,10 @@ msgstr ""
 msgid "Senses"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Senses of {0} were combined"
+msgstr ""
+
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -7925,6 +7975,18 @@ msgstr ""
 
 #: src/project/sync/folder-sync-messages.ts
 msgid "Some pictures or audio files are damaged or couldn't be copied. FieldWorks Lite tries again each time you sync. If it keeps happening, sync the folder with the device they come from first."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same as other words, while they were still being edited."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same word, while {0} was still being edited."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same, while they were still being edited."
 msgstr ""
 
 #: src/lib/layout/ViewErrorBoundary.svelte
@@ -8336,6 +8398,14 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "The new name shows on every word that uses it."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in {0} now. Please check them."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in those words now. Please check them."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -9686,6 +9756,10 @@ msgstr "Neno"
 #: src/project/browse/StartViewCard.svelte
 msgid "Word"
 msgstr "Neno"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "word \"{0}\""
+msgstr ""
 
 #. A list of meanings (e.g. water, father, moon) that somebody goes through to add their word for each. Not the list of words in the dictionary
 #. Button on the page for adding words, and title of the dialog for choosing such a list

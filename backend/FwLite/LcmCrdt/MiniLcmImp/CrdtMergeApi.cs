@@ -3,6 +3,7 @@ using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
+using LcmCrdt.Utils;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
@@ -36,15 +37,22 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
+    /// <summary>Ordinary edits in one commit, for <see cref="LateEditsOfMerged"/></summary>
+    internal async Task AddEdits(IChange[] edits)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        await AddUsersCommit(repo, edits, edits, stamp: CommitHelpers.StampAsTakenAlong);
+    }
+
     /// <summary>With a <see cref="LexemeFormEdit"/> if it changes one. The sync writes its merges without it</summary>
     /// <param name="edits">those inside the changes</param>
     /// <param name="shown">an entry as the user saw it; the others are read now</param>
-    private async Task AddUsersCommit(MiniLcmRepository repo, IChange[] changes, IEnumerable<IChange> edits, Entry? shown = null)
+    private async Task AddUsersCommit(MiniLcmRepository repo, IChange[] changes, IEnumerable<IChange> edits, Entry? shown = null, Action<CommitMetadata>? stamp = null)
     {
         var editedIds = edits.OfType<JsonPatchChange<Entry>>().Where(c => LexemeFormEdit.IsIn(c.PatchDocument)).Select(c => c.EntityId).Distinct().ToArray();
         if (editedIds.Length == 0)
         {
-            await harmonyChangeWriter.AddCommit(changes);
+            await harmonyChangeWriter.AddCommit(changes, stamp);
             return;
         }
         Dictionary<Guid, LexemeFormEdit.Form> forms = [];
@@ -54,7 +62,12 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             var entry = shown?.Id == id ? shown : await dataModel.GetLatest<Entry>(id) ?? throw NotFoundException.ForType<Entry>(id);
             forms[id] = new(entry.LexemeForm, entry.MorphType);
         }
-        await harmonyChangeWriter.AddCommit(changes, new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(), forms).AddTo);
+        var formEdit = new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(), forms);
+        await harmonyChangeWriter.AddCommit(changes, metadata =>
+        {
+            formEdit.AddTo(metadata);
+            stamp?.Invoke(metadata);
+        });
     }
 
     private static async Task<CustomTextMerge> CustomTexts(MiniLcmRepository repo) => new(await repo.CustomFieldDefinitions.ToArrayAsyncEF());

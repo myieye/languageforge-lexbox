@@ -1,0 +1,582 @@
+using System.Text.Json;
+using LcmCrdt.Changes;
+using LcmCrdt.Data;
+using LcmCrdt.Merging;
+using LcmCrdt.Tests.Utils;
+using LcmCrdt.Utils;
+using Microsoft.EntityFrameworkCore;
+using MiniLcm.Media;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SystemTextJsonPatch;
+
+namespace LcmCrdt.Tests.Merging;
+
+/// <summary>
+/// Ann merges a word into another one, and combines a meaning of each, while Ben works on the merged word without knowing that.
+/// What he adds follows the merge by itself, and <see cref="LateEditsOfMerged"/> takes along what he writes in it.
+/// </summary>
+public class LateWorkOnMergedTests : IAsyncLifetime
+{
+    private const string Audio = "en-Zxxx-x-audio";
+    private const string Late = "LATE";
+    private readonly List<MiniLcmApiFixture> _devices = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (var device in _devices) await device.DisposeAsync();
+    }
+
+    private async Task<MiniLcmApiFixture> AddDevice(MiniLcmApiFixture? server = null)
+    {
+        var device = MiniLcmApiFixture.Create(seedWs: server is null);
+        _devices.Add(device);
+        await device.InitializeAsync();
+        if (server is not null) await Sync(device, server);
+        return device;
+    }
+
+    /// <summary>What the app does in a sync.</summary>
+    /// <returns>what it tells the user</returns>
+    private static async Task<LateEdits[]> Sync(MiniLcmApiFixture device, MiniLcmApiFixture server, bool isOldApp = false)
+    {
+        var results = await device.DataModel.SyncWith(server.DataModel);
+        var late = isOldApp ? new([], []) : await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: true);
+        if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(server.DataModel);
+        await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow, results.MissingFromLocal.Concat(results.MissingFromRemote).Select(c => c.Id));
+        return late.Edits;
+    }
+
+    private record Words(Guid Merged, Guid Combined, Guid CombinedExample, Guid Moved, Guid Into, Guid IntoSense, Guid Third, Guid Thread);
+
+    private static readonly Guid Pos = Guid.NewGuid(), Domain = Guid.NewGuid(), Publication = Guid.NewGuid();
+    private static readonly Guid EntryField = CustomFieldDefinition.MakeId(CustomFieldClass.Entry, CustomFieldType.RichMultiText, "e");
+    private static readonly Guid SenseField = CustomFieldDefinition.MakeId(CustomFieldClass.Sense, CustomFieldType.RichMultiText, "s");
+
+    private static RichString Text(string text) => new(text, "en");
+
+    private static async Task<Words> CreateWords(MiniLcmApiFixture device, bool withTexts)
+    {
+        var api = device.Api;
+        var merged = await api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "merged" }, CitationForm = withTexts ? new() { ["en"] = "old" } : new(), Note = Own("old"), LiteralMeaning = Own("old"),
+            Senses = [new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "old" }, Definition = Own("old"), ExampleSentences = [new() { Id = Guid.NewGuid(), Sentence = { ["en"] = Text("example") } }] },
+                new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "moved" } }],
+        });
+        var into = await api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "into" }, CitationForm = withTexts ? new() { ["en"] = "own" } : new(), Note = Own("own"), LiteralMeaning = Own("own"),
+            Senses = [new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "own" }, Definition = Own("own") }],
+        });
+        if (withTexts)
+        {
+            await api.SetCustomFieldTexts<Entry>(merged.Id, merged.Id, [new(EntryField, "en", Text("old"))]);
+            await api.SetCustomFieldTexts<Entry>(into.Id, into.Id, [new(EntryField, "en", Text("own"))]);
+        }
+        var third = await api.CreateEntry(new Entry { LexemeForm = { ["en"] = Late + " third" } });
+        var thread = await api.CreateCommentThread(new() { Id = Guid.NewGuid(), SubjectId = merged.Id, SubjectType = SubjectType.Entry }, new() { Id = Guid.NewGuid(), Text = "comment" });
+        return new(merged.Id, merged.Senses[0].Id, merged.Senses[0].ExampleSentences[0].Id, merged.Senses[1].Id, into.Id, into.Senses[0].Id, third.Id, thread.Id);
+
+        RichMultiString Own(string text) => withTexts ? new() { ["en"] = Text(text) } : new();
+    }
+
+    private static Task Edit(IMiniLcmApi api, Guid id, Action<UpdateObjectInput<Entry>> set)
+    {
+        var update = new UpdateObjectInput<Entry>();
+        set(update);
+        return api.UpdateEntry(id, update);
+    }
+
+    private static Task EditSense(IMiniLcmApi api, Guid entryId, Guid id, Action<UpdateObjectInput<Sense>> set)
+    {
+        var update = new UpdateObjectInput<Sense>();
+        set(update);
+        return api.UpdateSense(entryId, id, update);
+    }
+
+    private static readonly Dictionary<string, Func<IMiniLcmApi, Words, Task>> Work = new()
+    {
+        ["note"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.Note["en"], Text(Late))),
+        ["literal meaning"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.LiteralMeaning["en"], Text(Late))),
+        ["citation form"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.CitationForm["en"], Late)),
+        ["lexeme form"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.LexemeForm["en"], Late)),
+        ["recording of the word"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.LexemeForm[Audio], new MediaUri(Guid.NewGuid(), Late).ToString())),
+        ["custom field of the word"] = (api, w) => api.SetCustomFieldTexts<Entry>(w.Merged, w.Merged, [new(EntryField, "en", Text(Late))]),
+        ["gloss, combined meaning"] = (api, w) => EditSense(api, w.Merged, w.Combined, u => u.Set(s => s.Gloss["en"], Late)),
+        ["definition, combined meaning"] = (api, w) => EditSense(api, w.Merged, w.Combined, u => u.Set(s => s.Definition["en"], Text(Late))),
+        ["part of speech, combined meaning"] = (api, w) => api.SetSensePartOfSpeech(w.Combined, Pos),
+        ["custom field, combined meaning"] = (api, w) => api.SetCustomFieldTexts<Sense>(w.Merged, w.Combined, [new(SenseField, "en", Text(Late))]),
+        ["gloss, other meaning"] = (api, w) => EditSense(api, w.Merged, w.Moved, u => u.Set(s => s.Gloss["en"], Late)),
+        ["new meaning"] = (api, w) => api.CreateSense(w.Merged, new() { Id = Guid.NewGuid(), Gloss = { ["en"] = Late } }),
+        ["new example, combined meaning"] = (api, w) => api.CreateExampleSentence(w.Merged, w.Combined, new() { Id = Guid.NewGuid(), Sentence = { ["en"] = Text(Late) } }),
+        ["text of an example"] = (api, w) => api.UpdateExampleSentence(w.Merged, w.Combined, w.CombinedExample, new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], Text(Late))),
+        ["picture, combined meaning"] = (api, w) => api.CreatePicture(w.Merged, w.Combined, new() { Id = Guid.NewGuid(), MediaUri = new(Guid.NewGuid(), Late), Caption = { ["en"] = Text(Late) } }),
+        ["semantic domain, combined meaning"] = async (api, w) => await api.AddSemanticDomainToSense(w.Combined, (await api.GetSemanticDomain(Domain))!),
+        ["publication"] = (api, w) => api.AddPublication(w.Merged, Publication),
+        ["comment on the word"] = (api, w) => api.CreateCommentThread(new() { Id = Guid.NewGuid(), SubjectId = w.Merged, SubjectType = SubjectType.Entry }, new() { Id = Guid.NewGuid(), Text = Late }),
+        ["comment on the combined meaning"] = (api, w) => api.CreateCommentThread(new() { Id = Guid.NewGuid(), SubjectId = w.Combined, SubjectType = SubjectType.Sense }, new() { Id = Guid.NewGuid(), Text = Late }),
+        ["reply to a comment"] = (api, w) => api.AddUserComment(w.Thread, new() { Id = Guid.NewGuid(), Text = Late }),
+        ["component link"] = (api, w) => api.CreateComplexFormComponent(new() { ComplexFormEntryId = w.Merged, ComponentEntryId = w.Third }),
+        ["variant link"] = (api, w) => api.CreateVariant(new() { VariantEntryId = w.Third, MainEntryId = w.Merged }),
+        ["reviewed mark"] = async (api, w) => await api.MarkReviewed([new(w.Merged, (await api.GetEntryWithReview(w.Merged))!.Review.Seen)]),
+    };
+
+    public enum Order
+    {
+        /// <summary>He typed before she merged, but she hadn't received it. She syncs first</summary>
+        TypedFirst_MergeSyncsFirst,
+        TypedFirst_WorkSyncsFirst,
+        MergedFirst_MergeSyncsFirst,
+        MergedFirst_WorkSyncsFirst,
+    }
+
+    private MiniLcmApiFixture _server = null!, _ann = null!, _ben = null!;
+
+    private async Task CreateDevices()
+    {
+        _server = await AddDevice();
+        await _server.Api.CreatePartOfSpeech(new() { Id = Pos, Name = { ["en"] = Late } });
+        await _server.Api.CreateSemanticDomain(new() { Id = Domain, Code = Late, Name = { ["en"] = Late } });
+        await _server.Api.CreatePublication(new() { Id = Publication, Name = { ["en"] = Late } });
+        await _server.DataModel.AddChanges(Guid.NewGuid(), [
+            new CreateCustomFieldDefinitionChange(EntryField, CustomFieldClass.Entry, CustomFieldType.RichMultiText, "e", "e", null, -1, null, null, true),
+            new CreateCustomFieldDefinitionChange(SenseField, CustomFieldClass.Sense, CustomFieldType.RichMultiText, "s", "s", null, -1, null, null, true)]);
+        (_ann, _ben) = (await AddDevice(_server), await AddDevice(_server));
+        // Comments need an author
+        foreach (var device in new[] { _ann, _ben }) await device.GetService<CurrentProjectService>().UpdateLastUser("Name", "id");
+    }
+
+    private async Task<Words> CreateSharedWords(bool withTexts = false)
+    {
+        var words = await CreateWords(_ann, withTexts);
+        await Sync(_ann, _server);
+        await Sync(_ben, _server);
+        return words;
+    }
+
+    private async Task SyncAll()
+    {
+        foreach (var device in new[] { _ann, _ben, _ann }) await Sync(device, _server);
+    }
+
+    [Theory]
+    [InlineData(Order.TypedFirst_MergeSyncsFirst)]
+    [InlineData(Order.TypedFirst_WorkSyncsFirst)]
+    [InlineData(Order.MergedFirst_MergeSyncsFirst)]
+    [InlineData(Order.MergedFirst_WorkSyncsFirst)]
+    public async Task EveryKindOfWork_IsInTheOtherWord_AndInItsOwnAfterAnUndo(Order order)
+    {
+        await CreateDevices();
+        var annFirst = order is Order.TypedFirst_MergeSyncsFirst or Order.MergedFirst_MergeSyncsFirst;
+        foreach (var (name, work) in Work)
+        foreach (var withTexts in new[] { false, true })
+        {
+            // These don't meet another text
+            if (withTexts && name.StartsWith("new")) continue;
+            var words = await CreateSharedWords(withTexts);
+            var typedFirst = order is Order.TypedFirst_MergeSyncsFirst or Order.TypedFirst_WorkSyncsFirst;
+            if (typedFirst) await work(_ben.Api, words);
+            await Merge(_ann.Api, words);
+            if (!typedFirst) await work(_ben.Api, words);
+            var (first, second) = annFirst ? (_ann, _ben) : (_ben, _ann);
+            (await Sync(first, _server)).Should().BeEmpty("nobody knows of both yet");
+            var told = await Sync(second, _server);
+            await Sync(first, _server);
+            var because = $"{name}, with texts there before: {withTexts}";
+            // Another form isn't a second headword, and who checked the one word hasn't seen both
+            (await Where(_ben.Api, words)).Should().Be(name is "lexeme form" or "reviewed mark" ? "hidden" : "other word", because);
+            (await Where(_ann.Api, words)).Should().Be(await Where(_ben.Api, words), because);
+            if (name == "lexeme form") told.Should().ContainSingle().Which.Should().BeEquivalentTo(new LateEdits(words.Merged, words.Into, withTexts ? "old" : Late, false, [new(LeftOutEditKind.LexemeForm, Late)]), because);
+            else if (told.Length > 0) told.Should().ContainSingle(because).Which.Should().Match<LateEdits>(l => l.TakenAlong && l.LeftOut.Length == 0 && l.EntryId == words.Into && l.MergedEntryId == words.Merged, because);
+            (await Sync(_ann, _server)).Should().BeEmpty(because);
+            (await Sync(_ben, _server)).Should().BeEmpty(because);
+
+            await _ann.Api.UndoMergeEntries(words.Merged);
+            await SyncAll();
+            (await Where(_ben.Api, words)).Should().Be("merged word", because);
+        }
+    }
+
+    [Theory]
+    [InlineData("own", "old", "LATE", "own; old", "own; LATE")] // in place of what the merge took over
+    [InlineData("own", "old", "LATE", "own", "own; LATE")]
+    [InlineData("own", "", "LATE", "own", "own; LATE")]
+    [InlineData("", "old", "LATE", "old", "LATE")]
+    [InlineData("same", "same", "LATE", "same", "same; LATE")]
+    [InlineData("own", "old", "own", "own", "own")]
+    [InlineData("guest house", "", "house", "guest house", "guest house; house")]
+    [InlineData("guest house", "old", "house", "guest house; old", "guest house; house")]
+    [InlineData("own", "old", "", "own; old", "own; old")] // as with edits of FieldWorks: nobody knows whether it was meant for both
+    public async Task ATextGoesWhereTheMergePutTheOldOne(string own, string old, string edited, string chosen, string expected)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, own);
+        await SetNote(_ann, words.Merged, old);
+        await SyncAll();
+        await Merge(_ann.Api, words, chosen);
+        await SetNote(_ben, words.Merged, edited);
+        await SyncAll();
+        (await Note(_ben, words.Into)).Should().Be(expected);
+        await _ben.Api.UndoMergeEntries(words.Merged);
+        await SyncAll();
+        ((await Note(_ann, words.Into)), (await Note(_ann, words.Merged))).Should().Be((own, edited));
+    }
+
+    [Fact]
+    public async Task WhatTheMergeLeftOut_DoesNotComeBack_WithAnotherEdit()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "left out");
+        await SyncAll();
+        await Merge(_ann.Api, words, "");
+        await Edit(_ben.Api, words.Merged, u => u.Set(e => e.LiteralMeaning["en"], Text(Late)));
+        await SyncAll();
+        var into = (await _ann.Api.GetEntry(words.Into))!;
+        (into.Note["en"].GetPlainText(), into.LiteralMeaning["en"].GetPlainText()).Should().Be(("", Late));
+    }
+
+    [Fact]
+    public async Task WhatTheMergeLeftOut_DoesNotComeBack_WhenBothAreSentTogether()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "left out");
+        await Merge(_ann.Api, words, "");
+        (await Sync(_ann, _server)).Should().BeEmpty();
+        (await Note(_ann, words.Into)).Should().Be("");
+    }
+
+    [Fact]
+    public async Task WhatSomebodyTakesOutAgain_StaysOut()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await Sync(_ann, _server);
+        await Sync(_ben, _server);
+        (await Note(_ben, words.Into)).Should().Be(Late);
+        await SetNote(_ben, words.Into, "");
+        await Sync(_ben, _server);
+        // Gets the edit, what became of it, and the end of that at once
+        await SyncAll();
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Be("");
+        (await Note(_ben, words.Into)).Should().Be("");
+    }
+
+    /// <summary>An app from before merging sees both words, and does nothing after a sync</summary>
+    [Fact]
+    public async Task AnOldAppsEdit_IsTakenAlongByWhoeverMerged()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await Sync(_ann, _server);
+        await WriteWithOldApp(_ben, words.Merged, Late);
+        await Sync(_ben, _server, isOldApp: true);
+        (await Sync(_ann, _server)).Should().ContainSingle();
+        await Sync(_ben, _server, isOldApp: true);
+        (await Note(_ben, words.Into)).Should().Be(Late);
+    }
+
+    /// <summary>The undo takes back what was taken along, not what somebody typed</summary>
+    [Theory]
+    [InlineData("big cat", "big cat", "big dog")]
+    [InlineData("cat", "cat; dog", "dog")]
+    public async Task AnUndo_LeavesWhatSomebodyTypedAfterTheMerge(string own, string chosen, string typed)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, own);
+        await SetNote(_ann, words.Merged, "dog");
+        await Merge(_ann.Api, words, chosen);
+        await SetNote(_ann, words.Into, typed);
+        await _ann.Api.UndoMergeEntries(words.Merged);
+        (await Note(_ann, words.Into)).Should().Be(typed);
+    }
+
+    /// <summary>What is taken along is dated later than what somebody wrote in the same field while offline, and an older app can't put that back itself</summary>
+    [Theory]
+    [InlineData("", "own")]
+    [InlineData("first", "first; own")]
+    [InlineData("first", "changed")]
+    public async Task WhatAnOldAppWroteInTheOtherWord_IsNotReplaced(string before, string written)
+    {
+        await CreateDevices();
+        var cat = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, before);
+        await SyncAll();
+        await Sync(cat, _server, isOldApp: true);
+        await WriteWithOldApp(cat, words.Into, written);
+        await Merge(_ann.Api, words, before);
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Contain(Late);
+        await Sync(cat, _server, isOldApp: true);
+        await SyncAll();
+        await Sync(cat, _server, isOldApp: true);
+        foreach (var device in new[] { _ann, _ben, cat })
+        {
+            (await Note(device, words.Into)).Split("; ").Should().BeEquivalentTo(written.Split("; ").Append(Late));
+        }
+    }
+
+    /// <summary>Two people write their first text in the merged word at once. Only the later one is left there, but the other one came with the merge</summary>
+    [Fact]
+    public async Task WhatTheAuthorNeverSaw_IsNotReplaced()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "seen by Ann");
+        await Merge(_ann.Api, words, "seen by Ann");
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Split("; ").Should().BeEquivalentTo("seen by Ann", Late);
+    }
+
+    [Fact]
+    public async Task ItGoesToTheEndOfAChain()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        var (into, third) = ((await _ann.Api.GetEntry(words.Into))!, (await _ann.Api.GetEntry(words.Third))!);
+        await _ann.Api.MergeEntries(into, third, third.Copy());
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        (await Note(_ann, words.Third)).Should().Be(Late);
+    }
+
+    /// <summary>
+    /// Three people write in the same field: one in each word, while the third one merges them. Of two edits the later one wins, and here one of them
+    /// is written by a device, so nobody chose that.
+    /// </summary>
+    [Theory]
+    [InlineData("", "", true, "own")]
+    [InlineData("", "", false, "own")]
+    [InlineData("first", "old", true, "own")]
+    [InlineData("first", "old", false, "own")]
+    public async Task WhatIsWrittenInTheOtherWordMeanwhile_StaysToo(string before, string old, bool isWrittenFirst, string written)
+    {
+        await CreateDevices();
+        var cat = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, before);
+        await SetNote(_ann, words.Merged, old);
+        await SyncAll();
+        await Sync(cat, _server);
+        if (isWrittenFirst) await SetNote(cat, words.Into, written);
+        await Merge(_ann.Api, words, before == "" ? "" : $"{before}; {old}");
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        if (!isWrittenFirst) await SetNote(cat, words.Into, written);
+        await Sync(cat, _server);
+        await SyncAll();
+        await Sync(cat, _server);
+        foreach (var device in new[] { _ann, _ben, cat }) (await Note(device, words.Into)).Split("; ").Should().BeEquivalentTo(written, Late);
+    }
+
+    /// <summary>Of two edits by people the later one wins, as everywhere</summary>
+    [Fact]
+    public async Task ATextThatWhoeverMergedHasChosen_StaysAsItIs()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, "first");
+        await SetNote(_ann, words.Merged, "old");
+        await SyncAll();
+        await SetNote(_ben, words.Into, "own");
+        await Merge(_ann.Api, words, "chosen");
+        await SyncAll();
+        (await Note(_ben, words.Into)).Should().Be("chosen");
+    }
+
+    /// <summary>Whoever takes a text out that they saw means it</summary>
+    [Fact]
+    public async Task WhoeverKnowsTheText_CanReplaceIt()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "old");
+        await SyncAll();
+        await Merge(_ann.Api, words, "own; old");
+        await SyncAll();
+        await Edit(_ann.Api, words.Into, u => u.Set(e => e.LiteralMeaning["en"], Text("something else")));
+        await SetNote(_ben, words.Into, "own");
+        await Edit(_ann.Api, words.Into, u => u.Set(e => e.LiteralMeaning["en"], Text("and again")));
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Be("own");
+    }
+
+    public enum Gone { TheMergedWord, TheOtherWord }
+
+    /// <summary>A delete wins over an edit</summary>
+    [Theory]
+    [InlineData(Gone.TheMergedWord)]
+    [InlineData(Gone.TheOtherWord)]
+    public async Task ADeleteOfTheWord_TakesItAlong(Gone gone)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await Merge(_ann.Api, words);
+        if (gone == Gone.TheMergedWord) await _ben.Api.DeleteEntry(words.Merged);
+        else await _ann.Api.DeleteEntry(words.Into);
+        await SyncAll();
+        (await Where(_ann.Api, words)).Should().Be("hidden");
+        (await Where(_ben.Api, words)).Should().Be("hidden");
+    }
+
+    [Fact]
+    public async Task WithLexbox_ItIsTakenAlongAfterAnInterruptedSync()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await Sync(_ann, _server);
+        await _ben.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
+        await SetNote(_ben, words.Merged, Late);
+        // The app is closed after this
+        await _ben.DataModel.SyncWith(_server.DataModel);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Be(Late);
+    }
+
+    /// <summary>Ann's device receives his edit, and then the connection breaks. No later sync brings it again</summary>
+    [Fact]
+    public async Task AnEditThatArrivedBeforeTheMergeCouldBeSent_IsTakenAlong()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await _ann.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
+        await EditSense(_ben.Api, words.Merged, words.Combined, u => u.Set(s => s.Definition["en"], Text(Late)));
+        await Merge(_ann.Api, words);
+        await Sync(_ben, _server);
+        var received = (await _server.DataModel.GetChanges(await _ann.DataModel.GetSyncState())).MissingFromClient;
+        // As CrdtHttpSyncService marks what arrives
+        foreach (var commit in received) commit.SetSyncDate(DateTimeOffset.UtcNow.AddSeconds(1));
+        await ((ISyncable)_ann.DataModel).AddRangeFromSync(received);
+        await SyncAll();
+        (await Where(_ben.Api, words)).Should().Be("other word");
+    }
+
+    /// <summary>
+    /// A team with a project on Lexbox that syncs without it. Nothing gets a sync date there, so all of it still counts as not sent
+    /// </summary>
+    [Fact]
+    public async Task WithoutLexboxForAWhile_OnlyOneWrites_AndOnlyOnce()
+    {
+        await CreateDevices();
+        var cat = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await Sync(cat, _server);
+        MiniLcmApiFixture[] devices = [_ann, _ben, cat];
+        foreach (var device in devices) await device.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await Edit(_ben.Api, words.Merged, u => u.Set(e => e.LexemeForm["en"], Late));
+        await SyncNearby(_ann);
+        // Neither of the two is hers
+        (await SyncNearby(cat)).Should().BeEmpty();
+        (await SyncNearby(_ben)).Should().ContainSingle();
+        (await Note(_ben, words.Into)).Should().Be(Late);
+
+        // It doesn't belong there after all
+        await SetNote(_ben, words.Into, "");
+        (await SyncNearby(_ben)).Should().BeEmpty();
+        for (var i = 0; i < 2; i++) foreach (var device in devices)
+        {
+            (await SyncNearby(device)).Should().BeEmpty("he was told already");
+            (await Note(device, words.Into)).Should().Be("");
+        }
+        // Then Lexbox can be reached
+        foreach (var device in devices)
+        {
+            await Sync(device, _server);
+            (await Note(device, words.Into)).Should().Be("");
+        }
+
+        async Task<LateEdits[]> SyncNearby(MiniLcmApiFixture device)
+        {
+            var results = await device.DataModel.SyncWith(_server.DataModel);
+            var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
+            if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(_server.DataModel);
+            return late.Edits;
+        }
+    }
+
+    /// <summary>A first download or upload has all words in it</summary>
+    [Fact]
+    public async Task ManyWordsAtOnce_TakeNoTime()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await _ann.Api.BulkCreateEntries(Enumerable.Range(0, 3000).Select(i => new Entry { LexemeForm = { ["en"] = $"word {i}" }, Senses = [new() { Gloss = { ["en"] = "gloss" } }] }).ToAsyncEnumerable());
+        var sent = (await _ann.DataModel.SyncWith(_server.DataModel)).MissingFromRemote;
+        var received = (await _ben.DataModel.SyncWith(_server.DataModel)).MissingFromLocal;
+        foreach (var (device, r, s) in new[] { (_ann, Array.Empty<Commit>(), sent), (_ben, received, []) })
+        {
+            var time = System.Diagnostics.Stopwatch.StartNew();
+            (await device.GetService<LateEditsOfMerged>().TakeAlong(r, s)).ChangedEntryIds.Should().BeEmpty();
+            time.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    private static async Task SetNote(MiniLcmApiFixture device, Guid id, string text)
+    {
+        var before = (await device.Api.GetEntry(id))!;
+        await device.Api.UpdateEntry(before, before with { Note = text == "" ? new() : new() { ["en"] = Text(text) } });
+    }
+
+    private static async Task WriteWithOldApp(MiniLcmApiFixture device, Guid id, string note)
+    {
+        var commit = await device.DataModel.AddChanges(Guid.NewGuid(), [new JsonPatchChange<Entry>(id, (JsonPatchDocument<Entry>)new UpdateObjectInput<Entry>().Set(e => e.Note["en"], Text(note)).Patch)]);
+        await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commit.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
+    }
+
+    private static async Task<string> Note(MiniLcmApiFixture device, Guid id) => (await device.Api.GetEntry(id))!.Note["en"].GetPlainText();
+
+    /// <param name="note">what she chooses, instead of both texts</param>
+    private static async Task Merge(IMiniLcmApi api, Words words, string? note = null)
+    {
+        var (source, target) = ((await api.GetEntry(words.Merged))!, (await api.GetEntry(words.Into))!);
+        var result = target.Copy();
+        // What the page suggests: both texts
+        if (note is null && source.Note.Count > 0)
+        {
+            result.Note = new() { ["en"] = Text("own; old") };
+            result.LiteralMeaning = new() { ["en"] = Text("own; old") };
+            result.Senses[0].Gloss = new() { ["en"] = "own; old" };
+            result.Senses[0].Definition = new() { ["en"] = Text("own; old") };
+        }
+        if (note is not null) result.Note = note == "" ? new() : new() { ["en"] = Text(note) };
+        await api.MergeEntries(source, target, result, new Dictionary<Guid, Guid> { [words.Combined] = words.IntoSense });
+    }
+
+    private static async Task<string> Where(IMiniLcmApi api, Words words)
+    {
+        List<string> found = [];
+        if (await Has(words.Into)) found.Add("other word");
+        if (await Has(words.Merged)) found.Add("merged word");
+        return found.Count == 0 ? "hidden" : string.Join(" and ", found);
+
+        async Task<bool> Has(Guid id)
+        {
+            if (await api.GetEntry(id) is not { } entry) return false;
+            if (JsonSerializer.Serialize(entry).Contains(Late)) return true;
+            if (JsonSerializer.Serialize(await api.GetEntryComments(id)).Contains(Late)) return true;
+            return (await api.GetEntryWithReview(id))!.Review.ReviewedAt is not null;
+        }
+    }
+}
