@@ -15,7 +15,7 @@
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
   import {ReviewState, type IEntry} from '$lib/dotnet-types';
-  import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useSaveOverNewer, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
   import {changedTexts, keepStart, mergeEdit, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
@@ -128,6 +128,7 @@
 
   const notifyNotSaved = useNotifyNotSaved();
   const autosave = useEntryAutosave();
+  const saveOverNewer = useSaveOverNewer();
   autosave.onSettled((id) => {
     saving.get(id)?.forEach(({resolve}) => resolve());
     saving.delete(id);
@@ -362,7 +363,7 @@
       if (historyService.loaded) {
         restored = await restoreEntry(id);
         // text that was typed when the entry was deleted elsewhere, so it was never saved
-        if (before && onScreen) restored = await miniLcmApi.updateEntry(before, onScreen);
+        if (before && onScreen) restored = await saveOverNewer(before, onScreen);
       } else if (onScreen) {
         restored = await restoreEntry(id, onScreen);
       } else return;
@@ -377,7 +378,7 @@
       await mergeUndo.undo(id);
       let restored = await miniLcmApi.getEntry(id);
       // also what was on its way when the entry was merged, and refused then
-      if (restored && before && onScreen && !same(before, onScreen)) restored = await miniLcmApi.updateEntry(before, onScreen);
+      if (restored && before && onScreen && !same(before, onScreen)) restored = await saveOverNewer(before, onScreen);
       if (restored) dismissNotSaved(restored);
     });
   }
