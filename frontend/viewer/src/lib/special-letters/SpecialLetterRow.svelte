@@ -102,7 +102,15 @@
       on(host, 'focusin', updateAfterClick),
       on(host, 'focusout', updateAfterClick),
       on(host, 'keydown', onKeydown, {capture: true}),
-      on(document, 'pointerdown', () => (pointerIsDown = true), {capture: true}),
+      on(
+        document,
+        'pointerdown',
+        () => {
+          pointerIsDown = true;
+          picked = undefined;
+        },
+        {capture: true},
+      ),
       ...(['pointerup', 'pointercancel'] as const).map((type) =>
         on(
           document,

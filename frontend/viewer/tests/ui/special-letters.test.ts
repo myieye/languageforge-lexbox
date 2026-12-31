@@ -226,6 +226,18 @@ test.describe('Special letters', () => {
     await expect(input).toBeFocused();
   });
 
+  test('Enter types no letter after a click into the text', async ({page}) => {
+    const input = await openEntry();
+    await input.click();
+    await input.press('Alt+ArrowDown');
+    const button = letter(page, 'ɓ');
+    await expect(button).toHaveClass(/(^| )border-ring/);
+    await input.click();
+    await expect(button).not.toHaveClass(/(^| )border-ring/);
+    await input.press('Enter');
+    await expect(input).toHaveValue('zŋa');
+  });
+
   // Chromium holds timers back after a click or key until the next frame, which a busy device shows late
   test('keeps the letter that was reached with the keyboard when the timers of the click before are late', async ({page}) => {
     await page.evaluate(() => {
