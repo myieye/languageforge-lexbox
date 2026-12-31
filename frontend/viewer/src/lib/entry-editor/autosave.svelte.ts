@@ -19,6 +19,8 @@ export type Removed = 'all' | 'part' | {mergedInto: string};
 
 /** To notice a message and what it says */
 const READING_TIME_MS = 3000;
+/** The message about a text can't wait longer than this for the name of the other object */
+const MERGED_INTO_MS = 1500;
 
 type Options<T> = {
   /** Unique for the project and the type of object. */
@@ -244,7 +246,10 @@ export class Autosave<T extends {id: string}> {
 
   async #mergedInto(id: string): Promise<string | undefined> {
     try {
-      return await unlessConnectionLost(async () => this.options.mergedInto?.(id));
+      return await Promise.race([
+        unlessConnectionLost(async () => this.options.mergedInto?.(id)),
+        new Promise<undefined>((resolve) => setTimeout(resolve, MERGED_INTO_MS)),
+      ]);
     } catch (error) {
       if (error instanceof ConnectionLostError) throw error;
       logError(error); // the text is shown anyway
