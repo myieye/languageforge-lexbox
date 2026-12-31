@@ -103,8 +103,7 @@ sentence can't be restored.
 
 ## Some text is gone or was changed. Can I get the old text back?
 
-Yes, if you can edit the project. Right after you delete one, a message says so for half a minute. Choose **Restore** in it.
-Later, or if someone else deleted it:
+Yes, if you can edit the project:
 
 1. Open the word, open its menu and choose **History**. For a text of a meaning or example sentence, select
    **See history of meanings and examples** there.
