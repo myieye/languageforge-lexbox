@@ -275,6 +275,11 @@ class History {
         return added;
       });
     },
+    'type a word, but no meaning yet': (window) => {
+      const {words} = window;
+      const word = this.#text('word');
+      return this.#gets(window, word, () => words.begin(words.prompt, word));
+    },
     'correct the word': ({words}) => {
       const {current} = words;
       if (!current?.data.word) return false;
