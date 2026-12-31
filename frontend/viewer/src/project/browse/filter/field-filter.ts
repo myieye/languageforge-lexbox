@@ -10,8 +10,9 @@ export function isEmptyOp(op: Op): op is EmptyOp {
 }
 
 /**
- * A Gridify clause like (LexemeForm[en fr]#di*value) or (LexemeForm[en]=value|LexemeForm[fr]=value).
- * Partial matches compare like the search box; equality stays exact, and works on one writing system at a time.
+ * A Gridify clause like (LexemeForm[en fr]#di*value).
+ * Partial matches compare like the search box; equality stays exact. Only != works on one writing system at a time.
+ * Not = for equality: an example with two translations has both in one text there, which equals neither.
  */
 export function fieldFilterClause(fieldId: string, wsIds: string[], op: TextOp, value: string, matchDiacritics: boolean): string {
   const ignore = matchDiacritics ? 'i' : 'di';
@@ -19,7 +20,7 @@ export function fieldFilterClause(fieldId: string, wsIds: string[], op: TextOp, 
     'starts-with': `#${ignore}^`,
     'contains': `#${ignore}*`,
     'ends-with': `#${ignore}$`,
-    'equals': '=',
+    'equals': '#=',
     'not-equals': '!=',
   };
   const escapedValue = escapeGridifyValue(value);

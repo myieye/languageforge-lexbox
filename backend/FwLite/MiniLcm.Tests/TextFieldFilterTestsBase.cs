@@ -119,6 +119,19 @@ public abstract class TextFieldFilterTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task EqualsFindsEachOfTwoTranslations()
+    {
+        await Create("two", null, new Sense
+        {
+            ExampleSentences = [new ExampleSentence { Sentence = Text(("en", "x")), Translations = [new Translation { Text = Text(("en", "the hut")) }, new Translation { Text = Text(("en", "hut the")) }] }]
+        });
+        (await Filter($"{Translation}[en]#=the hut")).Should().Equal("two");
+        (await Filter($"{Translation}[en]#=hut the")).Should().Equal("two");
+        (await Filter($"{Translation}[en]#=Hut the")).Should().BeEmpty("equals is exact");
+        (await Filter($"{Translation}[en]#=hut")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task FindsTextInNotes()
     {
         (await Filter($"{Note}[en]#di*RIVER")).Should().Equal("full", "spans");
