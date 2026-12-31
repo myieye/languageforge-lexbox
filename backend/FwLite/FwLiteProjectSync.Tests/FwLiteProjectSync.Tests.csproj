@@ -29,6 +29,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="MiniLcm" />
     <Using Include="FluentAssertions" />
   </ItemGroup>
   <ItemGroup>
