@@ -66,6 +66,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             if (message.StartsWith("Rebuild project file") && ++rebuilds == 2) File.Move(modelVersion, modelVersion + ".hidden");
         }))).Output.Should().NotContain("Sync success");
         rebuilds.Should().Be(2);
+        File.Exists(project.UnfinishedSendReceive).Should().BeTrue();
         File.Move(modelVersion + ".hidden", modelVersion);
         await File.WriteAllTextAsync(project.FwData.FilePath, "<languageproject");
 
@@ -198,6 +199,23 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.FwDataShouldHave("ours, old", "theirs, old");
     }
 
+    /// <summary>A clone would otherwise go to a folder with another name</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThereIsRoomForAnotherClone_WhenTheFirstIsStoppedBeforeItHasAnything(bool duringATransaction)
+    {
+        using var project = new TestProject();
+        Directory.CreateDirectory(project.FwData.ProjectFolder);
+        project.Hg("init");
+        if (duringATransaction) await File.WriteAllTextAsync(Path.Combine(project.FwData.ProjectFolder, ".hg", "store", "journal"), "");
+        File.CreateSymbolicLink(Path.Combine(project.FwData.ProjectFolder, ".hg", "wlock"), "another-pod:1");
+
+        await project.Recover();
+
+        Directory.Exists(project.FwData.ProjectFolder).Should().BeFalse();
+    }
+
     [Fact]
     public async Task OurChangesAreKept_WhenHgIsStoppedDuringATransaction()
     {
@@ -209,6 +227,18 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         File.Exists(journal).Should().BeFalse();
         project.FwDataShouldHave("ours, new", "theirs, old");
+    }
+
+    [Fact]
+    public async Task OurChangesAreKept_WhenTheyAreMadeAfterARecovery()
+    {
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        (await project.Recover()).Should().BeTrue();
+        await project.ChangeOurGloss("ours, new");
+
+        (await project.Recover()).Should().BeFalse();
+
+        project.FwDataShouldHave("ours, new", "theirs, new");
     }
 
     [Theory]
