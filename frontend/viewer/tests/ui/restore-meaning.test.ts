@@ -108,6 +108,12 @@ test('people who may not edit see that a meaning was deleted, but no button', as
   await expect(dialog.getByRole('button', {name: /Restore/})).toHaveCount(0);
 });
 
+async function deleteFirstMeaning(page: Page) {
+  await page.locator('h2').filter({hasText: 'Meaning'}).first().locator('xpath=..').locator('button:has(.i-mdi-trash-can)').click();
+  await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+}
+const message = (page: Page) => page.getByRole('listitem').filter({hasText: 'Meaning deleted'});
+
 test('right after deleting a meaning, a message offers to restore it', async ({page}) => {
   const id = await openWordWithDeletedMeaning(page);
   await page.evaluate(async (id) => {
@@ -121,14 +127,23 @@ test('right after deleting a meaning, a message offers to restore it', async ({p
     } as unknown as IHistoryServiceJsInvokable);
   }, id);
   const before = await glosses(page, id);
-  await page.locator('h2').filter({hasText: 'Meaning'}).first().locator('xpath=..').locator('button:has(.i-mdi-trash-can)').click();
-  await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
-  await expect.poll(() => glosses(page, id)).toEqual(before.slice(1));
-  const message = page.getByRole('listitem').filter({hasText: 'Meaning deleted'});
-  await expect(message).toContainText(/\w/);
+  await deleteFirstMeaning(page);
+  await expect(message(page)).toBeVisible();
+  expect(await glosses(page, id)).toEqual(before.slice(1));
 
-  await message.getByRole('button', {name: 'Restore'}).click();
+  await message(page).getByRole('button', {name: 'Restore'}).click();
 
   await expect.poll(async () => (await glosses(page, id)).toSorted()).toEqual(before.toSorted());
-  await expect(message).toBeHidden();
+  await expect(message(page)).toBeHidden();
+});
+
+test('the message goes when the meaning comes back otherwise', async ({page}) => {
+  const id = await openWordWithDeletedMeaning(page);
+  const sense = await page.evaluate(async (id) => structuredClone((await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!).senses[0], id);
+  await deleteFirstMeaning(page);
+  await expect(message(page)).toBeVisible();
+
+  await page.evaluate(([id, sense]) => window.__PLAYWRIGHT_UTILS__.demoApi.createSense(id, sense), [id, sense] as const);
+
+  await expect(message(page)).toBeHidden();
 });
