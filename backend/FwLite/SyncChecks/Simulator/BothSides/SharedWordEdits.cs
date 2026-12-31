@@ -20,6 +20,12 @@ public record WordEdit(string Name, string Changes, Action<LcmCache, SharedWord,
     /// <summary>For a command of liblcm that makes its own undo step</summary>
     public bool HasOwnTask { get; init; }
 
+    /// <summary>
+    /// The same with liblcm for what only FwLite has a command for. Only for the comparison with two FieldWorks users:
+    /// it tells what Chorus does with such a change from what the sync does.
+    /// </summary>
+    public Action<LcmCache, SharedWord, EditContext, string>? InFlexForComparison { get; init; }
+
     /// <summary>Whether it takes something from where it was: a delete, a move to another parent, a merge or a cleared value</summary>
     public bool Takes => SharedWordEdits.ThoseThatTake.Contains(Name);
 }
@@ -76,7 +82,10 @@ public static class SharedWordEdits
         new("subsense-deleted", "S1a-", (c, w, _, _) => c.SenseOf(w, Part.S1a).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S1a])),
         new("subsenses-swapped", "M.order", (c, w, _, _) => c.SenseOf(w, Part.S1).SensesOS.Insert(0, c.SenseOf(w, Part.S1b)), (a, w, _) => a.MoveSense(w[Part.M], w[Part.S1b], new BetweenPosition(w[Part.S1], w[Part.S1a]))),
         // FieldWorks has no command for this, but for the next one
-        new("sense-to-other-word", "S0@", null, (a, w, _) => a.MoveSense(w[Part.O], w[Part.S0], new BetweenPosition(w[Part.O0], null), MoveKind.Reparent)),
+        new("sense-to-other-word", "S0@", null, (a, w, _) => a.MoveSense(w[Part.O], w[Part.S0], new BetweenPosition(w[Part.O0], null), MoveKind.Reparent))
+        {
+            InFlexForComparison = (c, w, _, _) => c.WordOf(w, Part.O).SensesOS.Add(c.SenseOf(w, Part.S0)),
+        },
         new("sense-to-new-word", "S0@", (c, w, _, _) => c.WordOf(w, Part.M).MoveSenseToCopy(c.SenseOf(w, Part.S0)), null) { HasOwnTask = true },
         new("subsense-added", "S+", (c, w, _, by) => AddSense(c, w, by == "x" ? Part.NewSubsenseX : Part.NewSubsenseY, c.SenseOf(w, Part.S0), $"new subgloss by {by}"), null),
         new("subsense-to-other-sense", "S1a^", (c, w, _, _) => c.SenseOf(w, Part.S0).SensesOS.Add(c.SenseOf(w, Part.S1a)), null),

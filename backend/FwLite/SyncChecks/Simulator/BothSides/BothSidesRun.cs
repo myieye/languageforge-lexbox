@@ -294,7 +294,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
                 foreach (var word in cases)
                 {
                     if (choose(word) is not { } edit || edit.HasOwnTask != ownTask) continue;
-                    try { edit.InFlex!(cache, word.Word, context, by); }
+                    try { (edit.InFlex ?? edit.InFlexForComparison)!(cache, word.Word, context, by); }
                     catch (Exception e)
                     {
                         Log($"{word}: {edit.Name} by {by} in FieldWorks: {e}");

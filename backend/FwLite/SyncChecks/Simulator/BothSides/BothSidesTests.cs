@@ -92,7 +92,7 @@ public class BothSidesTests(ITestOutputHelper output)
     {
         var onlyFlex = timing is Timing.OnlyFlexXFirst or Timing.OnlyFlexXSecond;
         WordEdit?[] inFlex = [null, .. SharedWordEdits.All.Where(edit => edit.InFlex is not null)];
-        WordEdit?[] inFwLite = [null, .. SharedWordEdits.All.Where(edit => edit.InFwLite is not null && (edit.InFlex is not null || !onlyFlex))];
+        WordEdit?[] inFwLite = [null, .. SharedWordEdits.All.Where(edit => edit.InFwLite is not null && (!onlyFlex || (edit.InFlex ?? edit.InFlexForComparison) is not null))];
         var pairs = (from flex in inFlex from fwLite in inFwLite where flex is not null || fwLite is not null select (flex, fwLite)).ToArray();
         // A third edit for each pair, another one each time
         return [.. pairs.Select((pair, index) => new WordCase(new SharedWord(index + 1), pair.flex, pair.fwLite,
