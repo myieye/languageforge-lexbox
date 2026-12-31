@@ -159,3 +159,13 @@ test('the focus goes to the recording when it is stopped', async ({page}) => {
   await expect(dialog.getByRole('button', {name: 'Save audio'})).toBeEnabled();
   await expect(dialog.locator('button:has(.i-mdi-pause, .i-mdi-play)')).toBeFocused();
 });
+
+test('the focus goes to the name of the task that was opened, and back', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.getByRole('button', {name: /^Tasks/}).click();
+  const main = page.getByRole('main');
+  await main.getByRole('button', {name: /^Part of speech/}).press('Enter');
+  await expect(main.getByRole('heading', {name: 'Part of speech', level: 1})).toBeFocused();
+  await main.getByRole('button', {name: 'Back to tasks'}).press('Enter');
+  await expect(main.getByRole('button', {name: /^Part of speech/})).toBeFocused();
+});
