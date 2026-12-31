@@ -25,7 +25,7 @@ for (const {name, viewport} of [
     test('an open word says that nothing syncs any more, until a sync works again', async ({page}) => {
       const demo = new DemoProjectPage(page);
       await demo.goto();
-      await page.getByRole('table').getByRole('row').first().click();
+      await page.getByRole('grid').getByRole('row').first().click();
       for (const status of [SyncStatus.Success, SyncStatus.Offline, SyncStatus.NotLoggedIn, SyncStatus.UnknownError]) {
         await setSyncState(page, {status: SyncStatus.NoAccess, unsent: 2});
         await expect(chip(page)).toBeVisible();
