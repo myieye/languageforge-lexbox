@@ -294,13 +294,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
-      setHistoryService(historyService: IHistoryServiceJsInvokable) {
+      setHistoryService(historyService: IHistoryServiceJsInvokable, projectData?: IProjectData) {
         projectContext.setup({
           api: inMemoryLexboxApi,
           historyService,
           projectName: inMemoryLexboxApi.projectName,
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
+          projectData,
         });
       },
       async enableComments(userId = DEMO_USER.authorId) {

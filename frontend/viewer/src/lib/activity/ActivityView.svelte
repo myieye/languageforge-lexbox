@@ -32,6 +32,7 @@
   import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import {changeTypeLabel} from './change-labels';
   import {pt, tvt} from '$lib/views/view-text';
+  import {useProjectContext} from '$project/project-context.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
@@ -42,6 +43,7 @@
   import {useWritingSystemService} from '$project/data';
 
   const historyService = useHistoryService();
+  const projectContext = useProjectContext();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const wsIds = $derived(writingSystemService.wsIds);
@@ -327,7 +329,7 @@
                   <div class="mt-2 text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between items-center">
                     <AuthorLabel class="min-w-0" authorId={row.metadata.authorId} authorName={row.metadata.authorName} />
                     <span class="flex items-center gap-1">
-                      {#if !row.metadata.extraMetadata['SyncDate']}
+                      {#if !row.metadata.extraMetadata['SyncDate'] && !projectContext.isLocalOnly}
                         <Icon
                           icon="i-mdi-cloud-off-outline"
                           class="size-4 shrink-0 text-muted-foreground"
