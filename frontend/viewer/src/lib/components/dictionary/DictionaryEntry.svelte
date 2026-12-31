@@ -1,10 +1,16 @@
 <script lang="ts">
-  import type {IEntry, ISense} from '$lib/dotnet-types';
-  import {usePartsOfSpeech, asString, useVariantTypeNames, useWritingSystemService} from '$project/data';
+  import type {IEntry, ISemanticDomain, ISense} from '$lib/dotnet-types';
+  import {
+    usePartsOfSpeech,
+    useSemanticDomains,
+    asString,
+    useVariantTypeNames,
+    useWritingSystemService,
+  } from '$project/data';
   import type {HTMLAttributes} from 'svelte/elements';
   import {Icon} from '$lib/components/ui/icon';
   import {cn} from '$lib/utils';
-  import type {Snippet} from 'svelte';
+  import {untrack, type Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
   import {directionFor} from '$lib/writing-system/text-direction';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -136,7 +142,7 @@
       })),
       semanticDomains:
         showSemanticDomains && shows('semanticDomains', inView)
-          ? sense.semanticDomains.map(({id, code, name}) => ({
+          ? sense.semanticDomains.map(currentDomain).map(({id, code, name}) => ({
               id,
               label: [code, wsService.pickBestAlternative(name, 'analysis')].filter(Boolean).join(' - '),
             }))
@@ -145,6 +151,13 @@
   }
 
   const partsOfSpeech = usePartsOfSpeech();
+  const allDomains = untrack(() => showSemanticDomains) ? useSemanticDomains() : undefined;
+  const domainsById = $derived(new Map(allDomains?.current.map((domain) => [domain.id, domain])));
+
+  /** A meaning keeps its own copy, which stays as it was when the domain is renamed */
+  function currentDomain(copy: ISemanticDomain): ISemanticDomain {
+    return domainsById.get(copy.id) ?? copy;
+  }
 </script>
 
 {#snippet senseNumber({number, position}: {number: string; position: number})}
