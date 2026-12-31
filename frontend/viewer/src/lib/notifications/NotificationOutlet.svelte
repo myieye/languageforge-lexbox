@@ -1,6 +1,7 @@
 <script lang="ts">
   import {AppNotification} from './notifications';
   import {notificationOffset} from './notification-offset.svelte';
+  import {giveFocusBack} from './give-focus-back';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IAppUpdateEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IAppUpdateEvent';
   import type {IUserNotificationEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IUserNotificationEvent';
@@ -109,6 +110,7 @@ which are at its bottom and top right. Phones show them in full width, so there 
   onpointerdown={e => {e.stopPropagation();}}
   pauseWhenPageIsHidden
   onfocusin={e => {
+    giveFocusBack(e);
     if ((e.target as Element).matches(':focus-visible')) e.currentTarget.dispatchEvent(new MouseEvent('mouseenter'));
   }}
   onfocusout={e => {
