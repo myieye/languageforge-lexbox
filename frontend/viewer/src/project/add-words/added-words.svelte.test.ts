@@ -260,6 +260,20 @@ describe('nothing is lost', () => {
     expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
   });
 
+  it('what was said so far stays on the device when its word is saved meanwhile', async () => {
+    const words = open();
+    const word = words.addText('kali');
+    const recording = words.beginRecording('audio/webm');
+    recording.add(new Blob(['sound']));
+    await settled(words);
+    expect(word.status).toBe('saved');
+    expect(stored.get(word.id)?.recording?.pieces).toHaveLength(1);
+    recording.end(2000);
+    await settled(words);
+    expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+    expect(stored.size).toBe(0);
+  });
+
   it('what is added while a word is being saved is on the device at once', async () => {
     const words = open();
     const word = record(words)!;
@@ -935,6 +949,17 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     await word.answer;
     await settled(words);
     expect(only().senses[0].semanticDomains).toEqual([{id: 'first'}]);
+  });
+
+  it('the device keeps it before its meaning is typed', async () => {
+    const words = open();
+    const answer = search('ulimi');
+    const word = words.begin('ulimi');
+    expect([...stored.values()]).toMatchObject([{word: 'ulimi', unchecked: true}]);
+    answer([ulimi()]);
+    await word.answer;
+    expect(stored.size + entries.size).toBe(0);
+    expect(words.known).toBeUndefined();
   });
 
   it('the device keeps a complete one, and forgets it when the dictionary has it', async () => {
