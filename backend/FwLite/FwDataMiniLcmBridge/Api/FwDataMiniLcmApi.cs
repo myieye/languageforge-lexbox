@@ -1502,7 +1502,7 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(FromLexEntry(lexEntry));
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
     {
         if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
@@ -1514,7 +1514,7 @@ public class FwDataMiniLcmApi(
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
     }
 
-    public Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         if (!EntriesRepository.TryGetObject(id, out var lexEntry)) return Task.CompletedTask;
         if (onlyIfStill is not null) ReplacedValues.ThrowIfNotStill(onlyIfStill, FromLexEntry(lexEntry));
