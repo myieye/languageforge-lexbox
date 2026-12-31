@@ -164,6 +164,8 @@ Merges made in FieldWorks Lite are always repeated in FieldWorks.
   If that merge only arrives after the delete was synced, it is undone instead: the entry or sense stays deleted, and the one that was merged into it is there as before.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes
   the place of the old one in the remaining entry or sense, or comes after its text. A changed headword or citation form isn't carried over.
+- Undoing a merge in FieldWorks Lite writes the texts that the merge had changed as they were before it. On a device that doesn't have yet what
+  FieldWorks changed in such a text since the merge, the undo is the newer edit, so FieldWorks' text is replaced on both sides. The history still has it.
 - When one side merged into an entry or sense without such a text, and somebody wrote one there on the other side meanwhile, both are kept.
 - A merge in FieldWorks Lite joins the texts in custom fields of both, and the sync writes the joined text to FieldWorks like any other text.
   In a field with room for one text (`String`), a text replaces a recording. The recording's file stays.
