@@ -81,6 +81,22 @@ test('numbers the meanings below another one as the word itself does', async ({p
   await expect(page.getByRole('menuitem')).toHaveText(['Meaning 1: child', 'Meaning 1.1: beginner']);
 });
 
+test('counts only examples with a sentence', async ({page}) => {
+  const example = (id: string, senseId: string, sentence: object) => ({id, senseId, sentence, translations: []});
+  const withExamples = (id: string, wordId: string) => sense(id, wordId, {en: id}, {
+    exampleSentences: [example(`${id}-empty`, id, {}), example(`${id}-blank`, id, rich('seh', ' ')), example(`${id}-written`, id, rich('seh', 'Kalumba uyu.'))] as ISense['exampleSentences'],
+  });
+  await start(page, [word(STAYS, 'kalumba', [withExamples('beginner', STAYS)]), word(GOES, 'kalumba', [withExamples('child', GOES)])]);
+  await openEntry(page, GOES);
+  await openPicker(page);
+  const other = candidates(page).filter({hasText: 'beginner'});
+  await expect(other).toContainText('1 example');
+  await other.click();
+  await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
+  await expect(page.getByText('1 example', {exact: true}).first()).toBeVisible();
+  await expect(page.getByText(/[23456] examples/)).toHaveCount(0);
+});
+
 test('merges a duplicate, combines the same meaning, and undoes it', async ({page}) => {
   await start(page);
   const before = [await getEntry(page, STAYS), await getEntry(page, GOES)];

@@ -1,0 +1,17 @@
+crdt open                                   3714 (3611-3817)     4300 (4268-4332)     <<<
+crdt first key in search                    1089 (1079-1099)     2314 (2228-2400)     <<<
+crdt search mbo                             772 (767-776)        1456 (1437-1474)     <<<
+crdt clear search                           282 (275-289)        306 (291-322)        
+crdt filter: missing Example sentences      448 (446-450)        555 (540-570)        
+crdt filter: missing Example translations   409 (386-432)        628 (623-632)        
+crdt filter: missing Part of speech         453 (452-454)        398 (394-402)        
+crdt reset filters                          286 (272-301)        322 (297-347)        
+crdt scroll to the middle                   432 (419-445)        438 (433-444)        
+crdt scroll to the end                      372 (367-377)        384 (384-385)        
+crdt scroll back                            68 (67-69)           68 (67-68)           
+crdt open a word                            204 (197-212)        290 (268-312)        
+crdt open the next word                     96 (78-113)          174 (148-201)        
+fw   open                                   -                    7199 (7199-7199)     <<<
+fw   first key in search                    -                    4379 (4379-4379)     <<<
+fw   search mbo                             -                    879 (879-879)        
+fw   clear search                           -                    258 (258-258)        

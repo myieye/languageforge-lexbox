@@ -1,4 +1,5 @@
 import {useMorphTypesService, morphTypeLabel} from '$project/data/morph-types.svelte';
+import {hasSentence} from '$lib/utils/example-sentence';
 import {asString, useCustomFieldDefinitions, usePartsOfSpeech, useWritingSystemService} from '$project/data';
 import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
 import {entityConfig} from '$lib/views/entity-config';
@@ -29,7 +30,7 @@ export function useMergeLabels() {
     },
     /** How much a word holds */
     sizes({senses, components, complexForms, variantOf, variants}: IEntry): string {
-      const examples = senses.reduce((sum, sense) => sum + sense.exampleSentences.length, 0);
+      const examples = senses.reduce((sum, sense) => sum + sense.exampleSentences.filter(hasSentence).length, 0);
       const pictures = senses.reduce((sum, sense) => sum + (sense.pictures?.length ?? 0), 0);
       const links = components.length + complexForms.length + variantOf.length + variants.length;
       return [

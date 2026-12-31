@@ -1,0 +1,97 @@
+import {expect, test, type Locator, type Page} from '@playwright/test';
+import {DemoProjectPage} from './demo-project.page';
+
+const redDot = 'iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
+const phone = {width: 360, height: 740};
+
+type Word = {text?: string, sound?: boolean, photo?: 'here' | 'elsewhere'};
+
+/** Only these words, in this order, with real files. Counts what is read and what is played. */
+async function openList(page: Page, words: Word[]) {
+  await page.addInitScript(() => {
+    const counts = {played: 0, paused: 0};
+    Object.assign(window, {counts});
+    const {play, pause} = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      counts.played++;
+      return play.call(this);
+    };
+    HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
+      if (!this.paused) counts.paused++;
+      return pause.call(this);
+    };
+  });
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await page.evaluate(async ({words, redDot}) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const wav = new DataView(new ArrayBuffer(44 + 80_000)); // five seconds
+    [0x52494646, 0, 0x57415645, 0x666d7420, 0, 0, 0, 0, 0, 0x64617461].forEach((value, i) => wav.setUint32(i * 4, value));
+    [[4, 80_036], [16, 16], [24, 8000], [28, 16000], [40, 80_000]].forEach(([at, value]) => wav.setUint32(at, value, true));
+    [[20, 1], [22, 1], [32, 2], [34, 16]].forEach(([at, value]) => wav.setUint16(at, value, true));
+    const photo = Uint8Array.from(atob(redDot), char => char.charCodeAt(0));
+
+    const all = await demoApi.getEntries({offset: 0, count: 100000} as never);
+    for (const entry of all) await demoApi.deleteEntry(entry.id);
+    const template = all.find(entry => entry.senses.length)!;
+    const save = async (bytes: BlobPart, type: string, filename: string) =>
+      (await demoApi.saveFile(new Blob([bytes], {type}), {filename, mimeType: type} as never)).mediaUri!;
+    const reads: [string, boolean][] = [];
+    const read = demoApi.getFileStream.bind(demoApi);
+    demoApi.getFileStream = async (uri, download) => {
+      reads.push([uri, download]);
+      const file = await read(uri, download);
+      return {...file, fileName: uri.startsWith('demo-upload') ? (soundUris.has(uri) ? 'a.wav' : 'a.png') : file.fileName};
+    };
+    const soundUris = new Set<string>();
+    Object.assign(window, {reads});
+    for (const [i, {text, sound, photo: photoIs}] of words.entries()) {
+      const id = `${String(i + 1).padStart(8, '0')}-0000-4000-8000-000000000000`;
+      const soundUri = sound && await save(wav.buffer, 'audio/wav', `${i}.wav`);
+      if (soundUri) soundUris.add(soundUri);
+      const mediaUri = photoIs === 'here' ? await save(photo, 'image/png', `${i}.png`) : 'not-on-this-device';
+      const pictures = photoIs ? [{id: crypto.randomUUID(), mediaUri, caption: {}}] : [];
+      const sense = {...template.senses[0], id: crypto.randomUUID(), entryId: id, gloss: {}, definition: {}, exampleSentences: [], partOfSpeech: undefined, partOfSpeechId: undefined, pictures};
+      const lexemeForm = {...(text && {seh: text}), ...(soundUri && {'seh-Zxxx-x-audio': soundUri})};
+      await demoApi.createEntry({...template, id, lexemeForm, citationForm: {}, components: [], complexForms: [], senses: [sense]},
+        {includeComplexFormsAndComponents: true, autoAddMainPublication: true});
+    }
+  }, {words, redDot});
+  const rows = page.getByRole('grid').getByRole('row').and(page.locator(':not([data-skeleton])'));
+  await expect(rows.first()).toBeVisible();
+  return {
+    rows,
+    play: page.getByRole('grid').getByRole('button', {name: /^(Play|Pause) audio/}),
+    counts: () => page.evaluate(() => ({...(window as unknown as {counts: {played: number, paused: number}}).counts})),
+    reads: () => page.evaluate(() => (window as unknown as {reads: [string, boolean][]}).reads),
+  };
+}
+
+
+test('object URLs after many repeats', async ({page}) => {
+  test.setTimeout(300000);
+  await page.addInitScript(() => {
+    const live = new Set<string>(); let made = 0;
+    Object.assign(window, {live: () => [made, live.size]});
+    const {createObjectURL, revokeObjectURL} = URL;
+    URL.createObjectURL = (b) => { const u = createObjectURL.call(URL, b); live.add(u); made++; return u; };
+    URL.revokeObjectURL = (u) => { live.delete(u); revokeObjectURL.call(URL, u); };
+  });
+  const {rows, play} = await openList(page, [{text: 'aa', sound: true, photo: 'here'}, {text: 'ab', sound: true, photo: 'here'}, {text: 'ac', sound: true, photo: 'here'}]);
+  const live = () => page.evaluate(() => (window as unknown as {live: () => number[]}).live());
+  const cdp = await page.context().newCDPSession(page);
+  const nodes = async () => { await cdp.send('HeapProfiler.collectGarbage'); const m = (await cdp.send('Performance.getMetrics')).metrics; return ['Nodes', 'JSEventListeners', 'AudioHandlers', 'Resources'].map(n => m.find(x => x.name === n)?.value); };
+  await cdp.send('Performance.enable');
+  const open = async (i: number) => { await rows.nth(i % 3).click(); await expect(page.locator('[data-field-id="pictures"] img').first()).toHaveAttribute('src', /^blob:/); };
+  await rows.nth(0).click(); await page.waitForTimeout(1500); await page.screenshot({path: '/tmp/run/mem/out/media.png'}); await open(0); await open(1);
+  console.log('open words with a picture and a recording', await live(), await nodes());
+  for (let i = 0; i < 40; i++) await open(i);
+  console.log('  40 more', await live(), await nodes());
+  const own = page.locator('[data-field-id="lexemeForm"]').getByRole('button', {name: /play|pause/i}).first();
+  for (let i = 0; i < 40; i++) { await open(i); await own.click(); await page.waitForTimeout(80); }
+  console.log('  40 more, and play the recording', await live(), await nodes());
+  for (let i = 0; i < 40; i++) { await play.nth(i % 3).click(); await page.waitForTimeout(60); }
+  console.log('  play 40 in the list', await live(), await nodes());
+  for (let i = 0; i < 40; i++) { await page.getByRole('button', {name: 'View picture'}).first().click(); await expect(page.getByRole('dialog')).toHaveCount(1); await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0); }
+  console.log('  look at a picture 40 times', await live(), await nodes());
+});

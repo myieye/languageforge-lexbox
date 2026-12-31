@@ -6,6 +6,9 @@ import {vitePreprocess} from '@sveltejs/vite-plugin-svelte';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const typescriptConfig = path.join(__dirname, 'tsconfig.json');
 
+// Svelte 5.62 calls these deprecated. They still work, and a few hundred of them would hide every other warning.
+const deprecatedSyntax = new Set(['const_tag_deprecated', 'class_directive_deprecated', 'let_directive_deprecated', 'action_deprecated']);
+
 const appPreprocess = sveltePreprocess({
   typescript: {
     tsconfigFile: typescriptConfig,
@@ -14,7 +17,7 @@ const appPreprocess = sveltePreprocess({
 
 export default {
   compilerOptions: {
-    warningFilter: (warning) => warning.code !== 'element_invalid_self_closing_tag',
+    warningFilter: (warning) => warning.code !== 'element_invalid_self_closing_tag' && !deprecatedSyntax.has(warning.code),
   },
   // Consult https://svelte.dev/docs#compile-time-svelte-preprocess
   // for more information about preprocessors

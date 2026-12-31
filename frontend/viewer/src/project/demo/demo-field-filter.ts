@@ -49,10 +49,12 @@ function comparison(clause: string): ((entry: IEntry) => boolean) | undefined {
   const [, path, brackets, op, escaped] = /^([\w.]+)\[([^\]]+)\](=|!=|#=|#d?i[*^$])(.*)$/s.exec(clause) ?? [];
   const field = path && fieldsByPath.get(path.toLowerCase());
   if (!field) return undefined;
+  // these two take a blank text for none, as the backend does
+  const trims = /\.(existingSentence|sentenceTranslation)$/i.test(path);
   const value = escaped.replace(/\\(.)/gs, '$1');
   const wsIds = /customFields$/i.test(path) ? undefined : brackets.split(' ');
   return entry => field(entry, brackets).some((ofObject) => {
-    const texts = ofObject.flatMap(text => plainTexts(text, wsIds));
+    const texts = ofObject.flatMap(text => plainTexts(text, wsIds)).filter(text => !trims || text.trim());
     if (op === '#=') return texts.includes(value);
     if (op === '=') return value ? texts.includes(value) : !texts.length;
     if (op === '!=') return value ? !texts.includes(value) : !!texts.length;

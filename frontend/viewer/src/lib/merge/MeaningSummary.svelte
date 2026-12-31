@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {ISense} from '$lib/dotnet-types';
   import {Badge} from '$lib/components/ui/badge';
+  import {hasSentence} from '$lib/utils/example-sentence';
   import {asString, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import {plural, t} from 'svelte-i18n-lingui';
   import {useMergeLabels} from './merge-labels';
@@ -17,7 +18,7 @@
     .filter(({gloss, definition}) => gloss || definition));
   const labels = useMergeLabels();
   const customTexts = $derived(labels.customTexts(sense));
-  const exampleCount = $derived(sense.exampleSentences.length);
+  const exampleCount = $derived(sense.exampleSentences.filter(hasSentence).length);
   const pictureCount = $derived(sense.pictures?.length ?? 0);
 </script>
 
