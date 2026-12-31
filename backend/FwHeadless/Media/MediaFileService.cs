@@ -30,7 +30,8 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         {
             if (existingFwFiles.Remove(MediaFilePath.Normalize(mediaFile.Filename)))
             {
-                //nothing to do, the file exists in the db and in the hg repo
+                //a file we were waiting for can also arrive by Send/Receive, for example when somebody undoes its deletion
+                if (mediaFile.Revision == 0) mediaFile.Revision = 1;
                 continue;
             }
 
@@ -38,8 +39,9 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
             //path for a binary that hasn't been uploaded), so don't mistake it for a hg-side deletion and remove it.
             if (mediaFile.Revision == 0) continue;
 
-            //file has been deleted from hg, so remove it from the db
-            dbContext.Files.Remove(mediaFile);
+            //file has been deleted from hg. Something may still use it, only SyncMediaFiles(projectId, ...) can tell:
+            //it either deletes the row, or keeps it for the next upload
+            mediaFile.Revision = 0;
             result.Removed.Add(mediaFile);
         }
         //files not removed are newly created, and we need to record them in the db
@@ -127,8 +129,12 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         return Path.Join(config.Value.GetFwDataFolder(mediaFile.ProjectId), mediaFile.Filename);
     }
 
-    public virtual async Task SyncMediaFiles(Guid projectId, LcmMediaService lcmMediaService)
+    public virtual async Task SyncMediaFiles(Guid projectId, LcmMediaService lcmMediaService, MediaInUse mediaInUse)
     {
+        //an upload may have finished since the first half of the sync read the rows
+        dbContext.ChangeTracker.Clear();
+        await AskForMissingFilesInUse(projectId, lcmMediaService, mediaInUse);
+
         var lcmResources = (await lcmMediaService.AllResources()).ToDictionary(r => r.Id);
         var existingDbFiles = dbContext.Files.Where(p => p.ProjectId == projectId).AsAsyncEnumerable();
         var dbChanged = false;
@@ -139,7 +145,17 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
                 //the file was already tracked in harmony, but the metadata is missing, so add it
                 if (lcmResource.Metadata is null)
                     await lcmMediaService.AddMissingMetadata(lcmResource, ToLcmFileMetadata(existingDbFile));
-                //nothing to do, the file was already tracked in harmony
+                if (existingDbFile.Revision == 0 && lcmResource.Remote)
+                {
+                    // deleted from hg, and AskForMissingFilesInUse found no use of it
+                    dbContext.Files.Remove(existingDbFile);
+                    dbChanged = true;
+                    await lcmMediaService.DeleteResource(lcmResource.Id);
+                }
+                else if (existingDbFile.Revision > 0 && lcmResource is { Remote: false, Metadata: not null })
+                {
+                    await lcmMediaService.MarkAsUploaded(lcmResource.Id);
+                }
                 continue;
             }
 
@@ -190,6 +206,22 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         }
 
         if (dbChanged) await dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// When FieldWorks deletes the last picture of a file, and the file, a device may have used that file again without having synced.
+    /// Then the file must not stay deleted. The server hasn't got it anymore, but that device has.
+    /// </summary>
+    private async Task AskForMissingFilesInUse(Guid projectId, LcmMediaService lcmMediaService, MediaInUse mediaInUse)
+    {
+        var rows = await dbContext.Files.Where(f => f.ProjectId == projectId).ToDictionaryAsync(f => f.Id);
+        var uploadedOrDeleted = (await lcmMediaService.AllResources()).Where(r => r.Remote).Select(r => r.Id).Concat(await lcmMediaService.DeletedResources());
+        var missingFiles = uploadedOrDeleted.Where(id => rows.GetValueOrDefault(id) is null or { Revision: 0 }).ToHashSet();
+        if (missingFiles.Count == 0) return;
+        foreach (var fileId in await mediaInUse.Find(missingFiles))
+        {
+            await lcmMediaService.AskForUploadAgain(fileId, rows.TryGetValue(fileId, out var row) ? ToLcmFileMetadata(row) : null);
+        }
     }
 
     private static FileMetadata FromLcmFileMetadata(LcmFileMetadata metadata)

@@ -130,8 +130,9 @@ public class MediaFileServiceTests : IDisposable
         await AssertDbFileExists("NewFile.txt");
     }
 
+    /// <summary>The other half of the sync deletes the row, unless something still uses the file, see MediaReuseSyncTests</summary>
     [Fact]
-    public async Task Sync_FilesMissingFromFwGetRemoved()
+    public async Task Sync_FilesMissingFromFwAreNoLongerBacked()
     {
         await AddDbFile("NewDbFile.txt");
 
@@ -141,7 +142,9 @@ public class MediaFileServiceTests : IDisposable
         result.Added.Should().BeEmpty();
         result.Removed.Should().HaveCount(1);
 
-        await AssertDbFileDoesNotExist("NewDbFile.txt");
+        var row = await _lexBoxDbContext.Files.AsNoTracking().SingleAsync(f => f.ProjectId == _projectId);
+        row.Revision.Should().Be(0);
+        row.Filename.Should().EndWith("NewDbFile.txt");
     }
 
     [Fact]

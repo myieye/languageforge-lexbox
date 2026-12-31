@@ -256,7 +256,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Callback(() => Steps.Add(MediaSyncFwData))
             .ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
         mediaFileService
-            .Setup(s => s.SyncMediaFiles(ProjectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
+            .Setup(s => s.SyncMediaFiles(ProjectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>(), It.IsAny<MediaInUse>()))
             .Callback(() => Steps.Add(MediaSyncCrdt))
             .Returns(Task.CompletedTask);
         services.AddSingleton(mediaFileService.Object);
@@ -284,7 +284,7 @@ internal sealed class SyncWorkerTestHarness : IDisposable
 
         // SyncWorker only passes this through to MediaFileService.
         services.AddSingleton(_ =>
-            new Mock<LcmCrdt.MediaServer.LcmMediaService>(MockBehavior.Loose, null!, null!, null!, Options.Create(new LcmCrdt.LcmCrdtConfig()), null!, null!, NullLogger<LcmCrdt.MediaServer.LcmMediaService>.Instance).Object);
+            new Mock<LcmCrdt.MediaServer.LcmMediaService>(MockBehavior.Loose, null!, null!, null!, null!, Options.Create(new LcmCrdt.LcmCrdtConfig()), null!, null!, null!, NullLogger<LcmCrdt.MediaServer.LcmMediaService>.Instance).Object);
 
         var syncService = new Mock<CrdtFwdataProjectSyncService>(
             MockBehavior.Strict,

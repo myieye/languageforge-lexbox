@@ -25,7 +25,7 @@ public class MediaFile : EntityBase
     /// anticipated path into FwData; the first upload sets this to <c>1</c> and the row becomes a normal, backed
     /// file, and each subsequent replacement increments it (2, 3, …). A pending (revision 0) row is exempt from
     /// the hg-reconcile deletion that removes rows lacking a physical file, because it legitimately has no file
-    /// on disk yet.
+    /// on disk yet. A file that FieldWorks deleted goes back to <c>0</c> if anything still uses it.
     /// </summary>
     public int Revision { get; set; } = 1;
 

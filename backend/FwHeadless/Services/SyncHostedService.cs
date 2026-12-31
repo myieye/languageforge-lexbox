@@ -13,6 +13,7 @@ using LexCore.Sync;
 using LexCore.Utils;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using MiniLcm;
 
 namespace FwHeadless.Services;
 
@@ -318,7 +319,10 @@ public class SyncWorker(
         {
             await crdtSyncService.SyncHarmonyProject();
         }
-        await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+        ProjectSnapshot? projectSnapshot = null;
+        async Task<ProjectSnapshot?> GetSnapshot() => projectSnapshot ??= await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
+        await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>(),
+            new MediaInUse(miniLcmApi, fwdataApi, GetSnapshot));
 
         if (onlyHarmony)
         {
@@ -327,7 +331,7 @@ public class SyncWorker(
             return new SyncJobResult(SyncJobStatusEnum.SuccessHarmonyOnly, "Only Harmony sync requested, skipping Mercurial/Crdt sync");
         }
 
-        var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
+        projectSnapshot = await GetSnapshot();
         var result = projectSnapshot is null
             ? await syncService.Import(miniLcmApi, fwdataApi)
             : await syncService.Sync(miniLcmApi, fwdataApi, projectSnapshot);
