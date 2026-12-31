@@ -232,6 +232,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const prepared = await this.prepareUpdate(beforeInput, afterInput);
     if (!prepared) return (await this.withHeadwords([stripHeadword(afterInput as IEntry)]))[0]; // nothing changed
     await this.#confirm(prepared.operation, 'The user declined this change');
+    await prepared.check?.();
     return prepared.apply();
   }
 
@@ -259,6 +260,7 @@ export class PluginApiAdapter implements PluginApiMethods {
         headword: computeHeadword(p.identifiedBy, vernacular, morphTokens),
       }))),
     }, 'The user declined these changes');
+    for (const p of prepared) await p.check?.();
     const results: PluginEntry[] = [];
     for (const p of prepared) results.push(await p.apply());
     return results;
@@ -451,20 +453,25 @@ export class PluginApiAdapter implements PluginApiMethods {
     if (!before?.id || !after?.id || before.id !== after.id) {
       throw new PluginApiException('invalid-args', 'updateEntry requires before and after versions of the same entry');
     }
-    const current = await this.api.getEntry(before.id);
-    if (!current) {
-      throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
-    }
-    if (diffSummary(before, current).length > 0) {
-      throw new PluginApiException('conflict',
-        'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
-    }
+    const checkedCurrent = async (seen: IEntry): Promise<IEntry> => {
+      const current = await this.api.getEntry(seen.id);
+      if (!current) {
+        throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
+      }
+      if (diffSummary(seen, current).length > 0) {
+        throw new PluginApiException('conflict',
+          'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
+      }
+      return current;
+    };
+    const current = await checkedCurrent(before);
     const posNames = await partOfSpeechNames([current, after]);
     const summary = diffSummary(resolvePartsOfSpeech(current, posNames), resolvePartsOfSpeech(after, posNames));
     if (summary.length === 0) return null;
     return {
       operation: {kind: 'updateEntry', before, after, summary},
       identifiedBy: current,
+      check: async () => void await checkedCurrent(before),
       apply: async () => (await this.withHeadwords([await this.api.updateEntry(before, after)]))[0],
     };
   }
@@ -483,6 +490,8 @@ interface PreparedWrite {
   operation: PluginWriteOperation;
   /** Names the entry in a batch summary: the stored entry for updates, so a plugin can't relabel it. */
   identifiedBy: IEntry;
+  /** After the approval, which can take a while: throws if somebody else changed the entry meanwhile. */
+  check?: () => Promise<void>;
   apply: () => Promise<PluginEntry>;
 }
 
