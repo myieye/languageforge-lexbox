@@ -94,6 +94,12 @@ public class FwDataFactory(
                     var projectService = projectLoader.LoadCache(project);
                     logger.LogInformation("Project {ProjectFileName} loaded", project.FileName);
                     _projectCacheKeys[key] = projectService;
+                    // Dispose sets it before it looks for projects, so it missed this one if it began during the load
+                    if (_disposed)
+                    {
+                        projectService.DisposeAfterEdit();
+                        ObjectDisposedException.ThrowIf(_disposed, this);
+                    }
                     return projectService;
                 });
         if (projectService is null)
