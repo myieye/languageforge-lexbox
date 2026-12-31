@@ -283,7 +283,8 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
     // the order of the texts in a column is not defined, and doesn't matter to a search
     private static string Text(EntrySearchRecord r)
     {
-        string[] columns = [r.Headword, r.LexemeForm, r.CitationForm, r.Gloss, r.Definition, r.Example, r.Translation, r.FoldedCore, r.FoldedExtra];
+        string[] columns = [r.Headword, r.LexemeForm, r.CitationForm, r.Gloss, r.Definition, r.Example, r.Translation, r.Note, r.CustomFields, r.FoldedCore, r.FoldedExtra];
+        columns.Should().HaveCount(typeof(EntrySearchRecord).GetProperties().Length - 1, "every column but the id is compared");
         return $"{r.Id} {string.Join(" | ", columns.Select(c => string.Join(' ', c.Split([' ', '\n']).Order(StringComparer.Ordinal))))}";
     }
 
@@ -345,6 +346,7 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
                 Id = random.Next(2) == 0 ? One(_entries) : Guid.NewGuid(),
                 LexemeForm = Plain(),
                 CitationForm = Plain(),
+                Note = Rich(),
                 MorphType = Morph(),
                 Senses = [.. Enumerable.Range(0, random.Next(3)).Select(_ => new Sense
                 {
@@ -357,7 +359,7 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         ];
 
         private IChange CreateEntry(Guid id) =>
-            new CreateEntryChange(new Entry { Id = id, LexemeForm = Plain(), CitationForm = Plain(), MorphType = Morph() });
+            new CreateEntryChange(new Entry { Id = id, LexemeForm = Plain(), CitationForm = Plain(), Note = Rich(), MorphType = Morph() });
         private IChange CreateSense(Guid id) =>
             new CreateSenseChange(new Sense { Id = id, Gloss = Plain(), Definition = Rich() }, One(_entries));
         private IChange CreateExample(Guid id) =>
