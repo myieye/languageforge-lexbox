@@ -26,11 +26,12 @@ public class LeftOutOfAMergeTests(ITestOutputHelper output)
         public override string ToString() => $"{Names[Author]} typed {When} in {(IsInMerged ? "the merged word" : "the other word")}, seen: {WasSeen}";
     }
 
-    public static IEnumerable<object[]> Seeds() => Enumerable.Range(0, Orders).Select(i => new object[] { i });
+    public static IEnumerable<object[]> Seeds() => Enumerable.Range(0, Orders).SelectMany(i => new object[][] { [i, false], [i, true] });
 
+    /// <param name="interrupted">the app is closed after half of the syncs, before it could write</param>
     [Theory]
     [MemberData(nameof(Seeds))]
-    public async Task OnlyWhatSheDidNotKnowIsTakenAlong(int seed)
+    public async Task OnlyWhatSheDidNotKnowIsTakenAlong(int seed, bool interrupted)
     {
         var random = new Random(seed);
         var (before, after) = (Pick(random.Next(1, 4)), Pick(random.Next(0, 5)));
@@ -56,7 +57,7 @@ public class LeftOutOfAMergeTests(ITestOutputHelper output)
             foreach (var i in new[] { 0, 1, 2 }) await Sync((i, Lexbox));
 
             await Type(Typed.BeforeTheSyncs);
-            foreach (var sync in before) await Sync(sync);
+            foreach (var sync in before) await Sync(sync, interrupted && random.Next(2) == 0);
             await Type(Typed.BeforeTheMerge);
             foreach (var c in cases)
             {
@@ -67,7 +68,7 @@ public class LeftOutOfAMergeTests(ITestOutputHelper output)
                 await ann.MergeEntries(merged, into, result, new Dictionary<Guid, Guid>());
             }
             await Type(Typed.AfterTheMerge);
-            foreach (var sync in after) await Sync(sync);
+            foreach (var sync in after) await Sync(sync, interrupted && random.Next(2) == 0);
             for (var round = 0; round < 2; round++) foreach (var i in new[] { 0, 1, 2 }) await Sync((i, Lexbox));
 
             List<string> wrong = [];
@@ -103,10 +104,11 @@ public class LeftOutOfAMergeTests(ITestOutputHelper output)
         (int From, int To)[] Pick(int count) => [.. Enumerable.Range(0, count).Select(_ => Syncs[random.Next(Syncs.Length)])];
         static string Name((int From, int To) sync) => $"{Names[sync.From]} -> {Names[sync.To]}";
 
-        async Task<int> Sync((int From, int To) sync)
+        async Task<int> Sync((int From, int To) sync, bool isCut = false)
         {
             var (device, other) = (devices[sync.From], devices[sync.To]);
             var results = await device.DataModel.SyncWith(other.DataModel);
+            if (isCut) return 0;
             var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: sync.To == Lexbox);
             if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(other.DataModel);
             if (sync.To == Lexbox)
