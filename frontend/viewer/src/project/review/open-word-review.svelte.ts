@@ -111,15 +111,20 @@ export class OpenWordReview {
       this.#newest = entry;
     }
     if (entry.id === this.#pressed?.id) this.#pressed.known.add(content);
-    this.#savesStarted++;
     this.#saveFailed = false;
-    const running = save();
-    this.#running.add(running);
     try {
-      await running;
+      await this.#track(save());
     } catch (error) {
       this.#saveFailed = true;
       throw error;
+    }
+  }
+
+  async #track(running: Promise<unknown>): Promise<void> {
+    this.#savesStarted++;
+    this.#running.add(running);
+    try {
+      await running;
     } finally {
       this.#running.delete(running);
       this.#savesEnded++;
@@ -134,19 +139,20 @@ export class OpenWordReview {
     const before = this.#newest;
     this.#savingParts++;
     const running = save();
-    // A part that isn't saved is not on the screen either, so it's no reason against a mark. Text that isn't still is.
-    const textFailed = this.#saveFailed;
-    if (before) void this.saving(before, () => running.then(() => undefined, () => undefined));
-    this.#saveFailed = textFailed;
+    // A part that isn't saved is not on the screen either, so it's no reason against a mark
+    void this.#track(running).catch(() => undefined);
     try {
       const saved = await running;
       if (before) {
-        const withPart = after(before, saved);
-        const expected = contentOf(withPart);
-        if (before.id === this.#entryId) this.#known.add(expected);
-        if (before === this.#newest) this.#newest = withPart;
-        if (before.id === this.#pressed?.id) this.#pressed.known.add(expected);
-        this.#unexplained.delete(expected);
+        const withPart = [after(before, saved)];
+        // Text can have been saved meanwhile
+        if (this.#newest && this.#newest !== before && this.#newest.id === before.id) withPart.push(after(this.#newest, saved));
+        for (const expected of withPart.map(contentOf)) {
+          if (before.id === this.#entryId) this.#known.add(expected);
+          if (before.id === this.#pressed?.id) this.#pressed.known.add(expected);
+          this.#unexplained.delete(expected);
+        }
+        if (before.id === this.#newest?.id) this.#newest = withPart.at(-1);
       }
       return saved;
     } finally {
