@@ -3,7 +3,7 @@ import {examplePlugins, listedExamplePlugins} from '../../../src/lib/plugins/exa
 import {DemoProjectPage} from '../demo-project.page';
 import {STORAGE_KEY as RELEASE_CHANNEL_KEY} from '../../../src/lib/feature-flags/feature-flags';
 import type {UserProjectRole} from '../../../src/lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
-import {addPluginViaStudio, enablePlugins, gotoPlugins, pasteIntoStudio, pluginHtml, projectCard, readDownload} from './plugin-helpers';
+import {addPluginViaStudio, clickInPlugin, enablePlugins, gotoPlugins, pasteIntoStudio, pluginHtml, projectCard, readDownload} from './plugin-helpers';
 
 test.beforeEach(async ({page}) => enablePlugins(page));
 
@@ -11,10 +11,11 @@ function writeButtonPlugin(title: string) {
   return pluginHtml(title, {
   head: '<meta name="fwlite-plugin-permissions" content="edit">',
   body: [
-    '<button id="add">Add word</button><div id="status">idle</div>',
+    '<button id="add" disabled>Add word</button><div id="status">idle</div>',
     '<script>fwlite.ready.then(async () => {',
     '  const ws = await fwlite.getWritingSystems();',
-    '  document.getElementById("add").addEventListener("click", async () => {',
+    '  const add = document.getElementById("add");',
+    '  add.addEventListener("click", async () => {',
     '    try {',
     '      const entry = await fwlite.createEntry({lexemeForm: {[ws.vernacular[0].wsId]: "pluginword"}, senses: [{gloss: {[ws.analysis[0].wsId]: "made by plugin"}}]});',
     '      document.getElementById("status").textContent = "created:" + entry.id;',
@@ -22,6 +23,7 @@ function writeButtonPlugin(title: string) {
     '      document.getElementById("status").textContent = "error:" + error.code;',
     '    }',
     '  });',
+    '  add.disabled = false;', // a click before this point would do nothing
     '});</script>',
   ].join('\n'),
   });
@@ -155,7 +157,7 @@ test('plugin writes require user approval and apply after it', async ({page}) =>
   await projectCard(page, 'Write test').getByRole('button', {name: 'Run'}).click();
 
   const frame = page.frameLocator('iframe[title="Write test"]');
-  await frame.locator('#add').click();
+  await clickInPlugin(frame.locator('#add'));
 
   // Denying leaves the dictionary untouched and rejects the plugin's promise
   await expect(page.getByText('Plugin wants to add an entry')).toBeVisible();
@@ -164,20 +166,198 @@ test('plugin writes require user approval and apply after it', async ({page}) =>
   await expect(frame.locator('#status')).toHaveText('error:permission-denied');
 
   // Approving applies the write
-  await frame.locator('#add').click();
+  await clickInPlugin(frame.locator('#add'));
   await expect(page.getByText('Plugin wants to add an entry')).toBeVisible();
   await page.getByRole('button', {name: 'Add entry'}).click();
   await expect(frame.locator('#status')).toContainText('created:');
 
   // "Always allow" applies the pending write AND stops asking: the next write shows no dialog
-  await frame.locator('#add').click();
+  await clickInPlugin(frame.locator('#add'));
   await expect(page.getByText('Plugin wants to add an entry')).toBeVisible();
   await page.getByRole('button', {name: 'Always allow for this plugin'}).click();
   await expect(frame.locator('#status')).toContainText('created:');
   await frame.locator('#status').evaluate(element => element.textContent = 'idle');
-  await frame.locator('#add').click();
+  await clickInPlugin(frame.locator('#add'));
   await expect(frame.locator('#status')).toContainText('created:');
   await expect(page.getByText('Plugin wants to add an entry')).toBeHidden();
+});
+
+test('fast clicks approve only the write that was shown', async ({page}) => {
+  await addPluginViaStudio(page, pluginHtml('Two writes', {
+    head: '<meta name="fwlite-plugin-permissions" content="edit">',
+    body: [
+      '<button id="add" disabled>Add two words</button><div id="first">idle</div><div id="second">idle</div>',
+      '<script>fwlite.ready.then(async () => {',
+      '  const ws = await fwlite.getWritingSystems();',
+      '  const add = document.getElementById("add");',
+      '  const create = (id) => fwlite.createEntry({lexemeForm: {[ws.vernacular[0].wsId]: id + "word"}})',
+      '    .then(() => "created", (error) => "error:" + error.code)',
+      '    .then((status) => { document.getElementById(id).textContent = status; });',
+      '  add.addEventListener("click", () => { create("first"); create("second"); });',
+      '  add.disabled = false;',
+      '});</script>',
+    ].join('\n'),
+  }));
+  await projectCard(page, 'Two writes').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Two writes"]');
+  await clickInPlugin(frame.locator('#add'));
+
+  // The second request takes the place of the first at once, with its buttons under the same pointer
+  const dialog = page.getByTestId('plugin-write-dialog');
+  await expect(dialog.getByText('firstword')).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Add entry'})).toBeEnabled();
+  await dialog.getByRole('button', {name: 'Add entry'}).click({clickCount: 5, delay: 150});
+  await expect(frame.locator('#first')).toHaveText('created');
+  await expect(dialog.getByText('secondword')).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Add entry'})).toBeEnabled();
+  await expect(frame.locator('#second')).toHaveText('idle');
+
+  await dialog.getByRole('button', {name: `Don't allow`}).click();
+  await expect(frame.locator('#second')).toHaveText('error:permission-denied');
+});
+
+/** A plugin that asks to add "hiddenword" once its button is clicked; `then` runs right after asking. */
+function askingPlugin(title: string, then = '') {
+  return pluginHtml(title, {
+    head: '<meta name="fwlite-plugin-permissions" content="edit">',
+    body: [
+      '<button id="add" disabled>Add</button><div id="status">idle</div>',
+      '<script>fwlite.ready.then(async () => {',
+      '  const ws = await fwlite.getWritingSystems();',
+      '  const [entry] = await fwlite.getEntries({count: 1});',
+      '  const add = document.getElementById("add");',
+      '  add.addEventListener("click", () => {',
+      '    fwlite.createEntry({lexemeForm: {[ws.vernacular[0].wsId]: "hiddenword"}})',
+      '      .then(() => "created", (error) => "error:" + error.code)',
+      '      .then((status) => { document.getElementById("status").textContent = status; });',
+      `    ${then}`,
+      '  });',
+      '  add.disabled = false;',
+      '});</script>',
+    ].join('\n'),
+  });
+}
+
+test('a write request waits while the plugin shows an entry over it', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Covering', 'fwlite.openEntry(entry.id, {mode: "view"});'));
+  await projectCard(page, 'Covering').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Covering"]');
+  await clickInPlugin(frame.locator('#add'));
+
+  const entryDialog = page.getByRole('dialog', {name: /^View /});
+  const request = page.getByTestId('plugin-write-dialog');
+  await expect(entryDialog).toBeVisible();
+  await expect(request).toHaveCount(0);
+
+  // Closing the entry isn't an answer: the request appears, and only then its wait starts
+  await entryDialog.getByRole('button', {name: 'Close'}).last().click();
+  const approve = request.getByRole('button', {name: 'Add entry'});
+  await request.getByRole('button', {name: 'Always allow for this plugin'}).click({force: true});
+  await approve.click({force: true});
+  await expect(frame.locator('#status')).toHaveText('idle');
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(frame.locator('#status')).toHaveText('created');
+});
+
+test('a waiting write request survives a step back in the history', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Stepping back', 'fwlite.openEntry(entry.id, {mode: "view"});'));
+  await projectCard(page, 'Stepping back').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Stepping back"]');
+  await clickInPlugin(frame.locator('#add'));
+  const entryDialog = page.getByRole('dialog', {name: /^View /});
+  await expect(entryDialog).toBeVisible();
+
+  // As when a dialog that was opened from the entry closes, such as a picture
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    history.pushState(null, '');
+    window.addEventListener('popstate', () => resolve(), {once: true});
+    history.back();
+  }));
+  await entryDialog.getByRole('button', {name: 'Close'}).last().click();
+  const approve = page.getByTestId('plugin-write-dialog').getByRole('button', {name: 'Add entry'});
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(frame.locator('#status')).toHaveText('created');
+});
+
+test('a write request cannot be approved before the browser has drawn it', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Not drawn'));
+  await projectCard(page, 'Not drawn').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Not drawn"]');
+  await expect(frame.locator('#add')).toBeEnabled();
+  // No animation frames, as in a hidden tab or a minimized window
+  await page.evaluate(() => {
+    const original = window.requestAnimationFrame;
+    const held: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (callback) => held.push(callback);
+    Object.assign(window, {drawAgain: () => {
+      window.requestAnimationFrame = original;
+      held.forEach(callback => original(callback));
+    }});
+  });
+  await frame.locator('#add').dispatchEvent('click');
+
+  const approve = page.getByTestId('plugin-write-dialog').getByRole('button', {name: 'Add entry'});
+  await expect(approve).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(approve).toBeDisabled();
+  await page.evaluate(() => (window as unknown as {drawAgain(): void}).drawAgain());
+  await expect(approve).toBeEnabled();
+});
+
+test('every part of a write request can be reached at 400% zoom', async ({page}) => {
+  await addPluginViaStudio(page, askingPlugin('Small screen'));
+  await projectCard(page, 'Small screen').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Small screen"]');
+  await expect(frame.locator('#add')).toBeEnabled();
+  await page.setViewportSize({width: 320, height: 256});
+  await frame.locator('#add').dispatchEvent('click');
+
+  const request = page.getByTestId('plugin-write-dialog');
+  // Off the screen and in nothing that scrolls, it could never be seen
+  for (const part of [request.getByRole('heading'), request.getByRole('button', {name: `Don't allow`})]) {
+    await part.scrollIntoViewIfNeeded();
+    await expect(part).toBeInViewport({ratio: 1});
+  }
+  const approve = request.getByRole('button', {name: 'Add entry'});
+  await expect(approve).toBeEnabled();
+  await approve.press('Enter');
+  await expect(frame.locator('#status')).toHaveText('created');
+});
+
+test('holding Enter approves only one write', async ({page}) => {
+  await addPluginViaStudio(page, pluginHtml('Held key', {
+    head: '<meta name="fwlite-plugin-permissions" content="edit">',
+    body: [
+      '<button id="add" disabled>Add</button><div id="status"></div>',
+      '<script>fwlite.ready.then(async () => {',
+      '  const ws = await fwlite.getWritingSystems();',
+      '  const create = (word) => fwlite.createEntry({lexemeForm: {[ws.vernacular[0].wsId]: word}})',
+      '    .then(() => { document.getElementById("status").textContent += word + " created;"; });',
+      '  const add = document.getElementById("add");',
+      '  add.addEventListener("click", () => { create("firstword"); create("secondword"); });',
+      '  add.disabled = false;',
+      '});</script>',
+    ].join('\n'),
+  }));
+  await projectCard(page, 'Held key').getByRole('button', {name: 'Run'}).click();
+  const frame = page.frameLocator('iframe[title="Held key"]');
+  await clickInPlugin(frame.locator('#add'));
+
+  const dialog = page.getByTestId('plugin-write-dialog');
+  await expect(dialog.getByRole('button', {name: 'Add entry'})).toBeEnabled();
+  await dialog.getByRole('button', {name: 'Add entry'}).focus();
+  await page.keyboard.down('Enter');
+  await expect(dialog.getByText('secondword')).toBeVisible();
+  await page.waitForTimeout(600); // the usual pause before a held key repeats, and longer than the wait
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(30);
+  }
+  await page.keyboard.up('Enter');
+  await expect(frame.locator('#status')).toHaveText('firstword created;');
+  await expect(dialog.getByText('secondword')).toBeVisible();
 });
 
 test('a plugin without the edit permission cannot even ask to write', async ({page}) => {
