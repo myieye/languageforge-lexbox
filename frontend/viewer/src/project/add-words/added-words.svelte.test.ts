@@ -906,6 +906,17 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     expect(only().senses[0].semanticDomains).toEqual([{id: 'first'}]);
   });
 
+  it('the device keeps it before its meaning is typed', async () => {
+    const words = open();
+    const answer = search('ulimi');
+    const word = words.begin('ulimi');
+    expect([...stored.values()]).toMatchObject([{word: 'ulimi', unchecked: true}]);
+    answer([ulimi()]);
+    await word.answer;
+    expect(stored.size + entries.size).toBe(0);
+    expect(words.known).toBeUndefined();
+  });
+
   it('the device keeps a complete one, and forgets it when the dictionary has it', async () => {
     const words = open();
     const answer = search('ulimi');
