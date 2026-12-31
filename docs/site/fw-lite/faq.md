@@ -92,6 +92,18 @@ Include a screenshot or the exact text of any error. If support asks for your lo
 open **Troubleshoot** (in **Help & More** inside a project, or the ⋮ menu on the home
 screen) and choose **Share log file**, or **Open log file** and attach it to your email.
 
+## What is new after an update?
+
+When an update brings something new, **What's new** appears in the sidebar of your dictionary
+and at the top of the home screen, with the number of new things beside it. On a phone the
+sidebar is hidden, so a blue dot on the menu button tells you to look there. Choose
+**What's new** to see a short list. **Show me** takes you to the place in your dictionary,
+and **Read more** opens a page of this guide.
+
+Once you have looked, or chosen the ✕ on the home screen, it moves out of the way. You can
+always open the list again: inside a project under **Help & More** in the sidebar, or on the
+home screen in the ⋮ menu at the top right. The list works offline. The full history is behind its **Release notes** link.
+
 ## Is FieldWorks Lite finished?
 
 Not yet. It is still being developed, and new things arrive regularly. If you hit a

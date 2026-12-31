@@ -27,6 +27,9 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import DevToolsDialog from '$lib/layout/DevToolsDialog.svelte';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
+  import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
+  import WhatsNewBadge from '$lib/whats-new/WhatsNewBadge.svelte';
+  import {whatsNew} from '$lib/whats-new/whats-new.svelte';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import {cn} from '$lib/utils';
   import {PersistedState} from 'runed';
@@ -61,8 +64,19 @@
   let troubleshootDialog = $state<TroubleshootDialog>();
   let syncDialog = $state<SyncDialog>();
   let updateDialogOpen = $state(false);
+  let whatsNewOpen = $state(false);
+  let helpTrigger = $state<HTMLElement | null>(null);
   let feedbackOpen = $state(false);
   let privacyOpen = $state(false);
+
+  const views = $derived<View[]>([
+    'dashboard',
+    'browse',
+    ...(!projectContext.featuresLoaded || features.write ? ['tasks'] as const : []),
+    ...(features.history ? ['activity'] as const : []),
+    ...(features.plugins ? ['plugins'] as const : []),
+    ...(projectContext.mediaFilesService ? ['media-manager'] as const : []),
+  ]);
 
   const helpOpen = new PersistedState('fw-lite-sidebar-help-open', false);
 </script>
@@ -99,17 +113,17 @@
         <Sidebar.Menu>
           {@render ViewButton('dashboard', 'i-mdi-view-dashboard', $t`Dashboard`)}
           {@render ViewButton('browse', 'i-mdi-book-alphabet', $t`Browse`, formatNumber(stats.current?.totalEntryCount))}
-          {#if !projectContext.featuresLoaded || features.write}
+          {#if views.includes('tasks')}
             {@render ViewButton('tasks', 'i-mdi-checkbox-marked', $t`Tasks`)}
           {/if}
 
-          {#if features.history}
+          {#if views.includes('activity')}
             {@render ViewButton('activity', 'i-mdi-chart-line', $t`Activity`)}
           {/if}
-          {#if features.plugins}
+          {#if views.includes('plugins')}
             {@render ViewButton('plugins', 'i-mdi-puzzle', $t`Plugins`)}
           {/if}
-          {#if projectContext.mediaFilesService}
+          {#if views.includes('media-manager')}
             {@render ViewButton('media-manager', 'i-mdi-image', $t`Media Manager`)}
           {/if}
         </Sidebar.Menu>
@@ -197,11 +211,24 @@
       </Sidebar.Menu>
     </Sidebar.Group>
 
+    {#if whatsNew.announce}
+      <Sidebar.Group>
+        <Sidebar.Menu>
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton onclick={() => whatsNewOpen = true}>
+              <Icon icon="i-mdi-gift-outline" />
+              <span class="flex grow items-center gap-2">{$t`What's new`} <WhatsNewBadge /></span>
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+        </Sidebar.Menu>
+      </Sidebar.Group>
+    {/if}
+
     <Collapsible.Root bind:open={helpOpen.current} class="group/help">
       <Sidebar.Group>
         <Sidebar.GroupLabel>
           {#snippet child({props})}
-            <Collapsible.Trigger {...props} class={cn(props.class as string, 'w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
+            <Collapsible.Trigger {...props} bind:ref={helpTrigger} class={cn(props.class as string, 'w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground')}>
               <span>{$t`Help & More`}</span>
               <Icon icon="i-mdi-chevron-down" class="ml-auto transition-transform group-data-[state=open]/help:rotate-180" />
             </Collapsible.Trigger>
@@ -210,6 +237,14 @@
         <Collapsible.Content class="overflow-hidden">
           <Sidebar.GroupContent>
             <Sidebar.Menu>
+              {#if !whatsNew.announce && !projectContext.inParatext}
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton onclick={() => whatsNewOpen = true}>
+                    <Icon icon="i-mdi-gift-outline" />
+                    <span>{$t`What's new`}</span>
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              {/if}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton onclick={() => updateDialogOpen = true}>
                   <Icon icon="i-mdi-update" />
@@ -256,6 +291,13 @@
 Keep dialogs out of the sidebar so they aren't destroyed
 e.g. when transitioning to mobile
 -->
+<WhatsNewDialog
+  bind:open={whatsNewOpen}
+  {views}
+  showView={(view) => navigate(`${$base.uri}/${view}`)}
+  closeAlso={() => sidebar?.closeOverlay()}
+  returnFocusTo={helpTrigger}
+/>
 <UpdateDialog bind:open={updateDialogOpen}/>
 <TroubleshootDialog bind:this={troubleshootDialog}/>
 {#if features.sync}

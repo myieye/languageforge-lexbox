@@ -5,8 +5,10 @@
   import {Router} from 'svelte-routing';
   import NotificationOutlet from './lib/notifications/NotificationOutlet.svelte';
   import AppRoutes from './AppRoutes.svelte';
+  import {whatsNew} from '$lib/whats-new/whats-new.svelte';
 
   setupGlobalErrorHandlers();
+  void whatsNew.load();
 </script>
 
 <ModeWatcher />
