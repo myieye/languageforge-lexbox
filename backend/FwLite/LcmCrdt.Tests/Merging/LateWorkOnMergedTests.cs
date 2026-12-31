@@ -2,6 +2,7 @@ using System.Text.Json;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Merging;
+using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Tests.Utils;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -233,6 +234,9 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     [InlineData("own", "old", "own", "own", "own")]
     [InlineData("guest house", "", "house", "guest house", "guest house; house")]
     [InlineData("guest house", "old", "house", "guest house; old", "guest house; house")]
+    [InlineData("own", "old ", "LATE", "own; old", "own; LATE")] // the page that joins texts leaves out the spaces around them
+    [InlineData("own", "old", " a;  b ", "own; a; b", "own; a; b")]
+    [InlineData("own", "", " ", "own", "own")]
     [InlineData("own", "old", "", "own; old", "own; old")] // as with edits of FieldWorks: nobody knows whether it was meant for both
     public async Task ATextGoesWhereTheMergePutTheOldOne(string own, string old, string edited, string chosen, string expected)
     {
@@ -607,6 +611,30 @@ public class LateWorkOnMergedTests : IAsyncLifetime
             var kept = (await device.GetService<HistoryService>().ChangesSinceReview(words.Into)).Where(a => a.Metadata[CommitHelpers.TakenAlongProp] is not null);
             kept.Should().ContainSingle().Which.Changes.Should().ContainSingle().Which.Info.KeptFrom!.Headword.Should().Be("merged");
         }
+    }
+
+    [Fact]
+    public async Task Activity_NamesNoMergedWord_WhenTwoMeaningsOfOneWordWereCombined()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await _ann.GetService<CrdtMergeApi>().SubmitCombineSenses(words.Combined, words.Moved);
+        await EditSense(_ben.Api, words.Merged, words.Combined, u => u.Set(s => s.Gloss["en"], "late gloss"));
+        await SyncAll();
+        (await KeptFrom(_ann)).Should().Equal([null]);
+    }
+
+    [Fact]
+    public async Task SomebodyWhoMayNotWriteAnyMore_WritesAndHearsNothing()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await _ben.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Observer);
+        await Sync(_ann, _server);
+        (await Sync(_ben, _server)).Should().BeEmpty();
+        (await KeptFrom(_ben)).Should().BeEmpty();
     }
 
     [Fact]
