@@ -2,6 +2,7 @@
   import {type IRichMultiString, type IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
   import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
+  import {shortLabel} from '$lib/writing-system/short-label';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
   import {Label} from '../ui/label';
   import StompSafeLcmRichTextEditor from '../stomp/stomp-safe-lcm-rich-text-editor.svelte';
@@ -58,7 +59,7 @@
       class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
       title={`${ws.name} (${ws.wsId})`}
     >
-      <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
+      <Label id={labelId} for={inputId}>{shortLabel(ws, visibleWritingSystems)}</Label>
       {#if !ws.isAudio}
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}
@@ -68,7 +69,7 @@
           {readonly}
           autofocus={autofocus && i === 0}
           onchange={() => onRichTextChange(ws.wsId)}
-          aria-label={ws.abbreviation}
+          aria-label={shortLabel(ws, visibleWritingSystems)}
         />
       {:else}
         <AudioInput

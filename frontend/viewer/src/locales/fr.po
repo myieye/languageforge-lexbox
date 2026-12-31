@@ -707,12 +707,10 @@ msgstr "Toute publication"
 msgid "Any semantic domain"
 msgstr "N'importe quel domaine sémantique"
 
-#. Filter dropdown option
-#. Clears writing system filter; "Ws" = writing system abbreviation
-#. Writing system = script/language variant
+#. Filters of the word list: the text can be in any of the writing systems. Has little room
 #: src/project/browse/filter/WsSelect.svelte
-msgid "Any Ws"
-msgstr "Tous les Systèmes d'Ecriture"
+msgid "Any writing system"
+msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Apply change"
@@ -753,6 +751,7 @@ msgstr ""
 #. Field label in the activity change-preview diff for a writing system. Shows whether it's an audio writing system (Yes/No).
 #. Also in the Tasks list: group heading and screen-reader label (on a microphone icon) for tasks on recorded audio languages. Opposite of "Written".
 #: src/lib/entry-editor/diff-view/diff-fields.ts
+#: src/project/dashboard/DashboardView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -1812,19 +1811,27 @@ msgid "Entries missing..."
 msgstr "Entrées manquantes..."
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with a part of speech"
+msgid "Entries with a part of speech for every meaning"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with examples"
-msgstr "Entrées avec des exemples"
-
-#: src/project/dashboard/DashboardView.svelte
-msgid "Entries with grammatical info."
+msgid "Entries with examples for every meaning"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
-msgid "Entries with semantic domains"
+msgid "Entries with examples for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with grammatical info. for every sense"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every meaning"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Entries with semantic domains for every sense"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -1944,10 +1951,12 @@ msgstr ""
 msgid "Example sentence"
 msgstr "Phrase exemplaire"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Exemples de phrases"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr ""
@@ -2385,6 +2394,7 @@ msgstr ""
 #. Field label: grammatical category (noun, verb, adjective, etc.)
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Informations grammaticales."
 
@@ -2516,6 +2526,11 @@ msgstr "Inclure les sous-domaines"
 #: src/project/browse/SearchFilter.svelte
 msgid "Incomplete entries"
 msgstr "Entrées incomplètes"
+
+#. Filters of the word list: heading above the choice of what a word lacks. Lite view; the Classic view says 'Incomplete entries'
+#: src/project/browse/SearchFilter.svelte
+msgid "Incomplete words"
+msgstr ""
 
 #. Button label to install an available update
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -2838,6 +2853,10 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "meanings"
+msgstr ""
+
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Meanings"
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -3180,7 +3199,6 @@ msgid "No one has joined yet."
 msgstr ""
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
-#: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "No open conversations"
 msgstr "Aucune conversation ouverte"
 
@@ -3498,6 +3516,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Partie du discours"
 
@@ -3776,6 +3795,7 @@ msgstr ""
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publication"
 
@@ -4278,6 +4298,7 @@ msgstr ""
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Domaine sémantique"
 
@@ -4335,6 +4356,10 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
+msgstr ""
+
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
 msgstr ""
 
 #. Field label for example text
@@ -4561,10 +4586,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Specific field"
 msgstr "Champ spécifique"
-
-#: src/lib/entry-editor/comments/CommentPanel.svelte
-msgid "Start a conversation"
-msgstr "Démarrer une conversation"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "Start a conversation…"
@@ -5568,6 +5589,11 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#. Filters of the word list: nothing chosen yet; the choices are for example 'Pictures' or 'Meanings'. Lite view; the Classic view says 'Entries missing...'
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Words missing..."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte

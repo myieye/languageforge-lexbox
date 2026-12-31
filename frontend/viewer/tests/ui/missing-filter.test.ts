@@ -45,7 +45,7 @@ test.describe('Missing filter', () => {
   async function filterMissing(label: string): Promise<void> {
     const {page} = projectPage;
     await page.getByRole('button', {name: 'Toggle filters'}).click();
-    await page.getByRole('button', {name: 'Entries missing...'}).click();
+    await page.getByRole('button', {name: 'Words missing...'}).click();
     await page.getByRole('option', {name: label}).click();
     await expect(page.getByRole('button', {name: `Missing: ${label}`})).toBeVisible();
     await page.keyboard.press('Escape');
@@ -89,7 +89,7 @@ test.describe('Missing filter', () => {
     const headword = 'qmisssense';
     const entryId = await createEntry(headword, false);
     await projectPage.entriesList.filterByText('qmisssen');
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     await expect(entryRow(headword)).toHaveCount(1);
 
     await entryRow(headword).click();
