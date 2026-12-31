@@ -6,7 +6,8 @@ let watching: MutationObserver | undefined;
  * Sonner means to do this itself, but listens for `focus` on the list, which doesn't bubble.
  * @param event the `focusin` of the list with the messages
  */
-export function giveFocusBack({currentTarget: list, relatedTarget: before, target}: FocusEvent & {currentTarget: HTMLElement}): void {
+export function giveFocusBack({currentTarget, relatedTarget: before, target}: FocusEvent & {currentTarget: HTMLElement}): void {
+  const list: HTMLElement = currentTarget;
   // Nothing: the whole window got the focus back
   if (!before || list.contains(before as Node)) return;
   watching?.disconnect();
