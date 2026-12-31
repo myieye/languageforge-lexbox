@@ -1,0 +1,30 @@
+crdt open                                   3503 (3307-3752)     3886 (3862-4443)     <<<
+crdt first key in search                    1076 (1010-1124)     2162 (2122-2527)     <<<
+crdt search mbo                             794 (791-802)        1335 (1306-1348)     <<<
+crdt clear search                           271 (269-277)        298 (295-307)        
+crdt filter: missing Example sentences      455 (437-457)        574 (526-579)        
+crdt filter: missing Example translations   530 (530-575)        527 (506-567)        
+crdt filter: missing Part of speech         342 (327-349)        374 (359-377)        
+crdt reset filters                          272 (269-274)        295 (279-298)        
+crdt scroll to the middle                   482 (477-501)        485 (474-504)        
+crdt scroll to the end                      400 (385-406)        406 (404-463)        
+crdt scroll back                            68 (67-71)           67 (66-77)           
+crdt open a word                            236 (233-248)        367 (333-377)        
+crdt open the next word                     120 (115-171)        196 (168-262)        
+crdt save a gloss                           836 (835-863)        1108 (1106-1196)     <<<
+crdt rename the word                        99 (87-108)          452 (355-490)        <<<
+crdt page: Dashboard                        1407 (1398-1424)     1913 (1827-1956)     <<<
+crdt page: Tasks                            1048 (1048-1057)     1498 (1381-1627)     <<<
+crdt open a task                            544 (539-613)        1050 (1008-1099)     <<<
+crdt page: Activity                         75 (73-84)           86 (81-95)           
+crdt page: Browse                           152 (123-173)        179 (173-211)        
+crdt delete a meaning                       506 (464-534)        619 (583-649)        
+crdt history of the word                    616 (594-660)        720 (694-792)        
+crdt delete the word                        1079 (1022-1095)     980 (912-1088)       
+crdt page: Meaning index                    -                    375 (370-386)        
+crdt restore the meaning                    -                    931 (765-948)        
+crdt merge: open the picker                 -                    404 (380-420)        
+crdt merge: find mbo                        -                    189 (189-206)        
+crdt merge: compare                         -                    148 (143-158)        
+crdt merge                                  -                    541 (504-553)        
+crdt undo the merge                         -                    338 (301-350)        

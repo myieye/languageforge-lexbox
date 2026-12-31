@@ -1,0 +1,1 @@
+import {start} from './lib.mjs'; const [,,app,fw]=process.argv; const a=await start(app,{fw:!!fw,bin:process.argv[4]??`app-${app}`}); await a.browser.close(); console.log('up '+a.srv.pid); setInterval(()=>{},1e6);
