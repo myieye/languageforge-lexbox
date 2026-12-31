@@ -88,3 +88,42 @@ Contained: PRs 4, 13, 14, 15 and 16. The rest, all open:
 - CI on a40b36fbf: Fork FwLite run 52889716019 (the job with the .NET tests is green, the viewer's were still waiting), Fork API run 52889718677 (still waiting when this was written).
 - Not run: phones, FieldWorks itself, the deployed service, #258 with a large real project.
 - Nothing new is stored: no change type, migration, model version, model class or snapshot format differs from release 1.
+
+## Second reading, December 31, by someone who didn't build it
+
+Read at a40b36fbf before the list above. **All five fixes should go into release 1, #258 too.** One fault found and fixed (913212918), and tests added (that one and b1c0999dc). The branch is at 38505400b.
+
+**`OutdatedMergeTests` doesn't hang. It is slow:** about 60 tests of around 10 seconds each, one after the other, because each one syncs for real several times and #180 waits 2 seconds before a save. A stack taken at the time limit showed the next test at work. All pass here in two parts; of the 32 also tried on dcd091c4e, all pass and take as long (7 minutes instead of 6). Fork API on a40b36fbf ran the whole project: 680 passed in 19 minutes. `InterruptedSyncTests`: slow in the same way, 8 seconds each. 53 of them passed here on the new code, among them every fault, every kill and every Harmony sync; the rest, such as the random sequences, passed in that Fork API run.
+
+**What a kill leaves behind, and what the next sync does.** Read in LfMergeBridge's and Chorus's own code, then compared with the tests.
+
+| FwHeadless is stopped | On disk | Next sync with #258 | Without #258 |
+| --- | --- | --- | --- |
+| During the first clone (30 real kills of `hg clone`) | Nothing, or a repository without a commit | Removes it and clones, in the same sync | First clones into a folder with another name and fails once |
+| After saving, before the commit | Merge only in `.fwdata`; recorded by #180 | Leaves the file alone, sends it | The same |
+| After the commit, before the pull arrives in the files | Commits in hg, two heads or one | Counts them, merges or updates | One head: stays out of sight until somebody sends more |
+| While hg merges | Two parents | Drops the merge, does it again | **Commits the old file over what came in** |
+| While hg updates | A half-done update | Finishes it | **hg refuses every commit from then on** |
+| After an update, before `.fwdata` is rebuilt | hg is ahead of the file | Rebuilds | **What came in is undone, for everybody** |
+| While `.fwdata` is written | Half a file | Rebuilds | The project can't be opened |
+| After the push, before anything is written down | Everything sent | #180 finds the merge in hg | The same |
+
+- The retry after an HTTP error 500 is safe: Chorus has rebuilt the file before it commits a merge, so there is no old file to send.
+- **The fault:** when `.fwdata` is empty or cut short and the merge in it wasn't committed, #258 rebuilds the file without the merge. #180 was only told so when the file was missing altogether. If a picture was uncommitted too, that was committed under the merge's id, the merge counted as sent, and the edits from FW Lite were set back everywhere. It takes a damaged disk or a power cut plus a picture, so it is rare. A Harmony sync now also repairs such a file; before, it failed on it.
+- **The first run after the update** repairs what the old version left in the bold rows, except one: after a finished update with a whole old file nothing shows that it is old. So **deploy this release while nothing is syncing.** That is on the rollout page now.
+- **Going back:** an older build ignores `.hg/unfinished-send-receive`, and then loses what it would lose today. Let those projects sync first, like those with a pending merge. Also on the page now.
+
+**Conflicts:** all five merges done again by git and compared with what was committed (`git show --remerge-diff`). Neither side lost a line; the only new code is the call in `SetupFwData`, where the fault was.
+
+**Planted bugs:** eight, one at a time, in the recovery, in the two conflicts and in the retry. Noticed: a Harmony sync that recovers although it should leave a pending merge alone (by a test extended here), commits that were pulled and aren't counted, a replaced file that isn't written down, and a retry without the merge's message. The one in `LcmUi.cs` (an error in saving the writing systems is forgotten) wasn't run; by reading, `FwDataFactorySaveTests` catches it. **Three went unnoticed** and have tests now, tried with each of them: a Send/Receive that failed leaves no trace, an outdated merge skips the recovery, and the trace stays after a recovery, so that every later one throws away what isn't committed.
+
+**Is #258 worth its risk? Yes.** With a project file of 54 MB a Send/Receive that brings something in took 17 and 31 seconds here, and for 5 and 7 of them, a quarter, a kill undoes what came in. Kubernetes waits 30 seconds, so a deployment stops such a sync for certain. Stopped in that moment, the next Send/Receive without #258 undid all 6 edits that had just come in, without a message. With #258 it kept all 6, after a rebuild of 6 seconds. How often a deployment meets a sync can't be seen from here. The recovery only does something when there is a trace of a stop, and its worst outcome is a merge that is done again. It adds one short question to hg to an ordinary sync.
+
+- **#118: yes.** An everyday deletion loses submeanings today, and the change is small.
+- **#138: yes.** Eight lines against a sync that never ends and holds up every project.
+- **#152: yes.** It only acts when saving has already failed.
+- **#158: yes.** It only relaxes checks, and nothing that worked before is stored differently.
+
+**#111: no for this release, yes for the first server update after it.** It merges without a conflict on top of this branch (scratch branch `claude/lab-try-111-on-groundwork`, never to be merged), and there all .NET tests of Fork FwLite pass, sync tests included (run 52896925400). It needs nothing from outside. **It doesn't need #117 either:** #180 sends whatever was saved and no longer asks for the count, so with release 1 an edit of only the part of speech already reaches FieldWorks users at once. That also means that the fault of #111 spreads sooner than today, so it shouldn't wait long. Against it now: it writes grammar that nobody sees in FW Lite, FieldWorks itself has never opened its result, and a fault in it couldn't be told from one of the other 14 rows. FwHeadless can get it alone, days later.
+
+**CI on the final head 38505400b:** Fork FwLite run 52903524801 and Fork API run 52903527993 were started once and were still waiting when this was written. On a40b36fbf both are green.
