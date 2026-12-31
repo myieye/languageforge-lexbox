@@ -26,7 +26,9 @@ export function initEntryAutosave(): void {
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
     load: (id) => project.api.getEntry(id),
     // Merging waits for running saves
-    save: (before, after) => saveHandler.handleSave(() => project.api.updateEntry(before as IEntry, after as IEntry)),
+    save: (before, after, onlyIfUnchanged) => saveHandler.handleSave(async () => onlyIfUnchanged
+      ? await project.api.updateEntryIfUnchanged(before as IEntry, after as IEntry) ?? undefined
+      : project.api.updateEntry(before as IEntry, after as IEntry)),
     onNotSaved: notifyNotSaved,
   });
   setEntryAutosave(autosave);

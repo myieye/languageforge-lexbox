@@ -15,6 +15,7 @@ public class MergeDevices : IAsyncLifetime
 {
     private static readonly DateTimeOffset Start = DateTimeOffset.UtcNow.AddDays(1);
     private long _tick;
+    private int _uses;
 
     public Device Ann { get; private set; } = null!;
     public Device Ben { get; private set; } = null!;
@@ -39,6 +40,17 @@ public class MergeDevices : IAsyncLifetime
         var fixture = MiniLcmApiFixture.Create(seedWs: false, projectId: projectId, configureServices: ConfigureServices);
         await fixture.InitializeAsync();
         return fixture;
+    }
+
+    /// <summary>
+    /// Every check replays the whole history, so without new devices now and then each test takes longer than the one before.
+    /// For tests that make all their own words first.
+    /// </summary>
+    public async Task RenewWhenLong()
+    {
+        if (++_uses % 10 != 0) return;
+        await DisposeAsync();
+        await InitializeAsync();
     }
 
     public async Task DisposeAsync()

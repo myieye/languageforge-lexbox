@@ -72,7 +72,7 @@
   const openedEntry = $derived(entry && (autosave.withUnsaved(entry.id, $state.snapshot(entry)) as IEntry));
   /** The entry that each subject was taken from. The next subject of a word is older than what was saved with this one. */
   const taken = new WeakMap<TaskSubject, ReadonlyDeep<IEntry>>();
-  /** The entry with what was saved here. */
+  /** The newest entry that is known here, with what was saved here. */
   let savedEntry = $derived<ReadonlyDeep<IEntry> | undefined>(openedEntry);
   let subjects = $derived(TasksService.subjects(task, openedEntry).map((subject) => untrack(() => prepare(subject))));
   let subjectIndex = $state(0);
@@ -94,14 +94,14 @@
     subjectIndex = 0;
   });
 
-  /** The entry with what somebody else changed while something was being typed */
-  let newer: ReadonlyDeep<IEntry> | undefined;
   let typing = false;
   /** Counts what is sent and what is answered */
   let edits = 0;
-  autosave.onSettled(() => edits++);
+  autosave.onSettled((id) => {
+    edits++;
+    if (entry?.id === id) void refresh(id); // somebody else's text can have stayed
+  });
   watch(() => openedEntry, () => {
-    newer = undefined;
     // The list can be older, e.g. when it didn't hear of a change because the connection was lost
     if (entry) void refresh(entry.id);
   });
@@ -125,20 +125,17 @@
       if (!loaded || entry?.id !== id || !savedEntry) return;
     } while (editsBefore !== edits); // something was saved meanwhile, so this may be out of date
     const current = autosave.withUnsaved(id, loaded) ?? loaded;
-    if (same(current, newer ?? savedEntry)) return; // what was saved here
-    newer = current;
+    savedEntry = current;
     showNewest();
   }
 
-  /** Not over something that was typed, now or before Skip. That is compared with it when it is saved. */
+  /** Not over something that was typed, now or before Skip. */
   function showNewest() {
     const from = subject && taken.get(subject);
     if (!subject || !from || !savedEntry) return;
     const shown = $state.snapshot(objectOf(subject));
     const old = findObject(from, subject);
     if (typing || isTouched() || (old && !same(old, shown))) return;
-    savedEntry = newer ?? savedEntry;
-    newer = undefined;
     const object = findObject(savedEntry, subject);
     if (object && !same(object, shown)) setObject(subject, structuredClone(object) as SubjectObject);
     taken.set(subject, savedEntry);
@@ -204,22 +201,13 @@
   function save() {
     if (!subject || !savedEntry) return;
     const from = taken.get(subject)!;
-    const current = newer ?? savedEntry;
+    const edited = withSubject(from, subject);
     skipped.delete(skippedKey(subject));
-    const {merged, conflicts} = mergeEdit(from, withSubject(from, subject), current);
-    if (conflicts.length) notifyNotSaved(current, conflicts.flatMap(c => c.texts));
-    newer = undefined;
-    if (!same(current, merged)) {
-      edits++;
-      autosave.save(current, merged);
-    }
-    savedEntry = merged;
-    const object = findObject(merged, subject);
-    if (object) {
-      // Otherwise the next save would take the own text, which is still shown, for a new one
-      if (conflicts.length) setObject(subject, structuredClone(object) as SubjectObject);
-      taken.set(subject, merged);
-    }
+    edits++;
+    autosave.save(from, edited, {onlyIfUnchanged: true});
+    savedEntry = mergeEdit(from, edited, savedEntry).merged;
+    taken.set(subject, edited);
+    typing = false;
     untouched.set(subject, $state.snapshot(objectOf(subject)));
   }
 

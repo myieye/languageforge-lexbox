@@ -55,8 +55,8 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id);
     }
 
-    /// <inheritdoc cref="MovedIntoDeleted.Find"/>
-    public async Task<HashSet<Guid>> FindMovedIntoDeleted(IEnumerable<Guid> ids)
+    /// <inheritdoc cref="MovedIntoDeleted"/>
+    public async Task<MovedIntoDeleted> FindMovedIntoDeleted(IEnumerable<Guid> ids)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.FindMovedIntoDeleted(ids);
@@ -405,11 +405,17 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged = false)
     {
         _shown.Value = before;
         return await harmonyChangeWriter.SaveTogether(async () =>
         {
+            if (onlyIfUnchanged)
+            {
+                await using var repo = await repoFactory.CreateRepoAsync();
+                var current = await repo.GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
+                ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence));
+            }
             await EntrySync.SyncFull(before, after, api);
             // throws when the entry is deleted by now, and then nothing may be saved
             return await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);

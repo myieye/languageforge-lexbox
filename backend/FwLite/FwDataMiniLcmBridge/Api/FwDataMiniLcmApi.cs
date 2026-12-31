@@ -2437,8 +2437,9 @@ public partial class FwDataMiniLcmApi(
         if (current.IsRoot() && lexEntry.ComplexFormEntryRefs.Any()) ChangeRootAllomorphsToStem(lexEntry);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
     {
+        if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
             async () =>
@@ -2468,9 +2469,10 @@ public partial class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () => FormRepository.GetObject(formId).Form.SetString(this, ws, text));
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
     {
         if (!EntriesRepository.TryGetObject(id, out var lexEntry)) return Task.CompletedTask;
+        if (onlyIfStill is not null) ReplacedValues.ThrowIfNotStill(onlyIfStill, FromLexEntry(lexEntry));
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
@@ -3011,6 +3013,9 @@ public partial class FwDataMiniLcmApi(
         ValidateOwnership(entryId, senseId, lcmExampleSentence);
         return Task.FromResult<ExampleSentence?>(FromLexExampleSentence(senseId, lcmExampleSentence));
     }
+
+    private Task<ExampleSentence?> GetExampleSentence(Guid id) => Task.FromResult(
+        ExampleSentenceRepository.TryGetObject(id, out var example) && example.Owner is ILexSense sense ? FromLexExampleSentence(sense.Guid, example) : null);
 
     private void ValidateOwnership(Guid entryId, Guid senseId, ILexExampleSentence exampleSentence)
     {

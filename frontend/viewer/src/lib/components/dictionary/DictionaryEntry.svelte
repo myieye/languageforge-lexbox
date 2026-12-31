@@ -1,10 +1,16 @@
 <script lang="ts">
-  import type {IEntry, ISense} from '$lib/dotnet-types';
-  import {usePartsOfSpeech, asString, useVariantTypeNames, useWritingSystemService} from '$project/data';
+  import type {IEntry, ISemanticDomain, ISense} from '$lib/dotnet-types';
+  import {
+    usePartsOfSpeech,
+    useSemanticDomains,
+    asString,
+    useVariantTypeNames,
+    useWritingSystemService,
+  } from '$project/data';
   import type {HTMLAttributes} from 'svelte/elements';
   import {Icon} from '$lib/components/ui/icon';
   import {cn} from '$lib/utils';
-  import type {Snippet} from 'svelte';
+  import {untrack, type Snippet} from 'svelte';
   import Headwords from './Headwords.svelte';
   import {directionFor} from '$lib/writing-system/text-direction';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -23,6 +29,7 @@
     highlightSenseId = undefined,
     highlightExampleId = undefined,
     hideExamples = false,
+    showSemanticDomains = false,
     inline = false,
     respectView = true,
     ...restProps
@@ -35,6 +42,8 @@
     highlightSenseId?: string;
     highlightExampleId?: string;
     hideExamples?: boolean;
+    /** For where the preview is the word itself. In lists and pickers they would be clutter. */
+    showSemanticDomains?: boolean;
     /** Render senses as one flowing line (no line break per sense) — for compact previews */
     inline?: boolean;
     /** false shows every field and writing system, not just the current view's */
@@ -61,7 +70,8 @@
     return !inView || showsField(viewService.currentView, fieldId);
   }
   const showSenses = $derived(
-    (['partOfSpeechId', 'gloss', 'definition', 'sentence', 'translations'] as const).some((field) => shows(field)),
+    (['partOfSpeechId', 'gloss', 'definition', 'sentence', 'translations'] as const).some((field) => shows(field)) ||
+      (showSemanticDomains && shows('semanticDomains')),
   );
 
   const numbered = $derived(entry.senses.length > 1);
@@ -74,8 +84,18 @@
       : [],
   );
 
-  function isBlank({partOfSpeech, glossesAndDefs, exampleSentences}: ReturnType<typeof getRenderedContent>): boolean {
-    return !partOfSpeech && !glossesAndDefs.length && !exampleSentences.some(({sentences}) => sentences.length);
+  function isBlank({
+    partOfSpeech,
+    glossesAndDefs,
+    exampleSentences,
+    semanticDomains,
+  }: ReturnType<typeof getRenderedContent>): boolean {
+    return (
+      !partOfSpeech &&
+      !glossesAndDefs.length &&
+      !exampleSentences.some(({sentences}) => sentences.length) &&
+      !semanticDomains.length
+    );
   }
 
   /**
@@ -120,10 +140,24 @@
           })),
         ].filter(({text}) => !!text),
       })),
+      semanticDomains:
+        showSemanticDomains && shows('semanticDomains', inView)
+          ? sense.semanticDomains.map(currentDomain).map(({id, code, name}) => ({
+              id,
+              label: [code, wsService.pickBestAlternative(name, 'analysis')].filter(Boolean).join(' - '),
+            }))
+          : [],
     };
   }
 
   const partsOfSpeech = usePartsOfSpeech();
+  const allDomains = untrack(() => showSemanticDomains) ? useSemanticDomains() : undefined;
+  const domainsById = $derived(new Map(allDomains?.current.map((domain) => [domain.id, domain])));
+
+  /** A meaning keeps its own copy, which stays as it was when the domain is renamed */
+  function currentDomain(copy: ISemanticDomain): ISemanticDomain {
+    return domainsById.get(copy.id) ?? copy;
+  }
 </script>
 
 {#snippet senseNumber({number, position}: {number: string; position: number})}
@@ -206,6 +240,14 @@
             {/each}
           </span>
         {/each}
+      {/if}
+      {#if sense.semanticDomains.length}
+        <!-- As in FieldWorks: (sem. domains: 1.6.1.2 - Bird, 5.2 - Food.) -->
+        <span class="text-muted-foreground" data-no-search-highlight data-testid="preview-semantic-domains"
+          >({$t`sem. domains:`}
+          {#each sense.semanticDomains as domain, j (domain.id)}{j > 0 ? ', ' : ''}<bdi>{domain.label}</bdi
+            >{/each}.)</span
+        >
       {/if}
     </span>
   {/each}

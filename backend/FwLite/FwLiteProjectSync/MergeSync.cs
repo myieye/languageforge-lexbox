@@ -44,19 +44,24 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         return changes;
     }
 
+    private async Task<MergedEntries> FindMerges(Entry[] snapshot, Entry[] fwData)
+    {
+        // FieldWorks' merge leaves them out, see LexEntryMerge
+        var droppedFields = await fwdata.GetCustomFieldDefinitions().Where(f => f.Type == CustomFieldType.RichMultiText).Select(f => f.Id).ToHashSetAsync();
+        return MergedEntries.Find(snapshot, fwData, fwdata.GetForms, (into, other) => MergedTexts.HasAll(into, other, singleTextFields, droppedFields));
+    }
+
     /// <summary>Merges made in FieldWorks since the last sync</summary>
     /// <returns>The snapshot with those merges, so that only the rest is synced. And FieldWorks's entries, with what the CRDT changed in a merged text</returns>
     public async Task<(Entry[] Snapshot, Entry[] FwData, int Changes)> RepeatInCrdt(Entry[] snapshot, Entry[] fwData)
     {
-        // FieldWorks' merge leaves them out, see LexEntryMerge
-        var droppedFields = await fwdata.GetCustomFieldDefinitions().Where(f => f.Type == CustomFieldType.RichMultiText).Select(f => f.Id).ToHashSetAsync();
-        var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms, HasCustomTextsOf);
+        var merges = await FindMerges(snapshot, fwData);
         if (merges.IsEmpty) return (snapshot, fwData, 0);
         var changes = 0;
         var lastSync = snapshot;
         var edited = await EditedInCrdt(snapshot, merges);
         // Before the merges of FieldWorks are repeated below, or those would count as Lite's
-        var mergedInCrdt = new MergedEntries(await MergesOf(edited), await MergesOf(edited.SelectMany(e => e.Senses)));
+        var mergedInCrdt = await MergesOf(edited);
         var known = snapshot.Select(e => e.Id).ToHashSet();
         var knownSenses = snapshot.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
         foreach (var entry in fwData.Where(e => !known.Contains(e.Id) && merges.Entries.Values.Contains(e.Id)))
@@ -106,11 +111,14 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             changes++;
         }
         return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);
+    }
 
-        bool HasCustomTextsOf(IHasCustomFields into, IHasCustomFields other) => MergedTexts.HasAll(into, other, singleTextFields, droppedFields);
+    /// <summary>What the CRDT merged of these, also what they were merged into</summary>
+    private async Task<MergedEntries> MergesOf(Entry[] edited)
+    {
+        return new(await Follow(edited), await Follow(edited.SelectMany(e => e.Senses)));
 
-        // Also those of what they were merged into
-        async Task<Dictionary<Guid, Guid>> MergesOf<T>(IEnumerable<T> edited) where T : class, IMergeable
+        async Task<Dictionary<Guid, Guid>> Follow<T>(IEnumerable<T> edited) where T : class, IMergeable
         {
             Dictionary<Guid, Guid> mergedInto = [];
             foreach (var start in edited)
@@ -118,6 +126,86 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 for (var next = start; next?.Merged?.IntoId is { } intoId && mergedInto.TryAdd(next.Id, intoId);) next = await crdt.Merges.GetEvenIfMerged<T>(intoId);
             }
             return mergedInto;
+        }
+    }
+
+    /// <summary>
+    /// For merges made in FieldWorks that are synced as moves and a delete: takes along what Lite changed in the merged ones since the last sync, with ordinary edits.
+    /// The first diff gets the two sides as if Lite had made its changes before the last sync, so that FieldWorks's merge had them too.
+    /// One that Lite merged something into is left as it is: <see cref="WithWhatLiteMergedInto"/> keeps it.
+    /// </summary>
+    public async Task<(Entry[] Snapshot, Entry[] FwData)> WithWhatLiteChangedInMerged(Entry[] snapshot, Entry[] fwData)
+    {
+        var merges = await FindMerges(snapshot, fwData);
+        if (merges.IsEmpty) return (snapshot, fwData);
+        var now = await crdtApi.GetAllEntries().ToArrayAsync();
+        var targetsOfLite = (await crdt.Merges.GetMergedInto(Ids(snapshot))).Values.ToHashSet();
+        var kept = now.Concat(snapshot).Where(e => merges.Entries.ContainsKey(e.Id) && e.Senses.Select(s => s.Id).Prepend(e.Id).Any(targetsOfLite.Contains))
+            .SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id)).Concat(targetsOfLite)
+            .Where(id => merges.Entries.ContainsKey(id) || merges.Senses.ContainsKey(id)).ToHashSet();
+
+        var edited = await EditedInCrdt(snapshot, merges);
+        var editedMerges = await MergesOf(edited);
+        // What stays keeps its texts
+        var (entriesBefore, allSensesBefore) = (snapshot.ToDictionary(e => e.Id), Senses(snapshot).ToDictionary(s => s.Id));
+        edited = [.. edited.Select(e => (kept.Contains(e.Id) ? entriesBefore[e.Id] : e) with { Senses = [.. e.Senses.Select(s => kept.Contains(s.Id) ? allSensesBefore[s.Id] : s)] })];
+        fwData = WithEditedTexts(snapshot, fwData, fwData, edited, merges, editedMerges, withCitationForms: true);
+
+        merges = new(merges.Entries.Where(m => !kept.Contains(m.Key)).ToDictionary(), merges.Senses.Where(m => !kept.Contains(m.Key)).ToDictionary());
+        (snapshot, fwData) = (Copy(snapshot), Copy(fwData));
+        // Without the contents, because those can have been in another one at the last sync. They stay where they are
+        Follow(merges.Entries, snapshot, fwData, [.. now.Select(e => e with { Senses = [.. e.Senses.Select(WithoutContents)] })], e => e.Senses, s => s.Id);
+        var (sensesBefore, senses, sensesNow) = (Senses(snapshot), Senses(fwData), Senses(now));
+        Follow(merges.Senses, sensesBefore, senses, sensesNow, s => s.ExampleSentences, e => e.Id);
+        Follow(merges.Senses, sensesBefore, senses, sensesNow, s => s.Pictures, p => p.Id);
+        foreach (var (sourceId, targetId) in merges.Senses)
+        {
+            if (sensesBefore.FirstOrDefault(s => s.Id == sourceId) is not { } before || sensesNow.FirstOrDefault(s => s.Id == sourceId) is not { } source) continue;
+            var target = senses.First(s => s.Id == targetId);
+            target.SemanticDomains = [.. target.SemanticDomains.UnionBy(source.SemanticDomains.ExceptBy(before.SemanticDomains.Select(d => d.Id), d => d.Id), d => d.Id)];
+        }
+        return (snapshot, fwData);
+
+        static Entry[] Copy(Entry[] entries) => [.. entries.Select(e => e with { Senses = [.. e.Senses.Select(s => s.Copy())] })];
+        static Sense[] Senses(Entry[] entries) => [.. entries.SelectMany(e => e.Senses)];
+    }
+
+    /// <summary>What Lite put into a merged one goes to where it was merged, and what Lite moved out of it stays where Lite moved it</summary>
+    private static void Follow<TParent, T>(IReadOnlyDictionary<Guid, Guid> merged, TParent[] before, TParent[] fwData, TParent[] now, Func<TParent, List<T>> contents, Func<T, Guid> getId)
+        where TParent : class, IObjectWithId
+    {
+        var parentNow = now.SelectMany(p => contents(p).Select(c => (Id: getId(c), ParentId: p.Id))).ToDictionary(c => c.Id, c => c.ParentId);
+        foreach (var (sourceId, targetId) in merged)
+        {
+            if (Find(before, sourceId) is not { } source || Find(fwData, targetId) is not { } target || Find(now, sourceId) is not { } current) continue;
+            foreach (var item in contents(current).ExceptBy(contents(source).Select(getId), getId).ToArray())
+            {
+                var (parentBefore, parentInFwData) = (ParentOf(before, getId(item)), ParentOf(fwData, getId(item)));
+                // FieldWorks moved or deleted it too, and that wins
+                if (parentBefore?.Id != parentInFwData?.Id) continue;
+                contents(source).Add(Take(parentBefore, item));
+                contents(target).Add(Take(parentInFwData, item));
+            }
+            foreach (var item in contents(source).Where(c => contents(target).Any(t => getId(t) == getId(c))).ToArray())
+            {
+                if (!parentNow.TryGetValue(getId(item), out var parentId) || parentId == sourceId) continue;
+                // It would be deleted there with the rest
+                if (Find(before, parentId) is not null && Find(fwData, parentId) is null) continue;
+                Take(source, item);
+                if (Find(before, targetId) is { } targetBefore) contents(targetBefore).Add(item);
+                else Take(target, item);
+            }
+        }
+
+        static TParent? Find(TParent[] parents, Guid id) => parents.FirstOrDefault(p => p.Id == id);
+        TParent? ParentOf(TParent[] parents, Guid id) => parents.FirstOrDefault(p => contents(p).Any(c => getId(c) == id));
+        T Take(TParent? parent, T item)
+        {
+            if (parent is null) return item;
+            var index = contents(parent).FindIndex(c => getId(c) == getId(item));
+            var taken = contents(parent)[index];
+            contents(parent).RemoveAt(index);
+            return taken;
         }
     }
 
@@ -143,8 +231,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <param name="fwData">what the first diff gets. Only copies of its entries are changed</param>
     /// <param name="merged">the entries of the side that merged, as they are now</param>
     /// <param name="edited">the entries of the other side</param>
+    /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <param name="editedMerges">what the other side merged itself. Not needed for the merges of Lite: those of FieldWorks are in all of these by then</param>
-    private Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges)
+    private Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges, bool withCitationForms = false)
     {
         var (entriesBefore, entriesMerged, entriesEdited) = (lastSync.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
         var (sensesBefore, sensesMerged, sensesEdited) = (Senses(lastSync), Senses(merged), Senses(edited));
@@ -161,7 +250,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                     && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
                 {
                     var intoBefore = entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() };
-                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), singleTextFields);
+                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), singleTextFields, withCitationForms);
                 }
             }
             // A text of one that was merged on there went along with it
@@ -169,7 +258,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             {
                 var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() }, mergedEntry, copy, editedEntry);
                 Guid[] sources = [.. From(merges.Entries, entry.Id).Where(id => id != entry.Id && entriesBefore.ContainsKey(id))];
-                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, singleTextFields);
+                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, singleTextFields, withCitationForms);
             }
             foreach (var sense in copy.Senses)
             {

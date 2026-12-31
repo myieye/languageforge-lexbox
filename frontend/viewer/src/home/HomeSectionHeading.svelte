@@ -5,7 +5,7 @@
   const {title, children}: {title: string | undefined; children?: Snippet} = $props();
 </script>
 
-<div class="mb-2 flex min-h-10 items-end gap-2 pr-2 md:pr-0">
+<div class="mb-2 flex min-h-10 flex-wrap items-end gap-2 pr-2 md:pr-0">
   {#if title}
     <h2 class="mx-2 grow text-sm text-muted-foreground">{title}</h2>
   {:else}

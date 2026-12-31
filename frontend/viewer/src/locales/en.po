@@ -1,17 +1,18 @@
+#
 msgid ""
 msgstr ""
-"POT-Creation-Date: 2025-07-29 14:49+0700\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=utf-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"X-Generator: @lingui/cli\n"
-"Language: en\n"
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-07-29 14:49+0700\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: \n"
+"X-Generator: @lingui/cli\n"
 
 #. Shows count of changes in an activity entry
 #. Display format: "– (5 changes)" appended to sync timestamp
@@ -7444,6 +7445,11 @@ msgstr "Select word"
 msgid "Selected"
 msgstr "Selected"
 
+#. Short for "semantic domains", as in FieldWorks' dictionary view: (sem. domains: 1.6.1.2 - Bird, 5.2 - Food.)
+#: src/lib/components/dictionary/DictionaryEntry.svelte
+msgid "sem. domains:"
+msgstr "sem. domains:"
+
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added semantic domain"). A semantic domain is a meaning category assigned to a sense (e.g. "plants", "emotions", "body parts").
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -9291,6 +9297,12 @@ msgstr "Use this language"
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "Use this version"
 msgstr "Use this version"
+
+#. Menu item: opens the online help for the app
+#: src/home/HomeView.svelte
+#: src/project/ProjectSidebar.svelte
+msgid "User guide"
+msgstr "User guide"
 
 #. Field label
 #: src/lib/views/entity-config.ts

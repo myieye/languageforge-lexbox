@@ -57,6 +57,16 @@ in a different place, so **sync your projects before updating**, then log in and
 again afterwards.
 :::
 
+## Can I make the text bigger?
+
+Yes. FieldWorks Lite uses the text size of your device:
+
+- **Android:** open the phone's settings and search for _Font size_.
+- **Windows:** open Settings, then Accessibility, then Text size.
+- **In a browser:** make the page bigger with <kbd>Ctrl</kbd>+<kbd>+</kbd>, or <kbd>⌘</kbd>+<kbd>+</kbd> on a Mac.
+
+On Android and Windows, your other apps get bigger text too.
+
 ## I deleted a word by mistake. Can I get it back?
 
 Yes, if you can edit the project. When you delete a word from the word list, a message says so. Choose

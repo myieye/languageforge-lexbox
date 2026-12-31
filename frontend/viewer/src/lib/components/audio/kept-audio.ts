@@ -48,13 +48,15 @@ async function run<T>(mode: IDBTransactionMode, action: (table: IDBObjectStore) 
   }
 }
 
-/** Keeps it until the returned function is called. Full or blocked storage only means that it isn't kept. */
-export function keepAudio(audio: Omit<KeptAudio, 'id' | 'keptAt'>): {
+/** Keeps it until `forget` is called, in place of what was kept under the same `id`. Full or blocked storage only means that it isn't kept. */
+export function keepAudio(
+  audio: Omit<KeptAudio, 'id' | 'keptAt'>,
+  id = randomId(),
+): {
   stored: Promise<unknown>;
   forget: () => void;
   release: () => void;
 } {
-  const id = randomId();
   let release = () => {};
   const isReleased = new Promise<void>((resolve) => (release = resolve));
   void navigator.locks?.request(id, () => isReleased);

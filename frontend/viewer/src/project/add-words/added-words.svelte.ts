@@ -15,6 +15,7 @@ import {gt} from 'svelte-i18n-lingui';
 import {AppNotification} from '$lib/notifications/notifications';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
+import {same} from '$lib/entry-editor/merge-edit';
 import {hasMoreThanAdded} from './more-than-added';
 import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
@@ -586,11 +587,12 @@ export class AddedWords {
     this.#deleting = Promise.all([this.#deleting, this.#deleteUnlessChanged(word)]);
   }
 
-  async #deleteUnlessChanged(word: AddedWord): Promise<void> {
+  async #deleteUnlessChanged(word: AddedWord, refused?: IEntry): Promise<void> {
     await word.running;
     try {
       // Also when saving failed: the answer may have been lost, not the word
       const entry = await unlessConnectionLost(() => this.#options.api().getEntry(word.id));
+      if (refused) throwIfSame(refused, entry);
       if (entry && hasMoreThanAdded(word.data, entry)) {
         word.data.removed = undefined;
         this.words = [word, ...this.words];
@@ -599,8 +601,8 @@ export class AddedWords {
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
-      if (entry) {
-        await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntry(word.id)));
+      if (entry && !(await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntryIfUnchanged(entry))))) {
+        return await this.#deleteUnlessChanged(word, entry); // it changed since it was read
       }
       await this.#forget(word);
       word.release();
@@ -671,7 +673,7 @@ export class AddedWords {
   }
 
   /** False if somebody deleted the word meanwhile. The ids stay the same, so a second try never makes a second word. */
-  async #saveWhatIsMissing(data: StoredWord): Promise<boolean> {
+  async #saveWhatIsMissing(data: StoredWord, refused?: IEntry): Promise<boolean> {
     const api = this.#options.api();
     if (data.recording && !data.recording.mediaUri) data.recording.mediaUri = await this.#upload(data.recording, true);
     if (data.photo && !data.photo.mediaUri) data.photo.mediaUri = await this.#upload(data.photo, false);
@@ -680,6 +682,7 @@ export class AddedWords {
     // More can arrive while this is saved
     await this.#options.languagesReady();
     let existing: IEntry | undefined = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? undefined;
+    if (refused) throwIfSame(refused, existing);
     if (!existing && data.saved && !(await this.#startOver(data))) return false;
     if (existing && this.#wasFilledIn(data, existing)) {
       await this.#becomeNew(data);
@@ -692,14 +695,15 @@ export class AddedWords {
     data.sent = [...data.sent ?? [], ...[word, marked, gloss, recording?.mediaUri].filter(text => text !== undefined && !data.sent?.includes(text)) as string[]];
     void this.#store({...data});
     if (existing) {
-      const sense = existing.senses.find(({id}) => id === data.senseId);
+      const before = existing;
+      const after = this.#filled(saving, structuredClone(before), true);
+      if (JSON.stringify(before) !== JSON.stringify(after) && !(await unlessConnectionLost(() => api.updateEntryIfUnchanged(before, after)))) {
+        return this.#saveWhatIsMissing(data, before); // somebody else changed it since it was read
+      }
+      const sense = before.senses.find(({id}) => id === data.senseId);
       if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {
         await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(saving)));
       }
-      const before = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? existing;
-      if (this.#wasFilledIn(saving, before)) return this.#saveWhatIsMissing(data);
-      const after = this.#filled(saving, structuredClone(before), true);
-      if (JSON.stringify(before) !== JSON.stringify(after)) await unlessConnectionLost(() => api.updateEntry(before, after));
     } else {
       await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry(), false), createEntryOptions.withMainPublication));
     }
@@ -804,6 +808,11 @@ export class AddedWords {
     this.#converting = conversion;
     return conversion;
   }
+}
+
+/** Trying again helps only if somebody did change it. */
+function throwIfSame(refused: IEntry, current: IEntry | undefined): void {
+  if (same(refused, current)) throw new Error('A save was refused, though nobody changed what it began with');
 }
 
 function pictureOf({pictureId, photo}: StoredWord) {

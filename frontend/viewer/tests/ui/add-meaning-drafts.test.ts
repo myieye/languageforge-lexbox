@@ -56,15 +56,25 @@ function loseNextAnswer(page: Page, method: 'createSense' | 'createEntry') {
   }, method);
 }
 
-function delayCreateSense(page: Page) {
-  return page.evaluate(() => {
+/** @returns what lets the answer come: a fixed time can be over before a slow browser has done what the test does meanwhile */
+async function holdCreateSense(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
     const createSense = api.createSense.bind(api);
     api.createSense = async (...args) => {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise(resolve => window.addEventListener('test-answer', resolve, {once: true}));
+      document.documentElement.dataset.answered = 'true';
       return createSense(...args);
     };
   });
+  return async () => {
+    await expect(async () => {
+      expect(await page.evaluate(() => {
+        window.dispatchEvent(new Event('test-answer'));
+        return new Promise(resolve => setTimeout(() => resolve(document.documentElement.dataset.answered)));
+      })).toBe('true');
+    }).toPass();
+  };
 }
 
 test('the draft is gone once the meaning is added', async ({page}) => {
@@ -77,12 +87,13 @@ test('the draft is gone once the meaning is added', async ({page}) => {
 });
 
 test('closed while it saves, the draft is not offered meanwhile, and gone afterwards', async ({page}) => {
-  await delayCreateSense(page);
+  const answer = await holdCreateSense(page);
   await typeWord(page, 'student');
   await addButton(page).click();
   await page.keyboard.press('Escape');
   await openDialog(page);
   await expect(field(dialog(page), 'lexemeForm')).toHaveValue('');
+  await answer();
   await expect(undoButton(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await openDialog(page);
@@ -222,13 +233,14 @@ for (const [change, later, added] of [
   ['emptied', {gloss: ''}, ['student', undefined]],
 ] as const) {
   test(`what was ${change} while it saves is ${added[1] ? 'saved too' : 'not taken over'}`, async ({page}) => {
-    await delayCreateSense(page);
+    const answer = await holdCreateSense(page);
     await typeWord(page, 'student');
     await addButton(page).click();
     await expect(addButton(page)).toBeDisabled();
     for (const [id, text] of Object.entries(later)) await field(dialog(page), id).fill(text);
     if (change === 'typed before Escape') await page.keyboard.press('Escape');
     if (change === 'typed before Cancel') await dialog(page).getByRole('button', {name: 'Cancel'}).click();
+    await answer();
     await expect(undoButton(page)).toBeVisible();
     await expect(dialog(page)).toBeHidden();
     const meanings = () => page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses
@@ -241,3 +253,26 @@ for (const [change, later, added] of [
     await expect.poll(meanings).toEqual([['child', undefined]]);
   });
 }
+
+test('what is typed while it saves takes nothing away that somebody else added to the meaning', async ({page}) => {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const createSense = api.createSense.bind(api);
+    api.createSense = async (entryId, sense) => {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const created = await createSense(entryId, sense);
+      const before = (await api.getEntry(entryId))!;
+      const after = structuredClone(before);
+      after.senses[1].definition.en = {spans: [{text: 'theirs', ws: 'en'}]};
+      await api.updateEntry(before, after);
+      return created;
+    };
+  });
+  await typeWord(page, 'student');
+  await addButton(page).click();
+  await expect(addButton(page)).toBeDisabled();
+  await field(dialog(page), 'gloss').fill('student at a school');
+  await expect(dialog(page)).toBeHidden();
+  await expect.poll(() => glosses(page)).toEqual(['child', 'student at a school']);
+  expect(await page.evaluate(async id => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses[1].definition.en?.spans[0].text, WORD)).toBe('theirs');
+});
