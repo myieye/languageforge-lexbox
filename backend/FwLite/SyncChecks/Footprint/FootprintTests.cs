@@ -10,9 +10,10 @@ namespace SyncChecks.Footprint;
 public abstract class FootprintTests(ITestOutputHelper output)
 {
     /// <param name="createScenario">Gets the FLEx project's files, to find something suitable to edit</param>
-    protected async Task Check(SyncedProject project, Func<RawProject, Scenario> createScenario, [CallerMemberName] string name = "")
+    /// <param name="repeatsMerges">Whether the sync repeats merges made in FLEx in FwLite</param>
+    protected async Task Check(SyncedProject project, Func<RawProject, Scenario> createScenario, bool? repeatsMerges = null, [CallerMemberName] string name = "")
     {
-        var findings = await new ScenarioRunner(project, createScenario, output.WriteLine).Run();
+        var findings = await new ScenarioRunner(project, createScenario, output.WriteLine, repeatsMerges).Run();
         AssertOnlyKnownFailures(findings, name);
     }
 

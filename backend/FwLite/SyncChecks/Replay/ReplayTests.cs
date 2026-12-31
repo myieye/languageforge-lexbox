@@ -50,10 +50,16 @@ public class ReplayPart1Tests(ITestOutputHelper output) : ReplayTests(output)
     public Task SyncGivesWhatFlexMade(string before, string after) => Replay(before, after);
 
     /// <summary>A normal run doesn't choose it. A merge isn't a kind of change of its own there, and this commit has nothing else that is rare.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task EntriesMergedInFlex(bool repeatsMerges) => Replay("6fb5e15e24d0", "f84968209677", repeatsMerges);
+    [Fact]
+    public Task EntriesMergedInFlex() => Replay("6fb5e15e24d0", "f84968209677", repeatsMerges: true);
+
+    [Fact]
+    public async Task EntriesMergedInFlex_WithoutRepeatingTheMerge()
+    {
+        var pair = ReplayPairs.All.Single(p => p is { Before: "6fb5e15e24d0", After: "f84968209677" });
+        var result = await ReplayScenario.Run(new ProjectHistory(await SeedProject.Elawa.GetRepository()), pair, repeatsMerges: false, onlyForward: true);
+        result.Findings.Should().BeEmpty();
+    }
 }
 
 public class ReplayPart2Tests(ITestOutputHelper output) : ReplayTests(output)

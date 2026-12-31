@@ -86,6 +86,39 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     }
 
     /// <summary>
+    /// What the server has from FieldWorks and couldn't send to Lexbox is older than what somebody types in Lite before the next sync. So that is the newer text,
+    /// whether merges are repeated or not.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATextFromFieldWorksThatLexboxDoesntHaveYet_LosesToANewerOneInLite(bool repeatsMerges)
+    {
+        IsOff = !repeatsMerges;
+        Random = new Random(1);
+        await StartHistory();
+        CreateCustomFields(CellarPropertyType.String);
+        await CreateEntry(FwData, "A", Sense("a1", "ea1"));
+        await Import();
+        var field = Field(CellarPropertyType.String, ofASense: false);
+        await FwData.SetCustomFieldTexts<Entry>(Id("A"), Id("A"), [new(field, "en", new RichString("from FieldWorks", "en"))]);
+        _simulation.DuringNextMerge = () =>
+        {
+            _simulation.LexboxIsDown = true;
+            return Task.CompletedTask;
+        };
+        (await TrySync())!.Status.Should().Be(SyncJobStatusEnum.CrdtSyncFailed);
+        PendingMergeService.Exists(_simulation.FwDataProject).Should().BeFalse("the merge itself is done");
+        (await Crdt.GetEntry(Id("A")))!.CustomFields!.Texts.Should().NotContainKey(field, "Lexbox doesn't have it");
+
+        await Crdt.SetCustomFieldTexts<Entry>(Id("A"), Id("A"), [new(field, "en", new RichString("from Lite", "en"))]);
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+            (await api.GetEntry(Id("A")))!.CustomFields!.Texts[field]["en"].GetPlainText().Should().Be("from Lite");
+    }
+
+    /// <summary>
     /// Several at once, each in projects of its own. Every seed runs without repeating FieldWorks' merges in Lite, as FwHeadless does until that is turned on,
     /// and every second one also with it. Those are other histories, because what somebody does depends on what they see.
     /// </summary>
