@@ -137,7 +137,9 @@ internal static class ActivityChangeInfoResolver
 
         // A dictionary for quick order lookup, so we can iterate multi-strings instead of known WS's
         // in case we only have values for "missing"/deleted WS's
-        var writingSystemOrder = BuildWsOrder(writingSystems);
+        // Words and examples in a vernacular writing system, everything else in an analysis one, as in the rest of the app
+        var vernacularFirst = BuildWsOrder(writingSystems.Vernacular.Concat(writingSystems.Analysis));
+        var analysisFirst = BuildWsOrder(writingSystems.Analysis.Concat(writingSystems.Vernacular));
 
         return [.. activities.Select(activity => new ProjectActivity(
             activity.CommitId,
@@ -156,7 +158,7 @@ internal static class ActivityChangeInfoResolver
             Changes.SetOrderChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) =>
                 new ActivityChangeInfo(EntryName(sense.EntryId), Target: TextTarget(SenseLabel(sense))),
             Changes.SetOrderChange<ExampleSentence> when examples.TryGetValue(change.EntityId, out var ex) && senses.TryGetValue(ex.SenseId, out var exSense) =>
-                new ActivityChangeInfo(EntryName(exSense.EntryId), SenseName(exSense), Target: TextTarget(ExampleSnippet(ex.Sentence, writingSystemOrder))),
+                new ActivityChangeInfo(EntryName(exSense.EntryId), SenseName(exSense), Target: TextTarget(ExampleSnippet(ex.Sentence, vernacularFirst))),
             Changes.SetOrderChange<ComplexFormComponent> when components.TryGetValue(change.EntityId, out var comp) =>
                 new ActivityChangeInfo(EntryName(comp.ComplexFormEntryId), Target: ComponentTarget(comp.ComponentEntryId)),
             _ => null
@@ -262,7 +264,7 @@ internal static class ActivityChangeInfoResolver
             // Any change to an example sentence names the sentence itself as the target: a short truncated
             // snippet of the current text, since the full text is too long and is the example's only identity.
             _ when change.Change.EntityType == typeof(ExampleSentence)
-                   && examples.TryGetValue(change.EntityId, out var ex) => ExampleSnippet(ex.Sentence, writingSystemOrder),
+                   && examples.TryGetValue(change.EntityId, out var ex) => ExampleSnippet(ex.Sentence, vernacularFirst),
             // A deleted comment names its last known text, recovered from its final snapshot.
             _ when change.Change.EntityType == typeof(UserComment)
                    && userComments.TryGetValue(change.EntityId, out var comment) => CommentSnippet(comment.Text),
@@ -276,7 +278,7 @@ internal static class ActivityChangeInfoResolver
 
         string? PlainHeadword(Entry entry) => BestAlternative(
             EntryQueryHelpers.ComputeHeadwords(entry, morphLookup).Values,
-            writingSystemOrder,
+            vernacularFirst,
             v => v);
 
         ActivitySenseName SenseName(Sense sense) => new(SenseLabel(sense), SenseNumber(sense));
@@ -293,13 +295,13 @@ internal static class ActivityChangeInfoResolver
         // Gloss, else a definition snippet, like the preview's sense anchor. The number is a separate field, so it
         // can't be mistaken for a homograph number.
         string? SenseLabel(Sense sense) =>
-            Label(sense.Gloss) ?? BestAlternative(sense.Definition, writingSystemOrder, d => Truncate(d?.GetPlainText(), TextSnippetBudget));
+            Label(sense.Gloss) ?? BestAlternative(sense.Definition, analysisFirst, d => Truncate(d?.GetPlainText(), TextSnippetBudget));
 
         // The combination of code + name is the standard label for a semantic domain
         string SemanticDomainLabel(SemanticDomain domain) =>
             Label(domain.Name) is { } name ? $"{domain.Code} {name}" : domain.Code;
 
-        string? Label(MultiString multiString) => BestAlternative(multiString.Values, writingSystemOrder, v => v);
+        string? Label(MultiString multiString) => BestAlternative(multiString.Values, analysisFirst, v => v);
     }
 
     // A projected load paired with its deleted-id recovery — the two always go together for a label load, so a
@@ -452,10 +454,10 @@ internal static class ActivityChangeInfoResolver
     // Rank each writing system by the project's configured display order (GetWritingSystems already sorts by
     // Order), so a label shows the alternative the editor lists first. A WsId shared by a vernacular and an
     // analysis system keeps its first rank; cross-type interleaving doesn't really matter since a field holds one type.
-    private static Dictionary<WritingSystemId, int> BuildWsOrder(WritingSystems writingSystems)
+    private static Dictionary<WritingSystemId, int> BuildWsOrder(IEnumerable<WritingSystem> writingSystems)
     {
         var rank = new Dictionary<WritingSystemId, int>();
-        foreach (var ws in writingSystems.Vernacular.Concat(writingSystems.Analysis))
+        foreach (var ws in writingSystems)
             rank.TryAdd(ws.WsId, rank.Count);
         return rank;
     }
