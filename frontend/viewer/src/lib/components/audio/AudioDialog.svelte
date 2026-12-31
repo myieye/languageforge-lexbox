@@ -44,6 +44,7 @@
   let submitting = $state(false);
   let recording = $state(false);
   let finalAudio = $state<File>();
+  let isFile = $state(false);
   const tooBig = $derived((finalAudio?.size ?? 0) > 10 * 1024 * 1024);
 
   let confirmingDiscard = $state(false);
@@ -154,10 +155,12 @@
   }
 
   function onFileSelected(file: File) {
+    isFile = true;
     selectedFile = file;
   }
 
   function onRecordingComplete(blob: Blob) {
+    isFile = false;
     const fileExt = mimeTypeToFileExtension(blob.type);
     // Not every field body sets a fieldId (picture captions don't), and a name starting with a bare
     // ws code reads like the ws were the field.
@@ -223,7 +226,7 @@
     {#if !selectedFile}
       <AudioProvider {onFileSelected} {onRecordingComplete} bind:recording />
     {:else}
-      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} saving={submitting} />
+      <AudioEditor audio={selectedFile} bind:finalAudio {onDiscard} {isFile} saving={submitting} />
       {#if tooBig}
         <p class="text-destructive text-lg text-end">{$t`File too big`}</p>
       {/if}

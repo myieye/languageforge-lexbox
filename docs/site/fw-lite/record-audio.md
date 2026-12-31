@@ -43,8 +43,8 @@ device. Your team still sees it, and you still find audio in the view options.
 ## Record a word
 
 Choose the microphone at the end of a text field, then hold the button to record, or press it once
-to start and again to stop. You hear it at once. If it is good, choose **Save audio**. Otherwise choose **Discard** and
-record again. If your device can't record, choose **Select file** instead.
+to start and again to stop. You hear it at once. If it is good, choose **Save audio**. Otherwise choose **Record again**.
+If your device can't record, choose **Select file** instead.
 
 If FieldWorks Lite stops before the recording is saved, it tells you the next time you open the project.
 Choose the microphone in the same field again, and the recording is still there. It is kept for 30
