@@ -141,6 +141,17 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await expect(notes(page)).toContainText('theirs');
   });
 
+  test('it is shown only below the language that it was typed in', async ({page}) => {
+    await changeJustBeforeTheSave(page, {gloss: 'theirs'});
+    await (await projectPage.entryView.getGlossInput(0, 'Eng')).fill('mine');
+    const other = await projectPage.entryView.getGlossInput(0, 'Por');
+    await other.click();
+    await page.keyboard.type('goes on');
+    await expect(notes(page)).toContainText('theirs');
+    await expect(notes(page)).toHaveCount(1);
+    await expect(other).toBeFocused();
+  });
+
   test('what only the save found is shown for formatted text', async ({page}) => {
     await changeJustBeforeTheSave(page, {definition: 'their definition'});
     await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
