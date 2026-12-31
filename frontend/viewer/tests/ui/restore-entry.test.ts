@@ -313,7 +313,8 @@ const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled', 'qpilee', 'qpilef'];
 /** What the deletion of each word shows, without a dialog for each: a slow WebKit takes about 5 seconds for one */
 async function showNotices(page: Page, headwords: string[]) {
   await page.evaluate(async (headwords) => {
-    const path = '/src/lib/notifications/notifications.ts';
+    // The address that the app itself uses: after an edit the dev server adds a time to it, and another address is another module
+    const [path] = /\/src\/lib\/notifications\/notifications\.ts[^"]*/.exec(await (await fetch('/src/lib/restore/deleted-notice.ts')).text())!;
     const notifications = await import(/* @vite-ignore */ path) as typeof Notifications;
     for (const word of headwords) notifications.AppNotification.displayAction(`\u2068${word}\u2069 was deleted`, {label: 'Restore', callback: () => {}}, {spread: true});
   }, headwords);
