@@ -104,6 +104,28 @@ public class DownloadProjectTests : IAsyncLifetime
         CrdtProjects.ListProjects().Should().ContainSingle().Which.Name.Should().Be(Project.Code);
     }
 
+    [Fact]
+    public async Task ADownloadThatWasKilledHalfway_IsNotListedAndCanBeRepeated()
+    {
+        var killed = Directory.CreateDirectory(Path.Join(_projectPath, "killed")).FullName;
+        _lexbox.OnChanges = () =>
+        {
+            CrdtProjects.ListProjects().Should().BeEmpty("it isn't complete yet");
+            // what is on the disk if the app stops here; SQLite makes the -shm file again, and Windows may lock it
+            foreach (var file in Directory.GetFiles(_projectPath).Where(f => !f.EndsWith("-shm"))) File.Copy(file, Path.Join(killed, Path.GetFileName(file)), overwrite: true);
+        };
+        await CombinedProjects.DownloadProject(Project);
+        _lexbox.OnChanges = null;
+        CrdtProjects.ListProjects().Should().ContainSingle();
+
+        _services.GetRequiredService<IOptions<LcmCrdtConfig>>().Value.ProjectPath = killed;
+        Directory.GetFiles(killed, "*.sqlite").Should().ContainSingle();
+        CrdtProjects.ListProjects().Should().BeEmpty();
+        await CombinedProjects.DownloadProject(Project);
+
+        CrdtProjects.ListProjects().Should().ContainSingle();
+    }
+
     private class SignedInClientFactory(IServiceProvider provider, IOptions<AuthConfig> options, ILogger<OAuthClientFactory> logger,
         GlobalEventBus eventBus, IHttpMessageHandlerFactory handlerFactory) : OAuthClientFactory(provider, options, logger)
     {
@@ -132,6 +154,7 @@ public class DownloadProjectTests : IAsyncLifetime
     {
         public bool Online { get; set; } = true;
         public bool FailChanges { get; set; }
+        public Action? OnChanges { get; set; }
         public JsonSerializerOptions JsonOptions { get; set; } = null!;
 
         public HttpMessageHandler CreateHandler(string name) => this;
@@ -139,8 +162,9 @@ public class DownloadProjectTests : IAsyncLifetime
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (!Online) throw new HttpRequestException("The server can't be reached");
+            if (request.RequestUri!.Segments[^1] == "changes") OnChanges?.Invoke();
             var noCommits = new SyncState(new Dictionary<Guid, long>());
-            return Task.FromResult(request.RequestUri!.Segments[^1] switch
+            return Task.FromResult(request.RequestUri.Segments[^1] switch
             {
                 "checkConnection" => new HttpResponseMessage(HttpStatusCode.OK),
                 "get" => Json(noCommits),
