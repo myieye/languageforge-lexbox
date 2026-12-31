@@ -383,9 +383,10 @@ internal sealed class SyncWorkerTestHarness : IDisposable
             .Callback(() => onStep?.Invoke(MediaSyncFwData))
             .ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
         mediaFileService
-            .Setup(s => s.SyncMediaFiles(projectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>()))
+            .Setup(s => s.SyncMediaFiles(projectId, It.IsAny<LcmCrdt.MediaServer.LcmMediaService>(), It.IsAny<MediaInUse>()))
             .Callback(() => onStep?.Invoke(MediaSyncCrdt))
             .Returns(Task.CompletedTask);
+        mediaFileService.Setup(s => s.ForgetFilesThatPicturesLost(It.IsAny<ProjectSnapshot>(), It.IsAny<FwDataMiniLcmApi>()));
         services.AddSingleton(mediaFileService.Object);
 
         // The sync asks LcmMediaService which files were never uploaded, but nothing here uploads or downloads

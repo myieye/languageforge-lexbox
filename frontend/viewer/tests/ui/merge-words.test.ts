@@ -606,6 +606,24 @@ test.describe('when something changes meanwhile', () => {
     });
   }
 
+  test('what was typed in a merged word is still there after the page is loaded again', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    await page.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    await expect(page.getByTestId('merged-entry-alert')).toContainText("Your last edit wasn't saved.");
+    await page.reload();
+    // The demo has forgotten the merge and what start() wrote, so the edit is redone in the word as it was
+    const message = page.locator('[data-sonner-toast]').filter({hasText: /were not saved|while you were changing it/});
+    await expect.poll(async () => JSON.stringify(await getEntry(page, GOES).catch(() => '')) + (await message.allInnerTexts()).join()).toContain('Soon.');
+  });
+
   test('the "Edit word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
     await start(page);
     await page.evaluate(async (id) => {

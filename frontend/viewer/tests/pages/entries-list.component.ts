@@ -43,6 +43,15 @@ export class EntriesListComponent {
     return texts;
   }
 
+  /** The list draws more rows once it has measured the loaded ones, which can come after the last skeleton is gone. */
+  async waitForRowsToSettle(): Promise<void> {
+    await expect(async () => {
+      const before = await this.entryRows.allTextContents();
+      await this.page.waitForTimeout(300);
+      expect(await this.entryRows.allTextContents()).toEqual(before);
+    }).toPass({timeout: 5000});
+  }
+
   async measureItemHeight(): Promise<number> {
     await expect(this.entryRows.first()).toBeVisible();
     const firstBox = await this.entryRows.first().boundingBox();
