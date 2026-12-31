@@ -2,24 +2,27 @@
   import {SortField} from '$lib/dotnet-types';
   import {msg} from 'svelte-i18n-lingui';
   import type {IconClass} from '$lib/icon-class';
-  import type {SortDirection} from './options';
+  import {GLOSS_SORT, type ListSortField, type SortDirection} from './options';
 
   const sortLabels = {
     [SortField.SearchRelevance]: {asc: msg`Best match`, desc: msg`Best match`},
     [SortField.Headword]: {asc: msg`Headword A-Z`, desc: msg`Headword Z-A`},
+    [GLOSS_SORT]: {asc: msg`Gloss A-Z`, desc: msg`Gloss A-Z`},
   } as const;
 
   // On the button the icon shows the direction, and a narrow list has no room for more.
   const shortLabels = {
     [SortField.SearchRelevance]: msg`Best match`,
     [SortField.Headword]: msg`Headword`,
+    [GLOSS_SORT]: msg`Gloss`,
   } as const;
 
-  const sortIcons: Partial<Record<SortField, Record<SortDirection, IconClass>>> = {
+  const sortIcons: Partial<Record<ListSortField, Partial<Record<SortDirection, IconClass>>>> = {
     [SortField.Headword]: {
       asc: 'i-mdi-sort-alphabetical-ascending',
       desc: 'i-mdi-sort-alphabetical-descending'
-    }
+    },
+    [GLOSS_SORT]: {asc: 'i-mdi-sort-alphabetical-ascending'},
   };
 </script>
 

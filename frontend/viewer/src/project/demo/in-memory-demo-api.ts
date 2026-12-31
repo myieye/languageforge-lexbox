@@ -10,6 +10,9 @@ import {
   type IFilterQueryOptions,
   type IIndexQueryOptions,
   type IEntryLetter,
+  type IGlossRow,
+  type IGlossRowCount,
+  type IGlossRowOptions,
   SortField,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
@@ -124,6 +127,20 @@ const mockJsEventListener: IJsEventListener = {
   nextEventsAsync: () => Promise.resolve([]),
   lastEvent: () => Promise.resolve(undefined)
 };
+
+/** Goes by the first character. The backends also know digraphs. */
+function firstLetters(words: string[], ws: string): IEntryLetter[] {
+  const initials = words.map(word => word.match(/^\p{L}/u)?.[0] ?? '');
+  const lastLetter = initials.findLastIndex(initial => initial);
+  const letters: IEntryLetter[] = [];
+  initials.forEach((letter, index) => {
+    const current = letters.at(-1);
+    if (current && !letter && index < lastLetter) return;
+    if (current && current.letter.localeCompare(letter, ws, {sensitivity: 'base'}) === 0) return;
+    letters.push({letter, index});
+  });
+  return letters;
+}
 
 export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
@@ -487,23 +504,50 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.findIndex(e => e.id === entryId);
   }
 
-  /** Goes by the first character. The backends also know digraphs. */
   async getEntryLetters(query?: string, options?: IIndexQueryOptions): Promise<IEntryLetter[]> {
     await delay(100);
     if (options && options.order.field !== SortField.Headword) return [];
     const defaultWs = writingSystems.vernacular[0].wsId;
     const sortWs = pickWs(options?.order.writingSystem ?? defaultWs, defaultWs);
     const initials = this.getFilteredSortedEntries(query, options).map(entry =>
-      (entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '').match(/^\p{L}/u)?.[0] ?? '');
-    const lastLetter = initials.findLastIndex(initial => initial);
-    const letters: IEntryLetter[] = [];
-    initials.forEach((letter, index) => {
-      const current = letters.at(-1);
-      if (current && !letter && index < lastLetter) return;
-      if (current && current.letter.localeCompare(letter, sortWs, {sensitivity: 'base'}) === 0) return;
-      letters.push({letter, index});
-    });
-    return letters;
+      entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '');
+    return firstLetters(initials, sortWs);
+  }
+
+  async getGlossRows(query?: string, options?: IGlossRowOptions): Promise<IGlossRow[]> {
+    await delay(300);
+    const rows = this.sortedGlossRows(query, options);
+    return options ? rows.slice(options.offset, options.offset + options.count) : rows;
+  }
+
+  async countGlossRows(query?: string, options?: IGlossRowOptions): Promise<IGlossRowCount> {
+    await delay(100);
+    const rows = this.sortedGlossRows(query, options);
+    return {count: rows.length, withGloss: rows.filter(row => row.gloss).length};
+  }
+
+  async getGlossRowIndex(entryId: string, senseId?: string, query?: string, options?: IGlossRowOptions): Promise<number> {
+    await delay(100);
+    return this.sortedGlossRows(query, options).findIndex(row => row.entry.id === entryId && (!senseId || row.senseId === senseId));
+  }
+
+  async getGlossLetters(query?: string, options?: IGlossRowOptions): Promise<IEntryLetter[]> {
+    await delay(100);
+    const glosses = this.sortedGlossRows(query, options).map(row => row.gloss).filter(gloss => gloss);
+    return firstLetters(glosses, pickWs(options?.writingSystem ?? 'default', writingSystems.analysis[0].wsId));
+  }
+
+  private sortedGlossRows(query?: string, options?: IGlossRowOptions): (IGlossRow & {gloss: string})[] {
+    const ws = pickWs(options?.writingSystem ?? 'default', writingSystems.analysis[0].wsId);
+    const entries = this._Entries();
+    // each row filtered and searched as an entry with only its own sense
+    const rows = entries.flatMap(entry => entry.senses.length ? entry.senses.map(sense => ({...entry, senses: [sense]})) : [entry]);
+    // sorted by headword first, which the stable sort keeps for the same gloss
+    return this.getFilteredSortedEntries(query, options && {
+      ...options,
+      order: {field: SortField.Headword, writingSystem: options.headwordWritingSystem, ascending: true},
+    }, rows).map(({id, senses: [sense]}) => ({entry: entries.find(e => e.id === id)!, senseId: sense?.id, gloss: sense?.gloss[ws] ?? ''}))
+      .sort((a, b) => Number(!a.gloss) - Number(!b.gloss) || a.gloss.localeCompare(b.gloss, ws));
   }
 
   getWritingSystems(): Promise<IWritingSystems> {
@@ -551,8 +595,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       : entries.filter(entry => core(entry) || extra(entry));
   }
 
-  private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>): IEntry[] {
-    const entries = this.getFilteredEntries(query, options);
+  private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>, from?: IEntry[]): IEntry[] {
+    const entries = this.getFilteredEntries(query, options, from);
     const defaultWs = writingSystems.vernacular[0].wsId;
     const sortWs = pickWs(options?.order?.writingSystem ?? defaultWs, defaultWs);
     const ascending = options?.order?.ascending ?? true;
@@ -575,10 +619,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       });
   }
 
-  private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
+  private getFilteredEntries(query?: string, options?: IFilterQueryOptions, entries = this._Entries()): IEntry[] {
     // like the backend: a space before or after the search text is not part of it
     query = query?.trim();
-    let entries = this._Entries();
     if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics, options?.searchFields);
     if (!options) return entries;
 

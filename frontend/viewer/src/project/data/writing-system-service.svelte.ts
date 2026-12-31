@@ -114,6 +114,11 @@ export class WritingSystemService {
     return writingSystems.length ? writingSystems : this.vernacularNoAudio;
   }
 
+  viewAnalysisNoAudio(view: View): IWritingSystem[] {
+    const writingSystems = this.viewAnalysis(view).filter(ws => !ws.isAudio);
+    return writingSystems.length ? writingSystems : this.analysisNoAudio;
+  }
+
   filterWs(writingSystems: IWritingSystem[], override?: IViewWritingSystem[]) {
     if (!override) return writingSystems;
     return writingSystems.filter(ws => override.find(_ws => _ws.wsId === ws.wsId));

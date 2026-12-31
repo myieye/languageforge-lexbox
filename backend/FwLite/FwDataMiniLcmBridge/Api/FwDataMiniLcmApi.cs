@@ -1068,7 +1068,7 @@ public class FwDataMiniLcmApi(
         {
             var definitionMatch = ExtraFieldsSearchPredicate(query, filterOptions is null ? null : filterOptions with { SearchFields = filterOptions.SearchFields & ExtraSearchFields.Definition });
             otherMatchRank = entry => FormOrGlossMatchRank(entry, query, matchDiacritics)
-                ?? (definitionMatch?.Invoke(entry) == true ? StringExtensions.DefinitionMatchRank : StringExtensions.OtherFieldMatchRank);
+                ?? (definitionMatch?.Invoke(entry, entry.AllSenses) == true ? StringExtensions.DefinitionMatchRank : StringExtensions.OtherFieldMatchRank);
         }
         return ApplySorting(order, entries, query, matchDiacritics, otherMatchRank);
     }
@@ -1132,22 +1132,28 @@ public class FwDataMiniLcmApi(
 
     private Func<ILexEntry, bool>? EntrySearchPredicate(string? query, FilterQueryOptions? options)
     {
+        return SearchPredicate(query, options) is { } matches ? entry => matches(entry, entry.AllSenses) : null;
+    }
+
+    /// <summary>Whether an entry matches by its own fields or by the given senses: all it has, or the one of a gloss row.</summary>
+    private Func<ILexEntry, IList<ILexSense>, bool>? SearchPredicate(string? query, FilterQueryOptions? options)
+    {
         if (string.IsNullOrEmpty(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var extraMatch = ExtraFieldsSearchPredicate(query, options);
         var extraOnly = options?.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches) ?? false;
-        if (extraMatch is null && extraOnly) return _ => false;
-        if (extraMatch is null) return entry => CoreSearchMatch(entry, query, matchDiacritics);
+        if (extraMatch is null && extraOnly) return (_, _) => false;
+        if (extraMatch is null) return (entry, senses) => CoreSearchMatch(entry, senses, query, matchDiacritics);
         if (options!.SearchFields.HasFlag(ExtraSearchFields.ExcludeCoreMatches))
-            return entry => extraMatch(entry) && !CoreSearchMatch(entry, query, matchDiacritics);
-        return entry => CoreSearchMatch(entry, query, matchDiacritics) || extraMatch(entry);
+            return (entry, senses) => extraMatch(entry, senses) && !CoreSearchMatch(entry, senses, query, matchDiacritics);
+        return (entry, senses) => CoreSearchMatch(entry, senses, query, matchDiacritics) || extraMatch(entry, senses);
     }
 
-    private static bool CoreSearchMatch(ILexEntry entry, string query, bool matchDiacritics)
+    private static bool CoreSearchMatch(ILexEntry entry, IList<ILexSense> senses, string query, bool matchDiacritics)
     {
         return entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
                entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
-               entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
+               senses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
     // null if neither the word nor a gloss matches, see EntryQueryHelpers.FormOrGlossMatchRank in LcmCrdt
@@ -1158,14 +1164,14 @@ public class FwDataMiniLcmApi(
     }
 
     // null unless the options ask for extra fields and the query is long enough for them (same rule as LcmCrdt)
-    private static Func<ILexEntry, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
+    private static Func<ILexEntry, IList<ILexSense>, bool>? ExtraFieldsSearchPredicate(string? query, FilterQueryOptions? options)
     {
         var extraFields = options?.SearchFields ?? ExtraSearchFields.None;
         if (extraFields == ExtraSearchFields.None || !SearchQuery.SupportsExtraFields(query)) return null;
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
-        return entry => entry.AllSenses.Any(s =>
+        return (entry, senses) => senses.Any(s =>
             (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
             (examples && s.ExamplesOS.Any(e =>
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
@@ -1213,6 +1219,77 @@ public class FwDataMiniLcmApi(
             .Select(e => e.LexEntryHeadword(sortWs, applyMorphTokens: false))
             .ToArray();
         return Task.FromResult(LetterFinder.FindLetters(headwords, GetHeadwordComparer(sortWs), order.Ascending));
+    }
+
+    public IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        options ??= GlossRowOptions.Default;
+        var rows = SortedGlossRows(query, options).Select(r => r.Row).Skip(options.Offset);
+        if (options.Count != QueryOptions.QueryAll) rows = rows.Take(options.Count);
+        return rows.ToAsyncEnumerable().Select(r => new GlossRow(FromLexEntry(r.Entry), r.Sense?.Guid));
+    }
+
+    public Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        options ??= GlossRowOptions.Default;
+        var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
+        var hasGloss = FilteredSenseRows(query, options).Take(options.CountLimit ?? int.MaxValue)
+            .Select(r => GlossOf(r, glossWs) is not null).ToArray();
+        return Task.FromResult(new GlossRowCount(hasGloss.Length, hasGloss.Count(has => has)));
+    }
+
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        var index = 0;
+        foreach (var (row, _) in SortedGlossRows(query, options ?? GlossRowOptions.Default))
+        {
+            if (row.Entry.Guid == entryId && (senseId is null || row.Sense?.Guid == senseId)) return Task.FromResult(index);
+            index++;
+        }
+
+        return Task.FromResult(-1);
+    }
+
+    public Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        options ??= GlossRowOptions.Default;
+        var glosses = SortedGlossRows(query, options).Select(r => r.Gloss).TakeWhile(gloss => gloss is not null).ToArray();
+        var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
+        return Task.FromResult(LetterFinder.FindLetters(glosses, GetHeadwordComparer(glossWs), ascending: true));
+    }
+
+    private IEnumerable<LexSenseRow> FilteredSenseRows(string? query, GlossRowOptions options)
+    {
+        var rows = GetLexEntries(null, options with { Filter = null })
+            .SelectMany(e => e.AllSenses.DefaultIfEmpty(), (entry, sense) => new LexSenseRow(entry, sense));
+        if (SearchPredicate(query, options) is { } searchMatch) rows = rows.Where(row => searchMatch(row.Entry, row.Senses));
+        if (string.IsNullOrEmpty(options.Filter?.GridifyFilter)) return rows;
+
+        var mapper = config.Value.SenseRowMapper;
+        EntryFilter.ThrowIfInvalid(options.Filter.GridifyFilter, mapper);
+        return rows.Where(new GridifyQuery { Filter = options.Filter.GridifyFilter }.GetFilteringExpression(mapper).Compile());
+    }
+
+    private IEnumerable<(LexSenseRow Row, string? Gloss)> SortedGlossRows(string? query, GlossRowOptions options)
+    {
+        var glossWs = GetWritingSystemHandle(options.WritingSystem, WritingSystemType.Analysis);
+        var headwordWs = GetWritingSystemHandle(options.HeadwordWritingSystem, WritingSystemType.Vernacular);
+        var stemSecondaryOrder = MorphTypeRepository.GetObject(MoMorphTypeTags.kguidMorphStem).SecondaryOrder;
+        // OrderBy is stable, so an entry's senses with the same gloss stay in their order
+        return FilteredSenseRows(query, options)
+            .Select(row => (Row: row, Gloss: GlossOf(row, glossWs)))
+            .OrderBy(r => r.Gloss is null)
+            .ThenBy(r => r.Gloss, GetHeadwordComparer(glossWs))
+            .ThenBy(r => r.Row.Entry.LexEntryHeadword(headwordWs, applyMorphTokens: false), GetHeadwordComparer(headwordWs))
+            .ThenBy(r => r.Row.Entry.PrimaryMorphType?.SecondaryOrder ?? stemSecondaryOrder)
+            .ThenBy(r => r.Row.Entry.HomographNumber)
+            .ThenBy(r => r.Row.Entry.Id.Guid);
+    }
+
+    private static string? GlossOf(LexSenseRow row, int ws)
+    {
+        var gloss = row.Sense?.Gloss.get_String(ws).Text;
+        return string.IsNullOrEmpty(gloss) ? null : gloss;
     }
 
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)

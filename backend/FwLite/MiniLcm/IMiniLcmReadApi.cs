@@ -50,6 +50,21 @@ public interface IMiniLcmReadApi
     /// </summary>
     Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null);
 
+    /// <summary>
+    /// The entries by gloss: one row per sense, so an entry with three senses comes three times, each at its gloss's place.
+    /// Senses without a gloss in the writing system, and entries without senses, come last, by headword.
+    /// A filter has to match the row's own sense. So does a query, unless the entry itself matches: then all its senses are listed.
+    /// </summary>
+    IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null);
+    Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null);
+    /// <summary>
+    /// Get the index of a sense's row within <see cref="GetGlossRows"/>, or without a sense the index of the entry's first row.
+    /// Returns -1 if there is no such row.
+    /// </summary>
+    Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null);
+    /// <summary>The letters the glosses start with. Rows without a gloss belong to none.</summary>
+    Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null);
+
     Task<ReadFileResponse> GetFileStream(MediaUri mediaUri, bool downloadIfMissing = true)
     {
         return Task.FromResult(new ReadFileResponse(ReadFileResult.NotSupported));
@@ -107,6 +122,30 @@ public interface IMiniLcmReadApi
 /// </param>
 /// <param name="Index">Where its first word is in the list.</param>
 public record EntryLetter(string Letter, int Index);
+
+/// <param name="SenseId">The sense in <paramref name="Entry"/> that the row stands for. Null if the entry has no senses.</param>
+public record GlossRow(Entry Entry, Guid? SenseId);
+
+/// <param name="WithGloss">How many have a gloss in the writing system. These come first, so it is also the index of the first row without one.</param>
+public record GlossRowCount(int Count, int WithGloss);
+
+/// <param name="WritingSystem">The analysis writing system whose glosses are sorted.</param>
+public record GlossRowOptions(
+    WritingSystemId WritingSystem = default,
+    int Count = QueryOptions.DefaultCount,
+    int Offset = 0,
+    EntryFilter? Filter = null,
+    bool MatchDiacritics = false) : FilterQueryOptions(null, Filter, MatchDiacritics)
+{
+    public static new GlossRowOptions Default { get; } = new();
+    /// <summary>The vernacular writing system that sorts rows with the same gloss, or without one.</summary>
+    public WritingSystemId HeadwordWritingSystem { get; init; }
+
+    public override GlossRowOptions Normalized(NormalizationForm form)
+    {
+        return this with { Filter = Filter?.Normalized(form) };
+    }
+}
 
 public record IndexQueryOptions(
     SortOptions? Order = null,
