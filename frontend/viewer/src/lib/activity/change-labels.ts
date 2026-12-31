@@ -127,13 +127,18 @@ export function changeTypeLabel(type: string): ViewText {
   return Object.hasOwn(CHANGE_LABELS, type) ? CHANGE_LABELS[type as ChangeType] : UNKNOWN_CHANGE;
 }
 
-const RESTORE_ENTRY = vt(msg`Restore entry`, msg`Restore word`);
+const RESTORE: Record<string, ViewText | undefined> = {
+  Entry: vt(msg`Restore entry`, msg`Restore word`),
+  Sense: vt(msg`Restore sense`, msg`Restore meaning`),
+  ExampleSentence: msg`Restore example`,
+};
 
 /** The name of one change, which can say more than its type: what it did to a conversation, or that it brought an entry back. */
 export function changeLabel({change}: IChangeEntity, {entityType, previousSnapshot, snapshot}: IChangeContext): ViewText {
   const undeleted = !!previousSnapshot?.deletedAt && !!snapshot && !snapshot.deletedAt;
   const type = changeType(change);
-  if (undeleted && entityType === 'Entry' && type !== 'UndoMerge:Entry') return RESTORE_ENTRY;
+  const restore = undeleted && !type.startsWith('UndoMerge:') ? RESTORE[entityType] : undefined;
+  if (restore) return restore;
   if (type === 'SetCommentThreadStatusChange') return isClosingThread(change) ? msg`Resolve conversation` : msg`Reopen conversation`;
   return changeTypeLabel(type);
 }

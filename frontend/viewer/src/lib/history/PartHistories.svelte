@@ -16,9 +16,20 @@
 
   const viewService = useViewService();
 
+  const deleted = $derived(parts.filter(p => p.isDeleted));
+
   let title = $state<HTMLElement | null>(null);
   $effect(() => title?.focus());
 </script>
+
+{#snippet row(part: HistoryPart, className?: string)}
+  <ListItem class={className} onclick={() => onselect(part)}>
+    <span class="wrap-break-word">
+      <span class="text-muted-foreground">{part.label}</span>
+      <bdi class="ms-1 font-medium">{part.text || $t`Untitled`}</bdi>
+    </span>
+  </ListItem>
+{/snippet}
 
 <Dialog.DialogHeader>
   <Dialog.DialogTitle bind:ref={title} tabindex={-1} class="outline-hidden pe-6">
@@ -26,14 +37,15 @@
   </Dialog.DialogTitle>
 </Dialog.DialogHeader>
 <div class="grow overflow-auto space-y-2 p-0.5">
-  {#each parts as part (part.id)}
-    <ListItem class={part.isExample ? 'ms-6 w-[calc(100%-1.5rem)] max-w-none' : undefined} onclick={() => onselect(part)}>
-      <span class="wrap-break-word">
-        <span class="text-muted-foreground">{part.label}</span>
-        <bdi class="ms-1 font-medium">{part.text}</bdi>
-      </span>
-    </ListItem>
+  {#each parts.filter(p => !p.isDeleted) as part (part.id)}
+    {@render row(part, part.isExample ? 'ms-6 w-[calc(100%-1.5rem)] max-w-none' : undefined)}
   {/each}
+  {#if deleted.length}
+    <h3 class="pt-2 font-medium">{$t`Deleted`}</h3>
+    {#each deleted as part (part.id)}
+      {@render row(part)}
+    {/each}
+  {/if}
 </div>
 <Dialog.DialogFooter class="max-sm:items-stretch">
   <Button variant="secondary" icon="i-mdi-arrow-left" onclick={onback}>{$t`Back`}</Button>
