@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using FwDataMiniLcmBridge.Api;
 using MiniLcm;
 using MiniLcm.Media;
@@ -13,6 +14,9 @@ namespace FwHeadless.Media;
 public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Func<Task<ProjectSnapshot?>> getSnapshot)
 {
     private static readonly byte[] MediaUriStart = System.Text.Encoding.UTF8.GetBytes($"{MediaUri.Scheme}://");
+
+    /// <summary>Links from FieldWorks have no id, and it must not even be read</summary>
+    private static readonly JsonSerializerOptions FieldWorksJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver().AddExternalMiniLcmModifiers() };
 
     /// <param name="Owner">the id of the innermost object, e.g. a picture</param>
     /// <param name="Path">of the value, with the ids of all objects it is in: when a word is deleted, its senses may have been moved to another one</param>
@@ -33,7 +37,7 @@ public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Fun
 
         var snapshot = await getSnapshot();
         var oldUses = await UsesOf((snapshot?.Entries ?? []).ToAsyncEnumerable()).ToHashSetAsync();
-        var inFieldWorks = await UsesOf(fwdataApi.GetAllEntries()).Select(use => use.FileId).ToHashSetAsync();
+        var inFieldWorks = await UsesOf(fwdataApi.GetAllEntries(), FieldWorksJson).Select(use => use.FileId).ToHashSetAsync();
         foreach (var use in uses)
         {
             if (!oldUses.Contains(use) || inFieldWorks.Contains(use.FileId) || IsPictureThatLostItsFile(use)) inUse.Add(use.FileId);
@@ -44,12 +48,12 @@ public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Fun
     /// <summary>See <see cref="MediaFileService.ForgetFilesThatPicturesLost"/></summary>
     private bool IsPictureThatLostItsFile(Use use) => use.Path.EndsWith($"/{nameof(Picture.MediaUri)}") && fwdataApi.IsPictureWithoutFile(use.Owner);
 
-    private static async IAsyncEnumerable<Use> UsesOf(IAsyncEnumerable<Entry> entries)
+    private static async IAsyncEnumerable<Use> UsesOf(IAsyncEnumerable<Entry> entries, JsonSerializerOptions? options = null)
     {
         await foreach (var entry in entries)
         {
             // most entries have no media, and only looking for that is a lot faster
-            var json = JsonSerializer.SerializeToUtf8Bytes(entry);
+            var json = JsonSerializer.SerializeToUtf8Bytes(entry, options);
             if (json.AsSpan().IndexOf(MediaUriStart) < 0) continue;
             using var document = JsonDocument.Parse(json);
             foreach (var use in UsesOf(document.RootElement, entry.Id, "")) yield return use;
