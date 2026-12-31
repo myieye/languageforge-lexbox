@@ -164,8 +164,10 @@ describe('isSimilarWord', () => {
 describe('classifyQueryResults', () => {
   it('takes an identical allomorph for the same word, but not a similar one', () => {
     const [go, wend] = [makeEntry({lexemeForm: {seh: 'go'}}), makeEntry({lexemeForm: {seh: 'wend'}})];
-    const allomorph = (entry: IEntry, form: string) => [entry.id, [{form: {seh: form}} as unknown as IAllomorph]] as const;
-    const allomorphs = new Map([allomorph(go, 'wént'), allomorph(wend, 'wents')]);
+    const allomorphs = new Map([
+      [go.id, [{form: {seh: 'wént'}} as unknown as IAllomorph]],
+      [wend.id, [{form: {seh: 'wents'}} as unknown as IAllomorph]],
+    ]);
 
     expect(classifyDuplicateCheckResults([go, wend], vernQueries('wént'), writingSystems, allomorphs))
       .toEqual([{entry: go, kind: 'same-word', field: 'allomorph'}]);
