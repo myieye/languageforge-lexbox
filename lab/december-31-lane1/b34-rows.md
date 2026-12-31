@@ -16,7 +16,7 @@ Rows to add to the table of #149:
 | none | `claude/lab-batch33b-lane2` (lane 2, final) | befd05d76 |
 | none | `claude/lab-tryout34` (a task says that a word was merged, not deleted; clash of #399 and #298, 497396c36) | 208e280ea |
 | none | `claude/lab-whole-project-with-fonts` (not in: the whole-project check with its newest expectation, which befd05d76 takes out) | e026c3236 |
-| none | `claude/lab-batch34` (this state) | e0e22f30a |
+| none | `claude/lab-batch34` (this state) | 63ee5914a |
 
 Rows whose commit changes:
 
