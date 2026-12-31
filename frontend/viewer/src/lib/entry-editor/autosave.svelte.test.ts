@@ -102,6 +102,15 @@ describe('Autosave', () => {
       expect(onSave).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps what a closing page leaves for the one who typed it', async () => {
+      user = 'first';
+      autosave.leaveToNextPage({before: original, after: {...original, gloss: 'typed'}});
+      await reopen('second');
+      expect(saved?.gloss).toBe('gloss');
+      await reopen('first');
+      expect(saved?.gloss).toBe('typed');
+    });
+
     it('redoes an edit from before anybody was signed in', async () => {
       connection('lost');
       autosave.save(original, {...original, gloss: 'typed offline'});

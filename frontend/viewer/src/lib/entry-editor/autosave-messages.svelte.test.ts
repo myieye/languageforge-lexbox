@@ -279,4 +279,25 @@ describe('The messages about texts that were not saved', () => {
     await answered();
     expect(shown).toEqual([['typed']]);
   });
+
+  it('do not come back on the next page when they were taken back', async () => {
+    refusing = true;
+    edit(gloss('typed'));
+    await vi.waitFor(() => expect(shown).toEqual([['typed']]));
+    refusing = false;
+    edit(gloss('typed and more'));
+    await vi.waitFor(() => expect(shown).toEqual([]));
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(Object.keys(sessionStorage).filter((key) => key.startsWith('unsaved-'))).toEqual([]);
+  });
+
+  it('come back on the next page when it closes before they can be read', async () => {
+    refusing = true;
+    edit(gloss('typed'));
+    await vi.waitFor(() => expect(shown).toEqual([['typed']]));
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(JSON.stringify({...sessionStorage})).toContain('typed');
+  });
 });

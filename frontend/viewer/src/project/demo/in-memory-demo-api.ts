@@ -971,6 +971,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       [
         ...this.#writingSystemService.vernacular.map(ws => this.#writingSystemService.headword(entry, ws.wsId)),
         ...Object.values(entry.lexemeForm ?? {}),
+        ...(this.#allomorphs ?? []).filter(a => a.entryId === entry.id).flatMap(a => Object.values(a.form)),
         ...entry.senses.flatMap(sense => [
           ...Object.values(sense.gloss ?? {}),
         ]),

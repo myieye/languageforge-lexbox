@@ -597,6 +597,48 @@ test.describe('A deletion elsewhere', () => {
     });
   }
 
+  test('keeps the text that is only sent when the page has closed its connection', async ({page}) => {
+    await projectPage.selectEntryByFilter(headword);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('typed');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      api.getMergedInto = () => new Promise(() => {}); // until it is known, the text isn't sent
+      const updateEntry = api.updateEntry.bind(api);
+      let isClosed = false;
+      window.addEventListener('pagehide', () => (isClosed = true), {capture: true});
+      // Like Blazor
+      api.updateEntry = (...args) => isClosed ? Promise.reject(new Error('Cannot send data if the connection is not in the Connected state')) : updateEntry(...args);
+    });
+    await projectPage.api.deleteEntry(entryId);
+    await expect(lexeme).toHaveAttribute('readonly');
+    await page.reload(); // the demo has the entry again then, so the text can be saved
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId).catch(() => '')).toBe('typed');
+  });
+
+  test('keeps the text when the answer comes while the page is just being reloaded, and nobody can read the message', async ({page}) => {
+    await projectPage.selectEntryByFilter(headword);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('typed');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      api.updateEntry = (...args) => updateEntry(...args).catch((error) => {
+        sessionStorage.setItem('test-refused', 'yes');
+        throw error;
+      });
+    });
+    await projectPage.api.deleteEntry(entryId);
+    await expect(lexeme).toHaveAttribute('readonly');
+    await page.route('**/testing/**', async (route) => {
+      if (route.request().isNavigationRequest()) await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    await page.reload(); // the demo has the entry again then, so the text can be saved
+    expect(await page.evaluate(() => sessionStorage.getItem('test-refused'))).toBe('yes');
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId).catch(() => '')).toBe('typed');
+  });
+
   for (const isReloaded of [false, true]) {
     test(`names the text that was being typed when the connection drops before it is known whether the entry was merged${isReloaded ? ', and the page reloads' : ''}`, async ({page}) => {
       await projectPage.selectEntryByFilter(headword);
