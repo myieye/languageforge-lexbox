@@ -13,7 +13,7 @@
     ISyncServiceJsInvokable
   } from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
   import {initProjectContext} from '$project/project-context.svelte';
-  import {forgetUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
+  import {forgetDeletion, forgetUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
   import {initProjectStorage} from '$lib/storage';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IMediaFilesServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMediaFilesServiceJsInvokable';
@@ -79,6 +79,7 @@
       return;
     }
     projectScope = openedScope;
+    if (projectType === 'crdt') forgetDeletion(code);
     if (destroyed) {
       cleanup();
       return;

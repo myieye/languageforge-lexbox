@@ -95,6 +95,26 @@ test('what is not saved yet is named before its project is deleted, and does not
   await expect(word).toHaveValue('');
 });
 
+test('it does not come back either when the window was closed during the deletion', async ({context}) => {
+  await leaveWords(context);
+  const home = await openHomeWithDemo(context);
+  await home.evaluate(() => window.fakeHome.hold.push('deleteProject'));
+  const dialog = await askToDelete(home, 'Demo');
+  await dialog.getByRole('switch').click();
+  await dialog.getByRole('button', {name: 'Delete project'}).click();
+  await expect.poll(() => home.evaluate(() => window.fakeHome.calls)).toContain(`deleteProject:${projectName}`);
+  await home.close();
+  const later = await context.newPage();
+  await openHome(later, {local: [fakeProject('Another')]});
+  await expect(later.getByRole('link', {name: 'Another'})).toBeVisible();
+  await later.close();
+
+  const {page, word} = await openAgain(context);
+  await page.waitForTimeout(1500);
+  expect(await added(page)).toEqual([]);
+  await expect(word).toHaveValue('');
+});
+
 test('nothing is said about a project without unsaved text, and keeping the project keeps the text', async ({context}) => {
   await leaveWords(context);
   const home = await openHomeWithDemo(context);

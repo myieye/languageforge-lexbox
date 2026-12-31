@@ -12,7 +12,7 @@
   import {t} from 'svelte-i18n-lingui';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import type {IProjectModel} from '$lib/dotnet-types';
-  import {deleteProjectAndUnsaved, hasUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
+  import {deleteProjectAndUnsaved, hasUnsavedOnDevice, localProjects as loadLocalProjects} from '$lib/open-project/unsaved-on-device';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
   import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
@@ -97,7 +97,7 @@
   }
 
   const localProjects = new Loader(async () =>
-    (await projectsService.localProjects()).sort((p1, p2) => p1.name.localeCompare(p2.name)));
+    (await loadLocalProjects(projectsService)).sort((p1, p2) => p1.name.localeCompare(p2.name)));
   const refreshProjects = () => localProjects.load();
   void refreshProjects().finally(markFirstScreenReady);
 
