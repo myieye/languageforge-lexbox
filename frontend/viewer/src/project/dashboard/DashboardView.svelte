@@ -214,7 +214,7 @@
       </div>
 
       <section class="space-y-4">
-        <h2 class="text-lg font-semibold">{$t`Vernacular writing systems`}</h2>
+        <h2 class="text-lg font-semibold">{pt($t`Vernacular writing systems`, $t`Languages of the words`, viewService.currentView)}</h2>
         {#if !dashboard.vernacular}
           {#if failed}
             {@render noValue('text-sm')}
@@ -224,7 +224,7 @@
             </div>
           {/if}
         {:else if dashboard.vernacular.length === 0}
-          <p class="text-sm text-muted-foreground">{$t`No vernacular writing systems configured.`}</p>
+          <p class="text-sm text-muted-foreground">{pt($t`No vernacular writing systems configured.`, $t`No language set up for the words.`, viewService.currentView)}</p>
         {:else}
           <div class="grid gap-4 lg:grid-cols-2">
             {#each dashboard.vernacular as ws (ws.wsId)}
@@ -245,7 +245,7 @@
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-lg font-semibold">{$t`Analysis writing systems`}</h2>
+        <h2 class="text-lg font-semibold">{pt($t`Analysis writing systems`, $t`Languages of the meanings`, viewService.currentView)}</h2>
         {#if !dashboard.analysis}
           {#if failed}
             {@render noValue('text-sm')}
@@ -255,7 +255,7 @@
             </div>
           {/if}
         {:else if dashboard.analysis.length === 0}
-          <p class="text-sm text-muted-foreground">{$t`No analysis writing systems configured.`}</p>
+          <p class="text-sm text-muted-foreground">{pt($t`No analysis writing systems configured.`, $t`No language set up for the meanings.`, viewService.currentView)}</p>
         {:else}
           <div class="grid gap-4 lg:grid-cols-2">
             {#each dashboard.analysis as ws (ws.wsId)}

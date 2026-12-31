@@ -2564,6 +2564,14 @@ msgstr "Keep it"
 msgid "Keep previewing"
 msgstr "Keep previewing"
 
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the meanings"
+msgstr "Languages of the meanings"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the words"
+msgstr "Languages of the words"
+
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3138,6 +3146,14 @@ msgstr "No internet"
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
 msgstr "No items found"
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the meanings."
+msgstr "No language set up for the meanings."
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the words."
+msgstr "No language set up for the words."
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte

@@ -40,7 +40,7 @@ test('the dashboard uses the words of the view', async ({page}) => {
   await expect(page.getByText('Total words')).toBeVisible();
   await expect(page.getByText(/^Word(?!s)/).first()).toBeVisible();
   await expect(page.getByText(/^Display as/).first()).toBeVisible();
-  await expect(page.locator('body')).not.toContainText(/entries|senses|lexeme|citation/i);
+  await expect(page.locator('body')).not.toContainText(/entries|senses|lexeme|citation|vernacular|analysis|writing system/i);
 
   await page.getByRole('button', {name: 'Browse'}).click();
   await page.locator('button:has(.i-mdi-layers)').first().click();
