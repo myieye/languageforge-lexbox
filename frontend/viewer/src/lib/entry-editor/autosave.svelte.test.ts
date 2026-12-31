@@ -20,12 +20,13 @@ describe('Autosave', () => {
   let refuse: (after: Word) => boolean;
   let refuseUnchanged = false;
   const onSave = vi.fn();
+  const load = vi.fn(() => Promise.resolve(({...saved})));
 
   function start() {
     stop = $effect.root(() => {
       autosave = new Autosave<Word>({
         storageKey: () => 'word:test',
-        load: () => Promise.resolve({...saved}),
+        load,
         // like the backend, only what differs
         save: (before, after, onlyIfUnchanged) => {
           onSave();
@@ -73,7 +74,7 @@ describe('Autosave', () => {
     const settled = () => vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
 
     it('keeps the newer text, and saves the rest', async () => {
-      saved!.gloss = 'newer elsewhere';
+      saved.gloss = 'newer elsewhere';
       autosave.save(original, {...original, gloss: 'typed', lexeme: 'typed too'}, {onlyIfUnchanged: true});
       await settled();
       expect(saved).toEqual({id: 'word', lexeme: 'typed too', gloss: 'newer elsewhere'});
@@ -81,7 +82,7 @@ describe('Autosave', () => {
     });
 
     it('keeps it also when the next edit was sent before the answer', async () => {
-      saved!.gloss = 'newer elsewhere';
+      saved.gloss = 'newer elsewhere';
       const first = {...original, gloss: 'typed'};
       autosave.save(original, first, {onlyIfUnchanged: true});
       autosave.save(first, {...first, gloss: 'typed more', lexeme: 'typed too'}, {onlyIfUnchanged: true});
@@ -101,6 +102,38 @@ describe('Autosave', () => {
       expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed offline']);
     });
 
+    it("doesn't say that the text waits for the connection while it is refused", async () => {
+      const seen = vi.fn();
+      const stopWatching = $effect.root(() => {
+        $effect.pre(() => void seen(autosave.interrupted));
+      });
+      flushSync();
+      saved.gloss = 'newer elsewhere';
+      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
+      while (autosave.hasUnsaved('word')) {
+        flushSync();
+        await Promise.resolve();
+      }
+      stopWatching();
+      expect(onNotSaved).toHaveBeenCalledOnce();
+      expect(seen).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it('says so when the connection is lost before a refused text is settled', async () => {
+      saved.gloss = 'newer elsewhere';
+      load.mockImplementationOnce(() => {
+        connection('lost');
+        return new Promise<never>(() => {}); // never answered
+      });
+      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
+      await vi.waitFor(() => expect(autosave.interrupted).toBe(true));
+      expect(onNotSaved).not.toHaveBeenCalled();
+      connection('restored');
+      await settled();
+      expect(autosave.interrupted).toBe(false);
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed']);
+    });
+
     it('gives up, and offers the text, when it is refused although nobody changed it', async () => {
       refuseUnchanged = true;
       autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
@@ -110,7 +143,7 @@ describe('Autosave', () => {
     });
 
     it('an ordinary edit wins', async () => {
-      saved!.gloss = 'newer elsewhere';
+      saved.gloss = 'newer elsewhere';
       autosave.save(original, {...original, gloss: 'typed'});
       await settled();
       expect(saved?.gloss).toBe('typed');
