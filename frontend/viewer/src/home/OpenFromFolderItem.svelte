@@ -81,7 +81,7 @@
 
 {#if platformFeatures.features.supportsFolderSync && hasFlag('folder-sync')}
   <HomeRow icon="i-mdi-folder-open-outline"
-           title={$t`Get project from folder...`}
+           title={$t`Get project from folder`}
            subtitle={$t`From a USB drive or shared folder`}
            busy={loading ? $t`Opening...` : undefined}
            onclick={() => void openFromFolder()}/>

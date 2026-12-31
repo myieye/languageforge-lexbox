@@ -59,7 +59,7 @@
             {#if shortForm}
               <span>{$t`New`}</span>
             {:else}
-              <span>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</span>
+              <span>{pt($t`New entry`, $t`New word`, viewService.currentView)}</span>
             {/if}
           </Button>
         {/snippet}
@@ -68,7 +68,7 @@
         {#if shortForm}
           <span>{$t`New`}</span>
         {:else}
-          <span>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</span>
+          <span>{pt($t`New entry`, $t`New word`, viewService.currentView)}</span>
         {/if}
         <kbd class="text-background/70 font-sans tracking-widest">{shortcutHint}</kbd>
       </Tooltip.Content>

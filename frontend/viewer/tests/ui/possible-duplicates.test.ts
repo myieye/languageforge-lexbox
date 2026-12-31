@@ -64,7 +64,7 @@ test('lists those with the same meaning first, says why, and never chooses or me
 test('merges a pair, comes back to the next set, and undo brings the set back', async ({page}) => {
   await start(page);
   await openList(page);
-  await set(page, 'zakalumba').getByRole('button', {name: 'Merge...'}).click();
+  await set(page, 'zakalumba').getByRole('button', {name: 'Merge', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
   await page.getByRole('button', {name: 'Merge words'}).click();
 
@@ -82,12 +82,12 @@ test('merges a pair, comes back to the next set, and undo brings the set back', 
 test('Cancel and Back lead to the same set, and leaving the list takes one step', async ({page}) => {
   await start(page);
   await openList(page);
-  await set(page, 'zakoba / zakóba').getByRole('button', {name: 'Merge...'}).click();
+  await set(page, 'zakoba / zakóba').getByRole('button', {name: 'Merge', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
   await page.locator('footer').getByRole('button', {name: 'Cancel'}).click();
   await expect(page.getByRole('heading', {name: 'zakoba / zakóba'})).toBeFocused();
 
-  await set(page, 'zabemila / zabemilo').getByRole('button', {name: 'Merge...'}).click();
+  await set(page, 'zabemila / zabemilo').getByRole('button', {name: 'Merge', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
   await page.goBack();
   await expect(page.getByRole('heading', {name: 'zabemila / zabemilo'})).toBeFocused();
@@ -99,17 +99,17 @@ test('a set of three is merged pair by pair, and only the two that were checked'
   await start(page);
   await openList(page);
   const three = set(page, 'zatali');
-  await three.getByRole('button', {name: 'Merge...'}).click();
+  await three.getByRole('button', {name: 'Merge', exact: true}).click();
   // Nothing was checked
   await expect(three.getByRole('alert')).toHaveText('Select the two that are the same word.');
   await expect(three.getByRole('checkbox').first()).toBeFocused();
   await three.getByRole('checkbox').nth(0).click();
   await three.getByRole('checkbox').nth(1).click();
   await three.getByRole('checkbox').nth(2).click();
-  await three.getByRole('button', {name: 'Merge...'}).click();
+  await three.getByRole('button', {name: 'Merge', exact: true}).click();
   await expect(three.getByRole('checkbox').first()).toBeFocused();
   await three.getByRole('checkbox').nth(1).click();
-  await three.getByRole('button', {name: 'Merge...'}).click();
+  await three.getByRole('button', {name: 'Merge', exact: true}).click();
   await expect(page.getByText(/zatali[₁₃] stays\. zatali[₁₃] becomes part of it\./)).toBeVisible();
   await page.getByRole('button', {name: 'Merge words'}).click();
 
@@ -153,7 +153,7 @@ test('"Not duplicates" and "Later" can be undone, are remembered, and change no 
   await expect(tab(page, 'Later')).toContainText('1');
   await tab(page, 'Not duplicates').click();
   await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba']);
-  await expect(set(page, 'zakalumba').getByRole('button', {name: 'Merge...'})).toHaveCount(0);
+  await expect(set(page, 'zakalumba').getByRole('button', {name: 'Merge', exact: true})).toHaveCount(0);
   await set(page, 'zakalumba').getByRole('button', {name: 'Check again'}).click();
   await tab(page, 'To check').click();
   await expect(sets(page).getByRole('heading')).toHaveText(['zakalumba', 'zabemila / zabemilo', 'zakoba / zakóba']);
@@ -198,7 +198,7 @@ test('a word opens for a closer look, and is compared again after an edit', asyn
 
   await set(page, 'zakoba / zakóba').getByTestId('duplicate-word').first().click();
   await form.fill('something else');
-  await page.getByRole('button', {name: 'Update Word'}).click();
+  await page.getByRole('button', {name: 'Save'}).click();
   await expect(set(page, 'zakoba / zakóba')).toHaveCount(0);
   await expect(sets(page)).toHaveCount(3);
 });
@@ -213,7 +213,7 @@ test('works with the keyboard only', async ({page}) => {
   await page.keyboard.press('Space');
   await tabTo(page, set(page, 'zatali').getByRole('checkbox').nth(2));
   await page.keyboard.press('Space');
-  await tabTo(page, set(page, 'zatali').getByRole('button', {name: 'Merge...'}));
+  await tabTo(page, set(page, 'zatali').getByRole('button', {name: 'Merge', exact: true}));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
   await tabTo(page, page.getByRole('button', {name: 'Merge words'}));
@@ -240,7 +240,7 @@ test('works on a phone without scrolling sideways', async ({page}) => {
   for (const button of await set(page, 'zakalumba').getByRole('button').all()) {
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(43);
   }
-  await set(page, 'zakalumba').getByRole('button', {name: 'Merge...'}).click();
+  await set(page, 'zakalumba').getByRole('button', {name: 'Merge', exact: true}).click();
   await page.getByRole('button', {name: 'Merge words'}).click();
   await expect(sets(page)).toHaveCount(4);
 });

@@ -63,7 +63,7 @@
   }
 
   async function onDelete(view: ICustomView) {
-    const shouldDelete = await dialogsService.promptDelete($t`Custom view`, view.name);
+    const shouldDelete = await dialogsService.promptDelete($t`custom view`, view.name);
     if (!shouldDelete) return;
     await customViewService.delete(view.id);
   }
@@ -75,13 +75,13 @@
   }
 </script>
 
-<ResponsiveDialog bind:open={() => manageOpen, (v) => { if (!v) open = false; }} title={$t`Manage Custom Views`} contentProps={{class: 'max-w-lg'}}>
+<ResponsiveDialog bind:open={() => manageOpen, (v) => { if (!v) open = false; }} title={$t`Manage custom views`} contentProps={{class: 'max-w-lg'}}>
   <div class="space-y-3">
     <div class="sr-only" role="status">{status}</div>
     <div class="flex items-center justify-between gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch">
       <p class="text-sm text-muted-foreground">{$t`Custom views are shared with everyone in this project. Each person chooses which view they use.`}</p>
       <Button icon="i-mdi-plus" class="shrink-0" onclick={() => createOpen = true}>
-        {$t`New Custom View`}
+        {$t`New custom view`}
       </Button>
     </div>
 

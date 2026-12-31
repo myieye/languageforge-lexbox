@@ -174,7 +174,7 @@
 <Story name="Entry actions open"
   play={async ({canvasElement}) => {
     await userEvent.click(await within(canvasElement).findByRole('button', {name: /^More options for /}));
-    const item = await within(document.body).findByRole('menuitem', {name: /^Go to (Entry|Word): /});
+    const item = await within(document.body).findByRole('menuitem', {name: /^Go to (entry|word): /});
     await waitFor(() => expect(item).toBeVisible());
   }}>
   {#snippet template()}

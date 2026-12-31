@@ -125,7 +125,7 @@
     </div>
     <div class="mt-3 flex flex-wrap gap-2">
       {#if status !== 'different'}
-        <Button class="min-h-11" icon="i-mdi-call-merge" onclick={merge} data-action="merge" aria-describedby="{uid}-name">{$t`Merge...`}</Button>
+        <Button class="min-h-11" icon="i-mdi-call-merge" onclick={merge} data-action="merge" aria-describedby="{uid}-name">{$t`Merge`}</Button>
         <Button class="min-h-11" variant="outline" onclick={() => ondecide('different', name)} data-action="different" aria-describedby="{uid}-name">
           {isPair ? $t`Not duplicates` : pt($t`All are different entries`, $t`All are different words`, view)}
         </Button>

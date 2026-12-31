@@ -112,7 +112,7 @@
     interactOutsideBehavior={loading ? 'ignore' : 'close'}
     escapeKeydownBehavior={loading ? 'ignore' : 'close'}>
     <Dialog.DialogHeader>
-      <Dialog.DialogTitle>{$t`New Project`}</Dialog.DialogTitle>
+      <Dialog.DialogTitle>{$t`New project`}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
     <div class="gap-x-4 gap-y-2 grid grid-cols-[auto_1fr] items-center">
       <Label class="contents">
@@ -152,7 +152,7 @@
         <button type="button" class={cn(inputVariants({variant: 'shell'}), 'px-3 bg-muted dark:bg-muted hover:bg-input dark:hover:bg-muted/50 cursor-pointer focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]')}
           onclick={() => void nameDialog?.ask()}>
           <span class="truncate">{localAuthorName.current}</span>
-          <span class="flex items-center gap-1.5 shrink-0 font-medium"><Icon icon="i-mdi-pencil" class="size-4" />{$t`Change`}</span>
+          <span class="flex items-center gap-1.5 shrink-0 font-medium"><Icon icon="i-mdi-pencil" class="size-4" />{$t`Edit`}</span>
         </button>
       {/if}
       {#if account === null}

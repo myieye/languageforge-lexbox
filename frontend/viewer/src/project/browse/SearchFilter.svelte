@@ -99,19 +99,19 @@
 
 {#snippet placeholder()}
   {#if stats.current?.totalEntryCount !== undefined}
-    <ViewT view={viewService.currentView} classic={$t`Filter # entries`} lite={$t`Filter # words`}>
+    <ViewT view={viewService.currentView} classic={$t`Search # entries`} lite={$t`Search # words`}>
       <span class="font-bold">
         {formatNumber(stats.current.totalEntryCount)}
       </span>
     </ViewT>
   {:else}
-    {pt($t`Filter entries`, $t`Filter words`, viewService.currentView)}
+    {pt($t`Search entries`, $t`Search words`, viewService.currentView)}
   {/if}
 {/snippet}
 
 <div class="flex items-center gap-0.5">
   <Sidebar.Trigger icon="i-mdi-menu" class="aspect-square p-0" />
-  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter` }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
+  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Search` }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
     {#snippet after()}
       {#if query.search}
         <XButton onclick={() => query.search = ''} class="bg-transparent"/>

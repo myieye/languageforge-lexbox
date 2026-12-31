@@ -7,9 +7,9 @@ for (const viewport of [{width: 1100, height: 560}, {width: 390, height: 640}]) 
     await projectPage.goto();
     await page.setViewportSize(viewport);
     await page.getByRole('row').nth(2).click();
-    await page.getByRole('button', {name: 'Component', exact: true}).click();
+    await page.getByRole('button', {name: 'Link a component', exact: true}).click();
 
-    const dialog = page.getByRole('dialog', {name: 'Add component'});
+    const dialog = page.getByRole('dialog', {name: 'Link a component'});
     await dialog.getByRole('textbox').fill('a');
     const rows = dialog.getByRole('row');
     await expect(rows.nth(5)).toBeAttached();

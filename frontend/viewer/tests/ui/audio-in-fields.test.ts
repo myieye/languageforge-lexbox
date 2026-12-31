@@ -466,7 +466,7 @@ test('read-only fields only offer recordings that exist', async ({page}) => {
   await expect(button(page, 'Play audio (Word: Sen)')).toBeVisible();
   await expect(page.getByText('No audio')).toHaveCount(0);
   await button(page, 'Audio options (Word: Sen)').click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Save As', 'Show player']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Save as', 'Show player']);
 });
 
 test('a read-only word in several scripts has one button, or none without a recording', async ({page}) => {
@@ -476,7 +476,7 @@ test('a read-only word in several scripts has one button, or none without a reco
   await expect(word.getByRole('button')).toHaveCount(2);
   await expectButtonsIn(word, 'Lat');
   await button(word, 'Audio options (Word: Lat, Ara)').click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Save As', 'Show player']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Save as', 'Show player']);
   await page.keyboard.press('Escape');
   await expect(field(page, 'sentence').getByRole('button')).toHaveCount(0);
 });

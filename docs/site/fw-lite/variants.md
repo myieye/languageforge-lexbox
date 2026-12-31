@@ -25,7 +25,7 @@ Open a word and look for two fields:
 - **Variant of**: the main words that this word is a variant of.
 - **Variants**: the words that are variants of this word.
 
-Each link shows the type of variant, such as "Plural". Select a link and choose **Go to Word** to
+Each link shows the type of variant, such as "Plural". Select a link and choose **Go to word** to
 open the other word. If the link belongs to one meaning, that meaning is shown too: its
 number (if the word has several), part of speech and gloss.
 
@@ -36,10 +36,10 @@ existed. Someone who can manage custom views can add them to it.
 
 You can start from either word:
 
-- From the main word: under **Variants**, select **Add a variant of (your word)…** and pick the
-  word that is a variant.
-- From the variant: under **Variant of**, select **(your word) is a variant of…** and pick the main
-  word, or one of its meanings.
+- From the main word: under **Variants**, select **Link a variant** and pick the word that is a
+  variant.
+- From the variant: under **Variant of**, select **Link a main word** and pick the main word, or one
+  of its meanings.
 
 If the other word isn't in the dictionary yet, you can add it from the same window.
 

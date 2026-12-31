@@ -21,13 +21,13 @@ test('the image ignores a click while the actions menu is open (touch ghost-clic
   await projectPage.selectEntryByFilter('ambuka');
   const field = page.locator('[data-field-id="pictures"]').first();
   await field.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
-  // Adding a picture now opens the "Add Picture" dialog on a draft; Submit adds it to the sense.
+  // Adding a picture now opens the "Add picture" dialog on a draft; its button adds it to the sense.
   const addDialog = page.getByRole('dialog');
-  await addDialog.getByRole('button', {name: 'Submit'}).click();
+  await addDialog.getByRole('button', {name: 'Add picture'}).click();
   await expect(addDialog).toHaveCount(0);
   await expect(field.locator('img').first()).toHaveAttribute('src', /^blob:/, {timeout: 5000});
 
-  const viewButton = field.getByRole('button', {name: 'View Picture'});
+  const viewButton = field.getByRole('button', {name: 'View picture'});
   const viewer = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Picture'})});
 
   // Positive control: with no menu open, a click on the image opens the viewer (proves the click
@@ -68,13 +68,13 @@ test('Edit from the mobile actions drawer survives a slow popstate', async ({pag
   const field = page.locator('[data-field-id="pictures"]').first();
   await field.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
   const addDialog = page.getByRole('dialog');
-  await addDialog.getByRole('button', {name: 'Submit'}).click();
+  await addDialog.getByRole('button', {name: 'Add picture'}).click();
   await expect(addDialog).toHaveCount(0);
   await expect(field.locator('img').first()).toHaveAttribute('src', /^blob:/, {timeout: 5000});
 
   await field.getByRole('button', {name: 'Picture actions'}).first().tap();
   await page.getByRole('button', {name: 'Edit'}).tap();
-  const editDialog = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Edit Picture'})});
+  const editDialog = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Edit picture'})});
   await expect(editDialog).toBeVisible({timeout: 5000});
   // Give the delayed popstate time to land; the dialog must still be open.
   await page.waitForTimeout(1000);
@@ -96,17 +96,17 @@ test('Edit from the full-screen viewer actions drawer opens the editor', async (
   const field = page.locator('[data-field-id="pictures"]').first();
   await field.locator('input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: TEST_PNG});
   const addDialog = page.getByRole('dialog');
-  await addDialog.getByRole('button', {name: 'Submit'}).click();
+  await addDialog.getByRole('button', {name: 'Add picture'}).click();
   await expect(addDialog).toHaveCount(0);
   await expect(field.locator('img').first()).toHaveAttribute('src', /^blob:/, {timeout: 5000});
 
-  await field.getByRole('button', {name: 'View Picture'}).tap();
+  await field.getByRole('button', {name: 'View picture'}).tap();
   const viewer = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Picture', exact: true})});
   await expect(viewer).toBeVisible({timeout: 5000});
   await viewer.getByRole('button', {name: 'Picture actions'}).tap();
   await page.getByRole('button', {name: 'Edit'}).tap();
 
-  const editDialog = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Edit Picture'})});
+  const editDialog = page.getByRole('dialog').filter({has: page.getByRole('heading', {name: 'Edit picture'})});
   await expect(editDialog).toBeVisible({timeout: 5000});
   await expect(viewer).toHaveCount(0);
   // Let any trailing popstate land; the editor must still be open.

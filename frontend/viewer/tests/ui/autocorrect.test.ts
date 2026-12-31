@@ -51,7 +51,7 @@ test.describe('Phone keyboards and vernacular text', () => {
 
   test('searching for a word turns it off', async ({page}) => {
     await new DemoProjectPage(page).goto();
-    await expectNoAutocorrect(page.getByRole('textbox', {name: 'Filter', exact: true}));
+    await expectNoAutocorrect(page.getByRole('textbox', {name: 'Search', exact: true}));
     await page.getByRole('button', {name: 'Toggle filters'}).click();
     await expectNoAutocorrect(page.getByPlaceholder('Filter for...'));
   });

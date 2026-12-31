@@ -341,12 +341,12 @@ test('a meaning can be added with only a custom field, where the view shows noth
   await openAmbuk(page);
   await addView(page, 'Plurals', {senseFields: [custom(ids.plural)]});
   await selectView(page, 'Plurals');
-  await page.getByRole('button', {name: 'Add Meaning'}).click();
-  const dialog = page.getByRole('dialog', {name: 'Add Meaning'});
-  await dialog.getByRole('button', {name: 'Add Meaning'}).click();
+  await page.getByRole('button', {name: 'Add meaning'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Add meaning'});
+  await dialog.getByRole('button', {name: 'Add meaning'}).click();
   await expect(dialog.getByText('Fill in at least one field')).toBeVisible();
   await field(dialog, ids.plural).getByRole('textbox').first().fill('zambuk');
-  await dialog.getByRole('button', {name: 'Add Meaning'}).click();
+  await dialog.getByRole('button', {name: 'Add meaning'}).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => plain((await getAmbuk(page)).senses[1]?.customFields?.texts[ids.plural])).toEqual({seh: 'zambuk'});
 });
@@ -370,7 +370,7 @@ test.describe('in the view form', () => {
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
     await page.getByRole('button', {name: 'Manage custom views'}).click();
     await page.getByRole('button', {name: `Edit ${view}`}).click();
-    return page.getByRole('dialog', {name: 'Edit Custom View'});
+    return page.getByRole('dialog', {name: 'Edit custom view'});
   }
 
   test('fields can be ticked and moved, and unknown ids stay', async ({page}) => {
@@ -385,7 +385,7 @@ test.describe('in the view form', () => {
     await page.getByRole('menuitem', {name: /2:/}).click();
     await expect(form.getByText('Region moved to position 2 of 2')).toBeAttached();
     await expect(form.getByRole('button', {name: 'Move Region'})).toBeFocused();
-    await form.getByRole('button', {name: 'Save View'}).click();
+    await form.getByRole('button', {name: 'Save view'}).click();
     await expect(form).toHaveCount(0);
 
     const saved = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getCustomViews()).find(v => v.name === 'Fields')!);
@@ -398,7 +398,7 @@ test.describe('in the view form', () => {
     await page.getByRole('button').filter({has: page.locator('.i-mdi-layers')}).first().click();
     await page.getByRole('button', {name: 'Manage custom views'}).click();
     await page.getByRole('button', {name: /create|new/i}).filter({visible: true}).last().click();
-    const form = page.getByRole('dialog', {name: 'Create custom view'});
+    const form = page.getByRole('dialog', {name: 'New custom view'});
     await form.getByRole('checkbox', {name: 'Region'}).click();
     await form.getByRole('radio', {name: 'FieldWorks Classic'}).click();
     await expect(form.getByRole('checkbox', {name: 'Praise name'})).toBeChecked();
@@ -418,19 +418,19 @@ test.describe('in the view form', () => {
 
 test('the new word dialog has the fields that a custom view ticks', async ({page}) => {
   await openAmbuk(page);
-  await page.getByRole('button', {name: 'New Word'}).first().click();
-  const dialog = page.getByRole('dialog', {name: 'New Word'});
+  await page.getByRole('button', {name: 'New word'}).first().click();
+  const dialog = page.getByRole('dialog', {name: 'New word'});
   await expect(dialog).toBeVisible();
   await expect(field(dialog, ids.region)).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   await addView(page, 'Fields', {entryFields: [{fieldId: 'lexemeForm'}, custom(ids.praiseName)], senseFields: [custom(ids.plural)]});
   await selectView(page, 'Fields');
-  await page.getByRole('button', {name: 'New Word'}).first().click();
+  await page.getByRole('button', {name: 'New word'}).first().click();
   await dialog.locator('[data-field-id="lexemeForm"]').getByRole('textbox').first().fill('zzz');
   await field(dialog, ids.praiseName).getByRole('textbox').fill('praised');
   await field(dialog, ids.plural).getByRole('textbox').first().fill('zzzs');
-  await dialog.getByRole('button', {name: 'Add Word'}).click();
+  await dialog.getByRole('button', {name: 'Add word'}).click();
   await expect(dialog).toHaveCount(0);
   const entry = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries('zzz'))[0]);
   expect(plain(entry.customFields?.texts[ids.praiseName])).toEqual({seh: 'praised'});

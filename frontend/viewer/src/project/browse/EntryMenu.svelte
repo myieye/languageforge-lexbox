@@ -49,7 +49,7 @@
     // The prompt names this entry, so delete this one even if `entry` changes while it is open.
     const {id} = entry;
     const name = headword;
-    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), name, {warning: deleteWarning(entry)})) return;
+    if (!await dialogsService.promptDelete(pt($t`entry`, $t`word`, viewService.currentView), name, {warning: deleteWarning(entry)})) return;
     // The open entry stays on the screen with a bar that says so. From the list, it would just be gone.
     const showNotice = contextMenu ? await deletedNotice.prepare(id, name) : undefined;
     await miniLcmApi.deleteEntry(id);
@@ -92,12 +92,12 @@
   <ResponsiveMenu.Content>
     {#if features.write}
       <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={onDelete}>
-        {pt($t`Delete Entry`, $t`Delete Word`, viewService.currentView)}
+        {pt($t`Delete entry`, $t`Delete word`, viewService.currentView)}
       </ResponsiveMenu.Item>
     {/if}
     {#if features.mergeEntries}
       <ResponsiveMenu.Item icon="i-mdi-call-merge" onSelect={() => showMergePicker = mergePickerUsed = true}>
-        {$t`Merge with...`}
+        {pt($t`Merge with another entry`, $t`Merge with another word`, viewService.currentView)}
       </ResponsiveMenu.Item>
     {/if}
     {#if features.history}
@@ -107,7 +107,7 @@
     {/if}
     {#if multiWindowService}
       <ResponsiveMenu.Item icon="i-mdi-open-in-new" onSelect={() => void multiWindowService.openEntryInNewWindow(entry.id)}>
-        {$t`Open in new Window`}
+        {$t`Open in new window`}
       </ResponsiveMenu.Item>
     {/if}
     {#if canOpenInFieldWorks}

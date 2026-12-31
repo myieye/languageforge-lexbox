@@ -9,7 +9,7 @@
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
-  import {senseDialogDescription} from '../sense-ref';
+  import {linkLabel, linkLabelParts} from '../sense-ref';
   import {useLinkedEntries} from '../linked-entries.svelte';
   import {useRefuseLink} from '../link-loops';
 
@@ -69,14 +69,22 @@
       : cf.complexFormHeadword;
   }
 
+  const title = $derived(pt($t`Link a complex form`, $t`Link a whole word`, viewService.currentView));
   // The dialog covers the sense, so it says which one the complex form will use
-  const pickerDescription = $derived(senseDialogDescription(writingSystemService, viewService.currentView, entry, sense?.id));
+  const pickerDescription = $derived.by(() => {
+    const view = viewService.currentView;
+    const parts = linkLabelParts(writingSystemService, view, entry, sense?.id);
+    // An only sense without text would look like the whole entry
+    if (sense && !parts.number && !parts.partOfSpeech && !parts.text) parts.number = 1;
+    const component = linkLabel(parts) || $t`Untitled`;
+    return pt($t`${component} becomes a component of the entry you select.`, $t`${component} becomes part of the word you select.`, view);
+  });
 
   function disableEntry(e: IEntry): false | { reason: string } {
-    if (e.id === entry.id) return { reason: pt($t`Current Entry`, $t`Current Word`, viewService.currentView) };
-    if (entry.components.some((c) => c.componentEntryId === e.id)) return { reason: pt($t`Component`, $t`Part`, viewService.currentView) };
+    if (e.id === entry.id) return { reason: pt($t`Current entry`, $t`Current word`, viewService.currentView) };
+    if (entry.components.some((c) => c.componentEntryId === e.id)) return { reason: $t`Component` };
     // Linking the same complex form to the whole entry and to a sense (or to several senses) is allowed, like for components
-    if (shown.some((cf) => cf.complexFormEntryId === e.id)) return { reason: pt($t`Complex Form`, $t`Part of`, viewService.currentView) };
+    if (shown.some((cf) => cf.complexFormEntryId === e.id)) return { reason: pt($t`Complex form`, $t`Whole word`, viewService.currentView) };
     return false;
   }
 </script>
@@ -84,11 +92,11 @@
 <EntryOrSenseItemList bind:items={() => shown, setShown} {readonly} onchange={() => onchange?.(value)}
   getEntryId={(e) => e.complexFormEntryId} getLabel={(cf) => ({headword: complexFormHeadword(cf)})}>
   {#snippet actions()}
-    <EntryOrSensePicker title={pt($t`Add complex form`, $t`Add part of`, viewService.currentView)} description={pickerDescription}
+    <EntryOrSensePicker {title} description={pickerDescription}
       mode="only-entries" {refuse} pick={(e) => addComplexForm(e)} {disableEntry}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">
-          {pt($t`Complex Form`, $t`Part of`, viewService.currentView)}
+          {title}
         </Button>
       {/snippet}
     </EntryOrSensePicker>

@@ -17,7 +17,7 @@
     <Button {...props} size="icon" variant="ghost" icon="i-mdi-layers" title={$t`View options`} />
   {/snippet}
   <div class="space-y-2 md:space-y-4">
-    <h3 class="font-normal max-md:mb-1">{$t`Dictionary Preview`}</h3>
+    <h3 class="font-normal max-md:mb-1">{$t`Dictionary preview`}</h3>
     <RadioGroup.Root bind:value={dictionaryPreview}>
       <RadioGroup.Option value="show">{$t`Show`}</RadioGroup.Option>
       <RadioGroup.Option value="hide">{$t`Hide`}</RadioGroup.Option>

@@ -103,8 +103,8 @@ test.describe('Audio that is not saved yet', () => {
 
   test('discarding audio of a new word keeps the word open', async ({page}) => {
     await audioDialog(page).getByRole('button', {name: 'Close'}).click();
-    await page.getByRole('button', {name: 'New Word'}).click();
-    const newWord = page.getByRole('dialog', {name: 'New Word'});
+    await page.getByRole('button', {name: 'New word'}).click();
+    const newWord = page.getByRole('dialog', {name: 'New word'});
     await newWord.getByRole('button', {name: 'Add audio'}).first().click();
     await chooseFile(page);
 

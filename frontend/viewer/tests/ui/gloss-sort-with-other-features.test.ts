@@ -81,7 +81,7 @@ test('merging puts the meanings under the other word, and the undo puts them bac
 
   await row('_c young', 'kalumba').click();
   await page.locator('header button').filter({has: page.locator('.i-mdi-dots-vertical')}).click();
-  await page.getByRole('menuitem', {name: 'Merge with...'}).click();
+  await page.getByRole('menuitem', {name: 'Merge with another word'}).click();
   await page.getByTestId('merge-candidate').filter({hasText: 'beginner'}).click();
   await page.getByRole('button', {name: 'Merge words'}).click();
 

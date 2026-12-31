@@ -551,7 +551,7 @@ test.describe('Next and previous word', () => {
       const comments = page.locator('header').getByRole('button', {name: 'Comments', exact: true});
       const draft = page.getByPlaceholder('Start a conversation');
       await comments.click();
-      await page.getByRole('button', {name: 'Start a conversation'}).click();
+      await page.getByRole('button', {name: 'Start a conversation'}).first().click();
       await draft.fill('about the first');
 
       await nextWord().click();

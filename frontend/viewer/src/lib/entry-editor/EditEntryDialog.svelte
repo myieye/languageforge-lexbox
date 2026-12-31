@@ -26,7 +26,7 @@
   const api = useMiniLcmApi();
   const viewService = useViewService();
   const mergeUndo = useMergeUndo();
-  let entryLabel = $derived(pt($t`Entry`, $t`Word`, viewService.currentView));
+  let entryLabel = $derived(pt($t`entry`, $t`word`, viewService.currentView));
   let {
     entryId,
     open = $bindable(false),
@@ -128,7 +128,7 @@
   <Dialog.DialogContent>
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>
-        {currentMode === 'view' ? $t`View ${entryLabel}` : $t`Update ${entryLabel}`}
+        {currentMode === 'view' ? $t`View ${entryLabel}` : pt($t`Edit entry`, $t`Edit word`, viewService.currentView)}
       </Dialog.DialogTitle>
     </Dialog.DialogHeader>
     <UnsavedAlert />
@@ -158,7 +158,7 @@
       {:else}
         <Button onclick={cancel} variant="secondary">{$t`Cancel`}</Button>
         <Button onclick={close} disabled={gone || !entry || entryResource.loading}>
-          {$t`Update ${entryLabel}`}
+          {$t`Save`}
         </Button>
       {/if}
     </Dialog.DialogFooter>

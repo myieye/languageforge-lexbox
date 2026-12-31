@@ -17,7 +17,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({colorScheme});
     await page.goto('/testing/project-view');
     await waitForProjectViewReady(page);
-    await expect(page.getByRole('textbox', {name: 'Filter'})).toBeVisible();
+    await expect(page.getByRole('textbox', {name: 'Search'})).toBeVisible();
     await page.getByRole('row', { name: 'ambuka to cross a body of' }).scrollIntoViewIfNeeded();
     await assertScreenshot(page, 'project-view-default-' + colorScheme);
   });

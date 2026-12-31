@@ -185,7 +185,7 @@
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 {#snippet child({props})}
-                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 max-md:min-h-11 text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Same sense as...`, $t`Same meaning as...`, view)}</Button>
+                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 max-md:min-h-11 text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Join with another sense`, $t`Join with another meaning`, view)}</Button>
                 {/snippet}
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start" class="max-w-[min(24rem,90vw)]">

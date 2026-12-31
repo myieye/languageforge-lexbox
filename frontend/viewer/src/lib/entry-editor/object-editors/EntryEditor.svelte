@@ -198,7 +198,7 @@
 
   async function deleteSense(sense: ISense) {
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
+    if (!await dialogService.promptDelete(pt($t`sense`, $t`meaning`, viewService.currentView), label, {warning: deleteWarning(entry, sense.id)})) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -210,7 +210,7 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    if (!await dialogService.promptDelete($t`example`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
@@ -349,7 +349,7 @@
           {#if showExamples && !readonly && canAddExample}
             <div class="col-span-full flex justify-end mt-4">
               <Button onclick={() => addExample(sense)} icon="i-mdi-plus" size="xs">
-                {$t`Add Example`}
+                {$t`Add example`}
               </Button>
             </div>
           {/if}
@@ -385,8 +385,8 @@
 {#if (!readonly || senseDialogOpen) && canAddSense}
   <AddObjectDialog
     bind:open={senseDialogOpen}
-    title={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
-    submitLabel={pt($t`Add Sense`, $t`Add Meaning`, viewService.currentView)}
+    title={pt($t`Add sense`, $t`Add meaning`, viewService.currentView)}
+    submitLabel={pt($t`Add sense`, $t`Add meaning`, viewService.currentView)}
     validate={validateSense}
     onsubmit={submitSenseDialog}
     onkeep={() => keepDraft(entry.id, draftSense)}
@@ -402,9 +402,9 @@
 {#if (!readonly || exampleDialogOpen) && canAddExample}
   <AddObjectDialog
     bind:open={exampleDialogOpen}
-    title={$t`Add Example`}
+    title={$t`Add example`}
     description={draftExampleDescription}
-    submitLabel={$t`Add Example`}
+    submitLabel={$t`Add example`}
     validate={validateExample}
     onsubmit={createExample}
     onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}
