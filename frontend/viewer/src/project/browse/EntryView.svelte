@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {initSaveOwnPart} from '$lib/entry-editor/own-part-saves';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -78,6 +79,7 @@
   const reviewsInUse = useReviewsInUse();
   const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews, () => reviewsInUse.current);
   onDestroy(() => openWord.destroy());
+  initSaveOwnPart((save, after) => openWord.savingPart(save, after));
 
   const entryResource = resource(
     () => dedupedEntryId,

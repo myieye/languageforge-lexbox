@@ -16,6 +16,7 @@
   import {downloadPictureFile} from './picture-actions';
   import {useImageService} from './image-service.svelte';
   import {t} from 'svelte-i18n-lingui';
+  import {useSaveOwnPart} from '../own-part-saves';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -35,6 +36,7 @@
   const dialogsService = useDialogsService();
   const platformFeatures = usePlatformFeaturesService();
   const imageService = useImageService();
+  const saveOwnPart = useSaveOwnPart();
 
   let fileInputElement = $state<HTMLInputElement>();
   let busyAction = $state<'add' | 'edit' | null>(null);
@@ -135,6 +137,14 @@
     return mediaUri;
   }
 
+  async function save<T>(call: () => Promise<T>, after: (pictures: readonly IPicture[], saved: T) => IPicture[]): Promise<void> {
+    const saved = await saveOwnPart(call, (entry, result) => ({
+      ...entry,
+      senses: entry.senses.map((s) => (s.id === senseId ? {...s, pictures: after(s.pictures as IPicture[], result)} : s)),
+    }));
+    pictures = after(pictures, saved);
+  }
+
   // Upload + create only now. Returns false (dialog stays open) if the upload was rejected.
   async function submitNewPicture(after: IPicture): Promise<boolean> {
     const file = draftFile; // capture before any await; draft state may change later
@@ -143,8 +153,7 @@
     try {
       const mediaUri = await uploadFile(file);
       if (!mediaUri) return false; // uploadFile already showed the error notification
-      const created = await api.createPicture(entryId, senseId, {...after, mediaUri});
-      pictures = [...pictures, created];
+      await save(() => api.createPicture(entryId, senseId, {...after, mediaUri}), (all, created) => [...all, created]);
       return true;
     } finally {
       busyAction = null;
@@ -168,8 +177,7 @@
     if (!before) return;
     busyAction = 'edit';
     try {
-      const newPicture = await api.updatePicture(entryId, senseId, before, after);
-      pictures = pictures.map((p) => (p.id === after.id ? newPicture : p));
+      await save(() => api.updatePicture(entryId, senseId, before, after), (all, updated) => all.map((p) => (p.id === after.id ? updated : p)));
     } finally {
       busyAction = null;
     }
@@ -182,8 +190,7 @@
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation
       // has time to play; harmless when the delete came from the field/menu instead.
       editDialogOpen = false;
-      await api.deletePicture(entryId, senseId, pictureId);
-      pictures = pictures.filter((p) => p.id !== pictureId);
+      await save(() => api.deletePicture(entryId, senseId, pictureId), (all) => all.filter((p) => p.id !== pictureId));
     } finally {
       busyAction = null;
     }
