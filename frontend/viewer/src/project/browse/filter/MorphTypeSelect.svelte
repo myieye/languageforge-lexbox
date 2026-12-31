@@ -1,12 +1,11 @@
 <script lang="ts">
   import * as Select from '$lib/components/ui/select';
   import {plural, t} from 'svelte-i18n-lingui';
-  import {MorphTypeKind} from '$lib/dotnet-types';
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {onErrorEvent} from '$lib/errors/global-errors';
   import {MORPH_TYPE_GROUPS, OTHER_MORPH_TYPES} from '$project/data/morph-type-groups';
-  import {checkState, selectedKinds, toggleAll, toggleGroup, toggleKind, type CheckState, type MorphTypeFilter} from './morph-type-filter';
+  import {checkState, offeredMorphTypes, selectedKinds, toggleAll, toggleGroup, toggleKind, type CheckState, type MorphTypeFilter} from './morph-type-filter';
 
   const ALL = '__all__';
 
@@ -16,13 +15,12 @@
   const morphTypesService = useMorphTypesService();
   const wsService = useWritingSystemService();
 
-  // Opening the list refetches for fresh counts; a failed refetch keeps the old list, so report it
+  // Opening the list refetches for fresh counts and for types that came into use; a failed refetch keeps the old list, so report it
   $effect(() => {
     if (morphTypesService.error) onErrorEvent(morphTypesService.error);
   });
 
-  const options = $derived(morphTypesService.current
-    .filter(mt => !mt.deletedAt && mt.kind !== MorphTypeKind.Unknown)
+  const options = $derived(offeredMorphTypes(value, morphTypesService)
     .map(mt => ({kind: mt.kind, label: wsService.pickBestAlternative(mt.name, 'analysis') || mt.kind, entryCount: morphTypesService.entryCount(mt.kind)}))
     .sort((a, b) => a.label.localeCompare(b.label)));
   const listed = $derived(options.map(o => o.kind));
@@ -57,9 +55,11 @@
     const toggled = [...newValue.filter(v => !selectValue.includes(v)), ...selectValue.filter(v => !newValue.includes(v))];
     const group = groups.find(g => toggled.includes(g.key));
     const kind = listed.find(k => toggled.includes(k));
+    // Whole groups, so that a type that comes into use later belongs to the groups that stay selected
+    const before = value === 'all' ? groups.flatMap(g => g.kinds) : value;
     if (toggled.includes(ALL)) value = toggleAll(value, listed);
-    else if (group) value = toggleGroup(value, group.kinds, listed);
-    else if (kind) value = toggleKind(value, kind, listed);
+    else if (group) value = toggleGroup(before, group.kinds, listed);
+    else if (kind) value = toggleKind(before, kind, listed);
   }
 </script>
 

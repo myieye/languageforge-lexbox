@@ -16,6 +16,8 @@ public abstract class EntryFilterMapProvider<T>
     //so "=" means none has text and "contains" can't match across two translations
     public const string TranslationSeparator = "";
     public abstract Expression<Func<T, string, object>> EntrySensesExampleSentencesTranslationsText { get; }
+    public abstract Expression<Func<T, object?>> EntrySensesPictures { get; }
+    public virtual Func<string, object>? EntrySensesPicturesConverter { get; } = null;
     public abstract Expression<Func<T, object?>> EntrySensesPartOfSpeechId { get; }
     public abstract Expression<Func<T, object?>> EntrySenses { get; }
     public abstract Expression<Func<T, string, object>> EntrySensesGloss { get; }

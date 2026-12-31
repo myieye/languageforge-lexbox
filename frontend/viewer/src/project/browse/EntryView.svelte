@@ -1,7 +1,9 @@
 <script lang="ts">
+  import {initSaveOwnPart} from '$lib/entry-editor/own-part-saves';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
+  import {SvelteMap} from 'svelte/reactivity';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
@@ -23,6 +25,7 @@
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import * as Alert from '$lib/components/ui/alert';
   import {pt} from '$lib/views/view-text';
+  import {formatNumber} from '$lib/components/ui/format';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useProjectStorage} from '$lib/storage/project-storage.svelte';
   import CommentDialog from '$lib/entry-editor/comments/CommentDialog.svelte';
@@ -31,6 +34,11 @@
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
+  import ReviewBar, {type LastMarked} from '$project/review/ReviewBar.svelte';
+  import {OpenWordReview, type Loaded} from '$project/review/open-word-review.svelte';
+  import {useReviewsInUse} from '$project/review/reviews-in-use.svelte';
+  import {ReviewState} from '$lib/dotnet-types';
+  import {onDestroy} from 'svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
 
@@ -46,11 +54,17 @@
     onClose,
     showClose = false,
     showComments = $bindable(false),
+    step = undefined,
+    reviewing = undefined,
   }: {
     entryId: string;
     onClose?: () => void;
     showClose?: boolean;
     showComments?: boolean;
+    /** Previous and next in the word list. Left out when there is no list to step through. */
+    step?: {to: (direction: 1 | -1) => void, can: (direction: 1 | -1) => boolean, place: () => {number: number, count: number} | undefined};
+    /** Given while the list shows only words to review: what to do after marking one. */
+    reviewing?: {next: () => void, open: (entryId: string) => void, left?: number};
   } = $props();
 
   // Reactive firewall:
@@ -61,14 +75,21 @@
 
   let editor = $state<EntryEditor>();
 
+  // Loads the word together with what is known about its review, so that a mark never says more than what was on the screen
+  const reviewsInUse = useReviewsInUse();
+  const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews, () => reviewsInUse.current);
+  onDestroy(() => openWord.destroy());
+  initSaveOwnPart((save, after) => openWord.savingPart(save, after));
+
   const entryResource = resource(
     () => dedupedEntryId,
-    async (id) => {
+    async (id): Promise<IEntry | undefined> => {
       await editor?.commit();
-      const entry = await miniLcmApi.getEntry(id);
+      const loaded = await openWord.load(id);
+      if (!openWord.show(loaded)) return entry;
       // The fetcher's return value is what sets entryResource.current, so we must NOT also
       // call entryResource.mutate() here or current gets set twice and reactivity double-fires.
-      return snapshotEntry(entry);
+      return snapshotEntry(loaded.entry);
     },
   );
 
@@ -90,10 +111,17 @@
 
   eventBus.onEntryUpdated((id) => {
     if (id !== entryId) return;
-    void miniLcmApi.getEntry(id).then(refreshed => {
-      if (id === entryId && refreshed) setEntry(refreshed); // entryId may have changed mid-fetch
-    });
+    void reload(id);
   });
+
+  async function reload(id: string) {
+    showLoaded(id, await openWord.load(id));
+  }
+
+  function showLoaded(id: string, loaded: Loaded) {
+    if (id !== entryId || !loaded.entry) return; // entryId may have changed mid-fetch
+    if (openWord.show(loaded)) setEntry(loaded.entry);
+  }
 
   eventBus.onEntryDeleted(id => {
     if (id === entryId) {
@@ -109,6 +137,11 @@
 
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
   const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot);
+  const {onchange, ondelete} = entryPersistence.entryEditorProps;
+  const entryEditorProps: typeof entryPersistence.entryEditorProps = {
+    onchange: changed => openWord.saving(changed.entry, () => Promise.resolve(onchange?.(changed))),
+    ondelete: removed => openWord.saving(removed.entry, () => Promise.resolve(ondelete?.(removed))),
+  };
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
@@ -124,6 +157,39 @@
   const sticky = $derived(dictionaryPreview === 'sticky');
 
   let deleted = $state(false);
+
+  const canReview = $derived(!!features.reviews && !!features.write && !deleted);
+  let reviewBar = $state<ReviewBar>();
+  // The word can be on the screen before the project says that it has reviews, or before somebody's first mark
+  watch(() => features.reviews && reviewsInUse.current && !!entry && !openWord.review, missing => {
+    if (missing) void reload(entryId);
+  });
+
+  let lastMarked = $state.raw<LastMarked>();
+  async function reviewedAt(id: string): Promise<string | undefined> {
+    return (await miniLcmApi.getEntryReviews([id]))[0]?.reviewedAt;
+  }
+  async function markReviewed() {
+    const marked = {id: entryId, headword: bestHeadword || $t`Untitled`};
+    if (entry?.id !== marked.id) return;
+    reviewsInUse.marked(); // before, so the bar can also say why a word wasn't marked
+    if (!await openWord.mark(() => editor?.commit(), loaded => showLoaded(marked.id, loaded))) return;
+    lastMarked = {...marked, reviewedAt: await reviewedAt(marked.id)};
+    if (entryId !== marked.id) return;
+    await reload(marked.id);
+    if (entryId === marked.id) reviewing?.next();
+  }
+
+  async function removeReviewMark(id: string, undo = false) {
+    // Undo doesn't take away what somebody else marked since
+    const isNewer = id === lastMarked?.id && await reviewedAt(id) !== lastMarked.reviewedAt;
+    if (!isNewer || !undo) await miniLcmApi.removeReviewMark(id);
+    if (lastMarked?.id === id) lastMarked = undefined;
+    if (id === entryId) openWord.settle();
+    if (id === entryId) await reload(id);
+    else reviewing?.open(id);
+  }
+  const commentDrafts = new SvelteMap<string, string>();
   const showCommentDialog = $derived(showComments && features.comments);
 
   const entryUnreadResource = resource(
@@ -158,9 +224,11 @@
   const loadedEntryId = $derived(entry?.id);
   let entryScrollViewportRef: HTMLElement | null = $state(null);
   let editorRef: HTMLElement | null = $state(null);
+  let stepButtons = $state<HTMLElement>();
   watch([() => [loadedEntryId, entryScrollViewportRef, editorRef, platform.features.hasHardwareKeyboard]], () => {
     entryScrollViewportRef?.scrollTo({ top: 0, left: 0 });
-    if (platform.features.hasHardwareKeyboard) findFirstTabbable(editorRef)?.focus();
+    // Pressed again, a Next button without the focus would type into the word instead
+    if (platform.features.hasHardwareKeyboard && !stepButtons?.contains(document.activeElement) && !reviewBar?.hasFocus()) findFirstTabbable(editorRef)?.focus();
   });
 </script>
 
@@ -192,6 +260,25 @@
         </h2>
         <div class="flex shrink-0">
           <ReadonlyChip />
+          {#if step}
+            {@const previous = pt($t`Previous entry`, $t`Previous word`, viewService.currentView)}
+            {@const next = pt($t`Next entry`, $t`Next word`, viewService.currentView)}
+            <!-- Up and down, as in the list, so there is nothing to mirror in a right-to-left interface.
+                 aria-disabled keeps the focus on the button at the end of the list. -->
+            {@const place = step.place()}
+            <div class="flex items-center max-md:flex-col-reverse">
+              <!-- Read out after a step. Under the buttons on a phone, where the title needs the width. -->
+              <span class="px-1 text-xs text-muted-foreground tabular-nums whitespace-nowrap max-md:min-h-4" aria-live="polite" data-testid="place-in-list">
+                {#if place}{$t`${formatNumber(place.number)} of ${formatNumber(place.count)}`}{/if}
+              </span>
+              <div class="flex" bind:this={stepButtons}>
+                <Button variant="ghost" size="icon" icon="i-mdi-chevron-up" title={previous} aria-label={previous} aria-keyshortcuts="Alt+PageUp"
+                  aria-disabled={!step.can(-1)} class="aria-disabled:opacity-50" onclick={() => step.to(-1)} />
+                <Button variant="ghost" size="icon" icon="i-mdi-chevron-down" title={next} aria-label={next} aria-keyshortcuts="Alt+PageDown"
+                  aria-disabled={!step.can(1)} class="aria-disabled:opacity-50" onclick={() => step.to(1)} />
+              </div>
+            </div>
+          {/if}
           {#if features.comments}
             <div class="relative">
               <Button
@@ -213,7 +300,9 @@
             </div>
           {/if}
           <ViewPicker bind:dictionaryPreview={() => dictionaryPreview, (v) => void dictionaryPreviewStorage.set(v)} />
-          <EntryMenu {entry} />
+          <EntryMenu {entry} review={canReview && entry.id === entryId
+            ? {reviewed: openWord.review?.state === ReviewState.Reviewed, mark: () => void markReviewed(), remove: () => void removeReviewMark(entryId)}
+            : undefined} />
         </div>
       </div>
       {#if deleted}
@@ -233,6 +322,16 @@
             </Alert.Description>
           </Alert.Root>
         </div>
+      {/if}
+      {#if features.reviews && reviewsInUse.current && openWord.review}
+        <ReviewBar bind:this={reviewBar}
+          {openWord}
+          ready={!switchingEntry}
+          {canReview}
+          {lastMarked}
+          left={reviewing?.left}
+          onMark={markReviewed}
+          onUndo={id => removeReviewMark(id, true)} />
       {/if}
     </header>
     <!-- The entry pane always renders; only the comments pane comes and goes, so opening or
@@ -263,7 +362,7 @@
                 bind:ref={editorRef}
                 bind:entry
                 readonly={!features.write || deleted}
-                {...entryPersistence.entryEditorProps} />
+                {...entryEditorProps} />
             {/key}
           </div>
         </ScrollArea>
@@ -283,14 +382,19 @@
           minSize={20}
           class="flex min-h-0 min-w-0 flex-col"
         >
-          <CommentDialog
-            bind:open={() => showCommentDialog, (v) => showComments = v}
-            subjectType={SubjectType.Entry}
-            subjectId={entry.id}
-            unreadComments={entryUnreadResource.current}
-            onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
-            class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
-          />
+          <!-- Another word, another panel: a comment started for one word must not end up on the next. -->
+          {#key entry.id}
+            {@const draftId = entry.id}
+            <CommentDialog
+              bind:open={() => showCommentDialog, (v) => showComments = v}
+              subjectType={SubjectType.Entry}
+              subjectId={entry.id}
+              unreadComments={entryUnreadResource.current}
+              bind:newThreadText={() => commentDrafts.get(draftId) ?? '', (text) => commentDrafts.set(draftId, text)}
+              onUnreadCommentsChange={(comments) => entryUnreadResource.mutate(comments)}
+              class={commentsDirection === 'vertical' ? 'rounded-none border-0 shadow-none' : undefined}
+            />
+          {/key}
         </ResizablePane>
       {/if}
     </ResizablePaneGroup>

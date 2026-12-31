@@ -140,6 +140,11 @@ internal static class ActivityChangeInfoResolver
         // in case we only have values for "missing"/deleted WS's
         var writingSystemOrder = BuildWsOrder(writingSystems);
 
+        // A word that is only recorded so far is recognized by its meaning
+        var sensesOfMarkedWithoutHeadword = await LoadSensesByEntry(db, [.. activities.SelectMany(a => a.Changes)
+            .Select(c => c.Change).OfType<SetReviewMarkChange>().Select(c => c.EntryId)
+            .Where(id => EntryName(id).Headword is null)]);
+
         return [.. activities.Select(activity => new ProjectActivity(
             activity.CommitId,
             activity.Timestamp,
@@ -208,13 +213,19 @@ internal static class ActivityChangeInfoResolver
                                             && commentThreads.TryGetValue(comment.CommentThreadId, out var commentThread):
                     return CommentSubject(commentThread);
                 case nameof(ReviewMark) when change.Change is SetReviewMarkChange mark:
-                    return new ActivityChangeInfo(EntryName(mark.EntryId));
+                    return MarkedEntry(mark.EntryId);
                 default:
                     return new ActivityChangeInfo(null);
             }
         }
 
         ActivityChangeInfo ObjectInfo(string? name) => new(null, ObjectName: name);
+
+        ActivityChangeInfo MarkedEntry(Guid entryId)
+        {
+            var label = sensesOfMarkedWithoutHeadword.GetValueOrDefault(entryId)?.Select(SenseLabel).FirstOrDefault(l => l is not null);
+            return new ActivityChangeInfo(EntryName(entryId), label is null ? null : new ActivitySenseName(label, null));
+        }
 
         ActivityChangeInfo CommentSubject(CommentThread thread) => thread.SubjectType switch
         {
@@ -394,7 +405,7 @@ internal static class ActivityChangeInfoResolver
     {
         if (entryIds.Count == 0) return [];
         var loaded = await db.Set<Sense>().Where(s => entryIds.Contains(s.EntryId))
-            .Select(s => new Sense { Id = s.Id, EntryId = s.EntryId, Order = s.Order })
+            .Select(s => new Sense { Id = s.Id, EntryId = s.EntryId, Order = s.Order, Gloss = s.Gloss, Definition = s.Definition })
             .ToListAsyncLinqToDB();
         return loaded
             .GroupBy(s => s.EntryId)

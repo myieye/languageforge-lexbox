@@ -126,6 +126,11 @@ msgstr "{0} activity types"
 msgid "{0} ago"
 msgstr "{0} ago"
 
+#. Names an active filter above the entry list. {0} = a semantic domain, e.g. "7.2 Move". Words in domains below it are listed too
+#: src/project/browse/ActiveFilters.svelte
+msgid "{0} and subdomains"
+msgstr "{0} and subdomains"
+
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
 msgstr "{0} authors"
@@ -134,9 +139,27 @@ msgstr "{0} authors"
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
 msgstr "{0} can't be added: this device already has a different project with the same code, {1}."
 
+#. Status text above the word list, next to a "Clear filters" link. {0} = number of entries/words the user's filters leave out
+#. Follows a count, e.g. "12 words · 34 hidden by filters."
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by filters."
+msgstr "{0} hidden by filters."
+
+#. Status text above the word list, next to a "Show all" link. {0} = number of entries/words that the chosen view (FieldWorks Lite) leaves out by itself, such as suffixes
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "{0} hidden by this view."
+msgstr "{0} hidden by this view."
+
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr "{0} is already on this device, so it was opened without syncing."
+
+#. Short line above the next word, after the user marked the previous one as reviewed, with an Undo button beside it. {0} is the headword of the word that was marked
+#: src/project/review/ReviewBar.svelte
+msgid "{0} is reviewed"
+msgstr "{0} is reviewed"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
@@ -155,6 +178,11 @@ msgstr "{0} KB to {1} KB, no new permissions"
 #: src/lib/components/audio/audio-editor.svelte
 msgid "{0} MB"
 msgstr "{0} MB"
+
+#. Beside the previous and next buttons of an open entry: {0} = its place in the list, {1} = how many entries the list has, e.g. "13 of 56"
+#: src/project/browse/EntryView.svelte
+msgid "{0} of {1}"
+msgstr "{0} of {1}"
 
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
 #. Progress through a round of a task, e.g. "3 of 10 done". {0} = items filled in so far, {1} = items in the round.
@@ -178,6 +206,7 @@ msgstr "{0} Server"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
+#: src/project/review/ReviewBar.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 msgstr "{num, plural, one {(+# more change)} other {(+# more changes)}}"
 
@@ -196,8 +225,18 @@ msgstr "{num, plural, one {# change} other {# changes}}"
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# entry to go} other {# entries to go}}"
 
+#. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# entry} other {# entries}}"
+msgstr "{num, plural, one {# entry} other {# entries}}"
+
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# more result} other {# more results}}"
+msgstr "{num, plural, one {# more result} other {# more results}}"
+
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MorphTypeSelect.svelte
 msgid "{num, plural, one {# morph type} other {# morph types}}"
 msgstr "{num, plural, one {# morph type} other {# morph types}}"
@@ -212,6 +251,15 @@ msgstr "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWo
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
 
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# result} other {# results}}"
+msgstr "{num, plural, one {# result} other {# results}}"
+
+#. Toggle button above the word list, short: how many words still need reviewing. Pressed, the list shows only those. The same words as the filter "To review"
+#: src/project/review/ToReviewBadge.svelte
+msgid "{num, plural, one {# to review} other {# to review}}"
+msgstr "{num, plural, one {# to review} other {# to review}}"
+
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
 msgstr "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -221,6 +269,11 @@ msgstr "{num, plural, one {# unread comment} other {# unread comments}}"
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# word to go} other {# words to go}}"
+
+#. How many words the word list shows, in the FieldWorks Lite view. The FieldWorks Classic view says "# entries"
+#: src/project/browse/EntriesList.svelte
+msgid "{num, plural, one {# word} other {# words}}"
+msgstr "{num, plural, one {# word} other {# words}}"
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -633,6 +686,10 @@ msgstr "Already have a plugin file? It runs in the preview straight away, before
 msgid "Also on this network"
 msgstr "Also on this network"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Also search definitions and examples"
+msgstr "Also search definitions and examples"
+
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
 msgstr "Always allow for this plugin"
@@ -843,6 +900,8 @@ msgstr "Based on {0}"
 
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
 msgstr "Best match"
 
@@ -960,6 +1019,22 @@ msgstr "Changed {0}"
 msgid "Changed {0} to"
 msgstr "Changed {0} to"
 
+#. State of the open word: somebody marked it as reviewed, and it has other changes now, so it needs another look. {0} is the reviewer's name, {1} the date of the review
+#: src/project/review/ReviewBar.svelte
+msgid "Changed since {0} reviewed it, {1}"
+msgstr "Changed since {0} reviewed it, {1}"
+
+#. Tooltip and screen reader text of a small icon beside a word in the list: it was marked as reviewed and has changed, so it needs another look
+#: src/project/review/ReviewSign.svelte
+#: src/project/review/ReviewSign.svelte
+msgid "Changed since it was reviewed"
+msgstr "Changed since it was reviewed"
+
+#. State of the open word when the reviewer's name isn't known. {0} is the date of the review, not of the change
+#: src/project/review/ReviewBar.svelte
+msgid "Changed since it was reviewed, {0}"
+msgstr "Changed since it was reviewed, {0}"
+
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Changes can also be the result of fields being added to new versions of FieldWorks Lite."
@@ -1029,6 +1104,11 @@ msgstr "clear"
 #: src/lib/components/field-editors/select.svelte
 msgid "Clear filter"
 msgstr "Clear filter"
+
+#: src/project/browse/EntriesListEmptyState.svelte
+#: src/project/browse/HiddenByFilter.svelte
+msgid "Clear filters"
+msgstr "Clear filters"
 
 #. Activity-log line. {0} = field label (e.g. "Gloss", "Definition"). Means the field's value was erased.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1234,6 +1314,11 @@ msgstr "Couldn't finish syncing with the folder. Nothing on this device was lost
 msgid "Couldn't get the FieldWorks Classic status from Lexbox."
 msgstr "Couldn't get the FieldWorks Classic status from Lexbox."
 
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "Couldn't load more results"
+msgstr "Couldn't load more results"
+
 #. Notice above the entries list when a search failed; the list still shows the results of the search before it
 #: src/project/browse/EntriesList.svelte
 msgid "Couldn't load results for this search. Showing the previous results."
@@ -1420,6 +1505,7 @@ msgstr "Decline"
 #. Appears under each Sense/Meaning in entry editor
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Definition"
 msgstr "Definition"
@@ -1806,6 +1892,11 @@ msgstr "entries"
 msgid "Entries missing..."
 msgstr "Entries missing..."
 
+#. Explains the filter "To review", in views with FieldWorks terms (Entry). "Since" means since they were reviewed
+#: src/project/browse/SearchFilter.svelte
+msgid "Entries that nobody has reviewed, or that changed since."
+msgstr "Entries that nobody has reviewed, or that changed since."
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with a part of speech"
 msgstr "Entries with a part of speech"
@@ -1923,6 +2014,7 @@ msgstr "example"
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Example"
 msgstr "Example"
 
@@ -1939,10 +2031,12 @@ msgstr "Example fields"
 msgid "Example sentence"
 msgstr "Example sentence"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Example sentences"
 
+#: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example translations"
 msgstr "Example translations"
@@ -2006,6 +2100,7 @@ msgid "Failed to load activity"
 msgstr "Failed to load activity"
 
 #. Error message when entries fail to load
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
@@ -2215,9 +2310,14 @@ msgid "Filter..."
 msgstr "Filter..."
 
 #. Header in entry filter panel
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Filters"
+
+#: src/project/browse/EntriesListEmptyState.svelte
+msgid "Filters are on."
+msgstr "Filters are on."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
@@ -2301,6 +2401,7 @@ msgstr "Get support"
 #. Appears under each sense/meaning; concise translation
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
 msgstr "Gloss"
@@ -2404,6 +2505,16 @@ msgstr "Hasn't asked to join"
 msgid "Headword"
 msgstr "Headword"
 
+#. Sort option: by headword, from the first letter of the alphabet to the last. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword A-Z"
+msgstr "Headword A-Z"
+
+#. Sort option: by headword, from the last letter of the alphabet to the first. Use the first and last letter your readers expect
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Headword Z-A"
+msgstr "Headword Z-A"
+
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
 msgstr "Help & More"
@@ -2496,6 +2607,11 @@ msgstr "Import"
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "in {0}"
 msgstr "in {0}"
+
+#: src/project/browse/EntriesList.svelte
+#: src/project/browse/EntriesList.svelte
+msgid "In definitions and examples"
+msgstr "In definitions and examples"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -2793,7 +2909,15 @@ msgstr "Manager"
 msgid "Manual update is required. Please follow the instructions provided."
 msgstr "Manual update is required. Please follow the instructions provided."
 
+#. Button and menu item: says that the user has checked the open word and finds it good. The result is shown as "Reviewed by ..."
+#: src/project/browse/EntryMenu.svelte
+#: src/project/review/ReviewBar.svelte
+msgid "Mark reviewed"
+msgstr "Mark reviewed"
+
+#. Read out by screen readers after the user pressed "Mark reviewed"
 #: src/lib/activity/ChangeSummary.svelte
+#: src/project/review/ReviewBar.svelte
 msgid "Marked as reviewed"
 msgstr "Marked as reviewed"
 
@@ -2912,6 +3036,7 @@ msgstr "Missing Word {0}"
 #. Filter result label
 #. Shows "Missing: Definition" or "Missing: Example" in filtered results
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
 msgstr "Missing: {0}"
@@ -3071,6 +3196,11 @@ msgstr "Newest first"
 msgid "Next"
 msgstr "Next"
 
+#. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
+#: src/project/browse/EntryView.svelte
+msgid "Next entry"
+msgstr "Next entry"
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Next milestone: {0}. {1} to go."
@@ -3079,6 +3209,11 @@ msgstr "Next milestone: {0}. {1} to go."
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Next picture"
 msgstr "Next picture"
+
+#. Icon button on an open word: opens the word after it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Next word"
+msgstr "Next word"
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
@@ -3168,6 +3303,10 @@ msgstr "No longer uses the internet"
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "No media files found"
 msgstr "No media files found"
+
+#: src/project/browse/EntriesList.svelte
+msgid "No more results"
+msgstr "No more results"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are no pending changes. Paired with "New data".
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3273,6 +3412,11 @@ msgstr "Not logged in, unable to download"
 msgid "Not logged in, unable to open file"
 msgstr "Not logged in, unable to open file"
 
+#. State of the open word: nobody has marked it as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "Not reviewed yet"
+msgstr "Not reviewed yet"
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -3285,6 +3429,11 @@ msgstr "Not synced"
 #: src/lib/views/entity-config.ts
 msgid "Note"
 msgstr "Note"
+
+#. Shown after the last word of the list was marked as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "Nothing left to review in this list."
+msgstr "Nothing left to review in this list."
 
 #. Error tooltip/message on the copy button when there is no text content available to copy to the clipboard.
 #: src/lib/components/ui/button/copy-button.svelte
@@ -3352,6 +3501,10 @@ msgstr "Offline. Your changes are saved on this device."
 #: src/lib/activity/ActivityFilter.svelte
 msgid "Oldest first"
 msgstr "Oldest first"
+
+#: src/project/browse/SearchFilter.svelte
+msgid "On for this search, from \"more results\". Turns off when you clear the search."
+msgstr "On for this search, from \"more results\". Turns off when you clear the search."
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "On large projects this may take a long time. Do not close the app until it finishes."
@@ -3463,6 +3616,10 @@ msgstr "Other devices on this network can join at"
 msgid "Other FieldWorks Lite users"
 msgstr "Other FieldWorks Lite users"
 
+#: src/project/browse/EntriesList.svelte
+msgid "Over {0} more results"
+msgstr "Over {0} more results"
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Component"
 #. Column header
@@ -3497,6 +3654,7 @@ msgstr "part of speech"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Part of speech"
 
@@ -3590,6 +3748,7 @@ msgstr "Picture not found"
 
 #. Sense-level field label in the entry editor for the FieldWorks Pictures field (attached images)
 #: src/lib/views/entity-config.ts
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Pictures"
 msgstr "Pictures"
 
@@ -3712,10 +3871,20 @@ msgstr "Preview: the plugin would change an entry"
 msgid "Preview: the plugin would make {0}"
 msgstr "Preview: the plugin would make {0}"
 
+#. Icon button on an open entry: opens the entry before it in the entry list. FieldWorks Classic view; the Lite view says "Previous word"
+#: src/project/browse/EntryView.svelte
+msgid "Previous entry"
+msgstr "Previous entry"
+
 #. Accessible label for the arrow button that shows the previous picture in the fullscreen viewer
 #: src/lib/entry-editor/field-editors/PictureViewerDialog.svelte
 msgid "Previous picture"
 msgstr "Previous picture"
+
+#. Icon button on an open word: opens the word before it in the word list. FieldWorks Lite view
+#: src/project/browse/EntryView.svelte
+msgid "Previous word"
+msgstr "Previous word"
 
 #: src/home/HomeView.svelte
 #: src/lib/about/PrivacyDialog.svelte
@@ -3775,6 +3944,7 @@ msgstr "publication"
 #. Publication type/dictionary for entries
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Publication"
 msgstr "Publication"
 
@@ -3974,9 +4144,19 @@ msgstr "Remove"
 msgid "Remove audio"
 msgstr "Remove audio"
 
+#. Screen reader name of a button that shows an active filter with an x. {0} = the filter, e.g. "Missing: Pictures"
+#: src/project/browse/ActiveFilters.svelte
+msgid "Remove filter: {0}"
+msgstr "Remove filter: {0}"
+
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
 msgstr "Remove from project"
+
+#. Menu item for a word that is marked as reviewed: takes the mark away, so the word needs reviewing again
+#: src/project/browse/EntryMenu.svelte
+msgid "Remove reviewed mark"
+msgstr "Remove reviewed mark"
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -4103,6 +4283,15 @@ msgstr "Restart"
 msgid "Restore"
 msgstr "Restore"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+
+#. Noun. Name of the area on the open word that says whether it was reviewed, read out by screen readers
+#: src/project/review/ReviewBar.svelte
+msgid "Review"
+msgstr "Review"
+
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
 msgstr "Review & history"
@@ -4111,6 +4300,22 @@ msgstr "Review & history"
 #: src/project/tasks/DoneView.svelte
 msgid "Review what you filled in"
 msgstr "Review what you filled in"
+
+#. Tooltip and screen reader text of a small check icon beside a word in the list: somebody checked it and it hasn't changed since
+#: src/project/review/ReviewSign.svelte
+#: src/project/review/ReviewSign.svelte
+msgid "Reviewed"
+msgstr "Reviewed"
+
+#. State of the open word. {0} is the reviewer's name, {1} the date
+#: src/project/review/ReviewBar.svelte
+msgid "Reviewed by {0}, {1}"
+msgstr "Reviewed by {0}, {1}"
+
+#. State of the open word when the reviewer's name isn't known. {0} is the date
+#: src/project/review/ReviewBar.svelte
+msgid "Reviewed, {0}"
+msgstr "Reviewed, {0}"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -4217,6 +4422,10 @@ msgstr "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-F
 msgid "Search # or #"
 msgstr "Search # or #"
 
+#: src/project/browse/EntriesList.svelte
+msgid "Search definitions and examples"
+msgstr "Search definitions and examples"
+
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte
 msgid "Search Dictionaries"
@@ -4225,6 +4434,10 @@ msgstr "Search Dictionaries"
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
 msgstr "Search index rebuilt"
+
+#: src/project/browse/EntriesList.svelte
+msgid "Searching..."
+msgstr "Searching..."
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "See all {0} examples"
@@ -4281,6 +4494,7 @@ msgstr "semantic domain"
 #. Used to organize and filter entries by meaning category
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/project/browse/SearchFilter.svelte
+#: src/project/browse/filter/MissingSelect.svelte
 msgid "Semantic domain"
 msgstr "Semantic domain"
 
@@ -4339,6 +4553,11 @@ msgstr "Sense fields"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "senses"
 msgstr "senses"
+
+#. Option in the filter for incomplete entries: entries without a sense
+#: src/project/browse/filter/MissingSelect.svelte
+msgid "Senses"
+msgstr "Senses"
 
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
@@ -4436,6 +4655,7 @@ msgid "Show {0} more..."
 msgstr "Show {0} more..."
 
 #. Link-style button after the hint "This view shows only whole words and phrases." Removes the morph type filter.
+#: src/project/browse/HiddenByFilter.svelte
 #: src/project/browse/SearchFilter.svelte
 msgid "Show all"
 msgstr "Show all"
@@ -4905,6 +5125,11 @@ msgstr "This device is sharing {0}. Stop sharing it to share this project."
 msgid "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 msgstr "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 
+#. Shown on the open entry when a change by somebody else arrives, in views with FieldWorks terms. The user should look before marking the entry as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "This entry changed while it was open. Look at it again."
+msgstr "This entry changed while it was open. Look at it again."
+
 #. Relevant view: Classic
 #. Lite view equivalent: "This word may already exist"
 #. Warning banner in the New Entry dialog when an entry with the exact same headword exists; expands to a list of possible duplicates
@@ -5022,12 +5247,23 @@ msgstr "This view shows only whole words and phrases."
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 
+#. Shown on the open word when a change by somebody else arrives, in views with simple terms. The user should look before marking the word as reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "This word changed while it was open. Look at it again."
+msgstr "This word changed while it was open. Look at it again."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
 #. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "This word may already exist"
+
+#. Name of a filter for the word list: words that still need to be reviewed
+#: src/project/browse/ActiveFilters.svelte
+#: src/project/browse/SearchFilter.svelte
+msgid "To review"
+msgstr "To review"
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5074,6 +5310,7 @@ msgstr "translation"
 #: src/lib/entry-editor/object-editors/ExampleEditorPrimitive.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
+#: src/project/browse/EntryRow.svelte
 msgid "Translation"
 msgstr "Translation"
 
@@ -5101,6 +5338,7 @@ msgstr "Try {0}"
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5196,6 +5434,12 @@ msgstr "Unable to open in FieldWorks"
 msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
 
+#. Button beside a mark the user has just set ("Reviewed by ..."): takes the mark away again
+#: src/project/review/ReviewBar.svelte
+#: src/project/review/ReviewBar.svelte
+msgid "Undo"
+msgstr "Undo"
+
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
@@ -5269,8 +5513,10 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
+#: src/project/browse/EntryView.svelte
 #: src/project/browse/EntryView.svelte
 msgid "Untitled"
 msgstr "Untitled"
@@ -5427,6 +5673,8 @@ msgstr "View {0}"
 
 #. Title/tooltip for an icon button that opens the view picker (switch between Classic, Lite, or a custom view).
 #: src/lib/activity/ActivityViewPicker.svelte
+#: src/project/browse/EntryListViewOptions.svelte
+#: src/project/browse/EntryListViewOptions.svelte
 msgid "View options"
 msgstr "View options"
 
@@ -5459,6 +5707,11 @@ msgstr "We collect usage data to understand how FieldWorks Lite is used and wher
 #: src/lib/plugins/PluginsView.svelte
 msgid "What can a plugin do?"
 msgstr "What can a plugin do?"
+
+#. Button that opens a short list of the changes a word has had since it was reviewed
+#: src/project/review/ReviewBar.svelte
+msgid "What changed"
+msgstr "What changed"
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "What it asks for"
@@ -5572,6 +5825,11 @@ msgstr "words"
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
 msgstr "Words and phrases"
+
+#. Explains the filter "To review", in views with simple terms (Word). "Since" means since they were reviewed
+#: src/project/browse/SearchFilter.svelte
+msgid "Words that nobody has reviewed, or that changed since."
+msgstr "Words that nobody has reviewed, or that changed since."
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
 msgid "Works on phones"

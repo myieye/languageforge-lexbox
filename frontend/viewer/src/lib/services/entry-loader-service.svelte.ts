@@ -7,6 +7,7 @@ import {SvelteMap} from 'svelte/reactivity';
 import {watch} from 'runed';
 
 import type {IEntry} from '$lib/dotnet-types';
+import type {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
 import type {IFilterQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IFilterQueryOptions';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {IQueryOptions} from '$lib/dotnet-types/generated-types/MiniLcm/IQueryOptions';
@@ -18,6 +19,10 @@ export interface EntryQuery {
   sort: SortConfig | undefined;
   gridifyFilter: string | undefined;
   matchDiacritics: boolean;
+  /** Only words that nobody reviewed, or that changed since */
+  needsReview?: boolean;
+  /** Left out, the search covers the core fields only. */
+  searchFields?: ExtraSearchFields;
 }
 
 /** What one query returned: its count, plus the entries loaded so far by row index. */
@@ -28,10 +33,11 @@ export interface EntryResults {
   readonly indexById: ReadonlyMap<string, number>;
   /** Grows with each refresh started, so a caller can tell whether these results include a change it saw. */
   readonly refreshId: number;
+  /** Equal for results of the same search, filter and sort. */
+  readonly queryKey: string;
 }
 
 interface LoadedResults extends EntryResults {
-  readonly queryKey: string;
   readonly entries: SvelteMap<number, IEntry>;
   readonly indexById: SvelteMap<string, number>;
   readonly batchLoads: SvelteMap<number, Promise<void>>;
@@ -307,6 +313,8 @@ export class EntryLoaderService {
     return {
       filter: query.gridifyFilter ? {gridifyFilter: query.gridifyFilter} : undefined,
       matchDiacritics: query.matchDiacritics,
+      searchFields: query.searchFields,
+      needsReview: query.needsReview,
     };
   }
 

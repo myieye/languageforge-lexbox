@@ -753,6 +753,11 @@ public class CrdtMiniLcmApi(
         return await reviewApi.GetEntryReviews(entryIds);
     }
 
+    public async Task<bool> HasReviewMarks()
+    {
+        return await reviewApi.HasReviewMarks();
+    }
+
     public async Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
     {
         return await reviewApi.MarkReviewed(entries);

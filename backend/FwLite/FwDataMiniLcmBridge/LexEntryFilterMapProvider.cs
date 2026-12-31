@@ -28,6 +28,9 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
             .Select(example => string.Join(TranslationSeparator,
                 example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrEmpty(text))));
 
+    public override Expression<Func<ILexEntry, object?>> EntrySensesPictures => e => e.AllSenses.Select(s => EmptyToNull(s.PicturesOS));
+    public override Func<string, object>? EntrySensesPicturesConverter => EntryFilter.NormalizeEmptyToNull<ICmPicture>;
+
     public override Expression<Func<ILexEntry, object?>> EntrySensesPartOfSpeechId =>
         e => e.AllSenses.Select(s =>
             s.MorphoSyntaxAnalysisRA == null ? null : s.MorphoSyntaxAnalysisRA.GetPartOfSpeechId());

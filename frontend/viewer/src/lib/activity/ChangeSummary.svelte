@@ -244,7 +244,7 @@
 {:else if fact.kind === 'commentThread'}
   {#if fact.action === 'close'}{$t`Closed comment thread`}{:else if fact.action === 'reopen'}{$t`Reopened comment thread`}{:else}{$t`Deleted comment thread`}{/if}
 {:else if fact.kind === 'reviewMark'}
-  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}
+  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}{#if !lead && !grouped}{@render noHeadword()}{/if}
 {:else}
   {fact.text}
 {/if}
