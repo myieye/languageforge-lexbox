@@ -131,7 +131,7 @@ export class DashboardStats {
     ]).then(([withSenses, withExamples]) => {
       if (fresh()) {
         this.entriesWithSenses = completion(totalEntries, withSenses);
-        this.entriesWithExamples = completion(totalEntries, withExamples);
+        this.entriesWithExamples = completion(withSenses, withExamples);
       }
       return [withSenses] as const;
     });

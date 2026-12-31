@@ -27,6 +27,6 @@ it('counts the entries in which every sense has it, and none without senses', as
     entriesWithSenses: {filled: 4, total: 5},
     entriesWithPartOfSpeech: {filled: 3, total: 4},
     entriesWithSemanticDomains: {filled: 2, total: 4},
-    entriesWithExamples: {filled: 2, total: 5},
+    entriesWithExamples: {filled: 2, total: 4},
   });
 });
