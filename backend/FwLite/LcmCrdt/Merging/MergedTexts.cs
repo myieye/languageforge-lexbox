@@ -1,7 +1,7 @@
 using System.Globalization;
 using MiniLcm.Models;
 
-namespace FwLiteProjectSync;
+namespace LcmCrdt.Merging;
 
 /// <summary>
 /// When one side merged two entries or senses, the other one can have changed their texts since the last sync.
@@ -20,13 +20,14 @@ internal static class MergedTexts
     /// <param name="Edited">as it is on the side that didn't merge, the one of <see cref="Edit{T}"/></param>
     public record struct Target<T>(T Before, T Merged, T FwData, T Edited);
 
+    /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <returns>whether anything was carried over</returns>
-    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into)
+    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, bool withCitationForms = false)
     {
         return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText)
             | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText)
             | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: true)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: true);
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: !withCitationForms);
     }
 
     /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry})"/>
@@ -203,6 +204,18 @@ internal static class MergedTexts
         // The same text can have been in both
         if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return new(index, index + old!.Length);
         return isOwn ? null : new(current.Length, current.Length);
+    }
+
+    /// <summary>However they were joined</summary>
+    public static bool HasPart(string text, string part) => part != "" && IndexOfPart(text, part) >= 0;
+
+    /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, bool)"/> puts it there</summary>
+    public static bool HasInstead(string text, string part, string earlier)
+    {
+        if (part == "" || IndexOfPart(text, part) is not (>= 0 and var start) || HasPart(earlier, part)) return false;
+        var (before, after) = (text[..start], text[(start + part.Length)..]);
+        return before == earlier + Separator && after == ""
+            || (earlier.Length >= before.Length + after.Length && earlier.StartsWith(before, StringComparison.Ordinal) && earlier.EndsWith(after, StringComparison.Ordinal));
     }
 
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);

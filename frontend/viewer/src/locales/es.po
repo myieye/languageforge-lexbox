@@ -225,6 +225,10 @@ msgstr "{0} Servidor"
 msgid "{0} stays. {1} becomes part of it."
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{0} was merged into {1} while somebody edited it"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -447,6 +451,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "A project manager can add plugins for the team."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "a recording"
 msgstr ""
 
 #. Relevant view: Classic
@@ -2686,6 +2694,7 @@ msgstr ""
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to {0}"
 msgstr "Visite {0}"
 
@@ -2766,6 +2775,10 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
 msgstr "Información gramatical."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "grammatical info. \"{0}\""
+msgstr ""
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -3064,6 +3077,10 @@ msgstr ""
 msgid "Lexeme form"
 msgstr "Forma del lexema"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "lexeme form \"{0}\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as is required"
 #. Validation error in the New Entry dialog when neither the Lexeme form nor Citation form field has a value.
@@ -3326,6 +3343,10 @@ msgstr ""
 #. Merge page (two dictionary words become one). Heading. Lite view; the classic view says "Senses"
 #: src/lib/merge/MergeResult.svelte
 msgid "Meanings"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Meanings of {0} were combined while somebody edited them"
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -3884,6 +3905,10 @@ msgstr ""
 msgid "Not synced"
 msgstr "No sincronizado"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not taken over, because {0} has its own: {1}"
+msgstr ""
+
 #. Field label
 #. General notes/remarks field in entry editor
 #. Unconstrained text for additional metadata/comments
@@ -4225,6 +4250,10 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
 msgstr "Parte de la oración"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "part of speech \"{0}\""
+msgstr ""
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -5159,6 +5188,10 @@ msgstr ""
 msgid "Senses"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Senses of {0} were combined while somebody edited them"
+msgstr ""
+
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -5683,6 +5716,10 @@ msgstr ""
 #. Message after "Undo merge" in the history: both words are back
 #: src/lib/merge/UndoMergeButton.svelte
 msgid "The merge was undone"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in {0} now."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -6653,6 +6690,10 @@ msgstr "palabra"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Palabra"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "word \"{0}\""
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"

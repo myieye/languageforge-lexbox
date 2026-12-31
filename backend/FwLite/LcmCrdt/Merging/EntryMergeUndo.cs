@@ -10,7 +10,8 @@ namespace LcmCrdt.Merging;
 
 /// <summary>
 /// <see cref="UndoMergeChange{T}"/> brings back what the merge moved. This puts back the texts that were chosen or joined for the result,
-/// wherever they are still as the commit of the merge left them. Later edits stay.
+/// wherever they are still as the commit of the merge left them. Later edits stay, except what <see cref="LateEditsOfMerged"/> took along:
+/// the one that comes back has that itself.
 /// </summary>
 internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged)
 {
@@ -20,9 +21,14 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     {
         List<IChange> edits = [];
         List<Guid> included = [];
-        foreach (var id in await GetEditedIds())
+        var combined = (await repo.GetMerge(merged.Id, _merge.CommitId)).CombinedSenses ?? [];
+        foreach (var id in (await GetEditedIds()).Union([_merge.IntoId]).Union(combined.Select(c => c.IntoId)))
         {
-            edits.AddRange(await PutBack(id));
+            List<Sense> senses = [];
+            foreach (var c in combined.Where(c => c.IntoId == id)) senses.AddRange(await dataModel.GetLatest<Sense>(c.SenseId) is { } sense ? [sense] : []);
+            IChange[] putBack = [.. await PutBack(id, senses)];
+            if (putBack.Length == 0) continue;
+            edits.AddRange(putBack);
             if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } mergedHere }) included.AddRange(mergedHere);
         }
         // They may have got the types and comment of one that would have repeated them
@@ -51,7 +57,8 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
         return ids;
     }
 
-    private async Task<IEnumerable<IChange>> PutBack(Guid id)
+    /// <param name="senses">those that became part of it</param>
+    private async Task<IEnumerable<IChange>> PutBack(Guid id, IReadOnlyCollection<Sense> senses)
     {
         if (await before.GetSnapshot(id) is not { EntityIsDeleted: false } old || await after.GetSnapshot(id) is not { EntityIsDeleted: false } left) return [];
         switch (old.Entity.DbObject, left.Entity.DbObject, await dataModel.GetLatest<IObjectWithId>(id))
@@ -59,10 +66,10 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             case (Entry oldEntry, Entry leftEntry, Entry now):
             {
                 var reverted = now.Copy();
-                Revert(reverted.LexemeForm.Values, oldEntry.LexemeForm.Values, leftEntry.LexemeForm.Values);
-                Revert(reverted.CitationForm.Values, oldEntry.CitationForm.Values, leftEntry.CitationForm.Values);
-                Revert(reverted.LiteralMeaning, oldEntry.LiteralMeaning, leftEntry.LiteralMeaning);
-                Revert(reverted.Note, oldEntry.Note, leftEntry.Note);
+                Revert(reverted.LexemeForm.Values, oldEntry.LexemeForm.Values, leftEntry.LexemeForm.Values, [merged.LexemeForm.Values.Where(t => t.Key.IsAudio).ToDictionary()]);
+                Revert(reverted.CitationForm.Values, oldEntry.CitationForm.Values, leftEntry.CitationForm.Values, [merged.CitationForm.Values]);
+                Revert(reverted.LiteralMeaning, oldEntry.LiteralMeaning, leftEntry.LiteralMeaning, [merged.LiteralMeaning]);
+                Revert(reverted.Note, oldEntry.Note, leftEntry.Note, [merged.Note]);
                 if (now.MorphType == leftEntry.MorphType) reverted.MorphType = oldEntry.MorphType;
                 return EntryMerge.Edits(now, reverted);
             }
@@ -70,9 +77,10 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
             {
                 var reverted = now.Copy();
                 var keepsTexts = await HasOneThatCantComeBack(id);
-                Revert(reverted.Gloss.Values, oldSense.Gloss.Values, leftSense.Gloss.Values, keepsTexts);
-                Revert(reverted.Definition, oldSense.Definition, leftSense.Definition, keepsTexts);
-                if (now.PartOfSpeechId == leftSense.PartOfSpeechId) reverted.PartOfSpeechId = oldSense.PartOfSpeechId;
+                if (keepsTexts) senses = [];
+                Revert(reverted.Gloss.Values, oldSense.Gloss.Values, leftSense.Gloss.Values, [.. senses.Select(s => s.Gloss.Values)], keepsTexts);
+                Revert(reverted.Definition, oldSense.Definition, leftSense.Definition, [.. senses.Select(s => s.Definition)], keepsTexts);
+                if (now.PartOfSpeechId == leftSense.PartOfSpeechId || (oldSense.PartOfSpeechId is null && senses.Any(s => s.PartOfSpeechId == now.PartOfSpeechId))) reverted.PartOfSpeechId = oldSense.PartOfSpeechId;
                 return EntryMerge.Edits(now, reverted);
             }
             default: return [];
@@ -83,7 +91,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     {
         if (await after.Get<Variant>(old.Id) is not { DeletedAt: null } left || await dataModel.GetLatest<Variant>(old.Id) is not { DeletedAt: null } now) return [];
         var reverted = now.Copy();
-        Revert(reverted.Comment, old.Comment, left.Comment);
+        Revert(reverted.Comment, old.Comment, left.Comment, []);
         var added = now.Types.Select(t => t.Id).Intersect(left.Types.Select(t => t.Id)).Except(old.Types.Select(t => t.Id)).ToHashSet();
         // "Unspecified" went when a real type came
         var replaced = now.Types.All(t => added.Contains(t.Id)) ? old.Types.Select(t => t.Id).Except(left.Types.Select(t => t.Id)) : [];
@@ -119,16 +127,21 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     }
 
     /// <summary>Each text that the merge changed, and nobody since</summary>
+    /// <param name="merged">those of what comes back: a text that differs only by one of these has it from there</param>
     /// <param name="onlyMissing">only those that the merge took out</param>
-    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left, bool onlyMissing = false) where T : class
+    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left, IReadOnlyCollection<IDictionary<WritingSystemId, T>> merged, bool onlyMissing = false) where T : class
     {
-        foreach (var ws in old.Keys.Union(left.Keys).ToArray())
+        foreach (var ws in old.Keys.Union(left.Keys).Union(merged.SelectMany(m => m.Keys)).ToArray())
         {
-            var (oldText, leftText) = (old.TryGetValue(ws, out var o) ? o : null, left.TryGetValue(ws, out var l) ? l : null);
+            var (oldText, leftText, nowText) = (Text(old), Text(left), Text(now));
             if (onlyMissing && leftText is not null) continue;
-            if (Equals(oldText, leftText) || !Equals(now.TryGetValue(ws, out var n) ? n : null, leftText)) continue;
+            if (Equals(oldText, nowText) || !(Equals(nowText, leftText) || merged.Any(m => MergedTexts.HasInstead(Plain(nowText), Plain(Text(m)), Plain(leftText))))) continue;
             if (oldText is null) now.Remove(ws);
             else now[ws] = oldText;
+
+            T? Text(IDictionary<WritingSystemId, T> texts) => texts.TryGetValue(ws, out var text) ? text : null;
         }
+
+        static string Plain(T? text) => text switch { RichString rich => rich.GetPlainText(), string plain => plain, _ => "" };
     }
 }

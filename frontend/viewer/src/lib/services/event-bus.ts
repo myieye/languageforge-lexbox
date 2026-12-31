@@ -10,6 +10,7 @@ import {type ProjectContext, useProjectContext} from '$project/project-context.s
 import {onDestroy} from 'svelte';
 import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
+import type {ILateEditsOfMergedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ILateEditsOfMergedEvent';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
 
 export enum CloseReason {
@@ -184,6 +185,12 @@ export class ProjectEventBus {
       if (isCommentsChangedEvent(event)) {
         callback(event);
       }
+    });
+  }
+
+  public onLateEditsOfMerged(callback: (event: ILateEditsOfMergedEvent) => void) {
+    this.onProjectEvent(event => {
+      if (event.type === FwEventType.LateEditsOfMerged) callback(event as ILateEditsOfMergedEvent);
     });
   }
 

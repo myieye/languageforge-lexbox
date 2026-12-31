@@ -32,6 +32,7 @@ public class LocalSyncService(
         var syncResults = await dataModel.SyncWith(remote);
         if (syncResults.IsSynced)
         {
+            syncResults = await syncResultsProcessor.TakeLateEditsAlong(remote, syncResults);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncResultsProcessor.SendNotifications(syncResults);
         }

@@ -1,6 +1,7 @@
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.LocalSync;
+using LcmCrdt.Merging;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -33,7 +34,9 @@ public class MergedEntryNotificationTests : IAsyncLifetime
 
     private OverJson OverOther() => new(_other.DataModel, JsonOptions(_other));
 
-    private async Task<EntriesChangedEvent> PublishedBySync()
+    private async Task<EntriesChangedEvent> PublishedBySync() => (await AllPublishedBySync()).Should().ContainSingle().Subject;
+
+    private async Task<EntriesChangedEvent[]> AllPublishedBySync()
     {
         var events = new List<EntriesChangedEvent>();
         var project = _local.GetService<CurrentProjectService>().Project;
@@ -42,7 +45,7 @@ public class MergedEntryNotificationTests : IAsyncLifetime
             var identity = await _other.GetService<ProjectIdentityService>().GetIdentity();
             (await _local.GetService<LocalSyncService>().SyncWith(OverOther(), identity)).Synced.Should().BeTrue();
         }
-        return events.Should().ContainSingle().Subject;
+        return [.. events];
     }
 
     [Fact]
@@ -99,5 +102,22 @@ public class MergedEntryNotificationTests : IAsyncLifetime
         (await _local.Api.GetEntry(_source.Id))!.Senses.Should().ContainSingle();
         published.DeletedEntryIds.Should().Equal(_target.Id);
         published.ChangedEntryIds.Should().Contain(_source.Id).And.NotContain(_target.Id);
+    }
+
+    [Fact]
+    public async Task WhatWasWrittenInAMergedEntry_IsTakenAlong_AndTold()
+    {
+        await _other.Api.MergeEntries(_source, _target, _target);
+        await _local.Api.UpdateEntry(_source.Id, new UpdateObjectInput<Entry>().Set(e => e.Note["en"], new RichString("late", "en")));
+        List<LateEditsOfMergedEvent> told = [];
+        var project = _local.GetService<CurrentProjectService>().Project;
+
+        EntriesChangedEvent[] published;
+        using (_local.GetService<GlobalEventBus>().OnGlobalEvent.Subscribe(e => { if (e is ProjectEvent { Event: LateEditsOfMergedEvent late } p && p.Project.Name == project.Name) told.Add(late); }))
+            published = await AllPublishedBySync();
+
+        published.SelectMany(e => e.ChangedEntryIds).Should().Contain(_target.Id);
+        told.Should().ContainSingle().Which.Edits.Should().BeEquivalentTo([new LateEdits(_source.Id, _target.Id, "apple", true, [])]);
+        (await _other.Api.GetEntry(_target.Id))!.Note["en"].GetPlainText().Should().Be("late", "it was sent, too");
     }
 }

@@ -220,6 +220,10 @@ msgstr "{0} Server"
 msgid "{0} stays. {1} becomes part of it."
 msgstr "{0} stays. {1} becomes part of it."
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{0} was merged into {1} while somebody edited it"
+msgstr "{0} was merged into {1} while somebody edited it"
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -443,6 +447,10 @@ msgstr "A plugin can't"
 #: src/lib/plugins/PluginsView.svelte
 msgid "A project manager can add plugins for the team."
 msgstr "A project manager can add plugins for the team."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "a recording"
+msgstr "a recording"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "A sentence that uses the word"
@@ -2681,6 +2689,7 @@ msgstr "Go to \"To check\""
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to {0}"
 msgstr "Go to {0}"
 
@@ -2761,6 +2770,10 @@ msgstr "Got it"
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
 msgstr "Grammatical info."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "grammatical info. \"{0}\""
+msgstr "grammatical info. \"{0}\""
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -3059,6 +3072,10 @@ msgstr "Let this version use the internet?"
 msgid "Lexeme form"
 msgstr "Lexeme form"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "lexeme form \"{0}\""
+msgstr "lexeme form \"{0}\""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as is required"
 #. Validation error in the New Entry dialog when neither the Lexeme form nor Citation form field has a value.
@@ -3322,6 +3339,10 @@ msgstr "meanings"
 #: src/lib/merge/MergeResult.svelte
 msgid "Meanings"
 msgstr "Meanings"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Meanings of {0} were combined while somebody edited them"
+msgstr "Meanings of {0} were combined while somebody edited them"
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
@@ -3879,6 +3900,10 @@ msgstr "Not saved yet: your last changes will be saved when the connection is ba
 msgid "Not synced"
 msgstr "Not synced"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not taken over, because {0} has its own: {1}"
+msgstr "Not taken over, because {0} has its own: {1}"
+
 #. Field label
 #. General notes/remarks field in entry editor
 #. Unconstrained text for additional metadata/comments
@@ -4220,6 +4245,10 @@ msgstr "part of speech"
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
 msgstr "Part of speech"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "part of speech \"{0}\""
+msgstr "part of speech \"{0}\""
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -5154,6 +5183,10 @@ msgstr "senses"
 msgid "Senses"
 msgstr "Senses"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Senses of {0} were combined while somebody edited them"
+msgstr "Senses of {0} were combined while somebody edited them"
+
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -5679,6 +5712,10 @@ msgstr "The markers in \"{0}\" can't be used this way."
 #: src/lib/merge/UndoMergeButton.svelte
 msgid "The merge was undone"
 msgstr "The merge was undone"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in {0} now."
+msgstr "The new texts are in {0} now."
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "The new version asks to change the dictionary"
@@ -6648,6 +6685,10 @@ msgstr "word"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Word"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "word \"{0}\""
+msgstr "word \"{0}\""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"

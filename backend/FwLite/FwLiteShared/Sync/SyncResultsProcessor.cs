@@ -4,6 +4,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
+using LcmCrdt.Merging;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
@@ -22,8 +23,42 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    LateEditsOfMerged lateEditsOfMerged,
     ILogger<SyncResultsProcessor> logger)
 {
+    /// <summary>
+    /// Writes what somebody typed in a merged word into the word it was merged into, see <see cref="LateEditsOfMerged"/>, and tells the user.
+    /// Syncs again if there was anything, and looks again at what that brought.
+    /// </summary>
+    /// <returns>what all syncs did; not synced if something couldn't be sent</returns>
+    public async Task<SyncResults> TakeLateEditsAlong(ISyncable remote, SyncResults syncResults)
+    {
+        var latest = syncResults;
+        // Every round needs another merge that arrives during the sync before it
+        for (var round = 0; round < 3; round++)
+        {
+            var late = new LateEditsTaken([], []);
+            try
+            {
+                late = await lateEditsOfMerged.TakeAlong(latest.MissingFromLocal, latest.MissingFromRemote);
+                if (late.Edits.Length > 0) changeEventBus.PublishEvent(currentProjectService.Project, new LateEditsOfMergedEvent(late.Edits));
+                if (late.ChangedEntryIds.Length == 0) return syncResults;
+                logger.LogInformation("Took late edits of merged entries along to {Count} entries", late.ChangedEntryIds.Length);
+                changeEventBus.PublishEntriesChanged(currentProjectService.Project, late.ChangedEntryIds, []);
+                latest = await dataModel.SyncWith(remote);
+                syncResults = new SyncResults([.. syncResults.MissingFromLocal, .. latest.MissingFromLocal],
+                    [.. syncResults.MissingFromRemote, .. latest.MissingFromRemote], latest.IsSynced);
+                if (!latest.IsSynced) return syncResults;
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Failed to take late edits of merged entries along, continuing");
+                return late.ChangedEntryIds.Length == 0 ? syncResults : syncResults with { IsSynced = false };
+            }
+        }
+        return syncResults;
+    }
+
     /// <summary>
     /// Tells the UI which entries changed, and whether any user comments or comment threads did.
     /// </summary>

@@ -9,6 +9,7 @@ using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Merging;
 using LexCore.Entities;
 using LexCore.Sync;
 using Microsoft.JSInterop;
@@ -199,6 +200,8 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(IProjectIdentifier),
             typeof(FwLiteConfig),
             typeof(HistoryLineItem),
+            typeof(LateEdits),
+            typeof(LeftOutEdit),
             typeof(ProjectActivity),
             typeof(ActivityChange),
             typeof(ActivityChangeInfo),
@@ -243,6 +246,7 @@ public static class ReinforcedFwLiteTypingConfig
 
         builder.ExportAsEnum<ActivitySort>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
+        builder.ExportAsEnum<LeftOutEditKind>().UseString();
         builder.ExportAsEnum<UserNotificationType>().UseString();
         builder.ExportAsEnum<UserNotificationDuration>().UseString();
         builder.ExportAsEnum<AuthenticationChangeCause>().UseString();
