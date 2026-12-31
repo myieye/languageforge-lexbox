@@ -144,6 +144,9 @@ and you can download it again. Changes that haven't synced yet are lost, so firs
 If something that was typed or recorded here isn't saved in the project yet, a message says so before you
 delete. Open the project first, and it is saved or you can finish it.
 
+If something that was typed or recorded here isn't saved in the project yet, a message says so before you
+delete. Open the project first, and it is saved or you can finish it.
+
 ## I forgot my password
 
 FieldWorks Lite uses your Lexbox password. Choose **Forgot your password?** on the
