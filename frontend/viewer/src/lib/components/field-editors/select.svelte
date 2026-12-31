@@ -15,6 +15,7 @@
   import ReadonlyField from './readonly-field.svelte';
   import OptionIndicator from '../ui/select/option-indicator.svelte';
   import LoadMoreTrigger from '../ui/select/load-more-trigger.svelte';
+  import {useTypeToFilter} from '../ui/select/type-to-filter.svelte';
   import {
     LONG_LIST,
     OPEN_CHEVRON,
@@ -75,6 +76,14 @@
   let triggerRef = $state<HTMLButtonElement | null>(null);
   let commandRef = $state<HTMLElement | null>(null);
   let filterInput = $state<HTMLInputElement | null>(null);
+  const typeToFilter = useTypeToFilter({
+    isOpen: () => open,
+    onType: (character) => {
+      filterValue += character;
+      open = true;
+    },
+    filterInput: () => filterInput,
+  });
 
   function clearFilter() {
     filterValue = '';
@@ -82,7 +91,7 @@
   }
   let listRef = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (listRef && !isLong) return trackActiveDescendant(listRef);
+    if (listRef && !showFilter) return trackActiveDescendant(listRef);
   });
 
   let highlighted = $state('');
@@ -90,12 +99,13 @@
   watch(
     () => open,
     () => {
-      filterValue = '';
+      if (!typeToFilter.active) filterValue = '';
       extraPages = 0;
-      if (open && value) {
+      if (open && value && !typeToFilter.active) {
         const current = itemValue(value);
         // After mount: the command list highlights its first item once the items register
         requestAnimationFrame(() => {
+          if (typeToFilter.active) return;
           highlighted = current;
           void tick().then(() =>
             commandRef?.querySelector('[data-command-item][data-selected]')?.scrollIntoView({block: 'nearest'}),
@@ -110,6 +120,7 @@
   }
 
   const isLong = $derived(options.length >= LONG_LIST);
+  const showFilter = $derived(isLong || typeToFilter.active);
   const useDrawer = $derived(IsMobile.value && isLong);
   const showNoneRow = $derived(clearable === true || clearable === 'row');
 
@@ -201,6 +212,7 @@
       {...props}
       role="combobox"
       aria-expanded={open}
+      onkeydowncapture={typeToFilter.onkeydown}
       class={cn('w-full h-auto min-h-10 px-3 justify-between active:scale-100', OPEN_TRIGGER, className)}
     >
       {@render valueText()}
@@ -227,9 +239,12 @@
     bind:ref={commandRef}
     bind:value={highlighted}
     class="outline-none"
-    onkeydowncapture={onkeydown}
+    onkeydowncapture={(e) => {
+      onkeydown(e);
+      typeToFilter.onkeydown(e);
+    }}
   >
-    {#if isLong}
+    {#if showFilter}
       <CommandInput
         bind:ref={filterInput}
         bind:value={filterValue}
@@ -302,7 +317,15 @@
 {:else if useDrawer}
   <Drawer bind:open>
     <DrawerTrigger child={trigger} />
-    <DrawerContent handle={true} class="overflow-hidden">
+    <DrawerContent
+      handle={true}
+      class="overflow-hidden"
+      onOpenAutoFocus={(e) => {
+        if (!typeToFilter.active) return;
+        e.preventDefault();
+        typeToFilter.focusFilter();
+      }}
+    >
       <DrawerHeader class="text-left py-2">
         {#if drawerTitle}
           <DrawerTitle class="mb-2">{drawerTitle}</DrawerTitle>
@@ -326,9 +349,10 @@
       side="bottom"
       avoidCollisions
       onOpenAutoFocus={(e) => {
-        if (isLong) return;
+        if (isLong && !typeToFilter.active) return;
         e.preventDefault();
-        listRef?.focus();
+        if (typeToFilter.active) typeToFilter.focusFilter();
+        else listRef?.focus();
       }}
     >
       {@render command()}

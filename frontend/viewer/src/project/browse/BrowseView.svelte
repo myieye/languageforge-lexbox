@@ -79,7 +79,7 @@
     }, {
       semanticDomains: semanticDomain ? [semanticDomain] : undefined,
       partOfSpeech,
-    });
+    }, {allowAnother: true});
     if (!entry) return;
     selectedId = entry.id;
   }
