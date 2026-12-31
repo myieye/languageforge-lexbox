@@ -909,6 +909,27 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec)");
     }
 
+    /// <summary>LibLCM would leave the remaining word there twice, and the undo then only adds the other one</summary>
+    [Theory]
+    [InlineData("A", "B")]
+    [InlineData("B", "A")]
+    public async Task AComplexFormOfBothWords_HasEachOnceAgainAfterTheUndo(string first, string second)
+    {
+        await Component(FwData, "C", first);
+        await Component(FwData, "C", second);
+        await SyncTwice();
+        await MergeInLite("A", "B");
+        await SyncTwice();
+        Components().Should().Equal(Id("B"));
+
+        await Crdt.UndoMergeEntries(Id("A"));
+        await SyncTwice();
+
+        Components().Should().BeEquivalentTo([Id("A"), Id("B")]);
+
+        Guid[] Components() => [.. LexEntry("C").ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS).Select(c => c.Guid)];
+    }
+
     [Fact]
     public async Task AChainInFieldWorks()
     {
