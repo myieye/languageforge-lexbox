@@ -107,9 +107,21 @@ export class PartOfSpeechService {
     return this.add({id: randomId(), name: {[wsId]: name.trim()}, predefined: false});
   }
 
-  async rename(pos: IPartOfSpeech, name: IMultiString): Promise<void> {
-    await this.projectContext.api.updatePartOfSpeech(pos, {...pos, name});
+  /** A name that somebody else changed since `pos` stays. Resolves to the own ones that were not saved because of that. */
+  async rename(pos: IPartOfSpeech, name: IMultiString): Promise<string[]> {
     await this.refetch();
+    const current = this.current.find(({id}) => id === pos.id)?.name ?? pos.name;
+    const saved = {...current};
+    const notSaved: string[] = [];
+    for (const wsId of Object.keys({...pos.name, ...name})) {
+      if (name[wsId] === pos.name[wsId] || name[wsId] === current[wsId]) continue;
+      if (current[wsId] !== pos.name[wsId]) notSaved.push(name[wsId] ?? '');
+      else if (name[wsId]) saved[wsId] = name[wsId];
+      else delete saved[wsId];
+    }
+    await this.projectContext.api.updatePartOfSpeech({...pos, name: current}, {...pos, name: saved});
+    await this.refetch();
+    return notSaved.filter(Boolean);
   }
 
   #labelAndSort(partsOfSpeech: IPartOfSpeech[]): LabeledPartOfSpeech[] {

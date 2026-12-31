@@ -2421,7 +2421,7 @@ public partial class FwDataMiniLcmApi(
         if (current.IsRoot() && lexEntry.ComplexFormEntryRefs.Any()) ChangeRootAllomorphsToStem(lexEntry);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
     {
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
@@ -2452,7 +2452,7 @@ public partial class FwDataMiniLcmApi(
             "Revert form",
             () => FormRepository.GetObject(formId).Form.SetString(this, ws, text));
 
-    public Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         if (!EntriesRepository.TryGetObject(id, out var lexEntry)) return Task.CompletedTask;
         Cache.DoUsingNewOrCurrentUOW("Delete Entry",

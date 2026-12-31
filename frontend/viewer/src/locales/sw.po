@@ -67,6 +67,10 @@ msgstr ""
 msgid "“{0}” is in the list now, and “{1}” was not added."
 msgstr ""
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "\"{0}\" is not saved, and this device has no room to keep it. Try again before you close the app."
+msgstr ""
+
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "\"{0}\" is not yet set up for FieldWorks Lite."
 msgstr ""
@@ -1679,6 +1683,7 @@ msgid "Capital letters differ"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
 msgstr "Maelezo ya picha"
@@ -7863,7 +7868,13 @@ msgstr ""
 msgid "Snapshots rebuilt"
 msgstr ""
 
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first."
+msgstr ""
+
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Some of your last changes to \"{0}\" were not saved"
 msgstr ""
 

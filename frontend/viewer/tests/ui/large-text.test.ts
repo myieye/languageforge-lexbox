@@ -182,8 +182,10 @@ test('a new comment can be sent with the largest text', async ({page}) => {
   await page.getByRole('button', {name: 'Start a conversation'}).tap();
   await page.getByRole('textbox', {name: /^About/}).fill('Is this the word for a hen, or for every bird that people keep?');
   const send = page.getByRole('button', {name: 'Comment', exact: true});
-  await send.scrollIntoViewIfNeeded();
-  await expect(send).toBeInViewport({ratio: 1});
+  await expect(async () => { // again when it was still sliding open
+    await send.scrollIntoViewIfNeeded();
+    await expect(send).toBeInViewport({ratio: 1, timeout: 500});
+  }).toPass();
   // Not by moving the panel's own title out of sight, which no finger can do
   await expect(page.getByRole('heading', {name: 'Comments'})).toBeInViewport({ratio: 1});
 });

@@ -1157,6 +1157,17 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         }
     }
 
+    [Fact]
+    public async Task RankedOrder_TheBestLanguageOfAGlossCounts()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = "houses" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "house", ["fr"] = "a large house for many" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "ccc" }, Senses = [new Sense { Gloss = { ["en"] = "a large house for many", ["fr"] = "house" } }] });
+
+        (await Api.SearchEntries("house", new QueryOptions(new(SortField.SearchRelevance))).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal("bbb", "ccc", "aa");
+    }
+
     [Theory]
     [InlineData("house")]
     [InlineData("ho")] // too short for the full text search
@@ -1168,6 +1179,27 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
 
         var results = await Api.SearchEntries(searchTerm, new(new(SortField.SearchRelevance))).Select(e => e.CitationForm["en"] ?? "").ToArrayAsync();
         results.Should().Equal("ccc", "bbbb", "");
+    }
+
+    [Theory]
+    [InlineData("house", ExtraSearchFields.None)]
+    [InlineData("ho", ExtraSearchFields.None)] // too short for the full text search
+    [InlineData("house", ExtraSearchFields.Definition)]
+    public async Task RankedOrder_WordsThatLookTheSame_AreInTheOrderOfTheirMorphTypes(string searchTerm, ExtraSearchFields fields)
+    {
+        MorphTypeKind[] morphTypes = [MorphTypeKind.Stem, MorphTypeKind.Prefix, MorphTypeKind.Suffix];
+        // the ids are in the opposite order
+        foreach (var (i, morphType) in morphTypes.Index())
+        {
+            await Api.CreateEntry(new Entry
+            {
+                Id = new Guid(9 - i, 0, 0, new byte[8]), MorphType = morphType, LexemeForm = { ["en"] = "aa" },
+                Senses = [new Sense { Gloss = { ["en"] = "house" } }],
+            });
+        }
+
+        var options = new QueryOptions(new(SortField.SearchRelevance)) { SearchFields = fields };
+        (await Api.SearchEntries(searchTerm, options).Select(e => e.MorphType).ToArrayAsync()).Should().Equal(morphTypes);
     }
 
     [Fact]

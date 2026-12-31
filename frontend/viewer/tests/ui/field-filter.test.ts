@@ -82,6 +82,18 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
       await expect(headwords().nth(9)).toBeVisible();
     });
 
+    test('goes back to “Contains” for a field that has no “Not equal”', async ({page}) => {
+      await openFilters(page);
+      await pick(page, OP, 'Not equal');
+      await pick(page, FIELD, 'Gloss');
+      await expect(page.getByLabel('Not equal', {exact: true})).toBeVisible();
+      await pick(page, FIELD, 'Definition');
+      await expect(page.getByLabel('Contains', {exact: true})).toBeVisible();
+      await page.getByLabel(OP).click();
+      await expect(page.getByRole('option', {name: 'Equals', exact: true})).toBeVisible();
+      await expect(page.getByRole('option', {name: 'Not equal'})).toHaveCount(0);
+    });
+
     test('offers only what the view shows, and keeps the filter that is on', async ({page}) => {
       await filterBy(page, 'Note', 'Is not empty');
       await page.evaluate(async (base) => {

@@ -190,6 +190,21 @@ describe('updateEntry compare-and-swap', () => {
     expect(api.updateEntry).not.toHaveBeenCalled();
   });
 
+  it.each(['updateEntry', 'applyChanges'])('%s rejects with conflict when the entry changes while the user is asked', async (method) => {
+    let current = makeEntry();
+    const api = makeApi({getEntry: vi.fn(() => Promise.resolve(current))});
+    const adapter = makeAdapter({api, confirmWrite: () => {
+      current = makeEntry({citationForm: {seh: 'theirs'}});
+      return Promise.resolve(true);
+    }});
+    const [before, after] = [makeEntry(), makeEntry({citationForm: {seh: 'mine'}})];
+    await expect(async () => await adapter.handle(method, method === 'updateEntry' ? [before, after]
+      : [[{type: 'createEntry', entry: {lexemeForm: {seh: 'a'}}}, {type: 'updateEntry', before, after}]]))
+      .rejects.toMatchObject({code: 'conflict'});
+    expect(api.createEntry).not.toHaveBeenCalled();
+    expect(api.updateEntry).not.toHaveBeenCalled();
+  });
+
   it('rejects with conflict when the entry was deleted', async () => {
     const api = makeApi({getEntry: vi.fn(() => Promise.resolve(null))});
     const adapter = makeAdapter({api});

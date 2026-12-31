@@ -18,7 +18,7 @@
   import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
-  import {keepStart, mergeEdit, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
+  import {changedTexts, keepStart, mergeEdit, same, undoEdits, type Edit} from '$lib/entry-editor/merge-edit';
   import {ConnectionLostError, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -179,20 +179,24 @@
     if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
     const edits = unsent;
     unsent = [];
-    edits.forEach(({before, after}) => {
-      autosave.save(before, after);
-      keepOpenWordSaving(after);
-    });
+    edits.forEach((edit) => sendOrName(edit, isBack));
+  }
+  function sendOrName({before, after}: Edit<ReadonlyDeep<IEntry>>, isBack = false) {
+    if (bringingBack.has(after.id)) return; // with what was typed
+    // An edit would be refused as one to a deleted entry
+    if (after.id === mergedId && !isBack) return void notifyNotSaved(after, changedTexts(before, after));
+    autosave.save(before, after);
+    keepOpenWordSaving(after);
   }
   // A closing page can't wait until it is known whether the entry was merged
   useIdleService().onLeaving(() => sendUnsent());
-  /** The last state that was known: nothing derived can be asked any more when the view closes */
-  let isMerged = false;
+  /** Kept when the entry is left: nothing derived says any more then that it was merged */
+  let mergedId: string | undefined;
   onDestroy(() => {
     const isBroughtBack = bringingBack.size > 0; // with what was typed
     // Later, because the fields save when they are removed
     void tick().then(() => {
-      if (!isMerged && !isBroughtBack) unsent.forEach(({before, after}) => autosave.save(before, after));
+      if (!isBroughtBack) unsent.forEach((edit) => sendOrName(edit));
     });
   });
 
@@ -234,6 +238,7 @@
     shownSnapshot = entry ? Object.freeze(copy(entry)) : undefined;
     deleted = !!entry?.deletedAt;
     unsent = [];
+    if (entry) mergedId = undefined;
     return entry;
   }
 
@@ -311,7 +316,8 @@
   );
   const merged = useMergedInto(() => deletedId);
   watch(() => merged.state, (state) => {
-    isMerged = state === 'merged';
+    if (state === 'merged') mergedId = entryId;
+    else if (state || mergedId === entryId) mergedId = undefined;
     if (state === 'deleted') sendUnsent();
     // The page mentions what was typed. In a deleted one, that comes when the user leaves the field.
     else if (state === 'merged') void editor?.commit();

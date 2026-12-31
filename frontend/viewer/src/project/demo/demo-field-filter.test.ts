@@ -8,7 +8,7 @@ const entry = {
   lexemeForm: {seh: 'nyumba'},
   note: rich({en: 'a (b), c|d'}),
   senses: [
-    {gloss: {en: 'house'}, definition: rich({en: 'where people live', pt: 'casa'}), exampleSentences: [{sentence: rich({seh: 'nyumba yanga'}), translations: []}]},
+    {gloss: {en: 'house'}, definition: rich({en: 'where people live', pt: 'casa'}), exampleSentences: [{sentence: rich({seh: 'nyumba yanga'}), translations: [{text: rich({en: 'my house'})}, {text: rich({en: 'house my'})}]}, {sentence: rich({seh: 'nyumba'}), translations: []}]},
     {gloss: {pt: 'lar'}, definition: {}, exampleSentences: []},
   ],
 } as unknown as IEntry;
@@ -21,6 +21,8 @@ describe('demoFieldFilter', () => {
     [fieldFilterClause('senses.definition', ['en'], 'starts-with', 'people', false), false],
     [fieldFilterClause('senses.definition', ['en'], 'ends-with', 'live', false), true],
     [fieldFilterClause('senses.definition', ['en'], 'equals', 'where people', false), false],
+    [fieldFilterClause('senses.definition', ['en', 'pt'], 'equals', 'casa', false), true],
+    [fieldFilterClause('senses.exampleSentences.translations.text', ['en'], 'equals', 'house my', false), true],
     [fieldFilterClause('note', ['en'], 'contains', '(b), c|', false), true],
     [emptyFilterClause('senses.gloss', ['en', 'pt'], 'empty'), false],
     [emptyFilterClause('senses.gloss', ['en'], 'empty'), true],

@@ -14,11 +14,13 @@ public sealed class Simulation : IAsyncDisposable
 
     private readonly string _folder;
     private readonly DeviceClock _serverClock;
+    private readonly bool _repeatsMerges;
     private readonly ServiceProvider _flexServices = FlexServices.Create();
     private readonly List<FwLiteUser> _fwLiteUsers = [];
 
-    private Simulation(string folder, LexboxHub lexbox, DeviceClock serverClock)
+    private Simulation(string folder, LexboxHub lexbox, DeviceClock serverClock, bool repeatsMerges)
     {
+        _repeatsMerges = repeatsMerges;
         _serverClock = serverClock;
         _folder = folder;
         HgHub = new HgHub(Path.Combine(folder, "hg"));
@@ -32,18 +34,20 @@ public sealed class Simulation : IAsyncDisposable
     public HeadlessServer Server { get; private set; } = null!;
 
     /// <summary>A project that only FLEx users have so far.</summary>
-    public static Task<Simulation> StartUnsynced(StartProject project = StartProject.Small) => Start(project, [], storage: null, new DeviceClock());
+    public static Task<Simulation> StartUnsynced(StartProject project = StartProject.Small, bool? repeatsMerges = null) =>
+        Start(project, [], storage: null, new DeviceClock(), repeatsMerges);
 
     /// <summary>A project that the server has already imported into FwLite, with nothing left to sync.</summary>
-    public static async Task<Simulation> Start(StartProject project = StartProject.Small, DeviceClock? serverClock = null)
+    public static async Task<Simulation> Start(StartProject project = StartProject.Small, DeviceClock? serverClock = null, bool? repeatsMerges = null)
     {
         if (!Synced.TryGetValue(project, out var synced)) Synced[project] = synced = await SyncOnce(project);
-        return await Start(project, synced.Commits, synced.ServerStorage, serverClock ?? new DeviceClock());
+        return await Start(project, synced.Commits, synced.ServerStorage, serverClock ?? new DeviceClock(), repeatsMerges);
     }
 
-    private static async Task<Simulation> Start(StartProject project, IReadOnlyList<ServerCommit> commits, string? storage, DeviceClock serverClock)
+    private static async Task<Simulation> Start(StartProject project, IReadOnlyList<ServerCommit> commits, string? storage, DeviceClock serverClock, bool? repeatsMerges)
     {
-        var simulation = new Simulation(Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N")), await LexboxHub.Start(commits), serverClock);
+        var simulation = new Simulation(Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N")), await LexboxHub.Start(commits), serverClock,
+            repeatsMerges ?? RepeatedMerges.ByDefault);
         await SimulatedProject.AddTo(simulation.HgHub, project);
         if (storage is not null) ProjectFiles.Copy(storage, simulation.ServerStorage);
         await simulation.StartServer();
@@ -65,7 +69,7 @@ public sealed class Simulation : IAsyncDisposable
         return new SyncedState(simulation.Lexbox.Commits, storage);
     }
 
-    private async Task StartServer() => Server = await HeadlessServer.Start(ServerStorage, HgHub, Lexbox, _serverClock);
+    private async Task StartServer() => Server = await HeadlessServer.Start(ServerStorage, HgHub, Lexbox, _serverClock, _repeatsMerges);
 
     public async Task RestartServer()
     {

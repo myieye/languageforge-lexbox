@@ -20,8 +20,8 @@ describe('fieldFilterClause', () => {
     ['starts-with', true, 'LexemeForm[en]#i^ab'],
     ['contains', true, 'LexemeForm[en]#i*ab'],
     ['ends-with', true, 'LexemeForm[en]#i$ab'],
-    ['equals', false, 'LexemeForm[en]=ab'],
-    ['equals', true, 'LexemeForm[en]=ab'],
+    ['equals', false, 'LexemeForm[en]#=ab'],
+    ['equals', true, 'LexemeForm[en]#=ab'],
     ['not-equals', false, 'LexemeForm[en]!=ab'],
     ['not-equals', true, 'LexemeForm[en]!=ab'],
   ] as const)('%s with matchDiacritics %s', (op, matchDiacritics, expected) => {
@@ -30,11 +30,12 @@ describe('fieldFilterClause', () => {
 
   it('looks in each writing system', () => {
     expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'contains', 'ab', false)).toBe('(Senses.Gloss[en fr]#di*ab)');
-    expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'equals', 'ab', false)).toBe('(Senses.Gloss[en]=ab|Senses.Gloss[fr]=ab)');
+    expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'equals', 'ab', false)).toBe('(Senses.Gloss[en fr]#=ab)');
+    expect(fieldFilterClause('Senses.Gloss', ['en', 'fr'], 'not-equals', 'ab', false)).toBe('(Senses.Gloss[en]!=ab|Senses.Gloss[fr]!=ab)');
   });
 
   it('escapes the value', () => {
-    expect(fieldFilterClause('LexemeForm', ['en'], 'equals', '*kata', false)).toBe('(LexemeForm[en]=\\*kata)');
+    expect(fieldFilterClause('LexemeForm', ['en'], 'equals', '*kata', false)).toBe('(LexemeForm[en]#=\\*kata)');
   });
 });
 

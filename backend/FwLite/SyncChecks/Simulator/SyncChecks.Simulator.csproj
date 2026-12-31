@@ -25,6 +25,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Using Include="Xunit" />
+    <Using Include="MiniLcm" />
     <Using Include="FluentAssertions" />
   </ItemGroup>
   <Import Project="$(MSBuildThisFileDirectory)..\..\..\Harmony.App.References.props" />

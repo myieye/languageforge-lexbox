@@ -77,9 +77,12 @@ public class CustomTextsOfConcurrentMergesTests(ITestOutputHelper output) : IAsy
         await _ann.Api.MergeEntries(await _ann.Open(c.A), target, target.Copy(), new Dictionary<Guid, Guid> { [c.A1] = c.B1 });
     }
 
-    [Fact]
-    public async Task NothingIsLost_AndTheNextSyncHasNothingToDo()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NothingIsLost_AndTheNextSyncHasNothingToDo(bool repeatsMerges)
     {
+        _project.RepeatsMerges = repeatsMerges;
         Case[] cases = [.. from ofASense in new[] { false, true }
             let type = ofASense ? CellarPropertyType.MultiUnicode : CellarPropertyType.String
             from isNew in new[] { false, true }
@@ -91,6 +94,8 @@ public class CustomTextsOfConcurrentMergesTests(ITestOutputHelper output) : IAsy
             from hadTexts in new[] { false, true }
             where !(isNew && (merger == "FieldWorks" || editor is "FieldWorks" or "both"))
             where !(merger == "FieldWorks" && (undo == "before" || (editor is "FieldWorks" or "both" && !before && !ofTarget)))
+            // Lite doesn't know of a merge that isn't repeated
+            where repeatsMerges || !(merger == "FieldWorks" && undo == "after")
             where editor != "none" || (!ofTarget && before)
             select new Case(type, ofASense, isNew, merger, editor, ofTarget, before, undo, hadTexts)];
         async Task Create(IMiniLcmApi api, IEnumerable<Case> of)

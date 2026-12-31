@@ -1,3 +1,5 @@
+using SyncChecks.Projects;
+
 namespace SyncChecks.Simulator;
 
 /// <summary>
@@ -15,9 +17,11 @@ public class KilledMergeScenarios : IAsyncLifetime
     private string _recording = null!;
     private string _recordingOfMerged = null!;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    private async Task Start(bool? repeatsMerges = null)
     {
-        _world = await World.Start();
+        _world = await World.Start(repeatsMerges: repeatsMerges);
         await _world.AddFwLiteUser(FwLite);
         await _world.AddFlexUser(X);
         await _world.AddFlexUser(Y);
@@ -33,7 +37,13 @@ public class KilledMergeScenarios : IAsyncLifetime
     // Nothing works after a kill while it is noting, see SimulatorKnownFailures
     private static readonly CrashPoint[] Points = [.. Enum.GetValues<CrashPoint>().Except([CrashPoint.HalfNoted])];
 
-    public static IEnumerable<object[]> MergeCases() => from point in Points from editedAgain in new[] { false, true } select new object[] { point, editedAgain };
+    /// <summary>All of them without repeating merges from FieldWorks, and also with that where the server has written only a part, or none of it is sent, or everywhere with <see cref="RepeatedMerges.Variable"/></summary>
+    public static IEnumerable<object[]> MergeCases() =>
+        from point in Points
+        from editedAgain in new[] { false, true }
+        from repeatsMerges in new[] { false, true }
+        where !repeatsMerges || RepeatedMerges.ByDefault || (editedAgain && point is CrashPoint.PartOfFwLiteWritten or CrashPoint.SyncedButNotWritten or CrashPoint.Synced)
+        select new object[] { point, editedAgain, repeatsMerges };
 
     /// <summary>The names of the scenarios, by whether the server had sent its merge to FLEx users</summary>
     public static IEnumerable<string> Killed(bool sent) =>
@@ -45,8 +55,9 @@ public class KilledMergeScenarios : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(MergeCases))]
-    public async Task KilledInAMerge(CrashPoint point, bool editedAgain)
+    public async Task KilledInAMerge(CrashPoint point, bool editedAgain, bool repeatsMerges)
     {
+        await Start(repeatsMerges);
         await EditEverything();
 
         await _world.CrashDuringMerge(point);
@@ -62,6 +73,7 @@ public class KilledMergeScenarios : IAsyncLifetime
     [MemberData(nameof(FaultScenarios.SendReceiveSteps), MemberType = typeof(FaultScenarios))]
     public async Task KilledInASendReceive(bool afterAFailedOne, string message)
     {
+        await Start();
         // Not in a word that is merged: Chorus takes what another user sends meanwhile for an edit of the whole word, and brings it back
         await EditEverything(flexEditsTheMergedWord: false);
         await _world.EditGloss(Y, 10, 0);
