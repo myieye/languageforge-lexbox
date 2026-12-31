@@ -19,6 +19,12 @@ document. Every edit becomes a *change* inside a *commit*; syncing is just excha
   each [change type](https://github.com/sillsdev/languageforge-lexbox/tree/develop/backend/FwLite/LcmCrdt/Changes)
   checks for that.
 
+**Edits of an entry that was merged meanwhile.** What somebody adds to it shows up in the remaining entry by itself. A text written in the
+merged entry's own fields doesn't. So after a successful sync, the device that sends its half later (the merge or the late edit) writes that text
+into the remaining entry, behind what is there. It uses ordinary edits, which every version reads, and marks the commit's metadata
+(`TakenAlong`), so that Activity can say why it is there. An own spelling of the merged entry isn't written; the app names it in a message. Released apps don't offer merging in a
+Lexbox project yet (`OfferMergingInCrdtProjects`), so this only happens where it is switched on.
+
 Nothing is ever overwritten in the log: a sync only adds commits the other side is missing, in both directions.
 
 To find those, each side reports per client id how many commits it has, a hash of their ids and the time of the newest.

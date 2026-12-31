@@ -16,9 +16,10 @@ screen reader, the texts for a file that hasn't arrived (read in the code).
 | merge-words.md, "Someone else merged the word I was working on" | A merge made in FieldWorks comes as moves and a delete, so FieldWorks Lite says **This word was deleted**. The page claimed more | here only; on #389 once its switch is decided |
 | activity.md | Restoring from there | #406 or #144, but the page only exists on #198 |
 | keyboard.md | Arrow keys in every list, screen readers | #412, but the page only exists on #351 |
-| merge-words.md, technical/sync/harmony.md | What happens to a text written in a merged word, and **Text kept automatically after merging “...”** | #407, there and **not here**: it can only be seen with merging switched on |
+| merge-words.md | What happens to a text written in a merged word, and **Text kept automatically after merging “...”** | #407, there (157954360) and **not here**: it can only be seen with merging switched on |
+| technical/sync/harmony.md | The same, technically | #407, and here with a sentence that released apps don't offer merging in Lexbox projects |
 
-When #407 is merged here, its passage and the rewritten last section of merge-words.md meet. While merging is off, keep the section from here.
+#407 is in this branch (picked, so its commit ids don't show). While merging is off, keep the last section of merge-words.md from here; when it goes on, add the passage of 157954360.
 
 ## Changed on batch 26, by pull request
 
