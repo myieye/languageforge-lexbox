@@ -9,7 +9,7 @@ Rows to add to the table of #149:
 | #394 | `claude/user-guide-link` | 5cd73c3b3 |
 | #395 | `claude/topics-in-preview` | 816ad3c4f |
 | #396 | `claude/larger-system-text` | 56b7b00fd |
-| #399 | `claude/save-names-its-start` | 0183588aa |
+| #399 | `claude/save-names-its-start` | d0ba36fbb |
 | #400 | `claude/keep-typed-when-turned` | bd0f1332e |
 | none | `claude/lab-reader-addwords` (#399 and what uses it) | de8f150ff |
 | none | `claude/lab-reader399` (second reader of #399) | 55aec3b6c |
@@ -17,7 +17,8 @@ Rows to add to the table of #149:
 | none | `claude/lab-readsteps` (#393 to #396) | ccfceff68 |
 | none | `claude/lab-batch29-lane3` (#390, #392, #400) | 041890589 |
 | none | `claude/lab-late-on-batch28` (#385) | 2417e0b82 |
-| none | `claude/lab-batch29` (this state) | cf71a9d75 |
+| none | `claude/lab-batch29` | cf71a9d75 |
+| none | `claude/lab-reader29` (four faults that the reader of batches 28 and 29 found: #399, #395) | efc5a42f0 |
 
 The rows of #373 and #392 in batch twenty-eight are replaced by these.
 

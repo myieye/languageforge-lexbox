@@ -18,3 +18,11 @@ Merges: 25 dropped lines, dup tests, generated TS types stale, i18n
 - 00:06 PROVED+fixed: example moved alone into other word overwritten/deleted (CRDT); part of speech/custom texts of a moved sense overwritten in FwData. ReplacedValues.WithWhatMoved, both backends. To port to #399 (claude/save-names-its-start).
 - WebKit add-meaning-drafts:224: test race: fixed delay 1.5 s was over before slow WebKit clicked Cancel; button was enabled and uncovered. Test holds the answer now.
 - Extending RandomMergeSyncTests with moves by Lite (#391).
+- 00:26 CI Fork FwLite chromium 2/3 red: renamed-list-items.test.ts: preview (#395) showed the copied old name of a domain. Real, fixed [combined] on lab-reader29. Only where the renamed-items PR is in, so not on #395.
+- Random merges with moves by Lite (120+ histories, on/off/deletes/undo): all pass. #399 got e5f45b559.
+- lost-lines check (/tmp/run/r29/lost.txt): nothing dropped that matters.
+- 00:52 #399 now at its newest commit (third fault: moved meaning got the text though its word was deleted, only without one transaction). #390 got cbbec92af (time of a test).
+- Plants: 1 late.FwData, 3 variant links in late moves, 4 order beside swapped neighbours, 5 deletion check, 6 restore with former entry, + 2 in viewer (sent; rest saved): all found. HasAll with the setting off: being checked.
+- Restore after a FieldWorks merge (12 cases, setting on/off, moves): nothing lost, nothing doubled.
+- CI cf71a9d75: API green; everything: only E2E still running; FwLite red: renamed-list-items (real), add-meaning-drafts and drafts:701 (WebKit time).
+- 01:00 DONE. lab-reader29 efc5a42f0, #399 d0ba36fbb, #390 cbbec92af. API and everything CI of cf71a9d75 green.
