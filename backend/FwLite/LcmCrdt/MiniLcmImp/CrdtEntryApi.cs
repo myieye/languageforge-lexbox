@@ -282,7 +282,7 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged = false)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged)
     {
         if (onlyIfUnchanged)
         {
@@ -294,7 +294,7 @@ public class CrdtEntryApi(
         return updatedEntry;
     }
 
-    public async Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
+    public async Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         if (onlyIfStill is not null) ReplacedValues.ThrowIfNotStill(onlyIfStill, await GetEntry(id));
         await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(id));

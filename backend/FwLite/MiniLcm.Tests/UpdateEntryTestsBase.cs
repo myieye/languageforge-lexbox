@@ -428,7 +428,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var own = before.Copy();
         own.Senses[0].Gloss["en"] = "mine";
         own.CitationForm["en"] = "mine";
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
 
         var stored = (await Api.GetEntry(Entry1Id))!;
         stored.Senses[0].Gloss["en"].Should().Be(wasCleared ? "" : "theirs");
@@ -450,7 +450,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         own.Senses[0].Gloss["en"] = "mine";
         own.CitationForm["en"] = "mine";
         // FwData refuses every edit of a sense that is in another entry
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
 
         (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("theirs");
         (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
@@ -469,7 +469,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var own = before.Copy();
         own.Senses[0].PartOfSpeechId = noun.Id;
         own.CitationForm["en"] = "mine";
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
         (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).PartOfSpeechId.Should().Be(verb.Id);
         (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
     }
@@ -492,14 +492,14 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         if (isRemoved) own.Senses[0].ExampleSentences.Clear();
         else own.Senses[0].ExampleSentences[0].Sentence["en"] = new RichString("mine", "en");
         own.CitationForm["en"] = "mine";
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
         (await Api.GetEntry(Entry2Id))!.Senses[0].ExampleSentences.Single(e => e.Id == exampleId).Sentence["en"].GetPlainText().Should().Be("theirs");
         (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
 
         // What moved doesn't get in the way of the rest
         own = before.Copy();
         own.CitationForm["en"] = "mine";
-        (await Api.UpdateEntry(before, own, onlyIfUnchanged: true)).CitationForm["en"].Should().Be("mine");
+        (await Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).CitationForm["en"].Should().Be("mine");
     }
 
     [Fact]
@@ -514,7 +514,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var own = before.Copy();
         own.Senses[0].Gloss["en"] = "mine";
         own.Senses[0].Definition["en"] = new RichString("the same");
-        var saved = await Api.UpdateEntry(before, own, onlyIfUnchanged: true);
+        var saved = await Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true);
 
         saved.Senses[0].Gloss["en"].Should().Be("mine");
         saved.CitationForm["en"].Should().Be("theirs");
@@ -533,7 +533,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
 
         var own = before.Copy();
         own.Senses[0].Definition["en"] = new RichString([new RichSpan { Text = "text", Ws = "en", Bold = RichTextToggle.On }]);
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
         (await Api.GetEntry(Entry1Id))!.Senses[0].Definition["en"].GetPlainText().Should().Be("theirs");
     }
 
@@ -548,7 +548,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
 
         var own = before.Copy();
         own.Senses.RemoveAt(0);
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
         (await Api.GetEntry(Entry1Id))!.Senses[0].ExampleSentences.Should().HaveCount(before.Senses[0].ExampleSentences.Count + 1);
     }
 
