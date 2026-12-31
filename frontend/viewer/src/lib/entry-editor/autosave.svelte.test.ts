@@ -316,6 +316,9 @@ describe('Autosave', () => {
     autosave.save(before, {...before, senses: [{id: 'sense', definition: 'typed'}]});
     await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
     expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed'], 'part');
+
+    window.dispatchEvent(new Event('pagehide')); // before anybody could read it
+    expect(Object.values(sessionStorage).join()).toContain('typed');
   });
 
   it('reports nothing when the save comes back with changes from elsewhere', async () => {
