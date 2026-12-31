@@ -131,7 +131,24 @@ public static class EntrySync
         IMiniLcmApi api,
         SyncContext context)
     {
-        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context));
+        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context), MovedInTheTree(beforeSenses, afterSenses));
+    }
+
+    /// <summary>
+    /// The senses that got another parent, and what is under them. A flat list doesn't tell whether a, b, c became a(c), b by a move of c or of b,
+    /// and a move of b would undo one that the other side made.
+    /// </summary>
+    private static HashSet<Guid> MovedInTheTree(IList<Sense> before, IList<Sense> after)
+    {
+        var parentsBefore = before.ToDictionary(s => s.Id, s => s.ParentSenseId);
+        HashSet<Guid> moved = [];
+        // a parent comes before its subsenses
+        foreach (var sense in after)
+        {
+            if (!parentsBefore.TryGetValue(sense.Id, out var parentBefore)) continue;
+            if (sense.ParentSenseId != parentBefore || (sense.ParentSenseId is { } parentId && moved.Contains(parentId))) moved.Add(sense.Id);
+        }
+        return moved;
     }
 
     /// <summary>Changes nothing but the order of the entry's senses.</summary>
@@ -170,22 +187,10 @@ public static class EntrySync
     private static HashSet<Guid> FindSensesThatStay(IList<Sense> before, IList<Sense> ordered, IReadOnlySet<Guid> subsenses)
     {
         var positions = before.ToDictionary(s => s.Id, s => s.Order);
-        // for each sense, the best chain that ends with it
-        var chains = new (int Weight, int Previous)[ordered.Count];
-        var best = -1;
-        for (var i = 0; i < ordered.Count; i++)
-        {
-            var previous = -1;
-            for (var j = 0; j < i; j++)
-            {
-                if (positions[ordered[j].Id] < positions[ordered[i].Id] && (previous < 0 || chains[j].Weight > chains[previous].Weight)) previous = j;
-            }
-            chains[i] = ((previous < 0 ? 0 : chains[previous].Weight) + (subsenses.Contains(ordered[i].Id) ? 1 : ordered.Count + 1), previous);
-            if (best < 0 || chains[i].Weight > chains[best].Weight) best = i;
-        }
-        HashSet<Guid> stays = [];
-        for (var i = best; i >= 0; i = chains[i].Previous) stays.Add(ordered[i].Id);
-        return stays;
+        var stays = DiffCollection.LongestChain(ordered.Count,
+            i => subsenses.Contains(ordered[i].Id) ? 1 : ordered.Count + 1,
+            (i, j) => positions[ordered[i].Id] < positions[ordered[j].Id]);
+        return [.. stays.Select(i => ordered[i].Id)];
     }
 
     public static UpdateObjectInput<Entry>? EntryDiffToUpdate(Entry beforeEntry, Entry afterEntry)
