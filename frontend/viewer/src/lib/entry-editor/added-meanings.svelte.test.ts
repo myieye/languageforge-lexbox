@@ -3,17 +3,21 @@ import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {defaultEntry, defaultSense} from '$lib/utils';
 import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {OpenNotice} from '$lib/restore/open-notice';
+import type {ProjectContext} from '$project/project-context.svelte';
 import {AddedMeanings, type SentMeaning} from './added-meanings.svelte';
 import {copy} from './copy';
 
 const dismiss = vi.fn();
 const display = vi.fn();
 let pressUndo: () => void;
+const offered = vi.fn<(options: unknown) => void>();
 vi.mock('$lib/notifications/notifications', () => ({
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of the class
   AppNotification: {
     display: () => void display(),
-    displayAction: (_message: string, action: {callback: () => void}) => {
+    displayAction: (_message: string, action: {callback: () => void}, options: unknown) => {
+      offered(options);
       pressUndo = action.callback;
       return dismiss;
     },
@@ -54,9 +58,10 @@ function setup() {
     mergedInto.set(from, into);
   }
   let added!: AddedMeanings;
-  const closeProject = $effect.root(() => { added = new AddedMeanings(() => api, new SaveHandler()); });
+  const openNotice = new OpenNotice({api} as unknown as ProjectContext);
+  $effect.root(() => { added = new AddedMeanings(() => api, new SaveHandler(), openNotice); });
   flushSync();
-  return {words, api, merge, added, closeProject, ids: (id: string) => words.get(id)!.senses.map(sense => sense.id)};
+  return {words, api, merge, added, openNotice, closeProject: () => openNotice.closeProject(), ids: (id: string) => words.get(id)!.senses.map(sense => sense.id)};
 }
 
 const typed = (): ISense => ({...defaultSense('new'), gloss: {en: 'house'}});
@@ -240,6 +245,11 @@ describe('adding', () => {
 });
 
 describe('undo', () => {
+  it('is offered for a while, because the meaning can also be deleted in its word', async () => {
+    await addAndOffer(setup());
+    expect(offered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({timeout: 'long'}));
+  });
+
   it('removes only the added meaning, once', async () => {
     const all = setup();
     await addAndOffer(all);
@@ -249,6 +259,34 @@ describe('undo', () => {
     await vi.waitFor(() => expect(dismiss).toHaveBeenCalled());
     expect(all.ids('a')).toEqual(['a1', 'later']);
     expect(all.api.deleteSense).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays when the word changes, although the meaning is there', async () => {
+    const all = setup();
+    await addAndOffer(all);
+    await all.openNotice.dismissIfBack();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('replaces the message about a deletion, and the next deletion replaces it', async () => {
+    const all = setup();
+    const dismissDeletion = vi.fn();
+    all.openNotice.show('deleted', () => dismissDeletion);
+    await addAndOffer(all);
+    expect(dismissDeletion).toHaveBeenCalledTimes(1);
+    all.openNotice.show('deleted', () => dismissDeletion);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the message that is the only way to get a word back', async () => {
+    const all = setup();
+    const dismissDeletion = vi.fn();
+    all.openNotice.show('deleted', () => dismissDeletion, {isOnlyWay: true});
+    await addAndOffer(all);
+    expect(dismissDeletion).not.toHaveBeenCalled();
+    all.openNotice.show('other', () => vi.fn(), {isOnlyWay: true});
+    expect(dismissDeletion).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
   });
 
   it('asks first when it was edited since', async () => {

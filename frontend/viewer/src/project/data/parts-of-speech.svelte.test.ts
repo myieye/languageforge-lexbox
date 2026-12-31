@@ -146,6 +146,19 @@ describe('rename', () => {
     expect(service.getCurrentLabel(copyInSense)).toBe('Ideophone');
     expect(service.getLabel(copyInSense)).toBe('Ideofone');
   });
+
+  it('says to the backend only what the user changed, on top of what somebody else changed meanwhile', async () => {
+    const opened = pos(ADVERB, {en: 'Adverb', pt: 'Advérbio'});
+    const {service, api} = setup({project: [opened]});
+    await api.updatePartOfSpeech(opened, {...opened, name: {...opened.name, en: 'Theirs'}});
+
+    expect(await service.rename(opened, {en: 'Mine', pt: 'Meu'})).toEqual(['Mine']);
+
+    expect(api.updatePartOfSpeech).toHaveBeenLastCalledWith(
+      {...opened, name: {en: 'Theirs', pt: 'Advérbio'}},
+      {...opened, name: {en: 'Theirs', pt: 'Meu'}},
+    );
+  });
 });
 
 describe('canManage', () => {

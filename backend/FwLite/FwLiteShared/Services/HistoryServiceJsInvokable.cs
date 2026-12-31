@@ -77,11 +77,23 @@ public class HistoryServiceJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<RestoredEntry> RestoreEntry(Guid entryId)
+    public Task<DeletedParts> GetDeletedParts(Guid entryId)
     {
-        var changedEntryIds = new List<Guid>();
-        var restored = await Task.Run(() => restoreService.RestoreEntry(entryId, changedEntryIds));
-        eventBus.PublishEntriesChanged(project, [.. changedEntryIds, entryId], []);
+        return Task.Run(() => restoreService.GetDeletedParts(entryId));
+    }
+
+    [JSInvokable]
+    public Task<RestoredEntry> RestoreEntry(Guid entryId) => Restore(changedEntryIds => restoreService.RestoreEntry(entryId, changedEntryIds));
+
+    /// <param name="partId">a sense or an example sentence</param>
+    [JSInvokable]
+    public Task<RestoredEntry> RestorePart(Guid partId) => Restore(changedEntryIds => restoreService.RestorePart(partId, changedEntryIds));
+
+    private async Task<RestoredEntry> Restore(Func<ICollection<Guid>, Task<RestoredEntry>> restore)
+    {
+        var changedEntryIds = new HashSet<Guid>();
+        var restored = await Task.Run(() => restore(changedEntryIds));
+        eventBus.PublishEntriesChanged(project, [.. changedEntryIds, restored.Entry.Id], []);
         backgroundSyncService.TriggerSync(project);
         return restored;
     }

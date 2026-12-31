@@ -79,6 +79,9 @@
 </script>
 
 <!--
+Notifications wait while the app is in the background and, like under the mouse, while the keyboard is in one:
+sonner only knows about the mouse.
+
 Prevent dialogs from disabling clicking on toasts
 and prevent those clicks from dismissing the dialog.
 
@@ -91,4 +94,11 @@ which are at its bottom and top right. Phones show them in full width, so there 
   mobileOffset={isDialogOpen() ? {top: '4rem'} : {bottom: 16 + notificationOffset.bottom}}
   class="pointer-events-auto"
   onpointerdown={e => {e.stopPropagation();}}
+  pauseWhenPageIsHidden
+  onfocusin={e => {
+    if ((e.target as Element).matches(':focus-visible')) e.currentTarget.dispatchEvent(new MouseEvent('mouseenter'));
+  }}
+  onfocusout={e => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.dispatchEvent(new MouseEvent('mouseleave', {clientX: -9}));
+  }}
 />

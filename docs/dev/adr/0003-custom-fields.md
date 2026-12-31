@@ -1,6 +1,6 @@
 # ADR 0003: Stored format of custom fields
 
-Status: Accepted for the first release that syncs custom fields. What rests on the other design is provisional, see [Evidence](#evidence)
+Status: Accepted for the first release that syncs custom fields
 
 ## Context
 
@@ -8,13 +8,20 @@ FieldWorks lets a project add custom fields to its words, meanings and example s
 
 There were two unreleased designs. This one was made for text that people see and edit in FW Lite. The other, **the typed-sense trial**, was made to carry everything FieldWorks knows through the CRDT, so that liblcm can later work on the same database. That goal counts here too: it must stay possible without converting stored data a second time.
 
+The trial holds two formats:
+
+- **The FieldWorks copy:** one side record for each FieldWorks object, written only by the sync with FieldWorks, and off by default.
+- **The typed layer:** `Details` beside FW Lite's own entities, and typed records for the classes that FW Lite has no entity for. A field that FW Lite has is stored in the layer only when its value differs.
+
 ## Decision
+
+**This format holds what FW Lite shows or edits. The trial's typed layer is the way to add the rest later, beside it, with each value stored in one place.** Nothing that is stored now has to change for that.
 
 1. **Values are on the object they belong to,** in `CustomFieldValues.Texts`, by the id of the field. One change sets one text in one writing system (`SetCustomFieldTextChange`).
 2. **Definitions are synced records of their own** (`CustomFieldDefinition`), written only by the import and the sync with FieldWorks. Class, type and destination class are stored by FieldWorks' names, not as a closed list. (The .fwdata file has a number for the destination class.)
 3. **The id is made from class, type and name** (`MakeId`): the same on every device, and in FieldWorks projects opened directly. The name is normalized to NFC for that. The spelling of the types ("RA", "GenDate") and the normalization are part of every stored id and can never change.
 4. **A definition says everything that FieldWorks needs to make the field again,** including the class of its values and their list (table below). Both are in the create **and** the edit change, because a field that is deleted and made again with another list keeps its id, and a second create of a record that exists does nothing. A field remade with another type is another field.
-5. **A new kind of value is only ever added beside the texts:** a new nullable member of `CustomFieldValues` + a new change type + a model version that lists it. Nothing is added to the meaning of `Texts` or of the text change. A member that is missing means "not known", never "no values", as `CustomFields` itself already does.
+5. **A new kind of value is only ever added beside the texts:** a new nullable member of `CustomFieldValues` + a new change type + a model version that lists it. Nothing is added to the meaning of `Texts` or of the text change. A member that is missing means "not known", never "no values", as `CustomFields` itself already does. A kind may go into the typed layer instead of a new member, but only into one of the two, and under the id of our definition. List items need a change for each item: with one change for the whole list, two people who each add an item keep only one.
 6. **A new property of a definition** goes into both changes, and needs a model version that lists both: an older app applied them without it, and has to do that again after its upgrade. In the edit it must be able to be missing, which means unchanged, and is not the same as null (`Optional`): else every edit by an older app would empty it.
 
 ### What FieldWorks keeps about a field
@@ -50,7 +57,23 @@ A kind that is forgotten in one of these is dropped there without an error:
 
 ## Evidence
 
-**The trial's code was not read.** A reconstruction from two summaries of it stood in for it, so nothing here is evidence about the real code. Marked *provisional* below: what would have to be looked at again once that code is read. Everything else was measured on this design and is true of it alone; it doesn't say that the trial does worse.
+The code of both designs was read, and both ran through the same cases: two devices that sync, both orders of the edits, and a full replay. The part of the trial that connects liblcm (`LcmStore`) needs a liblcm that isn't released, so it was read but not run.
+
+**Both designs side by side** (`RealCustomFieldTests` for the trial, on the lab branch `claude/lab-stored-formats-real`; `ForkCustomFieldCasesTests` for this design, on `claude/lab-stored-formats-real-fork`):
+
+| Case | FieldWorks copy | Typed layer | Here |
+| --- | --- | --- | --- |
+| Two people edit two fields of one object | The earlier edit is lost | Both stay | Both stay |
+| Two people edit two languages of one field | The earlier edit is lost | Both stay | Both stay |
+| Two people each add an item to a list field | The earlier one is lost | The earlier one is lost | Can't be stored yet |
+| A field is deleted while somebody edits a value | Depends on the order | Depends on the order | Gone, in both orders |
+| A kind of field that the app doesn't know | Stored, but reading that meaning through the trial's reader fails | The whole change is skipped until the upgrade, or refused if it comes from the same model version | The definition is shown, a text for it does nothing |
+
+**It can be added later** (`DoorOpenTests` on the lab branch `claude/lab-formats-door-open`: a small version of the typed layer, beside a real build from before it). Numbers, list items, a number on a class without an entity here, and `Details` on a word were added as a new model version.
+
+- A project of the older build opens with the same contents and the same stored changes: `AProjectOfTheOldApp_OpensWithNothingConverted`.
+- The older build passes the new changes on as they were, keeps working, and has all of it after its upgrade: `TheOldApp_PassesTheLayerOnUnchanged_AndHasItAfterItsUpgrade`, `OldAndNew_EditOneWordAtOnce_AndNothingIsLost`, `RandomEditsOfOldAndNewApps_EndTheSame`.
+- Both designs make the id of a field from data that a definition here has: `TheTrialsFieldId_CanBeWorkedOutFromOurDefinition`.
 
 On this branch:
 
@@ -67,17 +90,17 @@ Only on the lab branches `claude/lab-stored-formats` and `claude/lab-stored-form
 - Rule 5 holds through an upgrade, a downgrade and another upgrade: `AnOlderAppThatEditsAFilledLink_IsUpgraded_Downgraded_AndUpgradedAgain_AndEndsLikeTheOtherDevice` (tried on a link, which works the same way).
 - A second create is ignored: `ARecordWithAComputedId_MadeOnTwoDevicesAtOnce_IsOne_AndKeepsAnEditMadeBetween`.
 
-## The other design's arguments
+## The trial's arguments that hold
 
-- Every type and class of FieldWorks needs a home, not only the text that FW Lite shows. **Taken:** definitions of any class and type can be stored, decision 4 completes them, and decision 5 says how values follow.
+- Every type and class of FieldWorks needs a home, not only the text that FW Lite shows. The typed layer holds numbers, dates and list items today; here there is only a rule for them. **Taken:** definitions of any class and type can be stored, decision 4 completes them, and the layer is how values follow.
+- One general change can merge texts by writing system. The typed layer does. An earlier version of this record held the opposite against it; that is true only of the FieldWorks copy.
 - With name, id and type in the key of each value, stored JSON can be read without looking anything up. True, but the definitions are in the same database.
-- Its own notes lean to a dedicated change for each type, as here.
 
 ## Considered and rejected
 
-- **One general change that carries whatever differs, by property name** (*provisional*). If it carries a field's value whole, two people who add different languages keep only one (`Reconstruction_A1_AChangeByPropertyName_KeepsOnlyTheLaterOfTwoLanguagesOfOneField`, lab branch, about the reconstruction only).
-- **A readable key for each value** (*provisional*). No use was found that needs it. It costs under half a percent in size, so this isn't a strong rejection.
-- **Definitions as part of project information instead of synced records** (*provisional*). A deleted field takes its values along on every device because the values refer to a record.
+- **The FieldWorks copy, for values.** All custom fields of an object are one value there, so the later of two edits replaces the earlier, also when they are of different fields.
+- **The typed layer's key for each value** (name, id and type). The types are a closed list inside every stored key, so a later type can't be read by an older app. Its id leaves out the type, so a field that is remade with another type shares the key of the old one.
+- **Definitions as part of one project record,** as in the typed layer. It holds the same facts. But values can't refer to a field in it, so deleting a field doesn't take its values along.
 - **A catch-all member for kinds that an app doesn't know.** It would work, but snapshots never travel, and one must equal what a replay gives. An older app skips the unknown change, so it would keep data that its own replay can't produce.
 - **The list as part of the id.** Another list would then be another field, as another type is. That is also safe, but it makes a list part of an id that is stored for good, and ids of list fields are already made without it. The edit change does the same with less.
 - **The list only in the create change.** FW Lite would keep the first list for ever.
@@ -88,11 +111,14 @@ Only on the lab branches `claude/lab-stored-formats` and `claude/lab-stored-form
 - When values of list fields are synced later, values from the old list may still be there after the list changed. The change that sets them has to say what happens then.
 - An edit of a definition carries all its properties, so the later of two edits wins as a whole. Only the sync with FieldWorks writes them. If a server that doesn't know a property edits a definition, that property is gone until a server that knows it syncs. The two can't take turns for ever, because the older one doesn't see the difference (argued, no older server was run).
 - Two fields in one class and type whose names differ only in how accents are stored have one id. liblcm allows that. The import and the sync then fail before they change any word, with an unclear message (`TwoFieldsWithOneId_StopTheSyncBeforeItChangesAnything`).
-- Paragraphs, numbers, dates and list items have no rules for applying changes yet.
-- Older apps were imitated by rewriting a database. No released build was run. An app from before model versions gets no protection from decision 5, and whether every released build rebuilds its snapshots after a downgrade wasn't checked.
+- Paragraphs, numbers, dates and list items have no rules for applying changes yet. Paragraphs have no value in the trial either.
+- **A definition for a class that an older server doesn't read looks deleted to it.** It knows the change, so it doesn't wait for its update, and its sync takes a field that FieldWorks seems to lack as deleted there (`ADefinitionForAClassThatTheOldAppDoesNotRead_LooksDeletedToItsSync`; what the sync then does was read, not run). So a definition for a new class has to come with a type of change that is new too. The older server then refuses to sync until it is updated.
+- **All records share one space of ids.** The app that has both refuses a record with the id of another kind of record. When two devices each make one of them offline, the later one is left out on every device, without an error (`ARecordWithTheIdOfAnotherKind_IsRefused`). Whoever adds a kind of record gives it an id of its own where FW Lite may have the same FieldWorks object, as the typed layer does.
+- What an older app doesn't show, it doesn't merge either: when it merges two words, the `Details` of the one that goes stay with that one. The merge has to learn them before they are used.
+- In the tests on this branch older apps are imitated by rewriting a database. The lab tests ran a real build of the combined branch from before the new model version. No released build was run. An app from before model versions gets no protection from decision 5, and whether every released build rebuilds its snapshots after a downgrade wasn't checked.
 
 ## What would make us think again
 
-- The trial's code shows changes per writing system, and carries whole projects with types that have no place here.
+- FW Lite is to edit numbers, dates or list items before the typed layer exists. Then those kinds get members here.
 - A FieldWorks type turns up whose values can't be stored by field id. None is known.
 - Something has to read values without access to the definitions. Then the readable key is worth its size.

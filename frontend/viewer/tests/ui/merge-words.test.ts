@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {IEntry, ISense} from '$lib/dotnet-types';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import {DemoProjectPage} from './demo-project.page';
 
 const rich = (ws: string, text: string) => ({[ws]: {spans: [{ws, text}]}});
@@ -134,6 +135,26 @@ test('the message about a merge is replaced when the merge did not last', async 
   await expect(page.getByText('kalumba₂ is there again')).toBeVisible();
   await expect(page.getByText('Merged kalumba₂ into kalumba₁')).toBeHidden();
   await expect(page.getByRole('button', {name: 'Undo', exact: true})).toBeHidden();
+});
+
+test('the message about a merge goes away, but not while somebody is in it', async ({page}) => {
+  await page.clock.install();
+  await start(page);
+  await openMerge(page);
+  await mergeButton(page).click();
+  const message = page.getByText('Merged kalumba₂ into kalumba₁');
+  await expect(message).toBeVisible();
+  await page.mouse.move(1, 1); // the button that was clicked is where the message appears
+  await page.clock.runFor(20_000);
+  const undo = page.getByRole('button', {name: 'Undo', exact: true});
+  await page.keyboard.press('Tab'); // so that the browser shows where the focus is
+  await undo.focus();
+  await page.clock.runFor(60_000);
+  await expect(message).toBeVisible();
+
+  await undo.blur();
+  await page.clock.runFor(31_000);
+  await expect(message).toBeHidden();
 });
 
 test('lists what is lost, and swaps the two', async ({page}) => {
@@ -761,6 +782,32 @@ test('custom fields that only FieldWorks can show are named', async ({page}) => 
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 780}});
+
+  test('the message about a merge takes the place of the one about a deleted word, and both go after the same time', async ({page}) => {
+    await start(page, [...words(), word('0b6e4c5a-0000-4000-8000-000000000300', 'qdeleted', [])]);
+    await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHistoryService({getDeletedParts: () => Promise.resolve({senses: [], exampleSentences: []})} as unknown as IHistoryServiceJsInvokable));
+    const messages = page.locator('[data-sonner-toast]');
+    async function deleteWord() {
+      await page.getByRole('row').filter({hasText: 'qdeleted'}).first().click({button: 'right'});
+      await page.getByText('Delete word', {exact: true}).click();
+      await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+      await expect(messages).toContainText('You can also restore it later in Activity.');
+    }
+    await new DemoProjectPage(page).entriesList.filterByText('qdeleted');
+    await deleteWord();
+
+    await openMerge(page);
+    await page.clock.install(); // earlier, the menu wouldn't open on a phone
+    await mergeButton(page).click();
+    await expect(messages.filter({hasText: 'Merged kalumba₂ into kalumba₁'})).toBeInViewport({ratio: 1});
+    await page.clock.runFor(1_000);
+    await expect(messages).toHaveCount(1);
+    await expect(messages.getByRole('button', {name: 'Undo'})).toBeInViewport({ratio: 1});
+
+    await page.mouse.move(1, 1);
+    await page.clock.runFor(31_000);
+    await expect(messages).toHaveCount(0);
+  });
 
   test('merges with long texts without sideways scrolling', async ({page}) => {
     const [stays, goes] = words();

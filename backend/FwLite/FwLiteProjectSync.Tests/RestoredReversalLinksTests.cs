@@ -116,7 +116,7 @@ public class RestoredReversalLinksTests : IAsyncLifetime
     private async Task RestoreInLite(Part part)
     {
         if (part is Part.Word) await RestoreWord(_word.Id);
-        else await Lite.SubmitCreateSense(_word.Id, _word.Senses[0].Copy(), new BetweenPosition(null, _otherMeaning));
+        else (await _fixture.Services.GetRequiredService<EntryRestoreService>().RestorePart(_meaning)).LeftOut.Should().BeEmpty();
     }
 
     /// <summary>The delete was saved, so FieldWorks can't undo it any more. But Send/Receive can bring the objects back, links included</summary>

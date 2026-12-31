@@ -1,5 +1,6 @@
 <script lang="ts">
   import {onDestroy, tick} from 'svelte';
+  import {initSaveOwnPart} from '$lib/entry-editor/own-part-saves';
   import {Icon} from '$lib/components/ui/icon';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {resource, watch} from 'runed';
@@ -14,7 +15,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {Toggle} from '$lib/components/ui/toggle';
   import {Button, XButton} from '$lib/components/ui/button';
-  import {ReviewState, type IEntry} from '$lib/dotnet-types';
+  import {ReviewState, type IEntry, type IExampleSentence, type ISense} from '$lib/dotnet-types';
   import {dismissNotSaved, useEntryAutosave, useNotifyNotSaved, useSaveOverNewer, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
@@ -51,6 +52,7 @@
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
   import MergedEntryAlert from '$lib/merge/MergedEntryAlert.svelte';
   import {useMergedInto, useMergeUndo} from '$lib/merge/merge-undo.svelte';
+  import {useDeletedPartNotice} from '$lib/restore/deleted-notice';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
   import ReviewBar, {type LastMarked} from '$project/review/ReviewBar.svelte';
@@ -109,6 +111,8 @@
   const reviewsInUse = useReviewsInUse();
   const openWord = new OpenWordReview(() => miniLcmApi, () => !!features.reviews, () => reviewsInUse.current);
   onDestroy(() => openWord.destroy());
+  initSaveOwnPart((save, after) => openWord.savingPart(save, after));
+
   /** The entry as last put on screen. */
   let shownSnapshot = $state<ReadonlyDeep<IEntry>>();
   /** What the screen shows of an entry apart from the next edit: an edit is what differs from it. */
@@ -165,10 +169,17 @@
   /** A mark waits until everything typed is stored, and isn't set when some of it was refused */
   function keepOpenWordSaving(after: ReadonlyDeep<IEntry>) {
     if (!autosave.hasUnsaved(after.id)) return;
-    void openWord.saving(after, () => new Promise((resolve, reject) => {
-      const answers = saving.get(after.id) ?? [];
-      saving.set(after.id, [...answers, {resolve, reject}]);
-    })).catch(() => undefined); // the user was told already
+    void openWord.saving(after, () => untilSaved(after.id)).catch(() => undefined); // the user was told already
+  }
+  function untilSaved(id: string): Promise<void> {
+    return new Promise((resolve, reject) => saving.set(id, [...saving.get(id) ?? [], {resolve, reject}]));
+  }
+
+  const showDeletedPartNotice = useDeletedPartNotice();
+  function savePartDeletion(deleted: {entry: IEntry, sense?: ISense, example?: IExampleSentence}) {
+    save(deleted.entry);
+    // Nothing can be restored before the backend knows of the deletion
+    if (autosave.hasUnsaved(deleted.entry.id)) void untilSaved(deleted.entry.id).then(() => showDeletedPartNotice(deleted), () => undefined);
   }
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never read for rendering
   const saving = new Map<string, {resolve: () => void, reject: (error: Error) => void}[]>();
@@ -654,7 +665,7 @@
                 onsenseshown={onSenseShown}
                 comments={features.comments ? subjectComments : undefined}
                 onchange={(changed) => save(changed.entry)}
-                ondelete={(deleted) => save(deleted.entry)} />
+                ondelete={savePartDeletion} />
             {/key}
           </div>
         </ScrollArea>

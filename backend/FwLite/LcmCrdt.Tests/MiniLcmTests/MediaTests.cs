@@ -2,6 +2,7 @@ using System.Text;
 using LcmCrdt.MediaServer;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
+using SIL.Harmony.Resource;
 
 namespace LcmCrdt.Tests.MiniLcmTests;
 
@@ -66,6 +67,17 @@ public class MediaTests : MediaTestsBase
         var read = await Api.GetFileStream(mediaUri);
 
         read.Result.Should().Be(ReadFileResult.NotFound);
+    }
+
+    [Fact]
+    public async Task GetFileStream_ForAFileThatItsDeviceHasNotUploadedYet_SaysSo()
+    {
+        var fileId = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourcePendingUploadChange<LcmFileMetadata>(fileId, new LcmFileMetadata("on-a-phone.wav", "audio/wav")));
+
+        var read = await Api.GetFileStream(new MediaUri(fileId, "localhost"));
+
+        read.Result.Should().Be(ReadFileResult.NotUploaded);
     }
 
     [Fact]

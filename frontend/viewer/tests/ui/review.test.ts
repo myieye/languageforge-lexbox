@@ -195,6 +195,26 @@ test.describe('The open word', () => {
     expect(await storedState(id)).toBe('Reviewed');
   });
 
+  test('an own picture is no change by somebody else', async () => {
+    const [id] = await openReviewedProject(1);
+    await page.evaluate(async entryId => {
+      const sense = {id: crypto.randomUUID(), entryId, order: 1, gloss: {en: 'one'}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []};
+      await window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId, sense);
+    }, id);
+    await openWord('qrev1');
+    const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await page.locator('[data-field-id="pictures"] input[type="file"]').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer});
+    await page.getByRole('dialog').getByRole('button', {name: /Submit|Add picture/}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Picture actions'})).toBeVisible();
+    await page.waitForTimeout(LOOKED);
+    await expect(page.getByTestId('changed-while-open')).toHaveCount(0);
+
+    await markButton().click();
+    await expect(state()).toContainText('Reviewed by');
+    expect(await storedState(id)).toBe('Reviewed');
+  });
+
   test('a change that is stored but not yet on the screen isn\'t seen', async () => {
     const [id] = await openReviewedProject(1);
     await openWord('qrev1');

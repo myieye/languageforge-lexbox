@@ -44,6 +44,8 @@ export type ChangeFact =
   | {kind: 'merge'; entity: SummaryEntity; undo?: boolean}
   // A change, or a whole commit, that brought a deleted entry back
   | {kind: 'restoreEntry'}
+  // The same for one that was deleted from an entry
+  | {kind: 'restorePart'; entity: 'sense' | 'example'}
   // A patch whose fields aren't in any view
   | {kind: 'edit'; entity: SummaryEntity}
   // `audio` marks a media value (a recording): the value/ws are dropped and the summary shows an audio marker.
@@ -80,8 +82,8 @@ export type ChangeFact =
   | {kind: 'deleteObject'; object: ObjectKind}
   // A whole commit's worth of same-type creations collapsed to a count ("Created 100 semantic domains").
   | {kind: 'bulkCreate'; noun: BulkNoun; count: number}
-  // A media resource (a substrate file — currently only audio recordings). `audio` is set when the commit
-  // references this resource id from an audio writing system; `resourceId` lets the preview play it.
+  // A media resource (a substrate file — an audio recording or a picture). `audio` is set unless the
+  // change says that the file is something else; `resourceId` lets the preview play it.
   | {kind: 'mediaResource'; action: 'add' | 'delete' | 'upload' | 'update'; resourceId?: string; audio?: boolean}
   // A discussion comment (a develop feature). Thread *creation* is deliberately fact-less: it only ever
   // accompanies its first comment, whose fact carries the line.
@@ -351,9 +353,9 @@ function jsonPatchFacts(suffix: string, change: unknown): ChangeFact[] {
   const entity = mainEntity(suffix);
   if (entity) {
     const operations = prop(change, 'patchDocument');
-    // Undelete.cs brings a deleted entry back by clearing DeletedAt
-    if (entity === 'entry' && Array.isArray(operations) && operations.some((op) => prop(op, 'path') === '/DeletedAt' && !prop(op, 'value'))) {
-      return [{kind: 'restoreEntry'}];
+    // Undelete.cs brings a deleted object back by clearing DeletedAt
+    if (Array.isArray(operations) && operations.some((op) => prop(op, 'path') === '/DeletedAt' && !prop(op, 'value'))) {
+      return [entity === 'entry' ? {kind: 'restoreEntry'} : {kind: 'restorePart', entity}];
     }
     const facts = Array.isArray(operations)
       ? operations.map((op) => patchOpToFact(entity, op)).filter((f): f is ChangeFact => f !== undefined)
@@ -384,18 +386,35 @@ function deleteFacts(suffix: string): ChangeFact[] {
   return [{kind: 'unknown'}];
 }
 
-/** Describes everything a single change did. A JSON-patch change yields one fact per operation. */
-export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
-  const change = changeEntity.change;
+/** Without a file type (a deletion never has one) it counts as a recording. */
+function mediaResourceFact(action: 'add' | 'delete' | 'upload' | 'update', change: unknown): ChangeFact {
+  const mimeType = displayValue(prop(prop(change, 'metadata'), 'mimeType'));
+  return {kind: 'mediaResource', action, resourceId: resourceIdOf(change), audio: !mimeType || mimeType.startsWith('audio/')};
+}
+
+/** A change lists the alternatives of a text by their code. Puts the project's first writing system first, so that a label shows that one. */
+function inProjectOrder(value: unknown, wsIds: readonly string[]): unknown {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => inProjectOrder(item, wsIds));
+  function rank(key: string) {
+    const index = wsIds.indexOf(key);
+    return index < 0 ? wsIds.length : index;
+  }
+  return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => rank(a) - rank(b)).map(([key, item]) => [key, inProjectOrder(item, wsIds)]));
+}
+
+/**
+ * Describes everything a single change did. A JSON-patch change yields one fact per operation.
+ * @param wsIds the project's writing systems in their order, for labels
+ */
+export function describeChange(changeEntity: IChangeEntity, wsIds: readonly string[] = []): ChangeFact[] {
+  const change = inProjectOrder(changeEntity.change, wsIds);
   const type = changeType(change);
 
-  // Media resources carry no kind in the change, and the field-set that references one lives in a separate
-  // commit — so kind can't be derived here without fetching the file. Assume audio: it's the only resource
-  // kind today.
-  if (type === 'create:remote-resource' || type === 'create:pendingUpload') return [{kind: 'mediaResource', action: 'add', resourceId: resourceIdOf(change), audio: true}];
-  if (type === 'uploaded:RemoteResource') return [{kind: 'mediaResource', action: 'upload', resourceId: resourceIdOf(change), audio: true}];
-  if (type === 'delete:RemoteResource') return [{kind: 'mediaResource', action: 'delete', resourceId: resourceIdOf(change), audio: true}];
-  if (type === 'set:remote-resource-metadata') return [{kind: 'mediaResource', action: 'update', resourceId: resourceIdOf(change), audio: true}];
+  if (type === 'create:remote-resource' || type === 'create:pendingUpload') return [mediaResourceFact('add', change)];
+  if (type === 'uploaded:RemoteResource') return [mediaResourceFact('upload', change)];
+  if (type === 'delete:RemoteResource') return [mediaResourceFact('delete', change)];
+  if (type === 'set:remote-resource-metadata') return [mediaResourceFact('update', change)];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
   if (type.startsWith('DeleteWithMerged:')) {
@@ -423,8 +442,8 @@ export interface ChangeFactWithInfo {
   info?: IActivityChangeInfo;
 }
 
-function factsWithInfo(change: IChangeEntity, info: IActivityChangeInfo | undefined): ChangeFactWithInfo[] {
-  return describeChange(change).map((fact) => ({fact, info}));
+function factsWithInfo(change: IChangeEntity, info: IActivityChangeInfo | undefined, wsIds?: readonly string[]): ChangeFactWithInfo[] {
+  return describeChange(change, wsIds).map((fact) => ({fact, info}));
 }
 
 /** What a summary line leads with, before its verb phrase. */
@@ -511,6 +530,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
   switch (fact.kind) {
     case 'create':
     case 'restoreEntry':
+    case 'restorePart':
     case 'addItem':
     case 'createObject':
     case 'bulkCreate':
@@ -581,6 +601,7 @@ function isStructuralFact(fact: ChangeFact): boolean {
   switch (fact.kind) {
     case 'create':
     case 'delete':
+    case 'restorePart':
       return fact.entity !== 'example';
     case 'createObject':
     case 'deleteObject':
@@ -643,11 +664,12 @@ export function describeActivityCapped(
   changes: readonly IChangeEntity[],
   changeInfo: readonly IActivityChangeInfo[] | undefined,
   maxFacts: number,
+  wsIds?: readonly string[],
 ): {entries: ChangeFactWithInfo[]; remaining: number} {
   const entries: ChangeFactWithInfo[] = [];
   let consumed = 0;
   while (consumed < changes.length && entries.length < maxFacts) {
-    entries.push(...factsWithInfo(changes[consumed], changeInfo?.[consumed]));
+    entries.push(...factsWithInfo(changes[consumed], changeInfo?.[consumed], wsIds));
     consumed++;
   }
   return {entries, remaining: changes.length - consumed};
@@ -658,20 +680,26 @@ export function describeActivityCapped(
 // so this budget bounds row height without measuring rendered text.
 export const ROW_FACT_CAP = 6;
 
+function restoreFact(type: string): ChangeFact {
+  if (type === 'jsonPatch:Sense') return {kind: 'restorePart', entity: 'sense'};
+  if (type === 'jsonPatch:ExampleSentence') return {kind: 'restorePart', entity: 'example'};
+  return {kind: 'restoreEntry'};
+}
+
 /**
  * Bounded summary of a commit for one row of the activity list. A bulk create collapses to a single counted
  * line; any other commit lists its leading changes until the fact budget fills, with the rest counted — an
  * entry- or sense-creation commit is NOT collapsed, so it renders grouped under its entry header exactly
  * like the same tree inside a bigger commit. A restore is one line: the parts came back with the entry. Never parses more changes than it shows.
  */
-export function summarizeActivity(activityChanges: readonly IActivityChange[], metadata?: ICommitMetadata): {entries: ChangeFactWithInfo[]; remaining: number} {
-  const restoredEntryId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
-  const restored = restoredEntryId && activityChanges.find((c) => c.entity.entityId === restoredEntryId);
-  if (restored) return {entries: [{fact: {kind: 'restoreEntry'}, info: restored.info}], remaining: 0};
+export function summarizeActivity(activityChanges: readonly IActivityChange[], metadata?: ICommitMetadata, wsIds?: readonly string[]): {entries: ChangeFactWithInfo[]; remaining: number} {
+  const restoredId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
+  const restored = restoredId && activityChanges.find((c) => c.entity.entityId === restoredId);
+  if (restored) return {entries: [{fact: restoreFact(changeType(restored.entity.change)), info: restored.info}], remaining: 0};
   const changes = activityChanges.map((c) => c.entity);
   const changeInfo = activityChanges.map((c) => c.info);
   const changeTypes = [...new Set(changes.map((c) => changeType(c.change)))];
   const bulk = recognizeBulkCreate(changes, changeInfo, changeTypes);
   if (bulk) return {entries: [bulk], remaining: 0};
-  return describeActivityCapped(changes, changeInfo, ROW_FACT_CAP);
+  return describeActivityCapped(changes, changeInfo, ROW_FACT_CAP, wsIds);
 }

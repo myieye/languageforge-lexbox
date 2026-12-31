@@ -5,6 +5,7 @@ import {
   type IActivityQuery,
   type IChangeContext,
   type IDeletedEntry,
+  type IDeletedParts,
   type IProjectActivity,
   type IRestoredEntry,
   type IVersionRestore,
@@ -85,6 +86,18 @@ export class HistoryService {
   async restoreEntry(entryId: string): Promise<IRestoredEntry> {
     this.ensureLoaded();
     return this.historyApi.restoreEntry(entryId);
+  }
+
+  /** The senses and examples that were deleted from an entry. */
+  async getDeletedParts(entryId: string): Promise<IDeletedParts> {
+    this.ensureLoaded();
+    return this.historyApi.getDeletedParts(entryId);
+  }
+
+  /** Restores a sense or an example. */
+  async restorePart(partId: string): Promise<IRestoredEntry> {
+    this.ensureLoaded();
+    return this.historyApi.restorePart(partId);
   }
 
   /** What undoing a change and going back to the version after it would change. */

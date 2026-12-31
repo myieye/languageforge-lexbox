@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {mount, unmount} from 'svelte';
+import {watch} from 'runed';
+import {mount, tick, unmount} from 'svelte';
 import {DotnetService, ProjectDataFormat} from '$lib/dotnet-types';
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
@@ -22,6 +23,7 @@ describe('DotnetProjectView', () => {
   afterEach(async () => {
     if (view) await unmount(view);
     document.body.innerHTML = '';
+    sessionStorage.clear();
   });
 
   it.each(['crdt', 'fwdata'] as const)('shows "Project not found" for a %s project that no longer exists', async (type) => {
@@ -82,6 +84,23 @@ describe('DotnetProjectView', () => {
     void context.syncService?.getSyncStatus();
     void context.mediaFilesService?.allResources();
     expect(invokeMethodAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves nothing unsaved behind once the open project is deleted in another window', async () => {
+    projectView.mockImplementationOnce(() => {
+      sessionStorage.setItem('draft-task:crdt:open-project:', '[["a", "typed before"]]');
+      sessionStorage.setItem('draft-task:crdt:other-project:', '[["a", "typed"]]');
+      // Like the page of a word that was deleted before: what was typed there is stored a moment after it closed
+      watch.pre(() => 0, () => () => void tick().then(() => sessionStorage.setItem('unsaved-entry:crdt:open-project:a', '[{}]')));
+      return useProjectContext();
+    });
+    mountOpenProject('crdt');
+
+    notifyDeleted('open-project');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Project not found'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    expect(Object.keys(sessionStorage)).toEqual(['draft-task:crdt:other-project:']);
   });
 
   it('keeps a FieldWorks Classic project open when a project with the same name is deleted', async () => {

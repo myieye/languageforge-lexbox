@@ -1,9 +1,9 @@
 using System.Text;
 using FluentValidation;
+using FwDataMiniLcmBridge.LcmUtils;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using SIL.LCModel;
-using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Api;
 
@@ -12,7 +12,7 @@ public partial class FwDataMiniLcmApi
     public IAsyncEnumerable<Allomorph> GetAllomorphs(Guid entryId)
     {
         if (!EntriesRepository.TryGetObject(entryId, out var entry)) return AsyncEnumerable.Empty<Allomorph>();
-        return entry.AllAllomorphs.ToAsyncEnumerable().Select(FromLcmAllomorph);
+        return ReadList(() => entry.AllAllomorphs.Select(FromLcmAllomorph));
     }
 
     public Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)
@@ -25,9 +25,8 @@ public partial class FwDataMiniLcmApi
         var entry = GetEntryForAllomorph(entryId);
         ValidateNewAllomorph(entry, id, form, morphType);
         IMoForm? allomorph = null;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Allomorph",
+        Cache.DoUsingNewOrCurrentUOW("Add Allomorph",
             "Remove Allomorph",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 allomorph = morphType.IsAffix()
