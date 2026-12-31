@@ -1,5 +1,6 @@
 import type {IEntry, IMiniLcmJsInvokable} from '$lib/dotnet-types';
 import {AppNotification} from '$lib/notifications/notifications';
+import {onConnectionRestored} from '$lib/services/backend-connection';
 import {type EventBus, useEventBus, useProjectEventBus} from '$lib/services/event-bus';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
@@ -85,6 +86,10 @@ export function useMergedInto(missingId: Getter<string | undefined>) {
   const found = resource(missingId, async (id) => id ? {id, into: await findMergedInto(projectContext.api, id)} : undefined);
   // The other word can be deleted, merged or renamed too
   useProjectEventBus().onEntriesChanged(() => {
+    if (missingId()) void found.refetch();
+  });
+  // The question was never answered when the connection dropped meanwhile
+  onConnectionRestored(() => {
     if (missingId()) void found.refetch();
   });
   const current = $derived(found.current?.id === missingId() ? found.current : undefined);
