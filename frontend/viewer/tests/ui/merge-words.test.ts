@@ -69,6 +69,19 @@ async function openMerge(page: Page) {
   await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
 }
 
+test('down goes from the search box to the words to merge with', async ({page}) => {
+  await start(page);
+  await openEntry(page, GOES);
+  await openPicker(page);
+  const search = page.getByPlaceholder('Find word...');
+  await search.fill('kalumba');
+  await expect(candidates(page).filter({hasText: 'beginner'})).toBeVisible();
+  await search.press('ArrowDown');
+  await expect(candidates(page).first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', {name: 'Merge words'})).toBeFocused();
+});
+
 test('numbers the meanings below another one as the word itself does', async ({page}) => {
   const [stays, ...others] = words();
   stays.senses[1].parentSenseId = 's1';
