@@ -13,7 +13,7 @@ export const lists = {
       const json = [...document.querySelectorAll('details code')].map((c) => { try { return JSON.parse(c.textContent); } catch { return undefined; } }).find((e) => e?.senses);
       const anchors = [...document.querySelectorAll('[id^=sense],[id^=example]')].filter((e) => /^(sense\d+|example\d+-\d+)$/.test(e.id));
       document.querySelectorAll('[data-robot-spot]').forEach((e) => e.removeAttribute('data-robot-spot'));
-      return [...(dialogs.at(-1) ?? document).querySelectorAll(selector)].filter((e) => e.checkVisibility() && !e.disabled).map((e, i) => {
+      return [...(dialogs.at(-1) ?? document).querySelectorAll(selector)].filter((e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]')).map((e, i) => { // inert: another word is just opening
         e.setAttribute('data-robot-spot', i);
         const field = e.closest('[data-field-id]')?.dataset.fieldId;
         const above = anchors.filter((a) => a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.id.match(/\d+/g)?.map((n) => n - 1);

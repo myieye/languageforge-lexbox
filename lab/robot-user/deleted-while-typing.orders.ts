@@ -50,8 +50,13 @@ for (const events of ['D', 'DR', 'DRD', 'sD', 'sDR']) for (const what of slow) f
       await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
     } else {
       if (end !== 'reload') await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
-      const kept = await page.evaluate(() => {
-        window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('beforeunload'));
+      const kept = await page.evaluate(async () => {
+        window.dispatchEvent(new Event('beforeunload'));
+        await new Promise(r => setTimeout(r, 200));
+        // Blazor's calls fail from now on
+        window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry = () => Promise.reject(new Error('Cannot send data'));
+        window.dispatchEvent(new Event('pagehide'));
+        await new Promise(r => setTimeout(r, 50));
         return JSON.stringify({...sessionStorage}) + (window as unknown as {said: string}).said + JSON.stringify((window as unknown as {copy: unknown}).copy ?? '');
       });
       if (kept.includes('z6z')) return;

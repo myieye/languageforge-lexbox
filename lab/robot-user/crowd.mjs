@@ -3,8 +3,9 @@
 import {wait} from './app.mjs';
 
 export class Crowd {
-  constructor(robot) { Object.assign(this, {robot, said: new Map(), problems: [], edits: 0, reads: 0, refused: 0}); }
-  api(method, where, body) { return this.robot.app.request(method, `/api/mini-lcm/${this.robot.app.kind}/${this.robot.code}/${where}`, body); }
+  // Its own code: the robot has another one while it is in its second project, where the words have the same ids (92001)
+  constructor(robot) { Object.assign(this, {robot, code: robot.code, said: new Map(), problems: [], edits: 0, reads: 0, refused: 0}); }
+  api(method, where, body) { return this.robot.app.request(method, `/api/mini-lcm/${this.robot.app.kind}/${this.code}/${where}`, body); }
   async start() {
     this.main = (await this.api('GET', 'publications'))[0];
     this.programs = [this.edit(0), this.edit(1), this.read()];

@@ -191,3 +191,20 @@ liblcm writes the whole file on a thread of its own, right after every edit. Mea
 A slow disk or a virus scanner takes longer; not measured. Quitting and closing the project wait for the file, only a crash or a killed app loses that much.
 Writing after two idle seconds or when the window loses focus wouldn't help, because it is already written sooner. The only gain would be to say "saved" when
 the file is written, which makes each save up to half a second slower with 30,000 words. Not built.
+
+# Runs of December 31, 2026, noon: four finds on claude/lab-batch32-lane3
+
+Followed up on 83056e329, all with `--crowd`.
+
+1. **91003 and 91000: typed text was gone after somebody else merged the word.** One fault of the app, fixed in #417. Whoever types in a word that is merged meanwhile
+   is told to copy the text before leaving, but Back or a reload that loads the page anew took the note away at once. Worse, the text is often only sent while the page
+   closes. Blazor has closed its connection by then, the call fails at once, and the app took that for a refusal and dropped the text. Then nothing was ever said.
+   In 91003 the other window lost it, in 91000 Back did. `merged-while-typing.orders.ts` forces 240 orders; of the 80 that end with a reload, 6 lost the text
+   before the fix and none after it. The same 80 for a deleted word pass too. On the real app, 36 merges with Back right after lost nothing; before the last part of the fix it was
+   about one in three. After the reload the message says that the word was deleted, also if it was merged.
+2. **92001: the robot's mistake.** While the robot was in its second project, the programs of `--crowd` changed the words there, which have the same ids, and it compared that with the first project.
+   They keep to the first one now. Three tries found nothing.
+3. **93005: the robot's mistake.** It chose a picture for the old word while the next one was opening. The page is `inert` then, so nobody can press the button, but Playwright hands over a file anyway.
+   The dialog closed when the word arrived, and the last letter went into its headword. Now the robot leaves out what is inert.
+
+"Overwritten without a word" in Browse came up in the replays too: known, not looked into here.

@@ -31,6 +31,8 @@ function wav(n) {
 export const media = {
   // ---- pictures
   async chooseFile(s, file) {
+    // Playwright hands a file over even where nobody could press the button, because another word is just opening (93005)
+    if (await this.spot(s).evaluate((e) => !!e.closest('[inert]'), undefined, {timeout: 500}).catch(() => true)) return;
     await this.spot(s).locator('xpath=ancestor::*[@data-field-id="pictures"]//input[@type="file"]').setInputFiles({name: file.name, mimeType: 'image/png', buffer: png(file.n)}, {timeout: 2000});
     await wait(300);
   },
