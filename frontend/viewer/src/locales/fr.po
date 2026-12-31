@@ -187,7 +187,7 @@ msgid "{0} was deleted"
 msgstr ""
 
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
-#: src/lib/restore/deleted-notice.ts
+#: src/lib/restore/report-left-out.ts
 msgid "{0} was restored"
 msgstr ""
 

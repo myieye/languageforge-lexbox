@@ -4,7 +4,7 @@
   import {Button} from '$lib/components/ui/button';
   import type {IEntry} from '$lib/dotnet-types';
   import {useHistoryService} from '$lib/services/history-service';
-  import {useReportLeftOut} from './report-left-out';
+  import {sayRestored, useReportLeftOut} from './report-left-out';
 
   /** Restores a meaning or an example that was deleted from a word */
   let {partId, name, describedby, onrestored, restoring = $bindable(false), ...rest}: {
@@ -23,6 +23,7 @@
     try {
       const {entry, leftOut} = await historyService.restorePart(partId);
       reportLeftOut(leftOut);
+      sayRestored(name);
       onrestored(entry);
     } finally {
       restoring = false;

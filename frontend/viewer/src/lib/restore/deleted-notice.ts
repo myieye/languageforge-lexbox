@@ -6,7 +6,7 @@ import {pt} from '$lib/views/view-text';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {useReportLeftOut} from './report-left-out';
+import {sayRestored, useReportLeftOut} from './report-left-out';
 import {useRestoreEntry} from './use-restore-entry';
 import {useOpenNotice} from './open-notice';
 
@@ -36,7 +36,7 @@ export function useDeletedNotice() {
       restoring = true;
       try {
         await restoreEntry(entryId, known);
-        AppNotification.display(gt`${name} was restored`, {type: 'success', timeout: 'short'});
+        sayRestored(headword);
       } finally {
         restoring = false;
       }
@@ -75,6 +75,7 @@ export function useDeletedPartNotice() {
       restoring = true;
       try {
         reportLeftOut((await historyService.restorePart(partId)).leftOut);
+        if (name) sayRestored(name);
         openNotice.dismiss(partId);
       } finally {
         restoring = false;
