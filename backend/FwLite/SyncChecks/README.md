@@ -115,6 +115,6 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above i
 - Texts that both the import and sync read from FLEx in the same wrong way, in a property that replay doesn't see change
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.
-- Commits that nobody has replayed yet, about 370 of 520, so a full run will report bugs that are known under other commits. `lab-notes/replays.md` lists the ones that have been.
+- Commits that nobody has replayed yet, about 250 of 520, so a full run will report bugs that are known under other commits. `lab-notes/replays.md` lists the ones that have been.
 - Full isolation from the user's shared writing systems on Windows. Each workspace has its own, but liblcm still looks at the user's while it opens a project, and only on Linux and macOS can a process choose that folder.
 - FLEx's screens, its parser and its dictionary export, which need Windows. What a finding means for them comes from reading their code.
