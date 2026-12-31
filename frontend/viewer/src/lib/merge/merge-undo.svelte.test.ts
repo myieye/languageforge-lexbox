@@ -71,6 +71,18 @@ describe('MergeUndo', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('shows only the message of the last merge, but still says so when the one before did not last', async () => {
+    const {mergeUndo} = create();
+    mergeUndo.offer('Merged', 'first', 'numba', () => {});
+    mergeUndo.offer('Merged', 'second', 'moto', () => {});
+    expect(dismiss).toHaveBeenCalledTimes(1);
+
+    getEntry.mockResolvedValueOnce({});
+    notifyChanged('first');
+    await vi.waitFor(() => expect(display).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('numba is there again')));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('says nothing about it when the user undid the merge', async () => {
     const {mergeUndo} = create();
     mergeUndo.offer('Merged', 'source', 'numba', () => {});

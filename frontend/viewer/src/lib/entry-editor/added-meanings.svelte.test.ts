@@ -9,11 +9,13 @@ import {copy} from './copy';
 const dismiss = vi.fn();
 const display = vi.fn();
 let pressUndo: () => void;
+const offered = vi.fn<(options: unknown) => void>();
 vi.mock('$lib/notifications/notifications', () => ({
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the name of the class
   AppNotification: {
     display: () => void display(),
-    displayAction: (_message: string, action: {callback: () => void}) => {
+    displayAction: (_message: string, action: {callback: () => void}, options: unknown) => {
+      offered(options);
       pressUndo = action.callback;
       return dismiss;
     },
@@ -240,6 +242,11 @@ describe('adding', () => {
 });
 
 describe('undo', () => {
+  it('is offered for a while, because the meaning can also be deleted in its word', async () => {
+    await addAndOffer(setup());
+    expect(offered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({timeout: 'long'}));
+  });
+
   it('removes only the added meaning, once', async () => {
     const all = setup();
     await addAndOffer(all);

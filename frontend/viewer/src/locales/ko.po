@@ -1511,6 +1511,10 @@ msgstr "대화"
 msgid "Copied to clipboard"
 msgstr "클립보드에 복사"
 
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Copy"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
 msgstr ""
@@ -6925,12 +6929,20 @@ msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when t
 msgstr ""
 
 #: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved, and it has no text to copy."
+msgstr ""
+
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Copy it before you leave."
 msgstr ""
 
 #. On a word that someone merged into another one while you typed. "Undo the merge" is the button below
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
+msgstr ""
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved. Undo the merge to save it."
 msgstr ""
 
 #: src/home/CreateProjectDialog.svelte

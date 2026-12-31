@@ -122,6 +122,7 @@
 
   /** Typed when the entry was gone. In a merged one it waits for "Undo merge"; for a deleted one, autosave says that it isn't saved. */
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
+  const unsentTexts = $derived(unsent.length ? changedTexts(unsent[0].before, mergeEdits(unsent, unsent[0].before).merged) : undefined);
   function sendUnsent(isBack = false) {
     // undoMerge brings them back itself. While it does, the word isn't merged any more, but not on screen again either
     if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
@@ -421,7 +422,7 @@
       <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
       {#if merged.state === 'merged'}
         <div class="mb-2 px-2">
-          <MergedEntryAlert mergedId={entryId} into={merged.entry} unsaved={unsent.length > 0} onundo={undoMerge} />
+          <MergedEntryAlert mergedId={entryId} into={merged.entry} unsaved={unsentTexts} onundo={undoMerge} />
         </div>
       {:else if deleted && merged.state}
         {@const entity = pt($t`entry`, $t`word`, viewService.currentView)}

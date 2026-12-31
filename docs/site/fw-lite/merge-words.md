@@ -74,7 +74,7 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 ## I merged two words by mistake
 
-Choose **Undo** in the message that appears after the merge. Later, open the word that stayed, choose
+Choose **Undo** in the message that appears after the merge. It goes away after half a minute. Later, open the word that stayed, choose
 **History** in the ⋮ menu, find the merge in the list and choose **Undo merge**. Both words are then
 back, and what was edited since the merge stays.
 
@@ -96,7 +96,7 @@ so before you merge.
 ## Someone else merged the word I was working on
 
 The page then says which word it was merged into, and has a button that takes you there. If something you had
-typed wasn't saved yet, the page says that too, so that you can copy it.
+typed wasn't saved yet, the page shows it too, with a button to copy it.
 
 What you wrote in the word while the merge hadn't reached you yet isn't lost: FieldWorks Lite puts it into the word that
 stayed. If that word has a text in the same field, yours comes after it. A message says so and asks you to check the word.
