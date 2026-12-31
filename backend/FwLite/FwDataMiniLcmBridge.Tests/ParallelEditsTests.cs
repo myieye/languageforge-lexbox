@@ -337,6 +337,50 @@ public class ParallelEditsTests : IDisposable
         (await window.GetEntry(target.Id))!.Note["en"].GetPlainText().Should().Be("meanwhile");
     }
 
+    /// <summary>Like MiniLcmJsInvokable.UpdateEntryOverNewer: the own text wins, and whoever replaces another one is told which</summary>
+    [Fact]
+    public async Task OfSeveralWindowsThatSaveTheSameText_EachIsToldWhatItReplaced()
+    {
+        const int windows = 4, saves = 25;
+        using var window = Open();
+        var word = await window.CreateEntry(NewEntry("word"));
+        var replaced = new ConcurrentQueue<string>();
+
+        await Task.WhenAll(Enumerable.Range(0, windows).Select(number => Task.Factory.StartNew(() =>
+        {
+            using var own = Open();
+            for (var i = 0; i < saves; i++)
+            {
+                var after = word.Copy();
+                after.LexemeForm["en"] = $"{number}-{i}";
+                SaveOverNewer(own, after);
+                own.Save();
+            }
+        }, TaskCreationOptions.LongRunning))).WaitAsync(Timeout);
+
+        var last = (await window.GetEntry(word.Id))!.LexemeForm["en"];
+        replaced.Append(last).Should().BeEquivalentTo(
+            from number in Enumerable.Range(0, windows) from i in Enumerable.Range(0, saves) select $"{number}-{i}");
+
+        void SaveOverNewer(FwDataMiniLcmApi api, Entry after)
+        {
+            var seen = word;
+            while (true)
+            {
+                try
+                {
+                    api.UpdateEntry(word, after, api: null, onlyIfStill: seen).GetAwaiter().GetResult();
+                    if (seen != word) replaced.Enqueue(seen.LexemeForm["en"]);
+                    return;
+                }
+                catch (ChangedMeanwhileException e)
+                {
+                    seen = e.Current;
+                }
+            }
+        }
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

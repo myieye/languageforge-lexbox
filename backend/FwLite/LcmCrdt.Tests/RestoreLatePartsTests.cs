@@ -542,6 +542,47 @@ public class RestoreLatePartsTests : IAsyncLifetime
         (await device.Api.GetEntry(w.Word))!.ComplexForms.Should().ContainSingle().Which.ComplexFormEntryId.Should().Be(target.Id);
     }
 
+    /// <summary>The same for a meaning that was restored without its entry. The others didn't know that it was deleted.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ALateLinkToARestoredMeaning_FromAWordThatWasMerged_IsBroughtBack(bool isVariant, bool isMergedAfterwards)
+    {
+        var (server, restorer, other, w) = await Setup();
+        var target = await other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" } });
+        await Sync(other, server);
+        await Sync(restorer, server);
+        await restorer.Api.DeleteSense(w.Word, w.Sense);
+        if (isVariant) await other.Api.CreateVariant(new() { VariantEntryId = w.Other, MainEntryId = w.Word, MainSenseId = w.Sense });
+        else await other.Api.CreateComplexFormComponent(new() { ComplexFormEntryId = w.Other, ComponentEntryId = w.Word, ComponentSenseId = w.Sense });
+        if (!isMergedAfterwards) await Merge();
+        await restorer.GetService<EntryRestoreService>().RestorePart(w.Sense);
+        await Sync(other, server);
+        await Sync(restorer, server);
+        if (isMergedAfterwards) await Merge();
+        for (var i = 0; i < 2; i++)
+        {
+            await Sync(other, server);
+            await Sync(restorer, server);
+        }
+
+        foreach (var device in new[] { restorer, other })
+        {
+            var links = await device.Api.GetEntry(target.Id) is { } merged
+                ? merged.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Concat(merged.VariantOf.Select(v => (v.MainEntryId, v.MainSenseId))).ToArray() : [];
+            links.Should().Equal((w.Word, (Guid?)w.Sense));
+        }
+        (await server.Api.RestoreEverybodysLateParts()).Should().BeEmpty();
+
+        async Task Merge()
+        {
+            var merged = (await other.Api.GetEntry(w.Other))!;
+            await other.Api.MergeEntries(merged, target, target with { Senses = merged.Senses });
+        }
+    }
+
     [Fact]
     public async Task WhoCannotEdit_BringsNothingBack()
     {
