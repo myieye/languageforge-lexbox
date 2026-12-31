@@ -357,6 +357,17 @@ test.describe('on a computer', () => {
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
   });
 
+  test('Enter adds a removed word again while the field still has it', async ({page}) => {
+    const ui = await openPage(page, true);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.card.getByRole('button', {name: 'Remove this word'}).click();
+    await expect(ui.card).toBeHidden();
+    await ui.word.press('Enter');
+    await expect(ui.card).toContainText('zzkali');
+    await expect.poll(async () => (await typed(page)).map(([word]) => word)).toEqual(['zzkali']);
+  });
+
   test('the app closes while looking for the word: it is saved at the next start', async ({page}) => {
     const ui = await openPage(page, true);
     await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
