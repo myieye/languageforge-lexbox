@@ -129,6 +129,39 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     }
 
     /// <summary>
+    /// An undo puts back only what nobody has changed since, as far as its author knows. If the server has a text that Lite doesn't have yet, the undo is newer,
+    /// so that text is gone on both sides, and only the history has it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ATextFromFieldWorks_StaysWhenAMergeIsUndone_IfLiteHadIt(bool repeatsMerges, bool liteHadIt)
+    {
+        IsOff = !repeatsMerges;
+        Random = new Random(1);
+        await StartHistory();
+        CreateCustomFields(CellarPropertyType.String);
+        await CreateEntry(FwData, "A", Sense("a1", "ea1"));
+        await CreateEntry(FwData, "B", Sense("b1", "eb1"));
+        var field = Field(CellarPropertyType.String, ofASense: false);
+        await FwData.SetCustomFieldTexts<Entry>(Id("B"), Id("B"), [new(field, "en", new RichString("of B", "en"))]);
+        await Import();
+        await MergeInLite("B", "A");
+        await FwData.SetCustomFieldTexts<Entry>(Id("A"), Id("A"), [new(field, "en", new RichString("from FieldWorks", "en"))]);
+        if (!liteHadIt) _simulation.DuringNextMerge = () => Crdt.UndoMergeEntries(Id("B"));
+
+        await TrySync();
+        if (liteHadIt) await Crdt.UndoMergeEntries(Id("B"));
+        await Sync();
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { Crdt, FwData })
+            (await api.GetEntry(Id("A")))!.CustomFields!.Texts.GetValueOrDefault(field)?["en"].GetPlainText().Should().Be(liteHadIt ? "from FieldWorks; of B" : null);
+    }
+
+    /// <summary>
     /// Several at once, each in projects of its own. Every seed runs without repeating FieldWorks' merges in Lite, as FwHeadless does until that is turned on,
     /// and every second one also with it. Those are other histories, because what somebody does depends on what they see.
     /// </summary>

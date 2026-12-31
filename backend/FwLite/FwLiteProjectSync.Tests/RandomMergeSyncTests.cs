@@ -4,6 +4,9 @@ using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,6 +16,7 @@ using MiniLcm.SyncHelpers;
 using MiniLcm.Tests;
 using MiniLcm.Validators;
 using SIL.Harmony;
+using SIL.Harmony.Core;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
 using Xunit.Abstractions;
@@ -234,6 +238,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         {
             return null;
         }
+        await ForgetTextsItReplaced();
         _undoable.Add(source);
         _mergedSinceLastRound.UnionWith([source, into]);
         Log($"Lite merges {source} into {into} [{string.Join(", ", combine)}]{(result.LexemeForm["en"] == target.LexemeForm["en"] ? "" : " with its headword")}");
@@ -268,7 +273,31 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         if (await MergedInto(name) is not { } into) return;
         _mergedSinceLastRound.UnionWith([name, into]);
         await Crdt.UndoMergeEntries(Id(name));
+        await ForgetTextsItReplaced();
         Log($"Lite undoes the merge of {name}");
+    }
+
+    /// <summary>
+    /// A merge and an undo write the texts that they change as their author has them, so they win over a text from FieldWorks that is older and that Lite didn't have.
+    /// Known limit, the same with every other text edit in Lite.
+    /// </summary>
+    private async Task ForgetTextsItReplaced()
+    {
+        if (!_fieldWorksTexts.Keys.Any(IsOnlyInAMerge)) return;
+        await using var db = await CrdtServices.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var commit = await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities)
+            .OrderByDescending(c => c.HybridDateTime.DateTime).ThenByDescending(c => c.HybridDateTime.Counter).FirstAsync();
+        var written = commit.ChangeEntities.SelectMany(c => c.Change switch
+        {
+            MergeChange<Entry> merge => merge.Edits,
+            UndoMergeChange<Entry> undo => undo.Edits,
+            _ => null,
+        } ?? []).Select(edit => (edit.EntityId, (edit as ISetCustomFieldTextChange)?.FieldId ?? default)).ToHashSet();
+        foreach (var text in _fieldWorksTexts.Where(t => written.Contains(t.Value) && IsOnlyInAMerge(t.Key)).Select(t => t.Key).ToArray())
+        {
+            Log($"  which replaces {text}, not seen yet");
+            _fieldWorksTexts.Remove(text);
+        }
     }
 
     protected async Task FieldWorksDoesSomething(bool withDeletes)
