@@ -13,6 +13,7 @@ export class StompGuard<T> {
    */
   #knownTexts: (string | undefined)[];
   #replacedText = $state<string>();
+  #replacedSince = 0;
 
   constructor(
     private readonly parentGetter: Getter<T>,
@@ -62,6 +63,17 @@ export class StompGuard<T> {
     return this.#replacedText;
   }
 
+  /**
+   * For a text that the save of `own` found. Returns since when it has been shown, or undefined if this isn't where `own`
+   * was typed, e.g. the same field in a dialog.
+   */
+  showReplaced(own: string, text: string): number | undefined {
+    const current = textOf(this.value);
+    if (!this._dirty && !same(current, own)) return undefined;
+    this.#setReplaced(same(current, text) ? undefined : text);
+    return this.#replacedSince;
+  }
+
   commitAndUnlock(): void {
     this.assertMatchesParent();
     this._dirty = false;
@@ -70,7 +82,12 @@ export class StompGuard<T> {
 
   #noteReplaced(incoming: string | undefined): void {
     const isKnown = [textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming));
-    this.#replacedText = isKnown ? undefined : (incoming ?? '');
+    this.#setReplaced(isKnown ? undefined : (incoming ?? ''));
+  }
+
+  #setReplaced(text: string | undefined): void {
+    if (text !== this.#replacedText) this.#replacedSince = Date.now();
+    this.#replacedText = text;
   }
 
   private assertMatchesParent(): void {

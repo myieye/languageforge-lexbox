@@ -90,6 +90,7 @@
       {#if row.kind === 'text'}
         <StompSafeInput
           bind:value={value[ws.wsId]}
+          wsId={ws.wsId}
           id={inputId}
           lang={ws.wsId}
           dir={directionFor(ws)}

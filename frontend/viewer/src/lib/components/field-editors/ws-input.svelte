@@ -31,6 +31,7 @@
   {readonly}
   {...lettersAttribute(ws, readonly)}
   bind:value
+  wsId={ws.wsId}
   lang={ws.wsId}
   dir={directionFor(ws)}
   data-ws={ws.wsId}

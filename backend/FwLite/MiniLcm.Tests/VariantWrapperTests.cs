@@ -87,7 +87,7 @@ public class VariantWrapperTests
         _a.Components = [Component(_a, _b)];
         _b.ComplexForms = [Component(_a, _b)];
         await _api.UpdateEntry(_a, _a with { Components = [], Variants = [Variant.FromEntries(_b, _a)] });
-        _inner.Verify(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>(), false), Times.Once);
+        _inner.Verify(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>(), null), Times.Once);
     }
 
     [Fact]

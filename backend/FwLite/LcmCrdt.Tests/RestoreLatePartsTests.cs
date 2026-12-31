@@ -522,7 +522,7 @@ public class RestoreLatePartsTests : IAsyncLifetime
         var restored = (await device.Api.GetEntry(word.Id))!;
         var links = restored.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Concat(restored.VariantOf.Select(v => (v.MainEntryId, v.MainSenseId))).ToArray();
         links.Should().Equal((target.Id, senseId));
-        (await EntryRestoreService.GetEntryIdsWithLostParts(device.DbContext)).Should().NotContain(word.Id);
+        (await EntryRestoreService.GetIdsWithLostParts(device.DbContext)).Should().NotContain(word.Id);
     }
 
     [Fact]

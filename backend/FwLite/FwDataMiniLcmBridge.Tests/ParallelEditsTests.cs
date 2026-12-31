@@ -325,7 +325,7 @@ public class ParallelEditsTests : IDisposable
             if (waiting == "delete") await request.DeleteEntry(target.Id, onlyIfStill: target);
             var after = target.Copy();
             after.Note["en"] = new RichString("later", "en");
-            return waiting == "update" ? await request.UpdateEntry(target, after, api: null, onlyIfUnchanged: true) : null;
+            return waiting == "update" ? await request.UpdateEntry(target, after, api: null, onlyIfStill: target) : null;
         });
         await ShouldWait(edit);
         release.Set();
