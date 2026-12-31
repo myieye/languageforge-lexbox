@@ -9,7 +9,7 @@ namespace MiniLcm;
 public static class UnconditionalSaves
 {
     public static Task<Entry> UpdateEntry(this IMiniLcmWriteApi writeApi, Entry before, Entry after, IMiniLcmApi? api = null) =>
-        writeApi.UpdateEntry(before, after, api, onlyIfUnchanged: false);
+        writeApi.UpdateEntry(before, after, api, onlyIfStill: null);
 
     public static Task DeleteEntry(this IMiniLcmWriteApi writeApi, Guid id) => writeApi.DeleteEntry(id, onlyIfStill: null);
 }
