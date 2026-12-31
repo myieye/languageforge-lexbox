@@ -257,6 +257,22 @@ public class WritingSystemCodeSyncTests : IAsyncLifetime
         (await _fixture.FwDataApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "de");
     }
 
+    [Fact]
+    public async Task AnotherFont_IsTheOnlyDefaultInTheFile()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("qaa-x-font", "Font"));
+        await SetFont("Charis SIL");
+        await SetFont("Andika");
+        await ReopenFieldWorks();
+
+        var file = XDocument.Load(Path.Combine(_fixture.FwDataApi.Project.ProjectFolder, "WritingSystemStore", "qaa-x-font.ldml"));
+        file.Descendants().Where(e => e.Name.LocalName == "font").Select(e => (e.Attribute("name")!.Value, e.Attribute("types")?.Value))
+            .Should().Equal(("Andika", "default"));
+
+        Task SetFont(string font) =>
+            _fixture.FwDataApi.UpdateWritingSystem("qaa-x-font", WritingSystemType.Vernacular, new UpdateObjectInput<WritingSystem>().Set(ws => ws.Font, font));
+    }
+
     /// <summary>Renames a writing system in the files, as FieldWorks does when a user replaces one with another.</summary>
     private async Task EditFieldWorksFiles(string code, string newCode)
     {
