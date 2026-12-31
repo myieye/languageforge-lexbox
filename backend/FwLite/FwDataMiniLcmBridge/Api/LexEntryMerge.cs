@@ -39,6 +39,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MergeAllomorphIntoHeadword(source, target);
         var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
+        RemoveRepeatedComponents(source, target);
         KeepInfoOfWords([.. source.MorphoSyntaxAnalysesOC, .. target.MorphoSyntaxAnalysesOC], () => target.MergeObject(source, true));
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
@@ -60,6 +61,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MoveCustomFields(sense, into);
         MoveOutOf(sense, into);
         RemoveRefusedLinks(sense, into);
+        RemoveRepeatedComponents(sense, into);
+        RemoveRepeatedReversalLinks(sense, into);
         if (result is not null) TakeChosenRecordings(sense.Definition, into.Definition, result.Definition);
         RemoveSecondRecordings(sense, into);
         KeepInfoOfWords([.. into.Entry.MorphoSyntaxAnalysesOC], () =>
@@ -220,6 +223,28 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().ToArray())
         {
             if (FwDataMiniLcmApi.FieldWorksRefusesLink(link.OwningEntry, into)) Remove(link, from);
+        }
+    }
+
+    /// <summary>MergeObject puts the remaining one in the place of the other, so a complex form of both would have that component twice, and keep that when the merge is undone</summary>
+    private static void RemoveRepeatedComponents(ICmObject from, ICmObject into)
+    {
+        foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().Where(r => r.ComponentLexemesRS.Contains(from) && r.ComponentLexemesRS.Contains(into)).ToArray())
+        {
+            foreach (var list in new[] { link.PrimaryLexemesRS, link.ShowComplexFormsInRS, link.ComponentLexemesRS })
+            {
+                if (list.Contains(from) && !list.Contains(into)) list.Insert(list.IndexOf(from), into);
+                FwDataMiniLcmApi.RemoveAll(list, from);
+            }
+        }
+    }
+
+    /// <summary>As with components</summary>
+    private static void RemoveRepeatedReversalLinks(ILexSense from, ILexSense into)
+    {
+        foreach (var entry in from.ReferringReversalIndexEntries.Where(e => e.SensesRS.Contains(into)).ToArray())
+        {
+            FwDataMiniLcmApi.RemoveAll(entry.SensesRS, from);
         }
     }
 
