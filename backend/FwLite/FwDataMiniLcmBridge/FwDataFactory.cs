@@ -209,7 +209,7 @@ public class FwDataFactory(
         var services = lcmCache.ServiceLocator as IDisposable;
         try
         {
-            lcmCache.Dispose();
+            lcmCache.DisposeAfterEdit();
         }
         catch (Exception e)
         {
@@ -217,7 +217,7 @@ public class FwDataFactory(
             // the project, and disposing the cache again skips that part.
             logger.LogError(e, "Failed to save the writing systems of FW Data Project {ProjectFileName}", filePath);
             services?.Dispose();
-            lcmCache.Dispose();
+            lcmCache.DisposeAfterEdit();
             lcmUi?.WritingSystemsNotSaved(e);
         }
         if (lcmUi?.SaveError is { } error)
