@@ -60,7 +60,13 @@
 
       // Not using any browser recording features (e.g. echoCancellation, noiseSuppression, autoGainControl)
       // because ffmpeg can do that better
-      await recorder.startRecording();
+      const starting = recorder;
+      await starting.startRecording();
+      if (starting !== recorder) {
+        // The dialog was closed before the microphone was ready
+        discard(starting);
+        return;
+      }
       recording = true;
       onRecordingStart?.();
 
@@ -84,6 +90,11 @@
   let recorder: RecordPlugin | undefined;
   let micActivatorStreamPromise: Promise<MediaStream> | undefined;
 
+  // Before the watch: that cleans up wavesurfer, which would destroy the recorder without discard()
+  onDestroy(() => {
+    reset();
+  });
+
   watch(
     () => container,
     (newContainer) => {
@@ -94,17 +105,18 @@
     },
   );
 
-  onDestroy(() => {
-    reset();
-  });
-
   function reset() {
     duration = 0;
-    recorder?.destroy();
+    if (recorder) discard(recorder);
     recorder = undefined;
     wavesurfer?.destroy();
     wavesurfer = undefined;
     cleanUpStream();
+  }
+
+  function discard(recorder: RecordPlugin) {
+    recorder.unAll(); // destroy() stops a running recording, which would hand it over as complete
+    recorder.destroy();
   }
 
   function onRecordingEnd(blob: Blob) {
