@@ -325,7 +325,8 @@ A refused project syncs again when:
   doesn't have: at the last Harmony commit from before the backup, it adds them to FwData; at the last commit of the last merge,
   it deletes them in FW Lite.
 
-If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. A repo that was
+If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. The same holds
+if the last merge was by an FwHeadless from before resets were recorded, and the working copy is gone when a newer one syncs the project for the first time. A repo that was
 rebuilt with new commit ids is refused too, even if it has the same entries. If a repo does have everything, use the last commit of the last merge.
 
 Audio and pictures aren't covered by `regenerate-snapshot`: the next full sync deletes files in FW Lite that the repo doesn't have. Add them to the
