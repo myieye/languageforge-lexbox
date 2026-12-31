@@ -23,7 +23,7 @@ async function openAgain(context: BrowserContext, user?: string) {
   const page = await openProject(context, user);
   await page.goto('/testing/project-view/add-words');
   await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
-  return {page, word: page.getByLabel(/^Word /)};
+  return {page, word: page.getByRole('textbox', {name: /^Word /})};
 }
 
 /** One word that can't be saved, and one that is half typed */

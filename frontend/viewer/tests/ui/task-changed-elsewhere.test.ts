@@ -156,3 +156,20 @@ test('a text that is refused because of somebody else is not called "not saved y
   await expect(page.getByText('my own text')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
 });
+
+test('a text typed in a task for a word that was merged meanwhile is shown, with the name of the other word', async ({page}) => {
+  const {dialog, field} = await openWord(page);
+  await field.pressSequentially('my own text');
+  await page.evaluate(async () => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const source = (await api.searchEntries('!!elsewhere'))[0];
+    const id = crypto.randomUUID();
+    const target = await api.createEntry({...source, id, lexemeForm: {seh: '!!remaining'}, senses: []},
+      {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
+    await api.mergeEntries(source, target, {...target, senses: source.senses}, {});
+  });
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(page.getByText('"!!elsewhere" was merged into "!!remaining" while you were changing it')).toBeVisible();
+  await expect(page.getByText('my own text')).toBeVisible();
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+});

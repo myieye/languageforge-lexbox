@@ -7,6 +7,7 @@ import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
 import {isMediaUri} from '$lib/activity/change-summary';
 import {ReplacedTextFields, replacedTextFields} from '$lib/components/stomp/replaced-text-fields';
 import {AppNotification} from '$lib/notifications/notifications';
+import {findMergedInto} from '$lib/merge/merge-undo.svelte';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {useCustomFieldService, useWritingSystemService} from '$project/data';
@@ -32,6 +33,8 @@ export function initEntryAutosave(): void {
   const fields = replacedTextFields.set(new ReplacedTextFields());
   const notifyReplaced = useNotifyReplaced();
   const customFields = useCustomFieldService();
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
   async function saveOverNewer(before: ReadonlyDeep<IEntry>, after: ReadonlyDeep<IEntry>): Promise<IEntry> {
     const {saved, replaced} = await project.api.updateEntryOverNewer(before as IEntry, after as IEntry);
     const isSingle = (fieldId: string) => !!customFields.find(fieldId)?.single;
@@ -44,6 +47,11 @@ export function initEntryAutosave(): void {
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
     user: () => untrack(() => project.projectData?.lastUserId),
     load: (id) => project.api.getEntry(id),
+    mergedInto: async (id) => {
+      const into = await findMergedInto(project.api, id);
+      return into?.entry && (writingSystemService.viewBestHeadwordWithHomograph(into.entry, viewService.currentView)
+        || unwrittenName(into.entry, writingSystemService.vernacular));
+    },
     // Merging waits for running saves
     save: (before, after, onlyIfUnchanged) => saveHandler.handleSave(async () => onlyIfUnchanged
       ? await project.api.updateEntryIfUnchanged(before as IEntry, after as IEntry) ?? undefined
@@ -102,7 +110,8 @@ export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: 
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView) || unwrittenName(edited, writingSystemService.vernacular);
     const text = typedTexts.join('\n');
     const title =
-      removed === 'all' ? gt`"${headword}" was deleted while you were changing it`
+      typeof removed === 'object' ? gt`"${headword}" was merged into "${removed.mergedInto}" while you were changing it`
+      : removed === 'all' ? gt`"${headword}" was deleted while you were changing it`
       : removed === 'part' ? gt`Part of "${headword}" was removed or moved while you were changing it`
       : gt`Some of your last changes to "${headword}" were not saved`;
     // A field that is removed is reported at once, and again when its text is saved.

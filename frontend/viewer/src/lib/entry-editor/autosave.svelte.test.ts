@@ -22,6 +22,7 @@ describe('Autosave', () => {
   let user: string | undefined;
   const onSave = vi.fn();
   const load = vi.fn(() => Promise.resolve(saved && {...saved}));
+  const mergedInto = vi.fn<() => Promise<string | undefined>>();
 
   function start() {
     stop = $effect.root(() => {
@@ -29,6 +30,7 @@ describe('Autosave', () => {
         storageKey: () => 'word:test',
         user: () => user,
         load,
+        mergedInto,
         // like the backend, only what differs
         save: (before, after, onlyIfUnchanged) => {
           onSave();
@@ -55,6 +57,7 @@ describe('Autosave', () => {
     refuseUnchanged = false;
     user = undefined;
     onSave.mockReset();
+    mergedInto.mockReset().mockResolvedValue(undefined);
     start();
   });
   afterEach(() => {
@@ -345,6 +348,25 @@ describe('Autosave', () => {
     autosave.save(original, {...original, gloss: 'deleted'});
     await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['deleted'], 'all'));
     expect(autosave.hasUnsaved('word')).toBe(false);
+  });
+
+  it('says that the edited object was merged, not that it was deleted', async () => {
+    saved = undefined;
+    mergedInto.mockResolvedValue('house');
+    autosave.save(original, {...original, gloss: 'refused'});
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenLastCalledWith(expect.anything(), ['refused'], {mergedInto: 'house'}));
+
+    connection('lost');
+    autosave.save(original, {...original, gloss: 'kept until now'});
+    connection('restored');
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenLastCalledWith(expect.anything(), ['kept until now'], {mergedInto: 'house'}));
+  });
+
+  it('shows the text of a missing object also when nobody knows whether it was merged', async () => {
+    saved = undefined;
+    mergedInto.mockRejectedValue(new Error('Simulated failure'));
+    autosave.save(original, {...original, gloss: 'refused'});
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['refused'], 'all'));
   });
 
   it("doesn't name a deleted part as the reason when another text wasn't saved either", async () => {

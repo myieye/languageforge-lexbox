@@ -27,14 +27,14 @@ test('the page for adding words: type a word with a button, then its meaning', a
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHasHardwareKeyboard(false));
   await page.getByRole('button', {name: 'Type a word'}).click();
 
-  const word = page.getByLabel(/^Word /);
+  const word = page.getByRole('textbox', {name: /^Word /});
   await word.click();
   await word.fill('ka');
   await letter(page, 'á').click(); // the demo project's only one
   await expect(word).toBeFocused();
   await expect(word).toHaveValue('kaá');
   await word.press('Enter');
-  await expect(page.getByLabel(/^Meaning /)).toBeFocused();
+  await expect(page.getByRole('textbox', {name: /^Meaning /})).toBeFocused();
   await expect(row(page)).toBeHidden();
   await expect(page.getByTestId('word-card')).toContainText('kaá');
 });

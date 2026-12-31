@@ -99,6 +99,10 @@ msgstr "\"{0}\" was added for everyone on this project."
 msgid "\"{0}\" was deleted while you were changing it"
 msgstr "\"{0}\" was deleted while you were changing it"
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "\"{0}\" was merged into \"{1}\" while you were changing it"
+msgstr "\"{0}\" was merged into \"{1}\" while you were changing it"
+
 #: src/lib/plugins/PluginRunView.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "“{0}” will ask before making changes again."
