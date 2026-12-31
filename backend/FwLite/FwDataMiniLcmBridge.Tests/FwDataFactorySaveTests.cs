@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using SIL.LCModel;
@@ -192,15 +193,26 @@ public class FwDataFactorySaveTests : IDisposable
         await act.Should().ThrowAsync<FwDataSaveException>();
     }
 
+    private sealed record Stopping(CancellationToken ApplicationStopping) : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+        public void StopApplication() { }
+    }
+
     [Fact]
     public async Task CloseSavedProject_AlsoClosesWhileShuttingDown()
     {
-        await _factory.StopAsync(CancellationToken.None);
-        var api = _factory.GetFwDataMiniLcmApi(_project, false);
+        // Told to stop, but the projects are closed after the syncs have ended. Then none can be opened any more
+        using var stopping = new CancellationTokenSource();
+        using var factory = ActivatorUtilities.CreateInstance<FwDataFactory>(_services,
+            new Stopping(stopping.Token));
+        await stopping.CancelAsync();
+        var api = factory.GetFwDataMiniLcmApi(_project, false);
         var lcmCache = api.Cache;
         var id = await SaveNewEntry(api, "saved");
 
-        await _factory.CloseSavedProjectAsync(_project);
+        await factory.CloseSavedProjectAsync(_project);
 
         lcmCache.IsDisposed.Should().BeTrue();
         (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(id.ToString());
