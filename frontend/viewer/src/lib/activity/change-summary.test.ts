@@ -109,13 +109,22 @@ describe('describeChange', () => {
       .toEqual([{kind: 'delete', entity: 'entry'}]);
   });
 
-  it('describes a media-resource create/upload/delete (assumed audio — the only resource kind today)', () => {
+  it('describes a media-resource create/upload/delete (assumed audio without a file type)', () => {
     expect(describeChange(changeEntity({'$type': 'create:remote-resource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: true}]);
     expect(describeChange(changeEntity({'$type': 'uploaded:RemoteResource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'upload', resourceId: 'r1', audio: true}]);
     expect(describeChange(changeEntity({'$type': 'delete:RemoteResource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'delete', resourceId: 'r1', audio: true}]);
+  });
+
+  it("doesn't call a picture an audio recording", () => {
+    function of(type: string, mimeType: string) {
+      return describeChange(changeEntity({'$type': type, EntityId: 'r1', metadata: {filename: 'x', mimeType}}));
+    }
+    expect(of('create:remote-resource', 'image/jpeg')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: false}]);
+    expect(of('uploaded:RemoteResource', 'image/png')).toEqual([{kind: 'mediaResource', action: 'upload', resourceId: 'r1', audio: false}]);
+    expect(of('create:remote-resource', 'audio/flac')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: true}]);
   });
 
   it('falls back to a PAST-TENSE humanized type for unrecognized changes', () => {

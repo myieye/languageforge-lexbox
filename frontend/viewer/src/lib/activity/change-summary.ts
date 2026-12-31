@@ -59,8 +59,8 @@ export type ChangeFact =
   | {kind: 'deleteObject'; object: ObjectKind}
   // A whole commit's worth of same-type creations collapsed to a count ("Created 100 semantic domains").
   | {kind: 'bulkCreate'; noun: BulkNoun; count: number}
-  // A media resource (a substrate file — currently only audio recordings). `audio` is set when the commit
-  // references this resource id from an audio writing system; `resourceId` lets the preview play it.
+  // A media resource (a substrate file — an audio recording or a picture). `audio` is set unless the
+  // change says that the file is something else; `resourceId` lets the preview play it.
   | {kind: 'mediaResource'; action: 'add' | 'delete' | 'upload'; resourceId?: string; audio?: boolean}
   // A discussion comment (a develop feature). Thread *creation* is deliberately fact-less: it only ever
   // accompanies its first comment, whose fact carries the line.
@@ -338,17 +338,20 @@ function deleteFacts(suffix: string): ChangeFact[] {
   return [{kind: 'generic', text: humanizeType(`delete:${suffix}`)}];
 }
 
+/** Without a file type (a deletion never has one) it counts as a recording. */
+function mediaResourceFact(action: 'add' | 'delete' | 'upload', change: unknown): ChangeFact {
+  const mimeType = displayValue(prop(prop(change, 'metadata'), 'mimeType'));
+  return {kind: 'mediaResource', action, resourceId: resourceIdOf(change), audio: !mimeType || mimeType.startsWith('audio/')};
+}
+
 /** Describes everything a single change did. A JSON-patch change yields one fact per operation. */
 export function describeChange(changeEntity: IChangeEntity): ChangeFact[] {
   const change = changeEntity.change;
   const type = changeType(change);
 
-  // Media resources carry no kind in the change, and the field-set that references one lives in a separate
-  // commit — so kind can't be derived here without fetching the file. Assume audio: it's the only resource
-  // kind today.
-  if (type === 'create:remote-resource') return [{kind: 'mediaResource', action: 'add', resourceId: resourceIdOf(change), audio: true}];
-  if (type === 'uploaded:RemoteResource') return [{kind: 'mediaResource', action: 'upload', resourceId: resourceIdOf(change), audio: true}];
-  if (type === 'delete:RemoteResource') return [{kind: 'mediaResource', action: 'delete', resourceId: resourceIdOf(change), audio: true}];
+  if (type === 'create:remote-resource') return [mediaResourceFact('add', change)];
+  if (type === 'uploaded:RemoteResource') return [mediaResourceFact('upload', change)];
+  if (type === 'delete:RemoteResource') return [mediaResourceFact('delete', change)];
   if (type.startsWith('jsonPatch:')) return jsonPatchFacts(type.slice('jsonPatch:'.length), change);
   if (type.startsWith('delete:')) return deleteFacts(type.slice('delete:'.length));
   if (type.startsWith('SetOrderChange:')) {
