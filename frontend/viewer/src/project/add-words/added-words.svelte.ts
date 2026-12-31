@@ -264,6 +264,7 @@ export class AddedWords {
       return word;
     }
     this.words = [word, ...this.words];
+    void this.#store({...word.data}); // as this window's, or the next one that waits would take it too
     // It may have got a sound or photo in the moment before the app closed
     if (data.recording || data.photo) this.#save(word);
     else this.retry(word);
