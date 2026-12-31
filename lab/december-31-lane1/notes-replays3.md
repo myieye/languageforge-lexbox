@@ -1,3 +1,13 @@
 Start Thu Dec 31 09:45:20 UTC 2026
 - Tools and build in /tmp/run/r3 (copy of lab-notes/replays-tools, bin = fc22d76ea). a0.log: 12 controls (5 clean ones, the two fixed, the corrected check, 6 with listed findings) all pass, same findings as before. 09:57 loop.sh runs b01.. in batches of 16.
 - The public test project wasn't on the machine: the suite downloaded it itself (its own checksummed fixture link).
+- 09:57-11:05: b01-b05, c01-c02. loop2.sh = second slot only while load < 6 and 7 GB free.
+- Traced: fd0370e20c45, e672cfa8db3f, cb65fd4e63a9 (complex form ref that says nothing), ddab6594f395, 66d4ece1d2ad (ref with a type, no components), f188666e6051 (word without a headword, 0 -> 1 in FLEx, sync sets 0).
+- Traced: 5624239f198a, ad3472e8d25c (ref with a type), 68247cf94b24, d53ec8d70cc1 (ref that says nothing), 5098742b99d4 (font), a26ee69f958b (word without a headword, 0 -> 3).
+- 25bfade147cb and 8cb3a3e2f8c0 (its merge commit, 2 min later, same edits): fonts of en, lwl, th; 2 new empty refs; NEW: collation rules of th only go from FLEx to Lite (UpdateWritingSystemProxy says so), so on the way back sync takes them out of Lite again. Found with SYNC_CHECKS_KEEP_WORKSPACES=1 and db.py.
+- e861825e69ec: NEW variant of "two homographs with 0": numbers 0 and 2 in FLEx. Sync makes 1 and 2.
+- Control (HomographControl.cs.txt, liblcm alone): CorrectHomographNumbers makes 0,2 into 1,2, and 3 or 1 of a word without a headword into 0. Typing a headword and taking it out again gives 3 and 1 in liblcm alone: so FLEx leaves these numbers by itself.
+- END 12:02 UTC: all 249 ran, 229 clean, 20 with findings, 0 crashes. All 30 finding lines are covered by the proposals, counts equal (checked by script).
+- a0e549c71d8e, 09b0f242c1e5 (2), 80e262c447e8: another default font only.
+- For the judge: proposals are in lab-notes/replays.md under "Proposed for the list, not judged yet"; not in ReplayKnownFailures.cs. Look most closely at e861825e69ec (0 and 2) and at the sorting rules (25bfade147cb, 8cb3a3e2f8c0). After judging: add them, and correct the README line about 250 commits that nobody has replayed (#132).
+- Build kept in /tmp/run/r3/bin, logs a0, b01.., c01... No CI started, no product code changed.
