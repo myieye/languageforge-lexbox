@@ -130,8 +130,8 @@ public class RestorePartMergeTests(SyncFixture fixture) : MergeSyncTestsBase(fix
 
         (await Restore("ea")).Should().Be("B");
 
-        // Not after the examples of the other one, as those that the merge moves, but at the place that it had
-        (await SyncTwice()).Should().Be("B(b1:ea:eb+pa a2:ea2) C(c1)");
+        // Both were the first one of their meaning. It goes behind, as those that the merge moves
+        (await SyncTwice()).Should().Be("B(b1:eb:ea+pa a2:ea2) C(c1)");
     }
 
     [Theory]
