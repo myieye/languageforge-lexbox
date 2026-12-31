@@ -246,6 +246,10 @@ public static class Json
     //what char.IsWhiteSpace knows (trim() alone only knows the space), and TranslationSeparator
     private const string WhiteSpace = "char(32,9,10,11,12,13,31,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288)";
 
+    //any depth: json_tree reads the text once, json_each in json_each again for every level.
+    //The atom of a translation's own "Text" is null, as that's an object
+    private const string SpanWithText = "json_tree({0}) as node where node.key = 'Text' and trim(node.atom, " + WhiteSpace + ") <> ''";
+
     [Sql.Expression("trim({0}, " + WhiteSpace + ")", ServerSideOnly = true)]
     public static string Trim(string? text)
     {
@@ -253,7 +257,7 @@ public static class Json
     }
 
     //null, not false: collections are compared with null
-    [Sql.Expression("(select 1 from json_each({0}) as tr, json_each(tr.value->'Text') as ms, json_each(ms.value->'Spans') as sp where trim(sp.value->>'Text', " + WhiteSpace + ") <> '' limit 1)", ServerSideOnly = true, CanBeNull = true)]
+    [Sql.Expression("(select 1 from " + SpanWithText + " limit 1)", ServerSideOnly = true, CanBeNull = true)]
     public static int? HasTranslationOrNull(IEnumerable<Translation>? translations)
     {
         throw new NotImplementedException("only supported server side");
@@ -265,7 +269,7 @@ public static class Json
         throw new NotImplementedException("only supported server side");
     }
 
-    [Sql.Expression("exists (select 1 from json_each({0}) as ms, json_each(ms.value->'Spans') as sp where trim(sp.value->>'Text', " + WhiteSpace + ") <> '')", ServerSideOnly = true, IsPredicate = true)]
+    [Sql.Expression("exists (select 1 from " + SpanWithText + ")", ServerSideOnly = true, IsPredicate = true)]
     public static bool HasPlainText(RichMultiString value)
     {
         throw new NotImplementedException("only supported server side");
