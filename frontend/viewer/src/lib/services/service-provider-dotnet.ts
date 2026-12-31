@@ -2,6 +2,7 @@
 import './service-declaration';
 //do not import as a value, we need to use the object defined on window
 import type {DotNet} from '@microsoft/dotnet-js-interop';
+import {untrack} from 'svelte';
 import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
 import {type LexboxServiceRegistry, SERVICE_KEYS, type ServiceKey} from './service-provider';
 
@@ -86,7 +87,7 @@ export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObj
 
 /** Chromium keeps the last 1,000 messages with everything in them, also when nobody ever opens the console. */
 function forConsole(value: unknown): unknown[] {
-  return import.meta.env.DEV || featureFlags.isDev ? [value] : [];
+  return import.meta.env.DEV || untrack(() => featureFlags.isDev) ? [value] : [];
 }
 
 function uppercaseFirstLetter(str: string): string {
