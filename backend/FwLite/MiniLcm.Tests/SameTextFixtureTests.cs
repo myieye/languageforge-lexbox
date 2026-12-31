@@ -30,7 +30,7 @@ public class SameTextFixtureTests
     [MemberData(nameof(Cases))]
     public void BackendAgreesWithFixture(Case c)
     {
-        var refuse = () => ReplacedValues.ThrowIfAny(c.Before, c.After, c.Current);
+        var refuse = () => ReplacedValues.ThrowIfAny(c.Before, c.After, c.Before, c.Current);
         if (c.Refused) refuse.Should().Throw<ChangedMeanwhileException>();
         else refuse.Should().NotThrow();
     }
