@@ -54,7 +54,7 @@ public record UpdateWritingSystemProxy : WritingSystem
         }
     }
 
-    // Collation is import-only from FLEx LDML; MiniLcm updates do not write back to fwdata.
+    // Only FieldWorks users can edit the sorting rules, so an update doesn't write them. CreateWritingSystem does, for one that comes back.
     public override string? IcuCollationRules
     {
         get => null;
