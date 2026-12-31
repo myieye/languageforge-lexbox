@@ -176,6 +176,8 @@
     switch (result) {
       case ReadFileResult.NotFound:
         return $t`File not found`;
+      case ReadFileResult.NotUploaded:
+        return $t`This file hasn't arrived yet. The device it was added on still has to send it.`;
       case ReadFileResult.Offline:
         return $t`Offline, unable to open file`;
       case ReadFileResult.NotLoggedIn:
