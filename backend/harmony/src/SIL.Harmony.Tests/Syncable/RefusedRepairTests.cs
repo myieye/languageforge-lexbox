@@ -17,6 +17,60 @@ public class RefusedRepairTests
         return commit;
     }
 
+    /// <summary>takes no more commits at once than fit into a part</summary>
+    private class SlowConnection(ISyncable inner, int failAfter = int.MaxValue) : ISyncable
+    {
+        private int _taken;
+
+        public Task<Commit[]> AddRangeFromSync(IEnumerable<Commit> commits)
+        {
+            var list = commits.ToArray();
+            if (list.Length > SyncService.PushPartChanges || _taken == failAfter) throw new TaskCanceledException("timeout");
+            _taken++;
+            return inner.AddRangeFromSync(list);
+        }
+
+        public Task<SyncState> GetSyncState() => inner.GetSyncState();
+        public Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads) => inner.GetChanges(otherHeads);
+        public Task<SyncResults> SyncWith(ISyncable remoteModel) => throw new NotSupportedException();
+        public Task SyncMany(ISyncable[] remotes) => throw new NotSupportedException();
+        public ValueTask<bool> ShouldSync() => inner.ShouldSync();
+    }
+
+    private static Commit[] LongHistory(Guid clientId) =>
+        [.. Enumerable.Range(0, SyncService.PushPartChanges * 2 + 1).Select(i => NewCommit(clientId, Date.AddMinutes(i)))];
+
+    [Fact]
+    public async Task APushThatIsTooBigForTheConnectionArrivesInParts()
+    {
+        await using var local = await new JsonSyncableSyncBackend().CreateAsync();
+        await using var remote = await new JsonSyncableSyncBackend().CreateAsync();
+        var commits = LongHistory(Guid.NewGuid());
+        await local.Syncable.AddRangeFromSync(commits);
+
+        var result = await local.Syncable.SyncWith(new SlowConnection(remote.Syncable));
+
+        result.MissingFromRemote.Should().HaveCount(commits.Length);
+        (await remote.Syncable.GetSyncState()).Should().BeEquivalentTo(await local.Syncable.GetSyncState());
+    }
+
+    [Fact]
+    public async Task WhenThePartsStopHalfwayTheOldestAreThereAndTheNextSyncSendsTheRest()
+    {
+        await using var local = await new JsonSyncableSyncBackend().CreateAsync();
+        await using var remote = await new JsonSyncableSyncBackend().CreateAsync();
+        var commits = LongHistory(Guid.NewGuid());
+        await local.Syncable.AddRangeFromSync(commits);
+
+        await FluentActions.Awaiting(() => local.Syncable.SyncWith(new SlowConnection(remote.Syncable, failAfter: 1)))
+            .Should().ThrowExactlyAsync<TaskCanceledException>();
+
+        (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id)
+            .Should().BeEquivalentTo(commits.Take(SyncService.PushPartChanges).Select(c => c.Id));
+        await local.Syncable.SyncWith(new SlowConnection(remote.Syncable));
+        (await remote.Syncable.GetSyncState()).Should().BeEquivalentTo(await local.Syncable.GetSyncState());
+    }
+
     private class RefusingSyncable(ISyncable inner, Guid refusedId) : ISyncable
     {
         /// <summary>the commits of every push, refused or not</summary>
