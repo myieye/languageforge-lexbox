@@ -376,11 +376,17 @@ public class SyncWorker(
         {
             if (await PublishAndFinish(sentMerge, fwDataProject) is { } failure) return failure;
         }
+        ProjectSnapshot? projectSnapshot = null;
+        async Task<ProjectSnapshot?> GetSnapshot() => projectSnapshot ??= await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
         // The sync service checks this too. But also the media sync can delete what only looks unused
         var skippedChange = await miniLcmApi.FindSkippedChange();
         if (skippedChange is null)
         {
-            if (syncMedia) await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>());
+            if (syncMedia)
+            {
+                await mediaFileService.SyncMediaFiles(projectId, services.GetRequiredService<LcmMediaService>(),
+                    new MediaInUse(miniLcmApi, fwdataApi, GetSnapshot));
+            }
         }
         else if (!onlyHarmony)
         {
@@ -394,7 +400,8 @@ public class SyncWorker(
             return new SyncJobResult(SyncJobStatusEnum.SuccessHarmonyOnly, "Only Harmony sync requested, skipping Mercurial/Crdt sync");
         }
 
-        var projectSnapshot = await projectSnapshotService.GetProjectSnapshot(fwdataApi.Project);
+        projectSnapshot = await GetSnapshot();
+        if (projectSnapshot is not null) mediaFileService.ForgetFilesThatPicturesLost(projectSnapshot, fwdataApi);
         SyncJobResult result;
         try
         {

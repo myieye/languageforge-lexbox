@@ -3223,6 +3223,9 @@ public partial class FwDataMiniLcmApi(
         return Task.FromResult(lcmPicture is null ? null : FromLcmPicture(senseId, lcmPicture));
     }
 
+    public bool IsPictureWithoutFile(Guid id) =>
+        PictureRepository.TryGetObject(id, out var lcmPicture) && lcmPicture.PictureFileRA is null;
+
     internal void CreatePicture(ILexSense lexSense, Picture picture, BetweenPosition? between = null)
     {
         if (picture.Id == default) picture.Id = Guid.NewGuid();

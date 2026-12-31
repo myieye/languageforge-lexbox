@@ -9,6 +9,7 @@ using MiniLcm.Project;
 using Refit;
 using SIL.Harmony;
 using SIL.Harmony.Core;
+using SIL.Harmony.Db;
 using SIL.Harmony.Resource;
 using LcmCrdt.Harmony;
 using LcmCrdt.RemoteSync;
@@ -20,6 +21,7 @@ namespace LcmCrdt.MediaServer;
 public class LcmMediaService(
     ResourceService<LcmFileMetadata> resourceService,
     CurrentProjectService currentProjectService,
+    DataModel dataModel,
     HarmonyChangeWriter changeWriter,
     IOptions<LcmCrdtConfig> config,
     IRefitHttpServiceFactory refitFactory,
@@ -64,6 +66,45 @@ public class LcmMediaService(
     {
         if (resource.Metadata is not null) return;
         await resourceService.SetResourceMetadata(resource.Id, currentProjectService.ProjectData.ClientId, metadata, changeWriter.NewMetadata());
+    }
+
+    /// <summary>The ids of all resources that were deleted and not added again</summary>
+    public async Task<Guid[]> DeletedResources()
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var resources = dbContext.Set<RemoteResource<LcmFileMetadata>>().Where(r => r.DeletedAt == null).Select(r => r.Id);
+        return await dbContext.Set<ObjectSnapshot>()
+            .Where(s => s.EntityIsDeleted && s.TypeName == RemoteResource<LcmFileMetadata>.TypeName && !resources.Contains(s.EntityId))
+            .Select(s => s.EntityId).Distinct().ToArrayAsync();
+    }
+
+    /// <summary>
+    /// For a file that the server no longer has, although the project uses it. Its resource waits for an upload again,
+    /// also if it was deleted, so the next device that syncs and still has the file uploads it. Its id stays, so whatever uses it stays as it is.
+    /// </summary>
+    /// <param name="fallback">used if the resource has no metadata</param>
+    /// <param name="maxSize">a larger file isn't asked for. The server would refuse it, and older clients then don't upload anything else</param>
+    public async Task AskForUploadAgain(Guid fileId, LcmFileMetadata? fallback, long maxSize)
+    {
+        var resource = await dataModel.GetLatest<RemoteResource<LcmFileMetadata>>(fileId);
+        // without a name it could neither be uploaded nor get a path in FieldWorks
+        if (resource is null || (resource.Metadata ?? fallback) is not { } metadata) return;
+        // the server records its own files with their path, but only accepts uploads with a plain name
+        var filename = metadata.Filename.Split('/', '\\')[^1];
+        if (!MediaFilename.IsValid(filename) || (fallback?.SizeInBytes ?? metadata.SizeInBytes) > maxSize) return;
+        if (resource.DeletedAt is null) await DeleteResource(fileId);
+        await changeWriter.AddChange(new CreateRemoteResourcePendingUploadChange<LcmFileMetadata>(fileId, metadata with
+        {
+            Filename = filename,
+            // it may have been replaced in FieldWorks since this was recorded
+            SizeInBytes = null
+        }));
+    }
+
+    /// <summary>For a file that reached the server in another way than by an upload</summary>
+    public async Task MarkAsUploaded(Guid fileId)
+    {
+        await changeWriter.AddChange(new RemoteResourceUploadedChange<LcmFileMetadata>(fileId, fileId.ToString("N")));
     }
 
     public async Task DeleteResource(Guid fileId)
