@@ -57,8 +57,10 @@ public static class TestRoutes
             return texts;
         });
         // Lab only: a sync over HTTP with a stand-in for the server
-        group.MapPost("/lab-http", async (IServiceProvider services, FwLiteShared.Sync.SyncResultsProcessor processor, CurrentProjectService current, LcmCrdt.RemoteSync.CrdtHttpSyncService http, string url) =>
+        group.MapPost("/lab-http", async (IServiceProvider services, FwLiteShared.Sync.SyncResultsProcessor processor, CurrentProjectService current, LcmCrdt.RemoteSync.CrdtHttpSyncService http, FwLiteShared.Sync.SyncService sync, string url) =>
         {
+            if (File.Exists(Environment.GetEnvironmentVariable("LAB_OFFLINE_FILE"))) return Results.Ok("offline");
+            await sync.UploadPendingMedia();
             using var client = new HttpClient { BaseAddress = new Uri(url) };
             var project = await current.GetProjectData();
             await current.UpdateLastUser("User " + Environment.GetEnvironmentVariable("LAB_USER"), Environment.GetEnvironmentVariable("LAB_USER"));
@@ -66,8 +68,16 @@ public static class TestRoutes
             var r = await processor.SyncWith(remote);
             await processor.ApplyCommentReadStatus(r);
             await processor.SendNotifications(r);
-            return new { got = r.MissingFromLocal.Length, sent = r.MissingFromRemote.Length, r.IsSynced };
+            return Results.Ok(new { got = r.MissingFromLocal.Length, sent = r.MissingFromRemote.Length, r.IsSynced });
         });
         return group;
     }
+}
+
+/// Lab only: files go to a stand-in for the server; a file on the disk switches the network off
+public class LabServerClient(string url) : MiniLcm.Project.IServerHttpClientProvider
+{
+    private static bool Offline => File.Exists(Environment.GetEnvironmentVariable("LAB_OFFLINE_FILE"));
+    public ValueTask<HttpClient> GetHttpClient() => new(new HttpClient { BaseAddress = new Uri(Offline ? "http://127.0.0.1:9" : url) });
+    public ValueTask<MiniLcm.Project.ConnectionStatus> ConnectionStatus(bool forceRefresh = false) => new(Offline ? MiniLcm.Project.ConnectionStatus.Offline : MiniLcm.Project.ConnectionStatus.Online);
 }

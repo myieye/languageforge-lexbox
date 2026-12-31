@@ -1,3 +1,4 @@
+import type {ReadonlyDeep} from 'type-fest';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ReviewState, type IEntry, type IEntryReview, type IEntryWithReview} from '$lib/dotnet-types';
 import {LOOK_FIRST_MS, OpenWordReview} from './open-word-review.svelte';
@@ -132,6 +133,54 @@ describe('OpenWordReview', () => {
     await reload();
     expect(open.changedWhileOpen).toBe(false);
     expect(open.canMark).toBe(true);
+  });
+
+  describe('with a part that is saved on its own, e.g. a picture', () => {
+    const withPart = (entry: ReadonlyDeep<IEntry>, saved: string) => ({...entry, lexemeForm: {en: `${entry.lexemeForm.en} ${saved}`}});
+    const savePart = (store: () => Promise<void> = () => Promise.resolve()) => open.savingPart(async () => {
+      project.changes.a.push('picture');
+      await store();
+      return 'picture';
+    }, withPart);
+
+    it('is no change by somebody else, whether the word is loaded again before or after the answer', async () => {
+      await savePart(reload);
+      expect(open.changedWhileOpen).toBe(false);
+      await reload();
+      expect(open.changedWhileOpen).toBe(false);
+      expect(await mark()).toBe(true);
+      expect(project.marked.a).toEqual(['a1', 'picture']);
+    });
+
+    it('loaded only after the answer', async () => {
+      await savePart();
+      await reload();
+      expect(open.changedWhileOpen).toBe(false);
+    });
+
+    it('still tells of somebody else\'s change that came at the same time', async () => {
+      await savePart(async () => {
+        project.changes.a.push('from the sync');
+        await reload();
+      });
+      expect(open.changedWhileOpen).toBe(true);
+      expect(open.canMark).toBe(false);
+    });
+
+    it('a mark waits for it, and one that fails leaves nothing behind', async () => {
+      let finish!: () => void;
+      const saving = savePart(() => new Promise(resolve => finish = resolve));
+      const marking = mark();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(project.markReviewed).not.toHaveBeenCalled();
+      finish();
+      await saving;
+      expect(await marking).toBe(true);
+
+      vi.advanceTimersByTime(LOOK_FIRST_MS);
+      await expect(open.savingPart(() => Promise.reject(new Error('too large')), entry => entry)).rejects.toThrow('too large');
+      expect(await mark()).toBe(true);
+    });
   });
 
   it('drops an answer that a newer one overtook', async () => {

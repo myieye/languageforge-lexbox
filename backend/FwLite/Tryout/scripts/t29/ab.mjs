@@ -1,0 +1,1 @@
+import {all,diff} from './lib.mjs'; const [p1,p2]=process.argv.slice(2);const a=await all(p1,'Harmony','lab'),b=await all(p2,'Harmony','lab');for(const m of [a,b])for(const e of Object.values(m)){delete e.cf;e.comp.sort()};const d=diff(a,b);console.log(p1,p2,'differences',d.length);d.slice(0,30).forEach(x=>console.log('  ',x.slice(0,300)));

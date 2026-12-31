@@ -35,6 +35,22 @@ public static class LabServer
                 c.Parameters.AddWithValue(JsonSerializer.Serialize(x.Metadata)); c.Parameters.AddWithValue(JsonSerializer.Serialize(x.ChangeEntities)); await c.ExecuteNonQueryAsync();
             }
         });
+        // files, as FwHeadless keeps them: in the folder of the FieldWorks project, with a row in a table
+        var fw = Environment.GetEnvironmentVariable("LAB_FW");
+        List<Dictionary<string, JsonElement>> Rows() => File.Exists($"{fw}/files-table.json") ? JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(File.ReadAllText($"{fw}/files-table.json")) : [];
+        static string Mime(string n) => Path.GetExtension(n).ToLower() switch { ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".wav" => "audio/wav", ".flac" => "audio/flac", ".mp3" => "audio/mpeg", ".webm" => "audio/webm", ".m4a" => "audio/mp4", ".ogg" => "audio/ogg", _ => "application/octet-stream" };
+        app.MapPost("/api/media", async (HttpRequest q) =>
+        {
+            if (File.Exists($"{fw}/../fail-uploads")) return Results.StatusCode(503);
+            var f = await q.ReadFormAsync(); var file = f.Files[0]; var id = Guid.Parse(f.TryGetValue("fileId", out var v) ? (string)v : q.Query["fileId"]); var name = f.TryGetValue("filename", out var n) && n.Count > 0 ? (string)n : file.FileName;
+            var m = Mime(name); var path = $"LinkedFiles/{(m.StartsWith("image") ? "Pictures" : m.StartsWith("audio") ? "AudioVisual" : "Others")}/{id}/{name}";
+            Directory.CreateDirectory(Path.GetDirectoryName($"{fw}/{path}")); await using (var o = File.Create($"{fw}/{path}")) await file.CopyToAsync(o);
+            var rows = Rows(); if (!rows.Any(r => r["Id"].GetGuid() == id)) rows.Add(new() { ["Id"] = JsonSerializer.SerializeToElement(id), ["Path"] = JsonSerializer.SerializeToElement(path), ["Revision"] = JsonSerializer.SerializeToElement(1) });
+            File.WriteAllText($"{fw}/files-table.json", JsonSerializer.Serialize(rows)); Console.WriteLine($"upload {id} {name} {file.Length}");
+            return Results.Json(new { guid = id, metadata = new { mimeType = m, sizeInBytes = file.Length, uploadDate = DateTimeOffset.UtcNow } });
+        }).DisableAntiforgery();
+        app.MapGet("/api/media/{id:guid}", (Guid id) => { var r = Rows().FirstOrDefault(x => x["Id"].GetGuid() == id); var path = r is null ? null : $"{fw}/{r["Path"].GetString()}"; Console.WriteLine($"download {id} {path}"); return path is null || !File.Exists(path) ? Results.NotFound() : Results.File(path, Mime(path), Path.GetFileName(path)); });
+        app.MapGet("/api/media/metadata/{id:guid}", (Guid id) => { var r = Rows().FirstOrDefault(x => x["Id"].GetGuid() == id); return r is null ? Results.NotFound() : Results.Json(new { filename = Path.GetFileName(r["Path"].GetString()), mimeType = Mime(r["Path"].GetString()) }); });
         await app.RunAsync();
     }
 }
