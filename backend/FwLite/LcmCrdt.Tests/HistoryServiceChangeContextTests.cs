@@ -1,7 +1,9 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Tests.Utils;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SystemTextJsonPatch;
@@ -24,6 +26,25 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         context.EntityType.Should().Be(nameof(Entry));
         ((Entry)context.PreviousSnapshot!).LexemeForm["en"].Should().Be("run");
         ((Entry)context.Snapshot!).LexemeForm["en"].Should().Be("jog");
+    }
+
+    /// <summary>It arrives later with a later time when the clock of the device that created it was ahead</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadChangeContext_ToleratesAnEditOfAnObjectThatWasntThere(bool arrivesLater)
+    {
+        var id = Guid.NewGuid();
+        var edit = SyncedCommit.Create(DateTimeOffset.UtcNow, new JsonPatchChange<Entry>(id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "edited")));
+        await ((ISyncable)DataModel).AddRangeFromSync([edit]);
+        if (arrivesLater) await ((ISyncable)DataModel).AddRangeFromSync([SyncedCommit.Create(DateTimeOffset.UtcNow.AddMinutes(1), new CreateEntryChange(new Entry { Id = id, LexemeForm = { ["en"] = "created" } }))]);
+
+        var context = await Service.LoadChangeContext(edit.Id, 0);
+
+        context.PreviousSnapshot.Should().BeNull();
+        context.Snapshot.Should().BeNull();
+        context.AffectedEntries.Select(e => e.LexemeForm["en"]).Should().Equal(arrivesLater ? ["created"] : []);
+        (await Service.ProjectActivity(0, 10)).Should().Contain(a => a.CommitId == edit.Id);
     }
 
     [Fact]

@@ -481,6 +481,11 @@ public static class LcmCrdtKernel
         // (see model versions below); the default Throw would stop every older client from syncing.
         config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
 
+        // An edit can arrive before the commit that created the object, e.g. when that is still on its author's device. It is
+        // stored, left out, and applied once the other commit is here; the default Throw would fail every sync until then.
+        // This needed no model version, because with Throw such an edit was never stored. Going back to Throw would need one.
+        config.MissingEntityHandling = MissingEntityHandling.Skip;
+
         // Released model versions must never change: list a new or modified change type in a new version.
         // A new change type other than a Delete or JsonPatch change also needs an instance in UseChangesTests.GetAllChanges().
         config.ModelVersionBuilder

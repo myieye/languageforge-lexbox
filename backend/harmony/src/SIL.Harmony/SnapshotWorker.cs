@@ -227,7 +227,9 @@ internal class SnapshotWorker : ISnapshotView
             // some of them pointing at nothing, doesn't fail its commit.
             if (isDynamic) return;
             // An authored one throws below unless the app chose to skip it in commits that are already in history.
-            if (_crdtConfig.MissingEntityHandling == MissingEntityHandling.Skip && !_replayPolicy.IsStrict(commit.Id))
+            // One that a newer app authored always throws: ApplyCommitChanges catches that, and remembers it for the next version.
+            if (_crdtConfig.MissingEntityHandling == MissingEntityHandling.Skip && !_replayPolicy.IsStrict(commit.Id)
+                && changeContext.AuthoredModelVersion <= _crdtConfig.CurrentModelVersion)
             {
                 LogSkippedEditOfMissingEntity(change, commit);
                 return;

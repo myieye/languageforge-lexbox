@@ -125,6 +125,23 @@ public class MissingEntityHandlingTests
         await model.AssertMatchesRegeneration();
     }
 
+    /// <summary>
+    /// The newer app may have the entity because of something this one doesn't know. So the edit is remembered for the next
+    /// version, and an app that asks for skipped changes gets it.
+    /// </summary>
+    [Fact]
+    public async Task WithSkipAnEditByANewerAppIsRemembered()
+    {
+        await using var model = new Model(MissingEntityHandling.Skip, new RecordingLoggerProvider());
+        await model.DataModel.ReconcileModelVersions();
+        var edit = model.CommitAt(model.NextDate(), model.SetWordNote(Guid.NewGuid(), "edited"));
+        foreach (var change in edit.ChangeEntities) change.AuthoredModelVersion = model.CrdtConfig.CurrentModelVersion + 1;
+
+        await model.AddCommitsViaSync([edit]);
+
+        (await model.DataModel.FindSkippedChange())!.CommitId.Should().Be(edit.Id);
+    }
+
     [Fact]
     public async Task WithSkipAuthoringAnEditOfAnEntityThatNeverExistedStillThrows()
     {

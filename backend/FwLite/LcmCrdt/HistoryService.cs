@@ -252,7 +252,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         foreach (var activity in activities.Where(a => a.Metadata[CommitHelpers.TakenAlongProp] is not null))
         foreach (var entityId in activity.Changes.Select(c => c.EntityId).Distinct())
         {
-            if (await dataModel.GetAtCommit<object>(activity.CommitId, entityId) is not IMergeable { MergedHere: [var mergedId] } into) continue;
+            if (await FindAtCommit(activity.CommitId, entityId) is not IMergeable { MergedHere: [var mergedId] } into) continue;
             if (into is Entry) keptFrom[(activity.CommitId, entityId)] = mergedId;
             // A sense can also be combined with another one of the same entry
             else if (into is Sense sense && (await dataModel.GetLatest<Sense>(mergedId))?.EntryId is { } entryId && entryId != sense.EntryId) keptFrom[(activity.CommitId, entityId)] = entryId;
@@ -471,7 +471,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         // HarmonyConfig.MaxChangesBetweenSnapshotCheckpoints changes apart, so a pruned snapshot costs a short replay,
         // not one from the entity's last snapshot. A database written before checkpoints has none until its first new
         // commit (local or synced) regenerates its snapshots; until then these replay from the first commit.
-        var snapshotTask = ResolveSnapshot(async () => await dataModel.GetAtCommit<object>(commitId, change.EntityId));
+        var snapshotTask = ResolveSnapshot(async () => await FindAtCommit(commitId, change.EntityId));
         // null when the entity didn't exist before this commit
         var previousSnapshotTask = ResolveSnapshot(async () => await dataModel.GetBeforeCommit<object>(commitId, change.EntityId));
         // the entity's latest state; a deleted entity comes back with DeletedAt set
@@ -497,6 +497,13 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             others.Add(new ChangeContext(change, after, before, await GetAffectedEntries(after)));
         }
         return others.Count == 0 ? context : context with { Others = [.. others] };
+    }
+
+    /// <summary>Null when it wasn't there: an edit can be older than the create, or here before it, see MissingEntityHandling in <see cref="LcmCrdtKernel"/></summary>
+    private async Task<object?> FindAtCommit(Guid commitId, Guid entityId)
+    {
+        await using var model = await dataModel.OpenAtCommit(commitId);
+        return (await model.GetSnapshot(entityId))?.Entity.DbObject;
     }
 
     // Some entity types like RemoteResource don't implement IObjectWithId, so cast safely.
