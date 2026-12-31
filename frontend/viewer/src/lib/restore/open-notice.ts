@@ -5,9 +5,8 @@ import {type ProjectContext, useProjectContext} from '$project/project-context.s
 type Notice = {id: string, entryId?: string, isOnlyWay: boolean, dismiss: () => void};
 
 /**
- * The one notice that offers to take back a deletion, a merge or an added meaning that a project can have on the screen: a newer one replaces it.
- * It goes after a while if the same can still be done elsewhere, as in the history, and stays if it is the only way.
- * Then only another one like it replaces it.
+ * The notices that offer to take back a deletion, a merge or an added meaning. A newer one replaces the one before it, and it goes after a while.
+ * One that is the only way to get something back stays, also when others follow.
  */
 export class OpenNotice {
   #open: Notice[] = [];
@@ -16,7 +15,6 @@ export class OpenNotice {
   constructor(private projectContext: ProjectContext) {}
 
   /**
-   * Replaces the earlier notice
    * @param entryId what was deleted or merged away
    * @param options.partId what was deleted from the entry, if not the entry itself
    */
@@ -31,7 +29,7 @@ export class OpenNotice {
 
   #replace(shown: Omit<Notice, 'dismiss'>, display: () => () => void) {
     if (this.#projectClosed) return;
-    this.#dismiss(notice => notice.isOnlyWay === shown.isOnlyWay || notice.id === shown.id);
+    this.#dismiss(notice => !notice.isOnlyWay && !shown.isOnlyWay || notice.id === shown.id);
     this.#open.push({...shown, dismiss: display()});
   }
 
