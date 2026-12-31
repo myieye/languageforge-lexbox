@@ -21,7 +21,11 @@ The app has this list too: press **Ctrl+/**, or choose **Help & more** and then
 The next word opens at the same field. So to fill in one field of many words, such as the
 gloss, go to it in the first word, and then press **Alt+Page Down** after each.
 
-**↑**, **↓** and **Enter** also work in the other lists, such as **Activity** and the words of a task.
+**Ctrl+E**, **Alt+Page Down** and **Alt+Page Up** work in **Browse**, and **Ctrl+F** in **Browse** and the
+**Meaning index**.
+
+**↑**, **↓** and **Enter** also work in the other lists, such as **Activity** and the words of a task. When you search for
+a word to link or to merge with, **↓** goes from the search box to the results too.
 
 ## Add many words in a row
 
