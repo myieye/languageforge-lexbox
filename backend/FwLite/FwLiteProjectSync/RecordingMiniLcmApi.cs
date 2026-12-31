@@ -165,10 +165,10 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.UpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         RunRecords.Add(new RunRecord(nameof(UpdateEntry), $"Update entry {after.Headword()} ({after.Id})"));
-        return await _api.UpdateEntry(before, after, api, onlyIfUnchanged);
+        return await _api.UpdateEntry(before, after, api, onlyIfStill);
     }
 
     public async Task DeleteEntry(Guid id, Entry? onlyIfStill)
