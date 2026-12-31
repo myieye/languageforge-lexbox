@@ -232,7 +232,7 @@ test.describe('EntriesList', () => {
 
       await page.getByTestId('sort-menu-trigger').click();
       // Headword is listed ascending then descending
-      await page.getByRole('menuitem', {name: 'Headword'}).last().click();
+      await page.getByRole('menuitem', {name: 'Word'}).last().click();
 
       // the entry is now about as far from the end as it was from the start
       await expect.poll(() => projectPage.entriesList.getScrollTop()).toBeGreaterThan(scrollTop * 2);

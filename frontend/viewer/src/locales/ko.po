@@ -5682,8 +5682,13 @@ msgstr "단어"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Word"
 msgstr "Word"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word A-Z"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"
@@ -5706,6 +5711,10 @@ msgstr "단어 또는 표시 이름은 필수 입력 사항입니다."
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "단어 또는 의미:"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word Z-A"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "entries"

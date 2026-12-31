@@ -5677,8 +5677,13 @@ msgstr "word"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Word"
 msgstr "Word"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word A-Z"
+msgstr "Word A-Z"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"
@@ -5701,6 +5706,10 @@ msgstr "Word or Display as is required"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "Word or meaning:"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word Z-A"
+msgstr "Word Z-A"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "entries"

@@ -5682,8 +5682,13 @@ msgstr "mot"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Word"
 msgstr "Mot"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word A-Z"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"
@@ -5706,6 +5711,10 @@ msgstr "Mot ou affichage tel que requis"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "Mot ou sens :"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word Z-A"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "entries"
