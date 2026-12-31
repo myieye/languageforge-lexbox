@@ -1,6 +1,7 @@
 import type {IEntry, IMiniLcmJsInvokable, IRichString, ISense} from '$lib/dotnet-types';
 import {findMergedInto} from '$lib/merge/merge-undo.svelte';
 import {AppNotification} from '$lib/notifications/notifications';
+import {type OpenNotice, useOpenNotice} from '$lib/restore/open-notice';
 import {type SaveHandler, useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {useProjectContext} from '$project/project-context.svelte';
 import {gt} from 'svelte-i18n-lingui';
@@ -27,7 +28,8 @@ const symbol = Symbol.for('fw-lite-added-meanings');
 export function useAddedMeanings(): AddedMeanings {
   const projectContext = useProjectContext();
   const saveHandler = useSaveHandler();
-  return projectContext.getOrAdd(symbol, () => new AddedMeanings(() => projectContext.api, saveHandler));
+  const openNotice = useOpenNotice();
+  return projectContext.getOrAdd(symbol, () => new AddedMeanings(() => projectContext.api, saveHandler, openNotice));
 }
 
 function meaningOf(entry: IEntry, senseId: string): ISense {
@@ -49,12 +51,8 @@ function sameMeaning(a: ISense, b: ISense): boolean {
 export class AddedMeanings {
   /** The meaning that its word should show when it opens */
   toShow = $state.raw<{entryId: string, senseId: string}>();
-  #dismissOffer?: () => void;
 
-  constructor(private getApi: () => Api, private saveHandler: SaveHandler) {
-    // An offer stays for days, and undoing needs its project
-    $effect(() => () => this.#dismissOffer?.());
-  }
+  constructor(private getApi: () => Api, private saveHandler: SaveHandler, private openNotice: Pick<OpenNotice, 'showForAdded' | 'dismiss'>) {}
 
   /** @param options.sent what the last try passed to `onSending`, if that one failed. A meaning that did arrive isn't added again */
   async add(target: Pick<IEntry, 'id'>, typed: ISense, options: {sent?: SentMeaning, onSending?: (sent: SentMeaning) => void} = {}): Promise<AddMeaningResult> {
@@ -115,20 +113,22 @@ export class AddedMeanings {
     return {gone: true, mergedInto: (await findMergedInto(this.getApi(), entryId))?.entry};
   }
 
-  /** @param confirmEdited asked before a meaning is removed that somebody has changed or linked since */
+  /**
+   * It goes after a while: the meaning can also be deleted in its word.
+   * @param confirmEdited asked before a meaning is removed that somebody has changed or linked since
+   */
   offerUndo(message: string, entryId: string, added: ISense, confirmEdited: () => Promise<boolean>): void {
-    this.#dismissOffer?.();
     let undoing = false;
-    const dismiss = this.#dismissOffer = AppNotification.displayAction(message, {
+    this.openNotice.showForAdded(added.id, () => AppNotification.displayAction(message, {
       label: gt`Undo`,
       callback: () => {
         if (undoing) return;
         undoing = true;
         void this.#undo(entryId, added, confirmEdited)
-          .then(done => { if (done) dismiss(); })
+          .then(done => { if (done) this.openNotice.dismiss(added.id); })
           .finally(() => undoing = false);
       },
-    }, 'success');
+    }, {type: 'success', timeout: 'long'}));
   }
 
   async #undo(entryId: string, added: ISense, confirmEdited: () => Promise<boolean>): Promise<boolean> {
