@@ -1,5 +1,6 @@
 using System.Globalization;
 using MiniLcm.Culture;
+using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using SIL.Extensions;
 using SIL.LCModel;
@@ -205,7 +206,7 @@ internal static class LcmHelpers
         if (type is not null)
         {
             return TryGetCoreWritingSystem(cache, wsId, type.Value)
-                ?? throw new NullReferenceException($"unable to find writing system with id '{wsId.Code}' of type {type}");
+                ?? throw NotFoundException.ForWs(wsId, type.Value);
         }
 
         if (wsId == default)
@@ -215,10 +216,10 @@ internal static class LcmHelpers
 
         if (!cache.ServiceLocator.WritingSystemManager.TryGet(wsId.Code, out var lcmWs))
         {
-            throw new NullReferenceException($"unable to find writing system with id '{wsId.Code}'");
+            throw NotFoundException.ForWs(wsId);
         }
 
-        return lcmWs ?? throw new NullReferenceException($"unable to find writing system with id {wsId}");
+        return lcmWs ?? throw NotFoundException.ForWs(wsId);
     }
 
     internal static int GetWritingSystemHandle(this LcmCache cache, WritingSystemId wsId, WritingSystemType? type = null)

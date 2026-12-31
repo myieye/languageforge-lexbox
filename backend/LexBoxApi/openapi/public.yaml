@@ -246,7 +246,7 @@ paths:
       tags:
         - Lexicon
       summary: Update an entry
-      description: "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. Both ids must match the route id. Returns the entry as stored.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      description: "Applies the difference between `before` (the entry as the caller last read it) and `after` (the entry as it should be now), so concurrent edits to other fields are kept. Both ids must match the route id. Returns the entry as stored. 404 when there is no entry with this id, and 400 when `after` adds a writing system, part of speech, publication or complex form type the project doesn't have.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
       parameters:
         - name: projectId
           in: path
@@ -301,7 +301,7 @@ paths:
       tags:
         - Lexicon
       summary: Delete an entry
-      description: "Deletes the entry with its senses and example sentences.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      description: "Deletes the entry with its senses and example sentences. 404 when there is no entry with this id.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
       parameters:
         - name: projectId
           in: path
@@ -682,7 +682,7 @@ paths:
       tags:
         - Lexicon
       summary: Create an entry
-      description: "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
+      description: "Creates the entry as given, including its senses, example sentences, complex forms and components, and adds it to the main publication. Ids may be supplied by the caller. Returns the created entry with a `Location` header. 400 when it uses a writing system, part of speech, publication or complex form type the project doesn't have, or the same id twice.\n\nExperimental: the lexicon API may change without notice. Errors use `application/problem+json`; a 409 with type `/problems/project-not-ready` means the project has not been synced to FieldWorks Lite on Lexbox yet, a 409 with type `/problems/sync-in-progress` means a write was refused while the project syncs with FieldWorks, and a 409 with type `/problems/sync-blocked` means a write was refused because the project is blocked from syncing."
       parameters:
         - name: projectId
           in: path
@@ -703,6 +703,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Entry'
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '403':
           description: Forbidden
           content:

@@ -7,6 +7,7 @@ using LcmCrdt;
 using LexCore.Exceptions;
 using LexData;
 using Scalar.AspNetCore;
+using MiniLcmWeb;
 using SIL.Harmony.Core;
 using Npgsql;
 using OpenTelemetry.Trace;
@@ -21,7 +22,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddHealthChecks();
 
-builder.Services.AddProblemDetails();
+builder.Services.AddMiniLcmProblemDetails();
 builder.Services.AddExceptionHandler(options =>
 {
     options.StatusCodeSelector = (exception) =>
@@ -29,11 +30,7 @@ builder.Services.AddExceptionHandler(options =>
         if (exception is ProjectSyncInProgressException)
             return StatusCodes.Status409Conflict;
         // the lexicon API's MiniLcm routes
-        if (exception is FluentValidation.ValidationException)
-            return StatusCodes.Status400BadRequest;
-        if (exception is MiniLcm.Exceptions.NotFoundException)
-            return StatusCodes.Status404NotFound;
-        return StatusCodes.Status500InternalServerError;
+        return MiniLcmApiErrors.StatusCodeFor(exception) ?? StatusCodes.Status500InternalServerError;
     };
 });
 

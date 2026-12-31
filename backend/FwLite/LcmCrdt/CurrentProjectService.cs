@@ -1,3 +1,4 @@
+using MiniLcm.Exceptions;
 using System.Collections.Concurrent;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Project;
@@ -84,7 +85,7 @@ public class CurrentProjectService(
 
     public async ValueTask<ProjectData> SetupProjectContext(string projectCode)
     {
-        return await SetupProjectContext(crdtProjectsService.GetProject(projectCode) ?? throw new InvalidOperationException($"Crdt Project '{projectCode}' not found"));
+        return await SetupProjectContext(crdtProjectsService.GetProject(projectCode) ?? throw NotFoundException.ForType<CrdtProject>(projectCode));
     }
 
     public async ValueTask<ProjectData> RefreshProjectData()
