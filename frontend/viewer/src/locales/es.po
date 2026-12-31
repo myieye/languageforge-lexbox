@@ -1495,6 +1495,10 @@ msgstr "Conversación"
 msgid "Copied to clipboard"
 msgstr "Copiado al portapapeles"
 
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Copy"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
 msgstr ""

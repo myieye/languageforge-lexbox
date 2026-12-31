@@ -1495,6 +1495,10 @@ msgstr "대화"
 msgid "Copied to clipboard"
 msgstr "클립보드에 복사"
 
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Copy"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
 msgstr ""

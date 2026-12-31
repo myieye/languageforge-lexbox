@@ -1495,6 +1495,10 @@ msgstr "Mazungumzo"
 msgid "Copied to clipboard"
 msgstr "Imenakiliwa kwenye ubao wa kunakili"
 
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Copy"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
 msgstr ""

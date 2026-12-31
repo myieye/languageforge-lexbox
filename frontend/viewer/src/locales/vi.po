@@ -1495,6 +1495,10 @@ msgstr "Cuộc trò chuyện"
 msgid "Copied to clipboard"
 msgstr "Đã sao chép vào khay nhớ tạm"
 
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Copy"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
 msgstr ""

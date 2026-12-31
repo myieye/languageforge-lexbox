@@ -1495,6 +1495,10 @@ msgstr "Perbualan"
 msgid "Copied to clipboard"
 msgstr "Disalin ke papan keratan"
 
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Copy"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
 msgstr ""
