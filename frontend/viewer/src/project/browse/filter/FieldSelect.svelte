@@ -3,21 +3,21 @@
   import {t} from 'svelte-i18n-lingui';
   import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
-  import {entityConfig, type EntityType} from '$lib/views/entity-config';
+  import {showsField} from '$lib/views/view-data';
+  import type {EntityType} from '$lib/views/entity-config';
   import {useCustomFieldService} from '$project/data';
   import type {CustomFieldId} from '$lib/views/custom-fields';
-  import type {FilterField} from '../list-query';
+  import {filterFieldConfig, filterFieldIds, type FilterField} from './filter-fields';
 
   let {value = $bindable()}: { value: FilterField | CustomFieldId } = $props();
 
   const viewService = useViewService();
   const customFieldService = useCustomFieldService();
   const view = $derived(viewService.currentView);
-  const fields: { id: FilterField, label: string }[] = $derived([
-    { id: 'lexemeForm', label: pt($tvt(entityConfig.entry.lexemeForm.label), view) },
-    { id: 'citationForm', label: pt($tvt(entityConfig.entry.citationForm.label), view) },
-    { id: 'senses.gloss', label: $t(entityConfig.sense.gloss.label) },
-  ]);
+  // The one in use stays, so that it has a name when the view changes
+  const fields = $derived(filterFieldIds
+    .filter(id => id === value || showsField(view, filterFieldConfig(id).viewField))
+    .map(id => ({id, label: pt($tvt(filterFieldConfig(id).label), view)})));
   function customFields(entity: EntityType): { id: CustomFieldId, label: string }[] {
     const ofEntity = customFieldService.searchable.filter(field => field.entity === entity);
     return ofEntity.map(({fieldId, label, name}) => ({
@@ -35,7 +35,7 @@
 </script>
 
 <Select.Root type="single" bind:value>
-  <Select.Trigger class="flex-1 min-w-0" aria-label="{$t`Field`}: {selectedLabel}">
+  <Select.Trigger class="flex-1 min-w-fit max-w-full" aria-label="{$t`Field`}: {selectedLabel}">
     <bdi class="truncate">{selectedLabel}</bdi>
   </Select.Trigger>
   <Select.Content>

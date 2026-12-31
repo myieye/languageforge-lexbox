@@ -2061,6 +2061,7 @@ msgstr ""
 #. Sentence/phrase showing usage of a word
 #. Appears under each Sense/Meaning; can have multiple examples per meaning
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
+#: src/project/browse/filter/filter-fields.ts
 #: src/project/tasks/tasks-service.ts
 msgid "Example sentence"
 msgstr "Câu ví dụ"
@@ -2069,6 +2070,10 @@ msgstr "Câu ví dụ"
 #: src/project/dashboard/DashboardView.svelte
 msgid "Example sentences"
 msgstr "Các câu ví dụ"
+
+#: src/project/browse/filter/filter-fields.ts
+msgid "Example translation"
+msgstr ""
 
 #: src/project/browse/filter/MissingSelect.svelte
 #: src/project/dashboard/DashboardView.svelte
@@ -2688,9 +2693,35 @@ msgstr ""
 msgid "Is empty"
 msgstr ""
 
+#. Filter for the word list, after the name of a field, e.g. "Definition: Is empty in a meaning". A word is listed when at least one of its meanings has no text in that field.
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty in a meaning"
+msgstr ""
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty in a sense"
+msgstr ""
+
+#. Like "Is empty in a meaning", for a field of example sentences: at least one of the word's examples has no text in it.
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is empty in an example"
+msgstr ""
+
 #. Filter: the chosen field has text
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Is not empty"
+msgstr ""
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty in a meaning"
+msgstr ""
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty in a sense"
+msgstr ""
+
+#: src/project/browse/filter/OpFilter.svelte
+msgid "Is not empty in an example"
 msgstr ""
 
 #. Shown under "Project not found" when the project the app tried to open no longer exists on the device.
