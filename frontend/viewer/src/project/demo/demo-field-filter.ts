@@ -42,7 +42,7 @@ export function demoFieldFilter(clause: string, missingFilters: Record<string, (
   const alternatives = (clause.startsWith('(') ? clause.slice(1, -1) : clause).split(/(?<!(?<!\\)(?:\\\\)*\\)\|/)
     .map(alternative => missingFilters[alternative] ?? comparison(alternative));
   if (alternatives.some(matches => !matches)) return undefined;
-  return entry => alternatives.some(matches => matches!(entry));
+  return entry => alternatives.some(matches => matches(entry));
 }
 
 function comparison(clause: string): ((entry: IEntry) => boolean) | undefined {
