@@ -226,9 +226,9 @@ export const wide = {
   async project() {
     if (!(await this.menu(/^\s*Close dictionary/))) return 'no menu';
     await wait(700);
-    if (!(await this.click(this.p.getByText('lab', {exact: true})))) await this.goto(`/project/${this.code}/browse`);
+    if (!(await this.click(this.p.getByText('lab', {exact: true})))) await this.goto(`${this.app.base}/${this.code}/browse`);
     await this.ready();
-    if (!this.p.url().includes(this.code)) { this.left(); await this.goto(`/project/${this.code}/browse`); return 'opened by its address'; }
+    if (!this.p.url().includes(this.code)) { this.left(); await this.goto(`${this.app.base}/${this.code}/browse`); return 'opened by its address'; }
   },
 
   // ---- tasks and "Add words"

@@ -1,6 +1,6 @@
 // The real app: FwLiteWeb with the built viewer, on a port and in a data folder of its own.
 import {spawn, spawnSync} from 'node:child_process';
-import {mkdirSync, openSync, rmSync} from 'node:fs';
+import {copyFileSync, cpSync, mkdirSync, openSync, readdirSync, renameSync, rmSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 
@@ -10,8 +10,8 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const bin = repo + '/backend/FwLite/FwLiteWeb/bin/Debug/net11.0/linux-x64';
 
 export class App {
-  constructor(port, dir) {
-    Object.assign(this, {port, dir, url: `http://localhost:${port}`});
+  constructor(port, dir, kind = 'Harmony') {
+    Object.assign(this, {port, dir, kind, url: `http://localhost:${port}`});
   }
   async start({fresh = false} = {}) {
     if (fresh && await fetch(this.url, {signal: AbortSignal.timeout(2000)}).then(() => true, () => false)) throw new Error('port ' + this.port + ' is in use');
@@ -23,7 +23,7 @@ export class App {
       cwd: bin, stdio: ['ignore', log, log],
       env: {...process.env, PATH: '/root/.dotnet:' + process.env.PATH, DOTNET_ROOT: '/root/.dotnet', TZ: 'Europe/Vienna',
         ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: this.url, Analytics__Enabled: 'false', FwLite__UseDevAssets: 'false',
-        LcmCrdt__ProjectPath: this.dir + '/projects', FwDataBridge__ProjectsFolder: this.dir + '/fw', FwLiteWeb__OpenBrowser: 'false',
+        LcmCrdt__ProjectPath: this.dir + '/projects', FwDataBridge__ProjectsFolder: this.dir + '/fw', FwDataBridge__TemplatesFolder: path.dirname(this.dir) + '/seed/templates', FwLiteWeb__OpenBrowser: 'false',
         FwLiteWeb__LogFileName: this.dir + '/fw-lite-web.log', Auth__CacheFileName: this.dir + '/msal.json'},
     });
     this.child.once('exit', (code, signal) => this.stopping || console.log('the backend stopped by itself', code, signal));
@@ -33,6 +33,14 @@ export class App {
       await wait(150);
     }
     throw new Error('the backend does not start, see ' + this.dir + '/web.log');
+  }
+  /** Where the project is in the app: a copy opened in FieldWorks Lite, or a FieldWorks project itself */
+  get base() { return this.kind === 'FwData' ? '/fwdata' : '/project'; }
+  /** A project of its own for a history */
+  addProject(template, code) {
+    if (this.kind !== 'FwData') return copyFileSync(template + '.sqlite', `${this.dir}/projects/${code}.sqlite`);
+    cpSync(template + '-fw', `${this.dir}/fw/${code}`, {recursive: true});
+    renameSync(`${this.dir}/fw/${code}/${readdirSync(`${this.dir}/fw/${code}`).find((f) => f.endsWith('.fwdata'))}`, `${this.dir}/fw/${code}/${code}.fwdata`);
   }
   freeze() { this.child.kill('SIGSTOP'); }
   thaw() { this.child.kill('SIGCONT'); }
@@ -63,5 +71,5 @@ print(json.dumps([dict(r) for r in c.execute(sys.argv[2])],default=str))`, `${th
     if (!r.ok) throw new Error(`${method} ${where}: ${r.status} ${text.slice(0, 300)}`);
     return text ? JSON.parse(text) : undefined;
   }
-  api(code, method, where, body) { return this.request(method, `/api/mini-lcm/Harmony/${code}/${where}`, body); }
+  api(code, method, where, body) { return this.request(method, `/api/mini-lcm/${this.kind}/${code}/${where}`, body); }
 }

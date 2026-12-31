@@ -12,7 +12,7 @@ export async function shownDrafts(robot) {
       && tokens([...i.values.values()].join(' ')).some((t) => kept.includes(t) && !actual.includes(t) && !robot.said.includes(t)));
     if (!mine.length) continue;
     await p.setViewportSize({width: 1280, height: 800});
-    await robot.goto(`/project/${robot.code}/browse`);
+    await robot.goto(`${robot.app.base}/${robot.code}/browse`);
     for (const item of mine) {
       const seen = await look(robot, item).catch((e) => 'not looked: ' + e.message.split('\n')[0]);
       const marks = tokens([...item.values.values()].join(' '));
@@ -32,14 +32,14 @@ async function look(robot, item) {
   const {p} = robot;
   const texts = async () => tidy((await robot.fields()).filter((f) => f.dialog).map((f) => f.text).join(' '));
   const open = async (id) => {
-    await robot.goto(`/project/${robot.code}/browse?entryId=${id}&entryOpen=true`);
+    await robot.goto(`${robot.app.base}/${robot.code}/browse?entryId=${id}&entryOpen=true`);
     await p.waitForFunction((id) => [...document.querySelectorAll('details code')].some((c) => c.textContent.includes(id)), id, {timeout: 8000});
     await wait(400);
   };
   const press = async (locator) => { if (!(await robot.click(locator))) throw new Error('no button'); await wait(500); };
   const marks = tokens([...item.values.values()].join(' '));
   if (item.topic) { // of "Add words": half typed, or not saved yet
-    await robot.goto(`/project/${robot.code}/add-words`);
+    await robot.goto(`${robot.app.base}/${robot.code}/add-words`);
     let seen = '';
     for (let i = 0; i < 15 && !marks.every((t) => seen.includes(t)); i++) {
       await wait(200);
@@ -58,7 +58,7 @@ async function look(robot, item) {
     const at = draft.lastIndexOf(':'), task = draft.slice(0, at), id = draft.slice(at + 1);
     const entry = (await robot.app.api(robot.code, 'GET', 'entries?count=100000')).find((e) => JSON.stringify(e).includes(id));
     if (!entry) return undefined;
-    await robot.goto(`/project/${robot.code}/tasks?taskId=${encodeURIComponent(task)}`);
+    await robot.goto(`${robot.app.base}/${robot.code}/tasks?taskId=${encodeURIComponent(task)}`);
     const row = p.locator('[role=table] [role=row]').filter({hasText: Object.values(entry.lexemeForm)[0]}).first();
     await row.waitFor({timeout: 5000}).catch(() => {});
     if (!(await robot.click(row))) return undefined; // somebody else filled it in, so it isn't in the list any more

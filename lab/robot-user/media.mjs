@@ -1,7 +1,7 @@
 // Pictures and recordings: small files made here, each different.
 import {createHash} from 'node:crypto';
 import {crc32, deflateSync} from 'node:zlib';
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {wait} from './app.mjs';
 import {RECORDING} from './model.mjs';
@@ -144,10 +144,19 @@ export const media = {
     await wait(300);
   },
 
+  /** In a FieldWorks project the address of a file says nothing about its name, so only its content can be looked for. */
+  linkedFiles(uris) {
+    const dir = `${this.app.dir}/fw/${this.code}/LinkedFiles`, all = existsSync(dir) ? readdirSync(dir, {recursive: true, withFileTypes: true}).filter((f) => f.isFile()) : [];
+    const there = new Set(all.map((f) => hash(readFileSync(path.join(f.parentPath, f.name))))), stored = new Map(uris), findings = [];
+    if (uris.some(([k]) => !k.endsWith('/file')) && !all.some((f) => /\.(wav|webm|mp3|ogg|m4a)$/i.test(f.name))) findings.push({kind: 'the file is missing', place: uris.find(([k]) => !k.endsWith('/file'))[0], expected: 'a recording', found: ''});
+    for (const i of this.model.items) if (i.kind === 'picture' && i.file && i.status === 'submitted' && stored.size && !there.has(hash(png(i.file.n)))) findings.push({kind: 'the file is missing', place: 'picture', expected: i.file.name, found: ''});
+    return findings;
+  },
   /** Every new file has to be there, and a picture has to be the one that was chosen */
   files(stored) {
     const findings = [], uris = [...stored].filter(([k, v]) => /^sil-media:/.test(v) && !this.initialMedia.has(v));
     if (!uris.length) return findings;
+    if (this.app.kind === 'FwData') return this.linkedFiles(uris);
     const rows = this.app.sql(this.code, 'select Id, LocalPath from LocalResource');
     for (const [key, uri] of uris) {
       const row = rows.find((r) => uri.toLowerCase().includes(r.Id.toLowerCase())), at = row && path.resolve(this.app.dir, 'projects/localResourcesCache', row.LocalPath);

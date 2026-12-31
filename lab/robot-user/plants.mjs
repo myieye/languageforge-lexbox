@@ -49,4 +49,14 @@ export const plants = {
   project: {find: '`draft-${kind}:${project.projectType}:${project.projectCode}:${userId}`', replace: '`draft-${kind}:${userId}`'},
   /** The second try writes the whole meaning, over what somebody else changed since the first. */
   overwrite: {find: 'if (sameMeaning(sense, after)) return {', replace: 'if (!sameMeaning(stored, after)) { await this.getApi().updateSense(entry.id, { ...stored, entryId: entry.id }, after); return { entry: await this.#entryWith(sense.id, entry.id), sense: after }; } if (sameMeaning(sense, after)) return {'},
+  /** A task saves over what somebody else changed meanwhile. */
+  blindSave: {find: 'this.options.save(before, after, !!edit.onlyIfUnchanged)', replace: 'this.options.save(before, after, false)'},
+  /** So does "Add words". */
+  blindAddWords: {find: 'api.updateEntryIfUnchanged(before, after)', replace: 'api.updateEntry(before, after)'},
+  /** Their text stays, but the own one isn't named. */
+  silentRefusal: {find: 'if (conflicts.length) this.options.onNotSaved(', replace: 'if (false) this.options.onNotSaved('},
+  /** The own text replaces theirs without the note below the field. */
+  silentNote: {find: 'this.#replacedText, isKnown ? void 0', replace: 'this.#replacedText, true ? void 0'},
+  /** What was typed in a deleted word is gone without a message. */
+  silentDeleted: {find: 'if (dropped.length) this.options.onNotSaved(', replace: 'if (false) this.options.onNotSaved('},
 };

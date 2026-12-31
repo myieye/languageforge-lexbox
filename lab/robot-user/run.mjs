@@ -7,11 +7,12 @@ import {history, plan} from './robot.mjs';
 
 const {values: o, positionals: [first = '1', count = '1']} = parseArgs({allowPositionals: true, options: {
   actions: {type: 'string', default: '25'}, profile: {type: 'string', default: 'wide'}, plant: {type: 'string'}, verbose: {type: 'boolean'},
-  replay: {type: 'string'}, shrink: {type: 'boolean'}, port: {type: 'string', default: '5931'}, dir: {type: 'string', default: '/tmp/robot-user'}, only: {type: 'string'}, tries: {type: 'string', default: '1'}, watch: {type: 'boolean'},
+  replay: {type: 'string'}, shrink: {type: 'boolean'}, port: {type: 'string', default: '5931'}, dir: {type: 'string', default: '/tmp/robot-user'}, only: {type: 'string'}, tries: {type: 'string', default: '1'}, watch: {type: 'boolean'}, kind: {type: 'string'}, found: {type: 'string', default: 'found'},
 }});
-const template = o.dir + '/template.sqlite', out = o.dir + '/found';
+const kind = o.kind ?? (o.profile === 'fw' ? 'FwData' : 'Harmony');
+const template = o.dir + '/template', out = `${o.dir}/${o.found}`;
 mkdirSync(out, {recursive: true});
-const app = new App(+o.port, `${o.dir}/app-${o.port}`);
+const app = new App(+o.port, `${o.dir}/app-${o.port}`, kind);
 await app.start({fresh: true});
 const signature = (r) => [...new Set(r.findings.map((f) => f.kind))].join(', ');
 const total = {histories: 0, actions: 0, found: 0, explained: 0};
@@ -41,7 +42,7 @@ try {
     const actions = plan(seed, +o.actions, o.only ? Object.fromEntries(o.only.split(',').map((a) => [a, 1])) : o.profile), started = Date.now();
     const r = await once(actions, {shot: `${out}/${seed}.png`});
     total.histories++; total.actions += r.done; total.found += r.findings.length ? 1 : 0; total.explained += r.notes.length;
-    writeFileSync(`${out}/${seed}.json`, JSON.stringify({seed, profile: o.profile, actions, findings: r.findings, notes: r.notes, log: r.log}, null, 1));
+    writeFileSync(`${out}/${seed}.json`, JSON.stringify({seed, profile: o.profile, actions, findings: r.findings, notes: r.notes, log: r.log, met: r.met}, null, 1));
     console.log(`seed ${seed}: ${((Date.now() - started) / 1000).toFixed(1)} s`, o.plant ? `planted in ${r.planted}` : '', r.findings.length ? 'FOUND ' + JSON.stringify(r.findings).slice(0, 700) : 'ok', r.notes.length ? `(${r.notes.map((n) => n.why)})` : '');
   }
   if (!o.replay) console.log(JSON.stringify(total));

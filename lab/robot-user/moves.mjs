@@ -104,15 +104,15 @@ export const moves = {
     await this.sync();
     const code = this.code + '-b', {robot} = this.p;
     if (!this.second) {
-      copyFileSync(this.template, `${this.app.dir}/projects/${code}.sqlite`);
+      this.app.addProject(this.template, code);
       this.second = {code, model: new Model(flatten(await this.app.api(code, 'GET', 'entries?count=100000')))};
     }
     const go = async (code) => {
       if (!(await this.menu(/^\s*Close dictionary/))) return false;
-      const link = this.p.locator(`a[href="/project/${code}"]`);
+      const link = this.p.locator(`a[href="${this.app.base}/${code}"]`);
       await link.first().waitFor({timeout: this.healthy ? 5000 : 12000}).catch(() => {});
       if (!(await this.click(link))) return false;
-      await this.p.waitForURL((u) => u.pathname.startsWith(`/project/${code}/`), {timeout: 10000}).catch(() => {});
+      await this.p.waitForURL((u) => u.pathname.startsWith(`${this.app.base}/${code}/`), {timeout: 10000}).catch(() => {});
       await this.ready();
       await this.p.locator('[role=table] [role=row]').filter({hasText: /\w/}).first().waitFor({timeout: 12000}).catch(() => {});
       return this.p.url().includes(`/${code}/`);
@@ -145,14 +145,14 @@ export const moves = {
         robot.edits = pending;
       }
     } else done = 'did not get there';
-    if (!(await go(this.code))) { await this.goto(`/project/${this.code}/browse`); done += ', back by its address'; }
+    if (!(await go(this.code))) { await this.goto(`${this.app.base}/${this.code}/browse`); done += ', back by its address'; }
     return done;
   },
   /** What is in the other project at the end */
   async judgeSecond() {
     if (!this.second) return [];
     // what was still being saved there waits until it is opened again
-    for (const p of this.pages) if (await this.unsaved(p, this.second.code)) { this.p = p; await this.goto(`/project/${this.second.code}/browse`); }
+    for (const p of this.pages) if (await this.unsaved(p, this.second.code)) { this.p = p; await this.goto(`${this.app.base}/${this.second.code}/browse`); }
     let found = [];
     for (let i = 0; i < 20; i++) {
       found = this.second.model.judge(flatten(await this.app.api(this.second.code, 'GET', 'entries?count=100000')), [], this.said, '').findings;

@@ -1,10 +1,10 @@
 // One history: a list of actions, chosen by a seed, done in the real app, and judged by the model.
-import {copyFileSync} from 'node:fs';
 import {chromium, wait} from './app.mjs';
 import {wide} from './wide.mjs';
 import {lists} from './lists.mjs';
 import {media} from './media.mjs';
 import {moves} from './moves.mjs';
+import {same} from './same.mjs';
 import {shownDrafts} from './drafts.mjs';
 import {flatten, Model, tidy, tokens} from './model.mjs';
 import {plants} from './plants.mjs';
@@ -37,6 +37,13 @@ export const profiles = {
   /** Mostly what was added last */
   moves: {type: 12, leave: 2, openWord: 6, step: 2, addMeaning: 3, addExample: 4, submit: 3, escape: 2, back: 2, reload: 2, newWord: 2, typeOver: 4, window: 2, closeTab: 0.5, freeze: 2.5, killApp: 1, lock: 0.5, otherText: 2, otherAdds: 1.5,
     deleteMeaning: 1.5, deleteExample: 1, restore: 1, version: 0.7, merge: 0.4, undoMerge: 0.3, move: 9, variant: 4, unlink: 1.5, otherProject: 3, task: 4, addWords: 3, partOfSpeech: 1, size: 1},
+  /** Mostly somebody else at the same text, around its save */
+  same: {sameText: 22, sameWindows: 5, sameTask: 8, sameAdd: 7, lostAnswer: 1, type: 6, openWord: 6, step: 2, addMeaning: 2, addExample: 5, submit: 2, escape: 2, back: 2, reload: 1.5, newWord: 1.5, window: 1.5,
+    size: 1, freeze: 1.5, killApp: 0.5, lock: 0.5, task: 2, addWords: 2, deleteMeaning: 0.5, deleteWord: 0.5, restore: 0.5, otherText: 1, otherDeletes: 0.5, move: 1.5},
+  /** A FieldWorks project opened directly: no comments, history of a meaning or restoring, but merging */
+  fw: {type: 15, leave: 3, openWord: 7, step: 3, addMeaning: 3, addExample: 3, newWord: 3, submit: 5, cancel: 1, escape: 3, enter: 1.5, back: 3, forward: 1, reload: 2, page: 1, size: 1.5, filter: 0.5, view: 0.7,
+    deleteMeaning: 1.2, deleteExample: 1, deleteWord: 1, otherText: 3, otherAdds: 1, otherDeletes: 1, otherPicks: 1, window: 2, freeze: 2, killApp: 1, crashTab: 0.4, closeTab: 0.7, project: 1, addWords: 2.5, task: 3, merge: 2.5, undoMerge: 1,
+    picture: 2, caption: 1.5, deletePicture: 0.5, record: 1.5, partOfSpeech: 2, domains: 2, link: 2.5, unlink: 0.8, addToExisting: 2, lostAnswer: 0.5, move: 3, variant: 2, typeOver: 1.5, otherProject: 0.7, sameText: 6, sameWindows: 1.5, sameTask: 2, sameAdd: 2},
 };
 
 /** The same seed always gives the same list. `r` says which field, word etc., as a share of what there is then. */
@@ -66,7 +73,7 @@ export class Robot {
 
   async start() {
     this.note('start');
-    copyFileSync(this.template, `${this.app.dir}/projects/${this.code}.sqlite`);
+    this.app.addProject(this.template, this.code);
     const stored = await this.stored();
     this.model = new Model(stored);
     this.initialMedia = new Set([...stored.values()].filter((v) => /^sil-media:/.test(v)));
@@ -79,7 +86,7 @@ export class Robot {
     await this.context.addInitScript(() => {
       localStorage.setItem('fwlite-release-channel', 'dev');
       const seen = new Set();
-      const look = () => document.querySelectorAll('[data-sonner-toast],[role=alert],[data-replaced-text]').forEach((e) => {
+      const look = () => document.querySelectorAll('[data-sonner-toast],[role=alert],[role=status]').forEach((e) => {
         const text = e.innerText;
         if (text && !seen.has(text)) { seen.add(text); window.robotSaid?.(text); }
       });
@@ -107,14 +114,18 @@ export class Robot {
       const server = ws.connectToServer();
       ws.onMessage((m) => {
         if (p.robot.deafAfter && Buffer.from(m).includes(p.robot.deafAfter)) p.robot.deaf = true;
-        server.send(m);
+        const send = () => server.send(m);
+        p.robot.holdOut ? p.robot.holdOut.push(send) : send();
       });
-      server.onMessage((m) => { if (!p.robot.deaf) ws.send(m); });
+      server.onMessage((m) => {
+        const send = () => { if (!p.robot.deaf) ws.send(m); };
+        p.robot.holdIn ? p.robot.holdIn.push(send) : send();
+      });
     });
     p.robot = {pending: undefined, item: undefined, comment: undefined, edits: []};
     this.pages.push(p);
     this.p = p;
-    await this.goto(`/project/${this.code}/browse`);
+    await this.goto(`${this.app.base}/${this.code}/browse`);
     return p;
   }
   async goto(where) {
@@ -130,6 +141,7 @@ export class Robot {
     return flatten(await this.app.api(this.code, 'GET', 'entries?count=100000'));
   }
   comments() {
+    if (this.app.kind === 'FwData') return []; // not offered there
     return this.app.sql(this.code, 'select Text from UserComment where DeletedAt is null').map((c) => c.Text);
   }
   async drafts(p = this.p) {
@@ -273,14 +285,14 @@ export class Robot {
   // ---- actions
   async do({a, r, ms}) {
     if (this.healthy) await this.p.waitForFunction(() => !/Opening project|Loading/.test(document.body.innerText), undefined, {timeout: 12000}).catch(() => {});
-    if (this.second && this.p.url().includes(`/${this.second.code}/`)) { this.note('  Back led to the other project'); await this.goto(`/project/${this.code}/browse`); }
+    if (this.second && this.p.url().includes(`/${this.second.code}/`)) { this.note('  Back led to the other project'); await this.goto(`${this.app.base}/${this.code}/browse`); }
     await this.reloadBlank();
     const entry = this.openEntry();
     if (!['type', 'crashTab', 'freeze', 'lock', 'longLock', 'otherText', 'otherAdds', 'otherDeletes', 'killApp', 'window', 'otherPicks'].includes(a)) this.left();
     const act = async () => {
       let done = await this[a](r);
       if (/^(no|nothing)\b/.test(done ?? '') && a !== 'type' && (await this.dialogTitle() || /submit|cancel|escape/.test(a)) && !/Link|audio/i.test(await this.dialogTitle() ?? '')) return this.type(r).then((typed) => 'instead type ' + typed);
-      if (!/^no\w* ?(where|button|filter|list|focus)/.test(done ?? '') || !['type', 'addMeaning', 'addExample', 'comment', 'filter', 'openWord', 'step', 'deleteMeaning', 'deleteExample', 'deleteWord', 'move', 'picture', 'caption', 'deletePicture', 'record', 'partOfSpeech', 'domains', 'link', 'unlink', 'variant'].includes(a)) return done;
+      if (!/^no\w* ?(where|button|filter|list|focus)/.test(done ?? '') || !['type', 'addMeaning', 'addExample', 'comment', 'filter', 'openWord', 'step', 'deleteMeaning', 'deleteExample', 'deleteWord', 'move', 'picture', 'caption', 'deletePicture', 'record', 'partOfSpeech', 'domains', 'link', 'unlink', 'variant', 'sameText', 'sameWindows'].includes(a)) return done;
       if (await this.dialogTitle()) return done;
       if (a !== 'type' || !this.openEntry()) await this.toWord(r);
       else await wait(400);
@@ -300,7 +312,7 @@ export class Robot {
   }
 
   async type([which, how, where, speed], only) {
-    const all = (await this.fields()).filter((f) => (f.dialog || f.id) && (!only || f.field === only));
+    const all = (await this.fields()).filter((f) => (f.dialog || f.id) && (!only || (typeof only === 'function' ? only(f) : f.field === only)) && f.field !== 'allomorphs');
     // more often in the fields that a word always has
     const field = pick(all.flatMap((f) => (/lexemeForm|gloss|definition|note|sentence/.test(f.field) ? [f, f] : [f])), which);
     if (!field) return 'nowhere';
@@ -323,6 +335,7 @@ export class Robot {
     await keyboard.type(typed, {delay: Math.floor(speed * 25)});
     const shown = await this.read(field.i);
     if (shown !== after) this.note('  typed', typed, 'expected', after, 'but the field shows', shown ?? '(gone)');
+    if (shown === undefined || !tokens(shown).includes(t)) (this.notShown ??= new Set()).add(t); // e.g. its word was just deleted: nobody expects it to be kept
     if (field.dialog && /\/tasks/.test(this.p.url())) return this.typedInTask(`${field.field}/${field.ws}`, before, after);
     if (field.dialog) {
       if (!robot.item) return 'in an unknown dialog';
@@ -421,7 +434,7 @@ export class Robot {
   async back() { await this.p.goBack({timeout: 3000, waitUntil: 'commit'}).catch(() => {}); await this.awayFrom(); }
   async forward() { await this.p.goForward({timeout: 3000, waitUntil: 'commit'}).catch(() => {}); await this.awayFrom(); }
   async awayFrom() {
-    if (this.p.url().startsWith('about:')) await this.goto(`/project/${this.code}/browse`);
+    if (this.p.url().startsWith('about:')) await this.goto(`${this.app.base}/${this.code}/browse`);
   }
   async reload() { await this.p.reload({timeout: 40000}); await this.ready(); }
   /** When the backend dies while the page loads, the page stays empty: a person loads it again. */
@@ -504,7 +517,7 @@ export class Robot {
     return 'comment';
   }
 }
-Object.assign(Robot.prototype, wide, lists, media, moves);
+Object.assign(Robot.prototype, wide, lists, media, moves, same);
 
 /** Does the actions, leaves the last field, and compares: at once, and again after a reload. */
 export async function history(app, template, actions, options = {}) {
@@ -519,7 +532,7 @@ export async function history(app, template, actions, options = {}) {
     for (const p of robot.pages) { robot.p = p; await robot.leave([0.9]); robot.left(p); }
     for (const p of robot.pages) { robot.p = p; await robot.reloadBlank(); }
     // an edit that was under way when the project was left is finished when it opens again
-    for (const p of robot.pages) if (!p.url().includes(robot.code)) { robot.p = p; robot.note('  not in the project:', p.url()); await robot.goto(`/project/${robot.code}/browse`); }
+    for (const p of robot.pages) if (!p.url().includes(robot.code)) { robot.p = p; robot.note('  not in the project:', p.url()); await robot.goto(`${robot.app.base}/${robot.code}/browse`); }
     ({findings, notes} = await settle(robot, 'at the end'));
     if (!findings.length) {
       for (const p of robot.pages) { robot.p = p; await robot.reload(); await robot.sync(); }
@@ -538,7 +551,7 @@ export async function history(app, template, actions, options = {}) {
   if (options.shot && findings.length) await robot.p?.screenshot({path: options.shot}).catch(() => {});
   await robot.browser?.close().catch(() => {});
   await robot.recover();
-  return {findings, notes, log: robot.log, done, planted: robot.planted};
+  return {findings, notes, log: robot.log, done, planted: robot.planted, met: robot.met};
 }
 
 async function settle(robot, when) {
