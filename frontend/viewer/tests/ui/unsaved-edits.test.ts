@@ -568,6 +568,25 @@ test.describe('A deletion elsewhere', () => {
     });
   }
 
+  test('keeps the text that is only sent when the page has closed its connection', async ({page}) => {
+    await projectPage.selectEntryByFilter(headword);
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('typed');
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      api.getMergedInto = () => new Promise(() => {}); // until it is known, the text isn't sent
+      const updateEntry = api.updateEntry.bind(api);
+      let isClosed = false;
+      window.addEventListener('pagehide', () => (isClosed = true), {capture: true});
+      // Like Blazor
+      api.updateEntry = (...args) => isClosed ? Promise.reject(new Error('Cannot send data if the connection is not in the Connected state')) : updateEntry(...args);
+    });
+    await projectPage.api.deleteEntry(entryId);
+    await expect(lexeme).toHaveAttribute('readonly');
+    await page.reload(); // the demo has the entry again then, so the text can be saved
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId).catch(() => '')).toBe('typed');
+  });
+
   test('keeps the text when the answer comes while the page is just being reloaded, and nobody can read the message', async ({page}) => {
     await projectPage.selectEntryByFilter(headword);
     const lexeme = await projectPage.entryView.getLexemeInput();
