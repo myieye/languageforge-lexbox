@@ -56,7 +56,7 @@ async function run(seed: number): Promise<string[]> {
         const result = action();
         answers.push(() => resolve(result));
       } catch (error) {
-        answers.push(() => reject(error));
+        answers.push(() => reject(error instanceof Error ? error : new Error(String(error))));
       }
     }));
   }

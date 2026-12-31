@@ -40,7 +40,7 @@ function makeApi(overrides: Partial<Record<string, unknown>> = {}) {
     ])),
     getEntry: vi.fn(() => Promise.resolve<IEntry | null>(makeEntry())),
     createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
-    updateEntry: vi.fn((_before: IEntry, after: IEntry) => Promise.resolve(after)),
+    updateEntryIfUnchanged: vi.fn((_before: IEntry, after: IEntry) => Promise.resolve<IEntry | null>(after)),
     ...overrides,
   };
 }
@@ -110,7 +110,7 @@ describe('edit permission', () => {
       await expect(async () => await adapter.handle(method, [...args]), method).rejects.toMatchObject({code: 'permission-denied'});
     }
     expect(api.createEntry).not.toHaveBeenCalled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
   });
 
   it('read methods work without any permissions', async () => {
@@ -138,7 +138,7 @@ describe('updateEntry compare-and-swap', () => {
     const after = makeEntry({lexemeForm: {seh: 'yumba'}});
     await adapter.handle('updateEntry', [before, after]);
 
-    expect(api.updateEntry).toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).toHaveBeenCalled();
     expect(confirmed?.summary.join('\n')).toContain('Word (seh): "nyumba" → "yumba"');
   });
 
@@ -150,12 +150,12 @@ describe('updateEntry compare-and-swap', () => {
 
     const old = makeEntry({variantOf: undefined, variants: undefined});
     await adapter.handle('updateEntry', [old, {...old, lexemeForm: {seh: 'yumba'}}]);
-    expect(api.updateEntry).toHaveBeenLastCalledWith(
+    expect(api.updateEntryIfUnchanged).toHaveBeenLastCalledWith(
       expect.objectContaining({variantOf: [link], variants: []}),
       expect.objectContaining({variantOf: [link], variants: [], lexemeForm: {seh: 'yumba'}}));
 
     await adapter.handle('updateEntry', [current, {...current, variantOf: []}]);
-    expect(api.updateEntry).toHaveBeenLastCalledWith(
+    expect(api.updateEntryIfUnchanged).toHaveBeenLastCalledWith(
       expect.objectContaining({variantOf: [link]}), expect.objectContaining({variantOf: []}));
   });
 
@@ -172,10 +172,10 @@ describe('updateEntry compare-and-swap', () => {
 
     const old = entryWith(() => undefined);
     await adapter.handle('updateEntry', [old, {...old, lexemeForm: {seh: 'yumba'}}]);
-    expect(api.updateEntry).toHaveBeenLastCalledWith(current, {...current, lexemeForm: {seh: 'yumba'}});
+    expect(api.updateEntryIfUnchanged).toHaveBeenLastCalledWith(current, {...current, lexemeForm: {seh: 'yumba'}});
 
     await adapter.handle('updateEntry', [current, entryWith(() => ({texts: {}}))]);
-    expect(api.updateEntry).toHaveBeenLastCalledWith(current, entryWith(() => ({texts: {}})));
+    expect(api.updateEntryIfUnchanged).toHaveBeenLastCalledWith(current, entryWith(() => ({texts: {}})));
   });
 
   it('rejects with conflict when before does not match the current entry (fabricated or stale)', async () => {
@@ -187,7 +187,21 @@ describe('updateEntry compare-and-swap', () => {
     const after = makeEntry({citationForm: {seh: 'dog'}});
     await expect(async () => await adapter.handle('updateEntry', [fabricatedBefore, after]))
       .rejects.toMatchObject({code: 'conflict'});
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
+  });
+
+  it('rejects with conflict when the save finds a change that came after the check', async () => {
+    const api = makeApi({updateEntryIfUnchanged: vi.fn(() => Promise.resolve(null))});
+    const adapter = makeAdapter({api});
+    const [before, after] = [makeEntry(), makeEntry({lexemeForm: {seh: 'yumba'}})];
+    await expect(async () => await adapter.handle('updateEntry', [before, after]))
+      .rejects.toMatchObject({code: 'conflict'});
+    await expect(async () => await adapter.handle('applyChanges', [[
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'a'}}},
+      {type: 'updateEntry', before, after},
+      {type: 'createEntry', entry: {lexemeForm: {seh: 'b'}}},
+    ]])).rejects.toMatchObject({code: 'conflict', message: expect.stringContaining('1 of the 3 operations was applied') as string});
+    expect(api.createEntry).toHaveBeenCalledTimes(1);
   });
 
   it.each(['updateEntry', 'applyChanges'])('%s rejects with conflict when the entry changes while the user is asked', async (method) => {
@@ -202,7 +216,7 @@ describe('updateEntry compare-and-swap', () => {
       : [[{type: 'createEntry', entry: {lexemeForm: {seh: 'a'}}}, {type: 'updateEntry', before, after}]]))
       .rejects.toMatchObject({code: 'conflict'});
     expect(api.createEntry).not.toHaveBeenCalled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
   });
 
   it('rejects with conflict when the entry was deleted', async () => {
@@ -218,7 +232,7 @@ describe('updateEntry compare-and-swap', () => {
     const adapter = makeAdapter({api, confirmWrite});
     await adapter.handle('updateEntry', [makeEntry(), makeEntry()]);
     expect(confirmWrite).not.toHaveBeenCalled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
   });
 });
 
@@ -252,7 +266,7 @@ describe('createEntry summary completeness', () => {
     await expect(async () => await adapter.handle('applyChanges', [[{type: 'createEntry', entry: {lexemeForm: {seh: 'c'}}}]]))
       .rejects.toMatchObject({code: 'permission-denied'});
     expect(api.createEntry).not.toHaveBeenCalled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
   });
 });
 
@@ -340,7 +354,7 @@ describe('updateEntry summary of added, removed and referenced items', () => {
     });
     const adapter = makeAdapter({api, confirmWrite: op => ((confirmed = op), Promise.resolve(true))});
     await adapter.handle('updateEntry', [current, after]);
-    expect(api.updateEntry).toHaveBeenCalledTimes(1);
+    expect(api.updateEntryIfUnchanged).toHaveBeenCalledTimes(1);
     expect(confirmed!.summary).toEqual([`Sense 1 Part of speech: "Noun (${NOUN_ID})" → "Noun (${VERB_ID})"`]);
   });
 });
@@ -374,7 +388,7 @@ describe('applyChanges', () => {
     expect(confirmWrite).toHaveBeenCalledTimes(1);
     expect(results).toHaveLength(2);
     expect(api.createEntry).toHaveBeenCalledTimes(1);
-    expect(api.updateEntry).toHaveBeenCalledTimes(1);
+    expect(api.updateEntryIfUnchanged).toHaveBeenCalledTimes(1);
   });
 
   it('fetches the parts of speech once per batch', async () => {
@@ -412,7 +426,7 @@ describe('applyChanges', () => {
       {type: 'updateEntry', before: makeEntry(), after: makeEntry({lexemeForm: {seh: 'b'}})},
     ]])).rejects.toMatchObject({code: 'conflict'});
     expect(api.createEntry).not.toHaveBeenCalled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
   });
 });
 
@@ -436,7 +450,7 @@ describe('preview write mode', () => {
     expect(confirmWrite).toHaveBeenCalledTimes(3);
     expect(confirmWrite.mock.calls.map(([op]) => op.kind)).toEqual(['createEntry', 'updateEntry', 'batch']);
     expect(api.createEntry).not.toHaveBeenCalled();
-    expect(api.updateEntry).not.toHaveBeenCalled();
+    expect(api.updateEntryIfUnchanged).not.toHaveBeenCalled();
   });
 
   it('still enforces compare-and-swap, so the preview is honest about a conflict', async () => {

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {changedTexts, keepStart, mergeEdit, mergeEdits, undoEdits} from './merge-edit';
+import {applyEdit, changedTexts, keepStart, mergeEdit, mergeEdits, undoEdits} from './merge-edit';
 
 type Sense = {id: string; gloss: Record<string, string>; exampleSentences?: {id: string; sentence: object}[]};
 type Entry = {id: string; note: Record<string, object>; senses: Sense[]};
@@ -207,6 +207,22 @@ it('undoEdits takes back edits in a row, but not where something was changed aft
   const edits = [{before: entry('a', 'b'), after: entry('a2', 'b')}, {before: entry('a2', 'b'), after: entry('a3', 'b3', 'new')}];
   expect(undoEdits(edits, entry('a3', 'b4', 'new'))).toEqual(entry('a', 'b4'));
   expect(undoEdits(edits.toReversed(), entry('a3', 'b4', 'new'))).toEqual(entry('a', 'b4'));
+});
+
+describe('applyEdit', () => {
+  it('stores what the edit changed, over what changed since, and keeps the rest', () => {
+    const current = {...entry('a elsewhere', 'b elsewhere', 'c elsewhere', 'new'), note: {en: rich('elsewhere')}};
+    expect(applyEdit(entry('a', 'b', 'c'), entry('a typed', 'b', 'd added'), current))
+      .toEqual({...entry('a typed', 'b elsewhere', 'd added', 'new'), note: {en: rich('elsewhere')}});
+  });
+
+  it('does not bring back what was deleted since', () => {
+    expect(applyEdit(entry('a', 'b'), entry('a typed', 'b typed'), entry('a'))).toEqual(entry('a typed'));
+  });
+
+  it('clears a text that was changed since', () => {
+    expect(applyEdit(entry('a'), {...entry(), senses: [{id: 'a', gloss: {}}]}, entry('a elsewhere')).senses[0].gloss.en).toBeUndefined();
+  });
 });
 
 it('changedTexts finds typed texts, without ids, linked items or cleared fields', () => {

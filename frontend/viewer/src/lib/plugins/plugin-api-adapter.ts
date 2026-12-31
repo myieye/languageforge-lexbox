@@ -262,7 +262,15 @@ export class PluginApiAdapter implements PluginApiMethods {
     }, 'The user declined these changes');
     for (const p of prepared) await p.check?.();
     const results: PluginEntry[] = [];
-    for (const p of prepared) results.push(await p.apply());
+    for (const p of prepared) {
+      try {
+        results.push(await p.apply());
+      } catch (error) {
+        if (!results.length || !(error instanceof PluginApiException)) throw error;
+        // or a plugin that tries the whole batch again creates entries twice
+        throw new PluginApiException(error.code, `${error.message}. ${results.length} of the ${prepared.length} operations ${results.length === 1 ? 'was' : 'were'} applied before this one`);
+      }
+    }
     return results;
   }
 
@@ -459,8 +467,7 @@ export class PluginApiAdapter implements PluginApiMethods {
         throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
       }
       if (diffSummary(withUnmentionedFields(seen, current), current).length > 0) {
-        throw new PluginApiException('conflict',
-          'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
+        throw changedMeanwhile();
       }
       return current;
     };
@@ -474,7 +481,11 @@ export class PluginApiAdapter implements PluginApiMethods {
       operation: {kind: 'updateEntry', before, after, summary},
       identifiedBy: current,
       check: async () => void await checkedCurrent(before),
-      apply: async () => (await this.withHeadwords([await this.api.updateEntry(before, after)]))[0],
+      apply: async () => {
+        const saved = await this.api.updateEntryIfUnchanged(before, after);
+        if (!saved) throw changedMeanwhile();
+        return (await this.withHeadwords([saved]))[0];
+      },
     };
   }
 }
@@ -508,6 +519,10 @@ function uniquePartOfSpeechNames(partsOfSpeech: IPartOfSpeech[]): ReadonlyMap<st
   const counts = new Map<string, number>();
   for (const [, name] of named) counts.set(name, (counts.get(name) ?? 0) + 1);
   return new Map(named.map(([id, name]) => [id, (counts.get(name) ?? 0) > 1 ? `${name} (${id})` : name]));
+}
+
+function changedMeanwhile(): PluginApiException {
+  return new PluginApiException('conflict', 'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
 }
 
 interface PreparedWrite {
