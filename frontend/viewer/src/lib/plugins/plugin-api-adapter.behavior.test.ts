@@ -418,6 +418,47 @@ describe('applyChanges', () => {
     ]);
   });
 
+  describe('several operations on one entry', () => {
+    let stored: IEntry;
+    let api: MockApi;
+    // like the backend: refuses to replace a text that isn't as it was before
+    const update = (before: IEntry, after: IEntry) => {
+      const changed = (['lexemeForm', 'citationForm', 'note'] as const).filter(field => JSON.stringify(before[field]) !== JSON.stringify(after[field]));
+      if (changed.some(field => JSON.stringify(stored[field]) !== JSON.stringify(before[field]))) return Promise.resolve(null);
+      stored = {...stored, ...Object.fromEntries(changed.map(field => [field, after[field]]))};
+      return Promise.resolve(stored);
+    };
+    const note = {en: {spans: [{text: 'note', ws: 'en'}]}};
+    const operation = (changes: Partial<IEntry>) => ({type: 'updateEntry', before: makeEntry(), after: makeEntry(changes)});
+
+    beforeEach(() => {
+      stored = makeEntry();
+      api = makeApi({getEntry: vi.fn(() => Promise.resolve(stored)), updateEntryIfUnchanged: vi.fn(update)});
+    });
+
+    it('keeps them all, and the last one wins where they change the same text', async () => {
+      await makeAdapter({api}).handle('applyChanges', [[
+        operation({lexemeForm: {seh: 'first'}, note}),
+        operation({lexemeForm: {seh: 'second'}, citationForm: {seh: 'citation'}}),
+        operation({lexemeForm: {seh: 'third'}}),
+      ]]);
+      expect(stored).toEqual(makeEntry({lexemeForm: {seh: 'third'}, note, citationForm: {seh: 'citation'}}));
+    });
+
+    it('still refuses to replace what somebody else changed between them', async () => {
+      api.updateEntryIfUnchanged.mockImplementation(async (before, after) => {
+        const saved = await update(before, after);
+        stored = {...stored, citationForm: {seh: 'theirs'}};
+        return saved;
+      });
+      await expect(async () => await makeAdapter({api}).handle('applyChanges', [[
+        operation({lexemeForm: {seh: 'first'}}),
+        operation({citationForm: {seh: 'mine'}}),
+      ]])).rejects.toMatchObject({code: 'conflict'});
+      expect(stored.citationForm).toEqual({seh: 'theirs'});
+    });
+  });
+
   it('a conflict in ANY operation fails the batch before anything is applied', async () => {
     const api = makeApi({getEntry: vi.fn(() => Promise.resolve(makeEntry({citationForm: {seh: 'someone edited this'}})))});
     const adapter = makeAdapter({api});
