@@ -129,7 +129,7 @@ test('right after deleting a meaning, a message offers to restore it', async ({p
   }, id);
   const before = await glosses(page, id);
   await deleteFirstMeaning(page);
-  await expect(message(page)).toBeVisible();
+  await expect(message(page)).toContainText('You can also restore it later in Activity.');
   expect(await glosses(page, id)).toEqual(before.slice(1));
 
   await message(page).getByRole('button', {name: 'Restore'}).click();

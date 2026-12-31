@@ -88,6 +88,6 @@ export function useDeletedPartNotice() {
     openNotice.show(entry.id, () => AppNotification.displayAction(title, {
       label: gt`Restore`,
       callback: () => void restore(part.id),
-    }, {description: name || undefined, timeout: 'long'}), {partId: part.id});
+    }, {description: [name, gt`You can also restore it later in Activity.`].filter(Boolean).join('\n'), timeout: 'long'}), {partId: part.id});
   };
 }
