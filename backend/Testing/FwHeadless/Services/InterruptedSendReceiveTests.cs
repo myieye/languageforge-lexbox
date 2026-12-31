@@ -66,6 +66,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             if (message.StartsWith("Rebuild project file") && ++rebuilds == 2) File.Move(modelVersion, modelVersion + ".hidden");
         }))).Output.Should().NotContain("Sync success");
         rebuilds.Should().Be(2);
+        File.Exists(project.UnfinishedSendReceive).Should().BeTrue();
         File.Move(modelVersion + ".hidden", modelVersion);
         await File.WriteAllTextAsync(project.FwData.FilePath, "<languageproject");
 
@@ -226,6 +227,18 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         File.Exists(journal).Should().BeFalse();
         project.FwDataShouldHave("ours, new", "theirs, old");
+    }
+
+    [Fact]
+    public async Task OurChangesAreKept_WhenTheyAreMadeAfterARecovery()
+    {
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        (await project.Recover()).Should().BeTrue();
+        await project.ChangeOurGloss("ours, new");
+
+        (await project.Recover()).Should().BeFalse();
+
+        project.FwDataShouldHave("ours, new", "theirs, new");
     }
 
     [Theory]

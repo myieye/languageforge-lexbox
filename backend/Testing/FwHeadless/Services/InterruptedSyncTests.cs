@@ -329,7 +329,8 @@ public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixtu
         await FailASyncAndEditAgain(simulation, fault, crash);
         if (deleteRepo) simulation.DeleteRepo();
         simulation.Hub.NextFault = SendReceiveFault.PullFails;
-        simulation.Hub.CannotRecover = true;
+        // Once FieldWorks has the merge, nothing is left that the Harmony sync would have to wait with
+        simulation.Hub.CannotRecover = crash != CrashPoint.BeforeUpload;
 
         (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
 

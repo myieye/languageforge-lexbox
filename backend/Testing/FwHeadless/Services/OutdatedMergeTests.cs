@@ -120,6 +120,26 @@ public class OutdatedMergeTests(SyncSimulationTemplate template) : IClassFixture
         simulation.Hub.ServerFwData.Should().NotContain(word.ToString());
     }
 
+    /// <summary>The older version was killed while Send/Receive wrote the project file</summary>
+    [Fact]
+    public async Task ADamagedProjectFile_IsRebuiltFirst()
+    {
+        await using var simulation = await template.StartSimulation();
+        await LeaveAMerge(simulation, SendReceiveFault.PushFails);
+        await WhileRolledBack(simulation, async () =>
+        {
+            await simulation.EditInLite("two");
+            await SyncSuccessfully(simulation);
+        });
+        await File.WriteAllTextAsync(simulation.FwDataProject.FilePath, "<languageproject");
+        await simulation.EditInLite("three");
+        simulation.EditInFieldWorks("fieldworks three");
+
+        await SyncSuccessfully(simulation);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("three", "fieldworks three"));
+    }
+
     /// <summary>
     /// The merge is in FwData, but was never committed. The older version finds nothing to merge, so it sends nothing and is content.
     /// Uncommitted changes aren't counted, so nothing else would send them either.
