@@ -67,7 +67,12 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             receivedBefore = ByEditedId(undated[false].ExceptBy(received.Select(c => c.Id), c => c.Id));
             lastOwn = Edited(undated[true]).GroupBy(c => c.Id).Select(g => (Id: g.Key, Commit: g.Select(c => c.Commit).MaxBy(c => c.CompareKey)!)).ToLookup(c => c.Id, c => c.Commit);
             // Hardly any sync needs it
-            if (receivedBefore.Count > 0) order = new(await db.Database.SqlQuery<StoredCommit>($"SELECT Id, ClientId, DateTime, Counter FROM Commits ORDER BY rowid").ToArrayAsync(), clientId);
+            if (receivedBefore.Count > 0)
+            {
+                var storedIds = await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits ORDER BY rowid").ToArrayAsync();
+                var stored = await db.Set<Commit>().Select(c => new StoredCommit(c.Id, c.ClientId, c.HybridDateTime.DateTime, c.HybridDateTime.Counter)).ToDictionaryAsync(c => c.Id);
+                order = new([.. storedIds.Select(id => stored[id])], clientId);
+            }
         }
 
         var (sentById, receivedNow, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
