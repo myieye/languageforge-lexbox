@@ -12,6 +12,7 @@ let values: Map<string, string>;
 let stored: Map<string, StoredWord>;
 let failing: string | undefined;
 let reads: string[];
+let user: string | undefined;
 
 function call<T>(name: string, action: () => T): Promise<T> {
   reads.push(name);
@@ -53,6 +54,7 @@ function open() {
       api: () => api,
       find: () => find(),
       project: 'crdt:demo',
+      user: () => user,
       languages: () => ({word: 'seh', gloss: 'en', recording: 'seh-Zxxx-x-audio'}),
       languagesReady: () => Promise.resolve(),
       store,
@@ -93,6 +95,7 @@ beforeEach(() => {
   stored = new Map();
   failing = undefined;
   reads = [];
+  user = undefined;
   URL.createObjectURL = () => 'blob:word';
 });
 
@@ -470,6 +473,36 @@ describe('a photo of an earlier visit waits for its word', () => {
     words.addPhoto(photo(), words.prompt);
     await settled(words);
     expect(inDictionary()).toEqual([['', 'water 1'], ['', 'water 1']]);
+  });
+
+  it('but not for the word of somebody else who signed in meanwhile, also on the same page', async () => {
+    user = 'one';
+    const {id, words, list} = await photoTaken();
+    list.back();
+    expect(words.current?.id).toBe(id);
+    user = 'two';
+    const word = say(words);
+    expect(word.id).not.toBe(id);
+    list.next();
+    words.remove(word);
+    list.back();
+    expect(words.current).toBeUndefined();
+    await vi.waitFor(() => expect(entries.size).toBe(1));
+  });
+
+  it('but not when it is only there because taking it off failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const {words, list} = await photoTaken();
+    list.back();
+    words.remove(words.current!);
+    failing = 'deleteEntry';
+    list.next();
+    await vi.waitFor(() => expect(words.words).toMatchObject([{removalFailed: true}]));
+    list.back();
+    expect(words.current).toBeUndefined();
+    failing = undefined;
+    words.retryAll();
+    await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
   });
 
   it('is not what is only on this device', async () => {
