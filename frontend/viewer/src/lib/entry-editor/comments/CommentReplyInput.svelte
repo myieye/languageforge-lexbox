@@ -3,6 +3,7 @@
   import {Textarea} from '$lib/components/ui/textarea';
   import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {useCommentAuthor} from '$project/data';
+  import {tick} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
 
@@ -34,11 +35,16 @@
   reportUnsavedText(() => !!value.trim());
   const canSend = $derived(Boolean(value.trim()) && !saving);
 
-  async function submit(): Promise<void> {
+  async function submit(withKeyboard: boolean): Promise<void> {
     if (!canSend) return;
     const text = value.trim();
     if (!text) return;
     await onSubmit(text);
+    if (withKeyboard) {
+      await tick(); // it can't have the focus while it saves
+      textareaEl?.focus();
+      return;
+    }
     focused = false;
     textareaEl?.blur();
   }
@@ -58,7 +64,7 @@
   function onKeyDown(e: KeyboardEvent): void {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      void submit();
+      void submit(true);
     }
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -87,7 +93,7 @@
       class="size-9 max-h-9 max-w-9 min-h-9 min-w-9 shrink-0"
       icon="i-mdi-send"
       aria-label={$t`Reply`}
-      onclick={() => void submit()}
+      onclick={(e) => void submit(e.detail === 0)}
       disabled={!canSend}
       loading={saving}
     />
@@ -112,7 +118,7 @@
           <Button variant="outline" size="sm" onclick={cancel} disabled={saving}>
             {$t`Cancel`}
           </Button>
-          <Button size="sm" onclick={() => void submit()} disabled={!canSend} loading={saving}>
+          <Button size="sm" onclick={(e) => void submit(e.detail === 0)} disabled={!canSend} loading={saving}>
             {$t`Reply`}
           </Button>
         </div>

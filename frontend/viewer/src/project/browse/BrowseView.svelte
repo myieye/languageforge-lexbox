@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {focusWhenLoaded} from '$lib/utils/focus-when-loaded';
   import Hotkey from '$lib/components/hotkey/hotkey.svelte';
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
@@ -197,6 +198,7 @@
   async function onClose() {
     // Selected id is preserved by MasterDetailView so we can scroll back to it.
     await entriesList?.showSelected();
+    focusWhenLoaded(() => document.querySelector<HTMLElement>('[role="grid"] [role="row"][aria-selected="true"]'));
   }
 </script>
 <Hotkey key="e" disabled={!features.write || !viewService.ready} onHotkey={() => void newEntry()} />

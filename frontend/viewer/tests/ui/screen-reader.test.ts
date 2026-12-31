@@ -185,3 +185,39 @@ test('bringing back a deleted word puts the focus on it', async ({page}) => {
   await expect(restore).toBeHidden();
   await expect(page.getByRole('group', {name: 'adidi'})).toBeFocused();
 });
+
+test('the focus goes to the name of the task that was opened, and back', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await page.getByRole('button', {name: /^Tasks/}).click();
+  const main = page.getByRole('main');
+  await main.getByRole('button', {name: /^Part of speech/}).press('Enter');
+  await expect(main.getByRole('heading', {name: 'Part of speech', level: 1})).toBeFocused();
+  await main.getByRole('button', {name: 'Back to tasks'}).press('Enter');
+  await expect(page.locator(':focus')).toContainText('Part of speech');
+});
+
+test('the focus stays in the box after a reply to a comment', async ({page}) => {
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
+  await project.entriesList.entryRows.first().click();
+  await page.locator('header').getByRole('button', {name: 'Comments', exact: true}).click();
+  await page.getByRole('button', {name: 'Start a conversation'}).click();
+  await page.keyboard.type('Is this right?');
+  await page.keyboard.press('Control+Enter');
+  const reply = page.getByPlaceholder('Reply...');
+  await reply.fill('Yes');
+  await reply.press('Control+Enter');
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await expect(reply).toHaveValue('');
+  await expect(reply).toBeFocused();
+});
+
+test('closing a word on a phone puts the focus on it in the list', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await project.entriesList.entryRows.filter({hasText: 'good'}).first().press('Enter');
+  await page.getByRole('main').getByRole('button', {name: /^(Back|Close)/}).first().press('Enter');
+  await expect(project.entriesList.selectedEntry).toBeFocused();
+});
