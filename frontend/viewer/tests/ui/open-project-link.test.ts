@@ -249,6 +249,7 @@ test.describe('a link to a project', () => {
   test('a slow answer to an older link is ignored', async ({page}) => {
     await page.evaluate(() => { (window as unknown as FakeWindow).fake.answerSlowly = true; });
     await followLink(page, {state: 'NotAvailable', loggedInAs: 'Test user'});
+    await expect.poll(() => calls(page)).toEqual(['find']); // else only the newer link is ever looked for
     await followLink(page, CAN_DOWNLOAD, OTHER_ID);
     await expect.poll(() => calls(page)).toEqual(['find', 'find']);
     await page.evaluate(() => (window as unknown as FakeWindow).fake.answers[1]());
