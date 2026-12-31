@@ -118,6 +118,7 @@
     if (!requester) throw new Error('No requester');
 
     const focused = document.activeElement as HTMLElement | null;
+    let refused = false;
     loading = true;
     try {
       await editor?.commit(); // takes the focus
@@ -126,7 +127,8 @@
       entry.senses = sense ? [sense] : [];
       // Stop once to show what the pause would have (a warning, or the picker in Lite)
       if (await morphType.settle() && !morphType.blocked) return;
-      if (!validateEntry()) return;
+      refused = !validateEntry();
+      if (refused) return;
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
@@ -138,9 +140,10 @@
       loading = false;
       if (open) {
         await tick(); // a button can't have the focus while it is loading
+        const invalid = refused && dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]');
         const active = document.activeElement;
-        if (!active || active === document.body || active === dialogContent)
-          (dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? focused)?.focus();
+        if (invalid) invalid.focus();
+        else if (!active || active === document.body || active === dialogContent) focused?.focus();
       }
     }
   }
