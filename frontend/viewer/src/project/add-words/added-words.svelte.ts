@@ -274,7 +274,11 @@ export class AddedWords {
 
   /** What another user of this device added waits for them. */
   async #stored(): Promise<StoredWord[]> {
-    return (await this.#options.store.all(this.project)).filter(({user}) => !user || user === this.user);
+    return (await this.#options.store.all(this.project)).filter(word => this.#isOwn(word));
+  }
+
+  #isOwn({user}: StoredWord): boolean {
+    return !user || user === this.user;
   }
 
   /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
@@ -532,7 +536,7 @@ export class AddedWords {
 
   retryAll(): void {
     for (const word of this.words) {
-      if (word.status !== 'failed') continue;
+      if (word.status !== 'failed' || !this.#isOwn(word.data)) continue; // somebody else can sign in while the page is open
       if (word.removalFailed && word !== this.current) {
         this.#dropDeleted(word);
         this.#delete(word);
