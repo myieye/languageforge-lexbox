@@ -221,8 +221,8 @@ msgid "{0} stays. {1} becomes part of it."
 msgstr "{0} stays. {1} becomes part of it."
 
 #: src/lib/merge/late-edits-notice.ts
-msgid "{0} was merged into {1} while somebody edited it"
-msgstr "{0} was merged into {1} while somebody edited it"
+msgid "{0} was merged into {1}"
+msgstr "{0} was merged into {1}"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -253,6 +253,10 @@ msgstr "{num, plural, one {# component} other {# components}}"
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# entry to go} other {# entries to go}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
+msgstr "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
 
 #. How many example sentences a word or meaning has
 #: src/lib/merge/MeaningSummary.svelte
@@ -326,6 +330,10 @@ msgstr "{num, plural, one {# variant} other {# variants}}"
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# word to go} other {# words to go}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# word was merged into another} other {# words were merged into others}}"
+msgstr "{num, plural, one {# word was merged into another} other {# words were merged into others}}"
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -2689,9 +2697,12 @@ msgstr "Go to \"To check\""
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
-#: src/lib/merge/late-edits-notice.ts
 msgid "Go to {0}"
 msgstr "Go to {0}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Go to activity"
+msgstr "Go to activity"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
@@ -2705,6 +2716,7 @@ msgstr "Go to component"
 #. Lite view equivalent: "Go to word"
 #. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to entry"
 msgstr "Go to entry"
 
@@ -2747,6 +2759,7 @@ msgstr "Go to whole word"
 #. Classic view equivalent: "Go to entry"
 #. Tooltip on a possible-duplicate result in the New Word dialog; clicking closes the dialog and opens that word
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to word"
 msgstr "Go to word"
 
@@ -3341,8 +3354,8 @@ msgid "Meanings"
 msgstr "Meanings"
 
 #: src/lib/merge/late-edits-notice.ts
-msgid "Meanings of {0} were combined while somebody edited them"
-msgstr "Meanings of {0} were combined while somebody edited them"
+msgid "Meanings of {0} were combined"
+msgstr "Meanings of {0} were combined"
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
 #: src/lib/activity/ChangeSummary.svelte
@@ -3844,6 +3857,14 @@ msgstr "No words found"
 msgid "None"
 msgstr "None"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because {0} has its own: {1}"
+msgstr "Not added, because {0} has its own: {1}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because the other word has its own: {0}"
+msgstr "Not added, because the other word has its own: {0}"
+
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Not allowed to use the internet"
 msgstr "Not allowed to use the internet"
@@ -3899,10 +3920,6 @@ msgstr "Not saved yet: your last changes will be saved when the connection is ba
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
 msgstr "Not synced"
-
-#: src/lib/merge/late-edits-notice.ts
-msgid "Not taken over, because {0} has its own: {1}"
-msgstr "Not taken over, because {0} has its own: {1}"
 
 #. Field label
 #. General notes/remarks field in entry editor
@@ -5184,8 +5201,8 @@ msgid "Senses"
 msgstr "Senses"
 
 #: src/lib/merge/late-edits-notice.ts
-msgid "Senses of {0} were combined while somebody edited them"
-msgstr "Senses of {0} were combined while somebody edited them"
+msgid "Senses of {0} were combined"
+msgstr "Senses of {0} were combined"
 
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
@@ -5424,6 +5441,18 @@ msgstr "Some people may work on this project in FieldWorks Classic. Changes only
 #: src/project/sync/folder-sync-messages.ts
 msgid "Some pictures or audio files couldn't be copied. They will be copied the next time you sync."
 msgstr "Some pictures or audio files couldn't be copied. They will be copied the next time you sync."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same as other words, while they were still being edited."
+msgstr "Somebody decided that they are the same as other words, while they were still being edited."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same word, while {0} was still being edited."
+msgstr "Somebody decided that they are the same word, while {0} was still being edited."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same, while they were still being edited."
+msgstr "Somebody decided that they are the same, while they were still being edited."
 
 #: src/lib/layout/ViewErrorBoundary.svelte
 msgid "Something went wrong"
@@ -5714,8 +5743,12 @@ msgid "The merge was undone"
 msgstr "The merge was undone"
 
 #: src/lib/merge/late-edits-notice.ts
-msgid "The new texts are in {0} now."
-msgstr "The new texts are in {0} now."
+msgid "The new texts are in {0} now. Please check them."
+msgstr "The new texts are in {0} now. Please check them."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in those words now. Please check them."
+msgstr "The new texts are in those words now. Please check them."
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "The new version asks to change the dictionary"

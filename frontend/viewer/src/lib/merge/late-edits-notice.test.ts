@@ -30,8 +30,9 @@ describe('late edits of a merged word', () => {
 
   it('says where the texts are and leads there', async () => {
     const [[message, action, options]] = await shown(late);
-    expect(message).toBe('hause was merged into house while somebody edited it');
-    expect(options).toEqual({type: 'info', description: 'The new texts are in house now.'});
+    expect(message).toBe('hause was merged into house');
+    expect(action.label).toBe('Go to word');
+    expect(options).toEqual({type: 'info', description: 'Somebody decided that they are the same word, while hause was still being edited. The new texts are in house now. Please check them.'});
     action.callback();
     expect(navigate).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/project\/browse\?.*into/));
   });
@@ -43,7 +44,8 @@ describe('late edits of a merged word', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0][2]).toEqual({
       type: 'warning',
-      description: 'The new texts are in house now. Not taken over, because house has its own: word "haus", part of speech "Noun", a recording',
+      description: 'Somebody decided that they are the same word, while hause was still being edited. The new texts are in house now. Please check them. '
+        + 'Not added, because house has its own: word "haus", part of speech "Noun", a recording',
     });
   });
 
@@ -53,6 +55,18 @@ describe('late edits of a merged word', () => {
 
   it('speaks of meanings when two of the same word were combined', async () => {
     const [[message]] = await shown({...late, mergedEntryId: 'into'});
-    expect(message).toBe('Meanings of house were combined while somebody edited them');
+    expect(message).toBe('Meanings of house were combined');
+  });
+
+  it('has one message for many words, which leads to what was added', async () => {
+    const words = Array.from({length: 9}, (_, i): ILateEdits => ({...late, mergedEntryId: `merged ${i}`, headword: `w${i}`, leftOut: i < 7 ? [{kind: LeftOutEditKind.Recording}] : []}));
+    const messages = await shown(...words);
+    expect(messages).toHaveLength(1);
+    const [message, action, options] = messages[0];
+    expect(message).toBe('9 words were merged into others');
+    expect(options.type).toBe('warning');
+    expect(options.description).toContain('Please check them. Not added, because the other word has its own: w0 (a recording), w1 (a recording), w2 (a recording), w3 (a recording), w4 (a recording), ...');
+    action.callback();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/project/activity');
   });
 });
