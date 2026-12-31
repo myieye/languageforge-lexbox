@@ -145,12 +145,6 @@ public static class SendReceiveHelpers
             // hg incoming exits with 1 if there were no changes
             return 0;
         }
-        if (hgResult.ExitCode != 0)
-        {
-            // For example because hg can't be reached. If this said 0, the sync would go on without what FieldWorks users have sent, and report success.
-            progress.WriteWarning("hg {0} failed with exit code {1}, so nobody knows what is pending: {2}", hgCmd, hgResult.ExitCode, hgResult.StandardError);
-            return -1;
-        }
         var output = hgResult.StandardOutput;
         if (string.IsNullOrEmpty(output))
         {

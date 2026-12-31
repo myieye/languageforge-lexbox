@@ -35,35 +35,10 @@ public static class EntrySync
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
-        // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
-        var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
-        return changes + await DiffCollection.Diff(remainingEntries, afterEntries,
+        return await DiffCollection.Diff(beforeEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
     }
-
-    private static async Task<(int Changes, Entry[] Remaining)> RemoveComplexFormsAndComponents(Entry[] beforeEntries, Entry[] afterEntries, IMiniLcmApi api)
-    {
-        var changes = 0;
-        var afterLinks = afterEntries.SelectMany(e => e.Components.Concat(e.ComplexForms)).Select(ComponentKey).ToHashSet();
-        var remaining = beforeEntries.ToArray();
-        for (var i = 0; i < remaining.Length; i++)
-        {
-            var before = remaining[i];
-            if (before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)))) continue;
-            remaining[i] = before with
-            {
-                Components = [.. before.Components.Where(c => afterLinks.Contains(ComponentKey(c)))],
-                ComplexForms = [.. before.ComplexForms.Where(c => afterLinks.Contains(ComponentKey(c)))],
-            };
-            changes += await SyncComplexFormsAndComponents(before, remaining[i], api);
-        }
-        return (changes, remaining);
-    }
-
-    // we can't use the ID as there's none defined by Fw so it won't work as a sync key
-    private static (Guid, Guid, Guid?) ComponentKey(ComplexFormComponent component) =>
-        (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
 
     /// <summary>
     /// The viewer's updateEntry path. Re-parenting a translation between this entry's own example sentences
@@ -248,7 +223,8 @@ public static class EntrySync
     {
         public override (Guid, Guid, Guid?) GetId(ComplexFormComponent component)
         {
-            return ComponentKey(component);
+            //we can't use the ID as there's none defined by Fw so it won't work as a sync key
+            return (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
         }
 
         public override async Task<int> Add(ComplexFormComponent after)
@@ -279,7 +255,8 @@ public static class EntrySync
     {
         public (Guid, Guid, Guid?) GetId(ComplexFormComponent component)
         {
-            return ComponentKey(component);
+            // we can't use the ID as there's none defined by Fw so it won't work as a sync key
+            return (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
         }
 
         public async Task<int> Add(ComplexFormComponent after, BetweenPosition<ComplexFormComponent> between)

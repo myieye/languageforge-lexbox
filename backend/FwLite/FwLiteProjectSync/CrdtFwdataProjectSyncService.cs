@@ -137,38 +137,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return new SyncResult(entryCount, 0);
     }
 
-    /// <summary>
-    /// One that FieldWorks has hidden since a sync stays hidden there. FW Lite still shows it, and its texts are still synced.
-    /// One that was never synced isn't left out: somebody added it in FW Lite, so FieldWorks shows it.
-    /// </summary>
-    private static async Task<WritingSystems> WithoutHidden(WritingSystems crdt, WritingSystems fwdata, WritingSystems synced, IMiniLcmApi fwdataApi)
-    {
-        return new WritingSystems
-        {
-            Vernacular = await Without(crdt.Vernacular, fwdata.Vernacular, synced.Vernacular),
-            Analysis = await Without(crdt.Analysis, fwdata.Analysis, synced.Analysis),
-        };
-
-        async Task<WritingSystem[]> Without(WritingSystem[] all, WritingSystem[] shown, WritingSystem[] before)
-        {
-            var result = new List<WritingSystem>();
-            foreach (var ws in all)
-            {
-                var notShownAnyMore = before.Any(other => other.WsId == ws.WsId) && shown.All(other => other.WsId != ws.WsId);
-                // FwData also finds hidden ones here, but not deleted ones
-                if (notShownAnyMore && await fwdataApi.GetWritingSystem(ws.WsId, ws.Type) is not null) continue;
-                result.Add(ws);
-            }
-            return [.. result];
-        }
-    }
-
     private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
-        var writingSystemsForFwData = await WithoutHidden(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems, fwdataApi);
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, writingSystemsForFwData, fwdataApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, await crdtApi.GetWritingSystems(), fwdataApi);
 
         var currentFwDataPublications = await fwdataApi.GetPublications().ToArrayAsync();
         crdtChanges += await PublicationSync.Sync(projectSnapshot.Publications, currentFwDataPublications, crdtApi);
