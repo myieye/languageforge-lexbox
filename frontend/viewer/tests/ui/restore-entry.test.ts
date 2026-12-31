@@ -256,7 +256,7 @@ test('the notice goes when the word is restored elsewhere, and when the project 
   await expect(notice(page)).toHaveCount(0);
 });
 
-test('only the last deletion has a notice, and it goes when another window restores the word', async ({page}) => {
+test('each deletion keeps its notice without a history, and it goes when another window restores the word', async ({page}) => {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   await projectPage.api.createEntryWithForms({seh: 'qnoticea'});
@@ -265,14 +265,45 @@ test('only the last deletion has a notice, and it goes when another window resto
     await deleteFromList(page, projectPage, word);
     await expect(notice(page).filter({hasText: word})).toBeVisible();
   }
-  await expect(notice(page)).toHaveCount(1);
+  await expect(notice(page)).toHaveCount(2);
 
   await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry({
     id, lexemeForm: {seh: 'qnoticeb'}, citationForm: {}, literalMeaning: {}, note: {}, morphType: 'Stem', homographNumber: 0,
     senses: [], components: [], complexForms: [], complexFormTypes: [], publishIn: [],
   } as unknown as IEntry, {} as ICreateEntryOptions), id);
-  await expect(notice(page)).toHaveCount(0);
+  await expect(notice(page)).toHaveCount(1);
+  await expect(notice(page)).toContainText('qnoticea');
 });
+
+for (const [device, viewport] of Object.entries({'a phone': {width: 390, height: 844}, 'a desktop': {width: 1280, height: 720}})) {
+  test.describe(`several deleted words on ${device}`, () => {
+    test.use({viewport, hasTouch: device === 'a phone'});
+
+    test('can each be restored without a history, without opening a pile of notices first', async ({page}, testInfo) => {
+      const projectPage = new DemoProjectPage(page);
+      await projectPage.goto();
+      const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled', 'qpilee', 'qpilef'];
+      const {id} = await projectPage.api.createEntryWithForms({seh: words[0]});
+      for (const word of words.slice(1)) await projectPage.api.createEntryWithForms({seh: word});
+      // Fails if the notices lie over the button of the next dialog
+      for (const word of words) await deleteFromList(page, projectPage, word);
+      await page.mouse.move(0, 0);
+
+      for (const word of words) {
+        const itsNotice = notice(page).filter({hasText: word});
+        await expect(itsNotice).toHaveAttribute('data-visible', 'true');
+        await expect(itsNotice.getByText(word)).toBeInViewport({ratio: 1});
+        await expect(itsNotice.getByRole('button', {name: 'Restore'})).toBeInViewport({ratio: 1});
+      }
+      await testInfo.attach('notices', {body: await page.screenshot(), contentType: 'image/png'});
+      // Fails if another notice lies over the button
+      await notice(page).filter({hasText: 'qpilea'}).getByRole('button', {name: 'Restore'}).click();
+      await expect(notice(page).filter({hasText: 'qpilea'})).toHaveCount(0);
+      await expect(notice(page)).toHaveCount(5);
+      expect(await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id)).toBeTruthy();
+    });
+  });
+}
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}});
