@@ -515,6 +515,47 @@ public class LateWorkOnMergedTests : IAsyncLifetime
 
     private static async Task<string> Note(MiniLcmApiFixture device, Guid id) => (await device.Api.GetEntry(id))!.Note["en"].GetPlainText();
 
+    /// <summary>Otherwise people wonder about an edit in their name that they didn't make</summary>
+    [Fact]
+    public async Task Activity_NamesTheMergedWord_WithTheTextsThatWereKeptFromIt()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await EditSense(_ben.Api, words.Merged, words.Combined, u => u.Set(s => s.Gloss["en"], "late gloss"));
+        await SyncAll();
+        // One that comes later has nothing to do with it
+        await MergeThird(words);
+        await SyncAll();
+        (await KeptFrom(_ann)).Should().Equal("merged", "merged");
+    }
+
+    [Fact]
+    public async Task Activity_NamesNoMergedWord_WhenItCanBeOneOfTwo()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await MergeThird(words);
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        (await KeptFrom(_ann)).Should().Equal([null]);
+    }
+
+    private async Task MergeThird(Words words)
+    {
+        var into = (await _ann.Api.GetEntry(words.Into))!;
+        await _ann.Api.MergeEntries((await _ann.Api.GetEntry(words.Third))!, into, into, new Dictionary<Guid, Guid>());
+    }
+
+    private static async Task<string?[]> KeptFrom(MiniLcmApiFixture device)
+    {
+        var activity = await device.GetService<HistoryService>().ProjectActivity();
+        activity.Where(a => !a.Metadata.ExtraMetadata.ContainsKey("TakenAlong")).SelectMany(a => a.Changes).Should().AllSatisfy(c => c.Info.KeptFrom.Should().BeNull());
+        return [.. activity.Where(a => a.Metadata.ExtraMetadata.ContainsKey("TakenAlong")).Select(a => a.Changes.Select(c => c.Info.KeptFrom?.Headword).Distinct().Single())];
+    }
+
     /// <param name="note">what she chooses, instead of both texts</param>
     private static async Task Merge(IMiniLcmApi api, Words words, string? note = null)
     {

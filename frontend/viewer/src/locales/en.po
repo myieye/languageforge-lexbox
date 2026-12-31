@@ -5672,6 +5672,16 @@ msgstr "Tell us about a bug or issue you’ve encountered."
 msgid "Tell us how you work and what would help most. Your ideas guide what we build."
 msgstr "Tell us how you work and what would help most. Your ideas guide what we build."
 
+#. Line under a change in Activity and History. Two words were merged into one, and somebody was still typing in the one that went away. The app put that text into the word that stayed. "Kept": not lost
+#: src/lib/merge/KeptAfterMergeNote.svelte
+msgid "Text kept automatically after a merge"
+msgstr "Text kept automatically after a merge"
+
+#. The same as "Text kept automatically after a merge", with the word that went away
+#: src/lib/merge/KeptAfterMergeNote.svelte
+msgid "Text kept automatically after merging “{0}”"
+msgstr "Text kept automatically after merging “{0}”"
+
 #. View description
 #: src/project/browse/ViewPicker.svelte
 msgid "The *FieldWorks Classic* view, on the other hand, is designed for users who are familiar with *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."

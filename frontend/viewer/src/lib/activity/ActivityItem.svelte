@@ -38,6 +38,7 @@
   import HistoryView from '$lib/history/HistoryView.svelte';
   import {Icon} from '$lib/components/ui/icon';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
   import {isMerge} from '$lib/merge/merge-change';
   import ChangeOutcome from './ChangeOutcome.svelte';
@@ -122,6 +123,7 @@
             </span>
           {/if}
         </span>
+        <KeptAfterMergeNote metadata={activity.metadata} keptFrom={activity.changes.find(c => c.info.keptFrom)?.info.keptFrom} />
         <UndoMergeButton changes={activity.changes.map(({entity}) => entity)} {onundone} />
       </div>
     </div>

@@ -14,7 +14,7 @@ namespace LcmCrdt.Tests.Merging;
 /// an app killed around the automatic write, an older app, and a merge whose author never acts (as when the server made it).
 /// Each runs with and without <see cref="LateEditsOfMerged"/>, and the two ends are compared text by text.
 /// </summary>
-/// <remarks>ALL_HISTORIES=1 runs all of them (about 7,000, more than an hour), otherwise every 50th. ALL_HISTORIES_MINUTES stops it early, ALL_HISTORIES_TABLE names a file for the table.</remarks>
+/// <remarks>ALL_HISTORIES=1 runs all of them (about 7,000, more than an hour), otherwise every 50th. ALL_HISTORIES_MINUTES stops it early, ALL_HISTORIES_TABLE names a file for the table. ALL_HISTORIES_PART=1/3 runs the first of three parts, for processes side by side.</remarks>
 public partial class AllSmallHistoriesTests(ITestOutputHelper output)
 {
     public enum Op { MergeBIntoA, UndoMergeOfB, AppendToA, ReplaceInA, NewInB, ChangeB, EmptyB, ShortenB, MergeAIntoB, MergeAIntoC }
@@ -298,14 +298,15 @@ public partial class AllSmallHistoriesTests(ITestOutputHelper output)
         // In an order of which every start is a fair sample, for a run that has to stop early
         var histories = All().Select((history, number) => (history, number)).Where(h => isFull || h.number % 50 == 0).OrderBy(h => h.number % 16).ThenBy(h => h.number).ToArray();
         if (Environment.GetEnvironmentVariable("ALL_HISTORIES_ONLY") is { Length: > 0 } only) histories = [.. histories.Where(h => $"{h.history} {(h.history.TwoFields ? "two fields" : "one field")}".Contains(only))];
+        if (Environment.GetEnvironmentVariable("ALL_HISTORIES_PART")?.Split('/') is [var part, var parts]) histories = [.. histories.Where((_, i) => i % int.Parse(parts) == int.Parse(part) - 1)];
         var until = DateTime.UtcNow.AddMinutes(int.TryParse(Environment.GetEnvironmentVariable("ALL_HISTORIES_MINUTES"), out var minutes) ? minutes : 600);
         var withoutIt = new System.Collections.Concurrent.ConcurrentDictionary<string, End>();
         const int shards = 3;
         var results = await Task.WhenAll(Enumerable.Range(0, shards).Select(shard => Task.Run(async () =>
         {
             List<(History History, int Number, End With, End Without)> ends = [];
-            // New devices now and then: the databases only grow
-            foreach (var chunk in histories.Where((_, i) => i % shards == shard).Chunk(400))
+            // New devices now and then: the databases only grow, and a sync looks at all of it
+            foreach (var chunk in histories.Where((_, i) => i % shards == shard).Chunk(40))
             {
                 await using var with = new World(true);
                 await using var without = new World(false);
