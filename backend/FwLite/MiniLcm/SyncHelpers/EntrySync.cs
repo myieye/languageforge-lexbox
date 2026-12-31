@@ -7,11 +7,16 @@ namespace MiniLcm.SyncHelpers;
 
 public static class EntrySync
 {
+    /// <param name="treeIsArrangedLater">
+    /// For FieldWorks' changes: only the order of senses with the same parent is synced,
+    /// and the caller puts them in the order of the tree with <see cref="ReorderSenses"/>
+    /// </param>
     public static async Task<int> SyncFull(Entry[] beforeEntries,
         Entry[] afterEntries,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        bool treeIsArrangedLater = false)
     {
-        var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api);
+        var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api, treeIsArrangedLater);
         var updatedBeforeEntries = beforeEntries.Where(before => afterEntries.Any(after => after.Id == before.Id));
         changes += await SyncComplexFormsAndComponents([.. updatedBeforeEntries, .. addedEntries], afterEntries, api);
         return changes;
@@ -19,9 +24,10 @@ public static class EntrySync
 
     public static async Task<(int Changes, ICollection<Entry> Added)> SyncWithoutComplexFormsAndComponents(Entry[] beforeEntries,
         Entry[] afterEntries,
-        IMiniLcmApi api)
+        IMiniLcmApi api,
+        bool treeIsArrangedLater = false)
     {
-        var context = SyncContext.For(beforeEntries, afterEntries);
+        var context = SyncContext.For(beforeEntries, afterEntries, treeIsArrangedLater);
         var (changes, added) = await DiffCollection.DiffAndGetAdded(beforeEntries, afterEntries, new EntriesDiffApi(api, context));
         changes += await context.FlushDeletes();
         return (changes, added);
@@ -241,24 +247,10 @@ public static class EntrySync
         IMiniLcmApi api,
         SyncContext context)
     {
-        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context), MovedInTheTree(beforeSenses, afterSenses));
-    }
-
-    /// <summary>
-    /// The senses that got another parent, and what is under them. A flat list doesn't tell whether a, b, c became a(c), b by a move of c or of b,
-    /// and a move of b would undo one that the other side made.
-    /// </summary>
-    private static HashSet<Guid> MovedInTheTree(IList<Sense> before, IList<Sense> after)
-    {
-        var parentsBefore = before.ToDictionary(s => s.Id, s => s.ParentSenseId);
-        HashSet<Guid> moved = [];
-        // a parent comes before its subsenses
-        foreach (var sense in after)
-        {
-            if (!parentsBefore.TryGetValue(sense.Id, out var parentBefore)) continue;
-            if (sense.ParentSenseId != parentBefore || (sense.ParentSenseId is { } parentId && moved.Contains(parentId))) moved.Add(sense.Id);
-        }
-        return moved;
+        var places = context.TreeIsArrangedLater
+            ? await SenseTree.FindPlaces(beforeSenses, afterSenses, context.KnowsParentsBefore, async id => (await api.GetSense(id))?.EntryId == entryId)
+            : null;
+        return await DiffCollection.DiffOrderable(beforeSenses, afterSenses, new SensesDiffApi(api, entryId, context), places);
     }
 
     /// <summary>Changes nothing but the order of the entry's senses.</summary>

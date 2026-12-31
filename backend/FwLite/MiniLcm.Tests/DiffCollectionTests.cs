@@ -52,7 +52,7 @@ public class DiffCollectionTests
         TestOrderable[] after = [added, values[0], values[2], values[1]];
         var diffApi = new TestOrderableDiffApi(values);
 
-        await DiffCollection.DiffOrderable(values, after, diffApi, new HashSet<Guid> { values[movedIndex].Id });
+        await DiffCollection.DiffOrderable(values, after, diffApi, new KnownPlaces<TestOrderable>(v => v != added && v != values[movedIndex], _ => null));
 
         diffApi.Current.Should().BeEquivalentTo(after, options => options.WithStrictOrdering());
         diffApi.DiffOperations.Should().BeEquivalentTo([

@@ -42,6 +42,8 @@ public class TreeMeetsMoveTableTests(ITestOutputHelper output) : IAsyncLifetime
         public TreeEdits.Tree Tree => tree;
         public TreeEdits.Edit Flex => flex;
         public TreeEdits.Edit Lite => lite;
+        public bool FwLiteReordersWithinWhatFieldWorksMoves => flex.Kind is TreeEdits.Kind.Move && lite.Kind is TreeEdits.Kind.Move
+            && lite.Sense != flex.Sense && tree.IsWithin(lite.Sense, flex.Sense);
         public Guid EntryId { get; set; }
         public Dictionary<char, Guid> Ids { get; } = [];
         public char Name(Guid id) => Ids.Single(i => i.Value == id).Key;
@@ -58,7 +60,9 @@ public class TreeMeetsMoveTableTests(ITestOutputHelper output) : IAsyncLifetime
             // two moves in one list are for OrderHistoriesSyncTests
             .Where(c => !(c.Flex.IsReorder && c.Lite.Kind is TreeEdits.Kind.Move)).ToList();
         // all trees of up to 3 senses, and a part of the bigger ones, which take minutes
-        cases = [.. cases.Where(c => c.Tree.Items.Count < 4), .. cases.Where(c => c.Tree.Items.Count == 4).Where((_, i) => i % 11 == (int)timing)];
+        // The sync also moves the subsenses of what FieldWorks moved, to put them behind it. So an order of those from FW Lite is only kept when it is there by then
+        cases = [.. cases.Where(c => c.Tree.Items.Count < 4),
+            .. cases.Where(c => c.Tree.Items.Count == 4).Where((c, i) => i % 11 == (int)timing || (timing is Timing.Together && c.FwLiteReordersWithinWhatFieldWorksMoves))];
         foreach (var c in cases) await Create(c);
         await _fixture.SyncService.Import(CrdtApi, FwDataApi);
         var snapshot = await _fixture.RegenerateAndGetSnapshot();
@@ -89,12 +93,18 @@ public class TreeMeetsMoveTableTests(ITestOutputHelper output) : IAsyncLifetime
             var lite = (await CrdtApi.GetEntry(c.EntryId))!.Senses;
             var description = $"{timing}\t{c.Tree}\t{c.Flex}\t{c.Lite}\t{Write(c, senses)}";
             if (!senses.Select(s => (s.Id, s.ParentSenseId)).SequenceEqual(lite.Select(s => (s.Id, s.ParentSenseId)))) lost.Add($"{description}\tFW Lite has {Write(c, lite)}");
-            foreach (var fault in TreeEdits.WhatIsLost(c.Tree, c.Flex, c.Lite, ToList(c, senses))) lost.Add($"{description}\t{fault}");
+            foreach (var fault in TreeEdits.WhatIsLost(c.Tree, c.Flex, c.Lite, ToList(c, senses)).Where(fault => timing is Timing.Together || !IsByChance(fault, lite))) lost.Add($"{description}\t{fault}");
         }
         output.WriteLine($"{cases.Count} cases, {lost.Count} faults");
         (await Sync(await _fixture.RegenerateAndGetSnapshot())).Should().Be(new SyncResult(0, 0));
         lost.Should().BeEmpty();
     }
+
+    /// <summary>
+    /// When neither side knew of the other's move yet, both can have put a sense between the same two. Those share a position, and their ids decide
+    /// </summary>
+    private static bool IsByChance(string fault, List<Sense> senses) =>
+        fault.StartsWith("order", StringComparison.Ordinal) && senses.DistinctBy(s => s.Order).Count() < senses.Count;
 
     private static List<TreeEdits.Item> ToList(Case c, IEnumerable<Sense> senses) =>
         [.. senses.Select(s => new TreeEdits.Item(c.Name(s.Id), s.ParentSenseId is { } id ? c.Name(id) : null, s.Definition["en"].GetPlainText() is { Length: > 0 }))];
