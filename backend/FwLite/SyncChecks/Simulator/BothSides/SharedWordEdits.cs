@@ -5,6 +5,7 @@ using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
 
 namespace SyncChecks.Simulator.BothSides;
 
@@ -20,6 +21,12 @@ public record WordEdit(string Name, string Changes, Action<LcmCache, SharedWord,
     /// <summary>For a command of liblcm that makes its own undo step</summary>
     public bool HasOwnTask { get; init; }
 
+    /// <summary>
+    /// The change that the sync makes in FieldWorks' data for this, made with liblcm. Only for the comparison with two FieldWorks users, and only where it differs from
+    /// what FieldWorks' own command does. It tells what Chorus does with such a change from what the sync does.
+    /// </summary>
+    public Action<LcmCache, SharedWord, EditContext, string>? InFlexForComparison { get; init; }
+
     /// <summary>Whether it takes something from where it was: a delete, a move to another parent, a merge or a cleared value</summary>
     public bool Takes => SharedWordEdits.ThoseThatTake.Contains(Name);
 }
@@ -32,7 +39,7 @@ public static class SharedWordEdits
     [
         "gloss-cleared", "part-of-speech-cleared", "domain-removed",
         "sense-deleted", "sense-with-subsenses-deleted", "subsense-deleted", "sense-to-other-word", "sense-to-new-word",
-        "subsense-to-other-sense", "subsense-promoted", "sense-made-subsense", "sense-merged", "subsenses-swapped",
+        "subsense-to-other-sense", "subsense-promoted", "sense-made-subsense", "sense-merged",
         "example-deleted", "example-to-other-sense", "component-removed", "variant-removed",
         "word-deleted", "other-word-deleted", "component-word-deleted", "word-merged-into-other", "other-merged-into-word", "reversal-deleted",
         "picture-removed", "picture-removed-with-file", "recording-removed",
@@ -54,9 +61,9 @@ public static class SharedWordEdits
         new("subsense-gloss", "S1a.gloss.en", (c, w, _, by) => c.SenseOf(w, Part.S1a).Gloss.set_String(c.Ws("en"), $"subgloss by {by}"), (a, w, _) => EditSense(a, w, Part.S1a, s => s.Gloss["en"] = $"subgloss by {L}")),
 
         // Grammatical info and lists
-        new("part-of-speech", "S0.pos", (c, w, p, by) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[Number(by)]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[3])),
-        new("part-of-speech-same", "S0.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[1]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[1])),
-        new("part-of-speech-cleared", "S0.pos", (c, w, _, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), null), (a, w, _) => a.SetSensePartOfSpeech(w[Part.S0], null)),
+        new("part-of-speech", "S0.pos", (c, w, p, by) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[Number(by)]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[3])) { InFlexForComparison = (c, w, p, _) => c.ChangePartOfSpeechInPlace(c.SenseOf(w, Part.S0), p.PartsOfSpeech[3]) },
+        new("part-of-speech-same", "S0.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[1]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S0], p.PartsOfSpeech[1])) { InFlexForComparison = (c, w, p, _) => c.ChangePartOfSpeechInPlace(c.SenseOf(w, Part.S0), p.PartsOfSpeech[1]) },
+        new("part-of-speech-cleared", "S0.pos", (c, w, _, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S0), null), (a, w, _) => a.SetSensePartOfSpeech(w[Part.S0], null)) { InFlexForComparison = (c, w, _, _) => c.ChangePartOfSpeechInPlace(c.SenseOf(w, Part.S0), null) },
         new("part-of-speech-S1", "S1.pos", (c, w, p, _) => c.SetPartOfSpeech(c.SenseOf(w, Part.S1), p.PartsOfSpeech[0]), (a, w, p) => a.SetSensePartOfSpeech(w[Part.S1], p.PartsOfSpeech[0])),
         new("domain-added", "S0.domain+", (c, w, p, by) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Add((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[by == "y" ? 2 : 1].Id)), (a, w, p) => a.AddSemanticDomainToSense(w[Part.S0], p.Domains[1])),
         new("domain-removed", "S0.domain-", (c, w, p, _) => c.SenseOf(w, Part.S0).SemanticDomainsRC.Remove((ICmSemanticDomain)c.ServiceLocator.GetObject(p.Domains[0].Id)), (a, w, p) => a.RemoveSemanticDomainFromSense(w[Part.S0], p.Domains[0].Id)),
@@ -72,11 +79,19 @@ public static class SharedWordEdits
         new("last-sense-first", "M.order", (c, w, _, _) => c.WordOf(w, Part.M).SensesOS.Insert(0, c.SenseOf(w, Part.S2)), (a, w, _) => a.MoveSense(w[Part.M], w[Part.S2], new BetweenPosition(null, w[Part.S0]))),
         new("first-sense-last", "M.order", (c, w, _, _) => c.WordOf(w, Part.M).SensesOS.Add(c.SenseOf(w, Part.S0)), (a, w, _) => a.MoveSense(w[Part.M], w[Part.S0], new BetweenPosition(w[Part.S2], null))),
         new("sense-deleted", "S0-", (c, w, _, _) => c.SenseOf(w, Part.S0).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S0])),
-        new("sense-with-subsenses-deleted", "S1-", (c, w, _, _) => c.SenseOf(w, Part.S1).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S1])),
+        new("sense-with-subsenses-deleted", "S1-", (c, w, _, _) => c.SenseOf(w, Part.S1).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S1])) { InFlexForComparison = (c, w, _, _) => c.DeleteOnlyTheSense(c.SenseOf(w, Part.S1)) },
         new("subsense-deleted", "S1a-", (c, w, _, _) => c.SenseOf(w, Part.S1a).Delete(), (a, w, _) => a.DeleteSense(w[Part.M], w[Part.S1a])),
         new("subsenses-swapped", "M.order", (c, w, _, _) => c.SenseOf(w, Part.S1).SensesOS.Insert(0, c.SenseOf(w, Part.S1b)), (a, w, _) => a.MoveSense(w[Part.M], w[Part.S1b], new BetweenPosition(w[Part.S1], w[Part.S1a]))),
         // FieldWorks has no command for this, but for the next one
-        new("sense-to-other-word", "S0@", null, (a, w, _) => a.MoveSense(w[Part.O], w[Part.S0], new BetweenPosition(w[Part.O0], null), MoveKind.Reparent)),
+        new("sense-to-other-word", "S0@", null, (a, w, _) => a.MoveSense(w[Part.O], w[Part.S0], new BetweenPosition(w[Part.O0], null), MoveKind.Reparent))
+        {
+            InFlexForComparison = (c, w, p, _) =>
+            {
+                c.WordOf(w, Part.O).SensesOS.Add(c.SenseOf(w, Part.S0));
+                // Its grammatical info was in the old word
+                c.SetPartOfSpeech(c.SenseOf(w, Part.S0), p.PartsOfSpeech[0]);
+            },
+        },
         new("sense-to-new-word", "S0@", (c, w, _, _) => c.WordOf(w, Part.M).MoveSenseToCopy(c.SenseOf(w, Part.S0)), null) { HasOwnTask = true },
         new("subsense-added", "S+", (c, w, _, by) => AddSense(c, w, by == "x" ? Part.NewSubsenseX : Part.NewSubsenseY, c.SenseOf(w, Part.S0), $"new subgloss by {by}"), null),
         new("subsense-to-other-sense", "S1a^", (c, w, _, _) => c.SenseOf(w, Part.S0).SensesOS.Add(c.SenseOf(w, Part.S1a)), null),
@@ -104,7 +119,15 @@ public static class SharedWordEdits
         new("picture-replaced", "P0.file", (c, w, _, by) => c.Get<ICmPicture>(w, Part.P0).UpdatePicture(NewPictureFile(c, w, by), null, CmFolderTags.LocalPictures, 0),
             (a, w, _) => EditPicture(a, w, Part.P0, async p => p.MediaUri = await SavePicture(a, w))),
         new("shared-picture-replaced", "P1.file", (c, w, _, by) => c.Get<ICmPicture>(w, Part.P1).UpdatePicture(NewPictureFile(c, w, by), null, CmFolderTags.LocalPictures, 0),
-            (a, w, _) => EditPicture(a, w, Part.P1, async p => p.MediaUri = await SavePicture(a, w))),
+            (a, w, _) => EditPicture(a, w, Part.P1, async p => p.MediaUri = await SavePicture(a, w)))
+        {
+            // Only for this picture, so it gets a file object of its own
+            InFlexForComparison = (c, w, _, by) =>
+            {
+                var picture = c.Get<ICmPicture>(w, Part.P1);
+                picture.PictureFileRA = DomainObjectServices.FindOrCreateFile((ICmFolder)picture.PictureFileRA.Owner, NewPictureFile(c, w, by));
+            },
+        },
         new("picture-file-used-again", "P+", (c, w, _, by) => c.AddPicture(w, NewPicture(by), Part.S2, c.Get<ICmPicture>(w, Part.P0).PictureFileRA.AbsoluteInternalPath, $"P0 again by {by}"), null),
         new("picture-caption", "P0.caption", (c, w, _, by) => c.Get<ICmPicture>(w, Part.P0).Caption.set_String(c.Ws("en"), $"caption by {by}"), (a, w, _) => EditPicture(a, w, Part.P0, p =>
         {
