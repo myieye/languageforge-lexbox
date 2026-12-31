@@ -75,9 +75,9 @@ public class NotesInTheIndexAfterMergesTests : IAsyncLifetime
         await Save("heard from an elder");
         await FluentActions.Awaiting(() => Save("heard on the radio")).Should().ThrowAsync<ChangedMeanwhileException>();
 
-        (await Find("radio")).Should().BeEmpty();
+        (await Find("elder")).Should().Equal("nyumba"); // first, because this rebuilds the index
         (await Find("market")).Should().BeEmpty();
-        (await Find("elder")).Should().Equal("nyumba");
+        (await Find("radio")).Should().BeEmpty();
 
         Task Save(string note)
         {
