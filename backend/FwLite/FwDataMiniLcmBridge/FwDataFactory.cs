@@ -121,7 +121,7 @@ public class FwDataFactory(
         {
             _projectCacheKeys.TryRemove(KeyValuePair.Create(key, lcmCache));
             if (lcmCache.IsDisposed) return;
-            lcmCache.Dispose();
+            lcmCache.DisposeAfterEdit();
         }
         logger.LogInformation("FW Data Project {ProjectFileName} disposed", filePath);
         GC.Collect();
@@ -135,7 +135,7 @@ public class FwDataFactory(
     private bool DisposeEvicted(string key)
     {
         if (!_projectCacheKeys.TryGetValue(key, out var evicted) || evicted.IsDisposed) return false;
-        evicted.Dispose();
+        evicted.DisposeAfterEdit();
         logger.LogInformation("FW Data Project {ProjectFileName} disposed", FilePathFromCacheKey(key));
         return true;
     }
@@ -154,7 +154,7 @@ public class FwDataFactory(
                 foreach (var lcmCache in new[] { tracked, cache.Get<LcmCache>(key) })
                 {
                     if (lcmCache is null || lcmCache.IsDisposed) continue;
-                    lcmCache.Dispose(); //need to explicitly call dispose as that blocks, just removing from the cache does not block, meaning it will not finish disposing before the program exits.
+                    lcmCache.DisposeAfterEdit(); //need to explicitly call dispose as that blocks, just removing from the cache does not block, meaning it will not finish disposing before the program exits.
                     logger.LogInformation("FW Data Project {ProjectFileName} disposed", FilePathFromCacheKey(key));
                 }
                 cache.Remove(key);
@@ -218,7 +218,7 @@ public class FwDataFactory(
         // Dispose cache immediately so file locks are released before we return.
         // The caller assumes the project is ready to be opened somewhere else (e.g. in FieldWorks)
         // Dispose before Remove: the eviction callback then sees a disposed cache and skips its own dispose.
-        if (!lcmCache.IsDisposed) lcmCache.Dispose();
+        if (!lcmCache.IsDisposed) lcmCache.DisposeAfterEdit();
         cache.Remove(cacheKey);
         return true;
     }
