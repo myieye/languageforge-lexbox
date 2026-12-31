@@ -21,6 +21,7 @@ public class FwDataFactory(
     IOptions<FwDataBridgeConfig> config) : IDisposable, IHostedService
 {
     private bool _shuttingDown = false;
+    private volatile bool _disposed;
 
     // Sliding window before an idle LcmCache is evicted and disposed. PreventEviction refreshes inside this window.
     private static readonly TimeSpan CacheSlidingExpiration = TimeSpan.FromMinutes(30);
@@ -81,6 +82,8 @@ public class FwDataFactory(
         var projectService = cache.GetOrCreate(key,
                 entry =>
                 {
+                    // Nobody would close it again, so an edit could be answered and then be lost with the process
+                    ObjectDisposedException.ThrowIf(_disposed, this);
                     entry.SlidingExpiration = CacheSlidingExpiration;
                     entry.RegisterPostEvictionCallback(OnLcmProjectCacheEviction);
                     DisposeEvicted(key);
@@ -88,6 +91,12 @@ public class FwDataFactory(
                     var projectService = projectLoader.LoadCache(project);
                     logger.LogInformation("Project {ProjectFileName} loaded", project.FileName);
                     _projectCacheKeys[key] = projectService;
+                    // Dispose sets it before it looks for projects, so it missed this one if it began during the load
+                    if (_disposed)
+                    {
+                        projectService.DisposeAfterEdit();
+                        ObjectDisposedException.ThrowIf(_disposed, this);
+                    }
                     return projectService;
                 });
         if (projectService is null)
@@ -121,7 +130,7 @@ public class FwDataFactory(
         {
             _projectCacheKeys.TryRemove(KeyValuePair.Create(key, lcmCache));
             if (lcmCache.IsDisposed) return;
-            lcmCache.Dispose();
+            lcmCache.DisposeAfterEdit();
         }
         logger.LogInformation("FW Data Project {ProjectFileName} disposed", filePath);
         GC.Collect();
@@ -135,7 +144,7 @@ public class FwDataFactory(
     private bool DisposeEvicted(string key)
     {
         if (!_projectCacheKeys.TryGetValue(key, out var evicted) || evicted.IsDisposed) return false;
-        evicted.Dispose();
+        evicted.DisposeAfterEdit();
         logger.LogInformation("FW Data Project {ProjectFileName} disposed", FilePathFromCacheKey(key));
         return true;
     }
@@ -143,6 +152,7 @@ public class FwDataFactory(
     public void Dispose()
     {
         logger.LogInformation("Closing all projects");
+        _disposed = true;
         //ensure a race condition doesn't cause us to dispose of a project that's already been disposed
         var projectCacheKeys = Interlocked.Exchange(ref _projectCacheKeys, new());
         foreach (var (key, tracked) in projectCacheKeys)
@@ -154,7 +164,7 @@ public class FwDataFactory(
                 foreach (var lcmCache in new[] { tracked, cache.Get<LcmCache>(key) })
                 {
                     if (lcmCache is null || lcmCache.IsDisposed) continue;
-                    lcmCache.Dispose(); //need to explicitly call dispose as that blocks, just removing from the cache does not block, meaning it will not finish disposing before the program exits.
+                    lcmCache.DisposeAfterEdit(); //need to explicitly call dispose as that blocks, just removing from the cache does not block, meaning it will not finish disposing before the program exits.
                     logger.LogInformation("FW Data Project {ProjectFileName} disposed", FilePathFromCacheKey(key));
                 }
                 cache.Remove(key);
@@ -218,7 +228,7 @@ public class FwDataFactory(
         // Dispose cache immediately so file locks are released before we return.
         // The caller assumes the project is ready to be opened somewhere else (e.g. in FieldWorks)
         // Dispose before Remove: the eviction callback then sees a disposed cache and skips its own dispose.
-        if (!lcmCache.IsDisposed) lcmCache.Dispose();
+        if (!lcmCache.IsDisposed) lcmCache.DisposeAfterEdit();
         cache.Remove(cacheKey);
         return true;
     }
