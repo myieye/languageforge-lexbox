@@ -8,9 +8,10 @@ import {changedTexts, mergeEdit, mergeEdits, same, type Edit} from './merge-edit
 /**
  * - waiting: not sent, because the connection is lost or an earlier edit is unanswered.
  * - sent: the backend will answer.
+ * - refused: somebody else changed the same text; what is left of it is about to be redone.
  * - unanswered: may or may not be saved, because the connection was lost or the page reloaded before the answer.
  */
-type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'unanswered'; onlyIfUnchanged?: boolean};
+type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'refused' | 'unanswered'; onlyIfUnchanged?: boolean};
 
 type Options<T> = {
   /** Unique for the project and the type of object. */
@@ -106,8 +107,12 @@ export class Autosave<T extends {id: string}> {
     try {
       current = await unlessConnectionLost(() => this.options.load(id));
     } catch (error) {
-      if (error instanceof ConnectionLostError) return;
-      throw error;
+      if (!(error instanceof ConnectionLostError)) throw error;
+      const [first] = this.#unsaved.get(id) ?? [];
+      if (first?.status !== 'refused') return;
+      first.status = 'unanswered';
+      this.#keep(id, this.#unsaved.get(id)!);
+      return;
     }
     const edits = this.#unsaved.get(id);
     if (!edits || !isInterrupted(edits)) return;
@@ -130,7 +135,7 @@ export class Autosave<T extends {id: string}> {
       const saved = await unlessConnectionLost(() => this.options.save(before, after, !!edit.onlyIfUnchanged));
       if (!saved) {
         if (!this.#unsaved.get(id)?.includes(edit)) return; // redone already, with an edit before it
-        edit.status = 'unanswered';
+        edit.status = 'refused';
         this.#keep(id, this.#unsaved.get(id)!);
         await this.#recover(id, edit);
         return;
@@ -189,7 +194,7 @@ export class Autosave<T extends {id: string}> {
   #keep(id: string, edits: UnsavedEdit<T>[]): void {
     if (edits.length) this.#unsaved.set(id, edits);
     else this.#unsaved.delete(id);
-    this.interrupted = [...this.#unsaved.values()].some(isInterrupted);
+    this.interrupted = [...this.#unsaved.values()].some((unsaved) => isInterrupted(unsaved) && unsaved[0].status !== 'refused');
     const key = this.#storagePrefix + id;
     tryStorage((storage) => (edits.length ? storage.setItem(key, JSON.stringify(edits)) : storage.removeItem(key)));
   }
