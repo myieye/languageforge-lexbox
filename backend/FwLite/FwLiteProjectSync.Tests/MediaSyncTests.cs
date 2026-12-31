@@ -1,12 +1,10 @@
 using System.Text;
-using MiniLcm;
 using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Media;
 using FwLiteProjectSync.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using LexCore.Sync;
-using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 
