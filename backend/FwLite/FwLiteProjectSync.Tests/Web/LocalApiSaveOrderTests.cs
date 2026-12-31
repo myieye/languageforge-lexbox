@@ -57,6 +57,17 @@ public class LocalApiSaveOrderTests(TwoKindsLocalApiFixture server) : IClassFixt
     }
 
     [Fact]
+    public async Task AnAnsweredDeletionIsInTheFile()
+    {
+        var entry = await Create("deleted");
+        (await IsInFile("deleted")).Should().BeTrue();
+        using var deleted = await server.Client.DeleteAsync($"{Api}/entry/{entry["id"]}");
+        deleted.StatusCode.Should().Be(HttpStatusCode.OK);
+        for (var i = 0; i < 50 && await IsInFile("deleted", seconds: 1); i++) await Task.Delay(200);
+        (await IsInFile("deleted", seconds: 1)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ARefusedEditIsNotStored()
     {
         var entry = await Create("not refused");
