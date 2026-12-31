@@ -5,6 +5,7 @@ using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MiniLcm;
 using MiniLcm.Exceptions;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -166,6 +167,41 @@ public class ParallelEditsTests : IDisposable
         release.Set();
         await undone.Awaiting(u => u.WaitAsync(Timeout)).Should().ThrowAsync<OperationCanceledException>();
         (await whole.WaitAsync(Timeout)).Should().NotContain(item => item.Id == id);
+    }
+
+    [Theory]
+    [InlineData(nameof(IMiniLcmReadApi.GetReversalIndexes), 2)]
+    [InlineData(nameof(IMiniLcmReadApi.FindReversalEntries), 2)]
+    [InlineData(nameof(IMiniLcmReadApi.GetReversalIndexRows), 1)]
+    public async Task AReversalIndexIsNotReadDuringAnEdit(string read, int count)
+    {
+        using var window = Open();
+        var index = null as IReversalIndex;
+        Guid AddEntry()
+        {
+            var entry = window.Cache.ServiceLocator.GetInstance<IReversalIndexEntryFactory>().Create();
+            index!.EntriesOC.Add(entry);
+            return entry.Guid;
+        }
+        var id = Guid.Empty;
+        window.Cache.DoUsingNewOrCurrentUOW("add", "undo add", () =>
+        {
+            index = window.Cache.ServiceLocator.GetInstance<IReversalIndexRepository>().FindOrCreateIndexForWs(window.Cache.DefaultAnalWs);
+            id = AddEntry();
+        });
+
+        using var release = new ManualResetEventSlim();
+        var slow = EditSlowly(window, release, () => AddEntry());
+        var reading = Task.Run(async () => read switch
+        {
+            nameof(IMiniLcmReadApi.GetReversalIndexes) => (await window.GetReversalIndexes()).Single().EntryCount,
+            nameof(IMiniLcmReadApi.FindReversalEntries) => (await window.FindReversalEntries("en")).Length,
+            _ => (await window.GetReversalIndexRows("en", [id])).Length,
+        });
+        await ShouldWait(reading);
+        release.Set();
+        await slow.WaitAsync(Timeout);
+        (await reading.WaitAsync(Timeout)).Should().Be(count);
     }
 
     [Fact]

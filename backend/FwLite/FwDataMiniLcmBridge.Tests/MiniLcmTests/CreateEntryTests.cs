@@ -1,4 +1,5 @@
 using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using MiniLcm.Media;
 using MiniLcm.Models;
@@ -43,6 +44,28 @@ public class CreateEntryTests(ProjectLoaderFixture fixture) : CreateEntryTestsBa
 
     private static ExampleSentence NewExample() =>
         new() { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("example", "en") }, Translations = [new() { Id = Guid.NewGuid(), Text = { ["en"] = new RichString("translation", "en") } }] };
+
+    [Fact]
+    public async Task AddingADeletedEntryAgain_PutsSubsensesUnderTheirParents()
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, Senses = [.. "1 1.1 1.1.1 1.2 2 2.1".Split(' ').Select(SenseWithParts)] });
+        var fwDataApi = (FwDataMiniLcmApi)BaseApi;
+        fwDataApi.Cache.DoUsingNewOrCurrentUOW("Nest", "Undo", () =>
+        {
+            var senses = entry.Senses.Select(s => fwDataApi.SenseRepository.GetObject(s.Id)).ToArray();
+            senses[0].SensesOS.Add(senses[1]);
+            senses[1].SensesOS.Add(senses[2]);
+            senses[0].SensesOS.Add(senses[3]);
+            senses[4].SensesOS.Add(senses[5]);
+        });
+        var known = (await Api.GetEntry(entry.Id))!;
+        await Api.DeleteEntry(entry.Id);
+
+        await Api.CreateEntry(known, Restore);
+
+        (await Api.GetEntry(entry.Id))!.Senses.Select(s => (s.Id, s.ParentSenseId)).Should().Equal(known.Senses.Select(s => (s.Id, s.ParentSenseId)));
+        known.Senses.Count(s => s.ParentSenseId is not null).Should().Be(4);
+    }
 
     [Fact]
     public async Task AddingADeletedEntryAgain_LeavesPartsWhereTheyWereMoved()

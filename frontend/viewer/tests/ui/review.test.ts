@@ -1,3 +1,4 @@
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import {expect, test, type Page} from '@playwright/test';
 
 import type {IEntry} from '$lib/dotnet-types';
@@ -527,6 +528,35 @@ test('fits on a phone and goes on there too', async () => {
   await page.goBack();
   await expect(signs()).toHaveCount(0);
   await expect(pill()).toHaveText('1 to review');
+});
+
+test('what changed says that a meaning was restored, not that it came from another word', async () => {
+  await openProject();
+  const [id] = await openReviewedProject(1);
+  await receiveMarks([id]);
+  await receiveChange(id, 'x');
+  await page.evaluate(() => {
+    const undelete = {patchDocument: [{op: 'replace', path: '/DeletedAt', value: null}]};
+    const info = {entry: {headword: 'word', homographNumber: 0}, sense: {label: 'gloss', number: '2'}};
+    window.__PLAYWRIGHT_UTILS__.setHistoryService({
+      changesSinceReview: () => Promise.resolve([{
+        commitId: 'r', timestamp: '2026-10-02T10:00:00Z', metadata: {authorName: 'Ben', extraMetadata: {['RestoredEntry']: 'sense'}},
+        changes: [
+          {entity: {commitId: 'r', entityId: 'sense', index: 0, change: {$type: 'jsonPatch:Sense', ...undelete}}, info},
+          {entity: {commitId: 'r', entityId: 'example', index: 1, change: {$type: 'jsonPatch:ExampleSentence', ...undelete}}, info},
+          {entity: {commitId: 'r', entityId: 'sense', index: 2, change: {$type: 'MoveSenseToEntryChange'}}, info},
+        ],
+      }]),
+      listActivityAuthors: () => Promise.resolve([]),
+    } as unknown as IHistoryServiceJsInvokable);
+  });
+  await openWord('qrev1');
+  await bar().getByRole('button', {name: 'What changed'}).click();
+
+  const changes = page.getByTestId('changes-since');
+  await expect(changes).toContainText('Restored meaning');
+  await expect(changes).not.toContainText('Moved');
+  await expect(changes).not.toContainText('example');
 });
 
 test('the view options stay beside the order of the list when words are to be reviewed', async () => {
