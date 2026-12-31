@@ -19,6 +19,7 @@ public class BackgroundSyncService(
     IHostApplicationLifetime? applicationLifetime = null) : BackgroundService, IBackgroundSyncService
 {
     private readonly Channel<CrdtProject> _syncResultsChannel = Channel.CreateUnbounded<CrdtProject>();
+    private readonly SemaphoreSlim _syncing = new(1, 1);
     // By file, because every caller has its own CrdtProject object
     private readonly ConcurrentDictionary<string, bool> _waiting = new();
     private bool _running;
@@ -59,6 +60,23 @@ public class BackgroundSyncService(
         if (_waiting.TryAdd(crdtProject.DbPath, true)) _syncResultsChannel.Writer.TryWrite(crdtProject);
     }
 
+    /// <summary>
+    /// For deleting a project: a sync that still opens it would bring back an empty database file.
+    /// Waits 30 s at most for a running sync.
+    /// </summary>
+    public async Task RunBetweenSyncs(Func<Task> action)
+    {
+        var waited = await _syncing.WaitAsync(TimeSpan.FromSeconds(30));
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            if (waited) _syncing.Release();
+        }
+    }
+
     private Task StartedAsync()
     {
         if (applicationLifetime is null) return Task.CompletedTask;
@@ -79,9 +97,17 @@ public class BackgroundSyncService(
             {
                 //todo, this might not be required, but I can't remember why I added it
                 await Task.Delay(100, stoppingToken);
-                // Before the sync reads anything, so that a change made from here on starts another one
-                _waiting.TryRemove(project.DbPath, out _);
-                await SyncProject(project, stoppingToken);
+                await _syncing.WaitAsync(stoppingToken);
+                try
+                {
+                    // Before the sync reads anything, so that a change made from here on starts another one
+                    _waiting.TryRemove(project.DbPath, out _);
+                    if (File.Exists(project.DbPath)) await SyncProject(project, stoppingToken);
+                }
+                finally
+                {
+                    _syncing.Release();
+                }
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
