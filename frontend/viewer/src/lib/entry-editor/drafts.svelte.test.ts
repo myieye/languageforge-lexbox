@@ -58,6 +58,20 @@ describe('Drafts', () => {
     expect(open().newestFirst).toEqual(['one', 'before signing in']);
   });
 
+  it('show a change also where they were first read', () => {
+    sessionStorage.setItem('test:', '[["a", "text"]]');
+    const drafts = new Drafts<string>('test');
+    const stop = $effect.root(() => {
+      const shown = $derived(drafts.get('a'));
+      expect(shown).toBe('text');
+      drafts.set('a', 'changed');
+      expect(shown).toBe('changed');
+      drafts.delete('a');
+      expect(shown).toBeUndefined();
+    });
+    stop();
+  });
+
   it('work without storage', () => {
     sessionStorage.setItem('test:', 'not json');
     const drafts = new Drafts<string>('test');
