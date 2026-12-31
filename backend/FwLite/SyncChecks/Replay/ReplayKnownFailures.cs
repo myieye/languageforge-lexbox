@@ -36,7 +36,7 @@ public static class ReplayKnownFailures
 
         .. SameBug(KnownFailure.NoIssueFound,
             "FLEx deleted the complex form reference of an entry. Sync empties the reference but leaves it there.",
-            (NotApplied, "LexEntryRef.(deleted, but only emptied)", [("5f0db1e9c379", 2), ("cdaa868cb260", 2), ("89ec3eceb976", 2)])),
+            (NotApplied, "LexEntryRef.(deleted, but only emptied)", [("cdaa868cb260", 2), ("89ec3eceb976", 2)])),
 
         .. SameBug(KnownFailure.NoIssueFound,
             "Sync gives new audio the fonts and the spelling dictionary of its text, as FLEx's own button for adding audio does. The FLEx user had set up these two differently. Audio has no text that would use them.",
