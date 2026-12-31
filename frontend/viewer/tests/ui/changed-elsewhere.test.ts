@@ -150,6 +150,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
   });
 
   test('a message has the text when another word was opened meanwhile', async ({page}) => {
+    const other = await projectPage.api.createEntryWithHeadword('another-word');
     await changeJustBeforeTheSave(page, {gloss: 'theirs'});
     await (await projectPage.entryView.getGlossInput(0, 'Eng')).fill('mine');
     await page.evaluate(() => {
@@ -161,9 +162,8 @@ test.describe('An entry changed elsewhere while typing in it', () => {
         return result;
       };
     });
-    const other = (await projectPage.api.getEntryIdAtIndex(0)) === entryId ? 1 : 0;
-    await projectPage.selectEntryByFilter(await projectPage.api.getHeadwordAtIndex(other));
-    await expect(page.locator('[data-field-id="gloss"] input').first()).not.toHaveValue('mine');
+    await projectPage.selectEntryByFilter(other.headword);
+    await expect(await projectPage.entryView.getLexemeInput()).toHaveValue(other.headword);
     await page.evaluate(() => window.dispatchEvent(new Event('answer')));
     await expect(toasts(page)).toContainText('replaced something that was changed somewhere else');
     await expect(toasts(page)).toContainText('theirs');

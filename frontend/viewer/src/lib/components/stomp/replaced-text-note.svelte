@@ -7,10 +7,8 @@
   import {replacedTextFields} from './replaced-text-fields';
   import type {StompGuard} from './stomp-guard.svelte';
 
-  const {
-    guard,
-    wsId,
-  }: {guard: Pick<StompGuard<unknown>, 'replacedText' | 'showReplaced'>; wsId: string | null | undefined} = $props();
+  const {guard, wsId}: {guard: Pick<StompGuard<unknown>, 'replacedText' | 'showReplaced'>; wsId: string | undefined} =
+    $props();
   const text = $derived(guard.replacedText);
 
   let element: HTMLElement;

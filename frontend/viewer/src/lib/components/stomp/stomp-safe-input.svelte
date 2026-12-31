@@ -9,9 +9,9 @@
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {isKeepingFocus, onceMoved} from '$lib/utils/keep-focus';
 
-  type Props = ComponentProps<typeof Input> & {onchange: () => void};
+  type Props = ComponentProps<typeof Input> & {onchange: () => void; wsId?: string};
 
-  let {value = $bindable(), onchange, ...rest}: Props = $props();
+  let {value = $bindable(), onchange, wsId, ...rest}: Props = $props();
 
   const guard = new StompGuard(
     () => value,
@@ -65,4 +65,4 @@
     rest,
   )}
 />
-<ReplacedTextNote {guard} wsId={rest.lang} />
+<ReplacedTextNote {guard} {wsId} />
