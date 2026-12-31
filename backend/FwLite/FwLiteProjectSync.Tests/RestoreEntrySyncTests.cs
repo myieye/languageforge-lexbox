@@ -423,4 +423,58 @@ public class RestoreEntrySyncTests : IAsyncLifetime
         (await FwData.GetEntry(other.Id))!.Senses.Should().ContainSingle();
         (await Sync()).Should().Be((0, 0));
     }
+
+    /// <summary>
+    /// A device that was offline moves something into the entry, and only that arrives after the restore. Until a device of the author has brought it back,
+    /// FwHeadless must not take it for deleted: FieldWorks still has it where it was, and knows more about it than FW Lite.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task MovedIntoARestoredEntryByAnotherDevice_IsNeverDeletedInFieldWorks(bool isExample, bool authorComesBackLater)
+    {
+        var id = await CreateSyncedEntry();
+        var sense = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "moved in" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("example", "en") } }] };
+        var other = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" }, Senses = [sense] });
+        var into = (await FwData.GetEntry(id))!.Senses[0].Id;
+        await Sync();
+        var snapshot = await _fixture.RegenerateAndGetSnapshot();
+        var server = _fixture.Services.GetRequiredService<DataModel>();
+        await using var restorer = MiniLcmApiFixture.Create(seedWs: false);
+        await restorer.InitializeAsync();
+        await using var offline = MiniLcmApiFixture.Create(seedWs: false);
+        await offline.InitializeAsync();
+        await offline.DataModel.SyncWith(server);
+        if (isExample) await offline.Api.MoveExampleSentence(id, into, sense.ExampleSentences[0].Id, new(null, null), MoveKind.Reparent);
+        else await offline.Api.MoveSense(id, sense.Id, new(null, null), MoveKind.Reparent);
+        var inFieldWorks = FwData.Cache.ServiceLocator.GetObject(isExample ? sense.ExampleSentences[0].Id : sense.Id);
+
+        await FwData.DeleteEntry(id);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        snapshot = await _fixture.RegenerateAndGetSnapshot();
+        await restorer.DataModel.SyncWith(server);
+        await restorer.GetService<EntryRestoreService>().RestoreEntry(id);
+        await restorer.DataModel.SyncWith(server);
+        await offline.DataModel.SyncWith(server);
+        await _fixture.SyncService.Sync(Crdt, FwData, snapshot);
+
+        inFieldWorks.IsValidObject.Should().BeTrue("nobody deleted it");
+        if (authorComesBackLater)
+        {
+            await offline.GetService<EntryRestoreService>().RestoreLateParts();
+            await offline.DataModel.SyncWith(server);
+            await Sync();
+        }
+        inFieldWorks.IsValidObject.Should().BeTrue("nobody deleted it");
+        foreach (var api in new[] { Crdt, FwData })
+        {
+            var restored = (await api.GetEntry(id))!;
+            if (isExample) restored.Senses.Single().ExampleSentences.Should().HaveCount(2).And.ContainSingle(e => e.Id == inFieldWorks.Guid);
+            else restored.Senses.Should().HaveCount(2).And.ContainSingle(s => s.Id == inFieldWorks.Guid);
+            (await api.GetEntry(other.Id))!.Senses.Sum(s => s.ExampleSentences.Count).Should().Be(0);
+        }
+        (await Sync()).Should().Be((0, 0));
+    }
 }
