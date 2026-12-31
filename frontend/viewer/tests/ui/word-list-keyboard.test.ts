@@ -29,6 +29,38 @@ test.describe('The word list by keyboard', () => {
     });
   }
 
+  test('after a word is deleted, the focus is on the one in its place, and the next can go too', async ({page}) => {
+    for (const word of ['qrow1', 'qrow2', 'qrow3', 'qrow4']) await projectPage.api.createEntryWithForms({seh: word});
+    await projectPage.entriesList.searchInput.fill('qrow');
+    const rows = projectPage.entriesList.entryRows.filter({hasText: /^\s*qrow\d/});
+    await expect(rows).toHaveCount(4);
+
+    for (const [deleted, next] of [['qrow2', 'qrow3'], ['qrow3', 'qrow4']]) {
+      const row = rows.filter({hasText: deleted});
+      await row.focus();
+      await row.click({button: 'right'});
+      await page.getByRole('menuitem', {name: 'Delete word'}).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).focus();
+      await page.keyboard.press('Enter');
+      await expect(row).toHaveCount(0);
+      await expect(rows.filter({hasText: next})).toBeFocused();
+    }
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.filter({hasText: 'qrow1'})).toBeFocused();
+  });
+
+  test('a word that somebody else deletes takes no focus from the search box', async ({page}) => {
+    const {searchInput} = projectPage.entriesList;
+    const {id} = await projectPage.api.createEntryWithForms({seh: 'qrow1'});
+    await searchInput.fill('qrow');
+    await expect(projectPage.entriesList.entryWithText('qrow1')).toBeVisible();
+    await searchInput.focus();
+    await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), id);
+    await expect(page.getByText('No words found')).toBeVisible();
+    await expect(searchInput).toBeFocused();
+  });
+
   test('the list is one Tab stop, both ways', async ({page}) => {
     const {entryRows: rows, searchInput} = projectPage.entriesList;
     await searchInput.focus();

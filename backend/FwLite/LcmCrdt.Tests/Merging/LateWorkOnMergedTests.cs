@@ -588,6 +588,28 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AReviewedWordNeedsAnotherLook_AlsoWhenTheReviewersOwnDeviceKeptTheText()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await _ann.Api.MarkReviewed([new(words.Into, (await _ann.Api.GetEntryWithReview(words.Into))!.Review.Seen)]);
+        await SetNote(_ben, words.Merged, Late);
+        // His edit arrives first, so her device writes it into the word
+        await Sync(_ben, _server);
+        await Sync(_ann, _server);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Contain(Late);
+
+        foreach (var device in new[] { _ann, _ben })
+        {
+            (await device.Api.GetEntryWithReview(words.Into))!.Review.State.Should().Be(ReviewState.ChangedSince);
+            var kept = (await device.GetService<HistoryService>().ChangesSinceReview(words.Into)).Where(a => a.Metadata[CommitHelpers.TakenAlongProp] is not null);
+            kept.Should().ContainSingle().Which.Changes.Should().ContainSingle().Which.Info.KeptFrom!.Headword.Should().Be("merged");
+        }
+    }
+
+    [Fact]
     public async Task Activity_NamesNoMergedWord_WhenItCanBeOneOfTwo()
     {
         await CreateDevices();

@@ -179,6 +179,25 @@ test.describe('The open word', () => {
     await expect(signs()).toHaveText('Reviewed');
   });
 
+  test('says which change the app made by itself, after a merge', async () => {
+    const [id] = await openReviewedProject(1);
+    await receiveMarks([id]);
+    await receiveChange(id, 'kept');
+    await page.evaluate(() => {
+      const {history} = window.__PLAYWRIGHT_UTILS__.demoApi.reviews;
+      const changesSinceReview = history.changesSinceReview.bind(history);
+      history.changesSinceReview = async (entryId) => (await changesSinceReview(entryId)).map(commit => ({
+        ...commit,
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- as it is stored
+        metadata: {...commit.metadata, extraMetadata: {TakenAlong: 'true'}},
+        changes: commit.changes.map(change => ({...change, info: {...change.info, keptFrom: {id: 'goes', headword: 'numba', homographNumber: 2}}})),
+      }));
+    });
+    await openWord('qrev1');
+    await bar().getByRole('button', {name: 'What changed'}).click();
+    await expect(page.getByTestId('changes-since').getByTestId('kept-after-merge')).toHaveText('Text kept automatically after merging “numba₂”');
+  });
+
   test('a change that arrives while it is open isn\'t seen by a click that was already on its way', async () => {
     const [id] = await openReviewedProject(1);
     await openWord('qrev1');

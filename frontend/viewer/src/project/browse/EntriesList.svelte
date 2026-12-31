@@ -753,6 +753,20 @@
     if (tableElem) tableElem.tabIndex = 0;
   }
 
+  // A word that is deleted takes the focus with its row. The word that comes in its place gets it, so the next key goes on from there.
+  watch.pre(() => results, (_, before) => {
+    const row = document.activeElement;
+    if (!(row instanceof HTMLElement) || !row.dataset.row || !tableElem?.contains(row)) return;
+    const index = Number(row.dataset.row);
+    const id = before?.rowIds.get(index);
+    if (!id || results?.indexById.has(id)) return;
+    void tick().then(() => {
+      if (document.activeElement !== document.body || !results?.count) return;
+      const place = Math.min(index, results.count - 1);
+      focusWhenLoaded(() => tableElem?.querySelector<HTMLElement>(`[data-row="${place}"]`));
+    });
+  });
+
   /** The open word, or else the first row in sight */
   function focusRow(): boolean {
     const rows = [...tableElem?.querySelectorAll<HTMLElement>('[role="row"]:not([data-skeleton])') ?? []];
