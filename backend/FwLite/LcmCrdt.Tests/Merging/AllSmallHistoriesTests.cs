@@ -312,8 +312,8 @@ public partial class AllSmallHistoriesTests(ITestOutputHelper output)
         var results = await Task.WhenAll(Enumerable.Range(0, shards).Select(shard => Task.Run(async () =>
         {
             List<(History History, int Number, End With, End Without)> ends = [];
-            // New devices now and then: the databases only grow
-            foreach (var chunk in histories.Where((_, i) => i % shards == shard).Chunk(400))
+            // New devices now and then: the databases only grow, and a sync looks at all of it
+            foreach (var chunk in histories.Where((_, i) => i % shards == shard).Chunk(40))
             {
                 await using var with = new World(true);
                 await using var without = new World(false);
