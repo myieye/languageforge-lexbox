@@ -94,11 +94,11 @@
     });
   }, {initialValue: [], debounce: DEFAULT_DEBOUNCE_TIME});
   const displayedEntries = $derived(searchResource.current?.slice(0, displayCount) ?? []);
-  // An added entry can be among the results: a meaning was added to it instead, or the search finished later
   // Once they stay: between the last key and the search, the old ones are still there
   const resultsAnnouncement = new Debounced(() => searchResource.loading || !search ? ''
     : $plural(searchResource.current.length, {one: '# result', other: '# results'}), DEFAULT_DEBOUNCE_TIME * 2);
 
+  // An added entry can be among the results: a meaning was added to it instead, or the search finished later
   const listedEntries = $derived([
     ...displayedEntries.map(entry => addedEntries.find(added => added.id === entry.id) ?? entry),
     ...addedEntries.filter(added => !displayedEntries.some(entry => entry.id === added.id)),
