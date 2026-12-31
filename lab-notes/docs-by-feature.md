@@ -97,18 +97,26 @@ Fixed, each with a test, on its pull request and here:
 6. **The filters said "after the words"** in the FieldWorks Classic view (#398).
 7. **What's new:** the line about comments had no **Read more**, though there is a page (here only: #327 doesn't have the page).
 
-Not fixed:
+Fixed after that, on claude/lab-batch33b-lane2, each with a test on its pull request:
 
-1. **One box, two words:** it says "Filter 1,462 words", but the keyboard shortcuts and the guide call it search, and the button in it opens "Filters".
-2. **"Reset" in the filters and "Clear filters" above the list** do the same.
-3. **Two kinds of message for the same act:** "Traube was deleted. You can also restore it later in Activity." for a word, "Meaning deleted, apple tree" for a meaning, which can also be restored later but doesn't say so.
-4. **A meaning without a text** is "No gloss" in the list by gloss and "Untitled" in Activity.
-5. **Activity in a project that is on no server:** each row says "Not synced" with a crossed-out cloud, for good. It looks like a fault.
-6. **After a recording:** "Discard" (record again) and "Cancel" (leave without saving) stand on one screen and sound the same. The length "01.92" has no unit.
-7. **Empty examples count as examples.** FieldWorks makes them easily: sena-3 has 1,297 examples, 1,087 of them without a sentence. So "Missing: Example sentences" finds no bird, and the dashboard says 1,083 of 1,462 words have examples, while only 125 have one with a text.
-8. **"Headword A-Z"** in the sort menu and **"Vernacular / Analysis writing systems"** on the dashboard are specialist words in the FieldWorks Lite view.
-9. **In the filters, "Match diacritics exactly" is a switch and "Also search definitions..." below it a checkbox.**
-10. **In a task, the last field touches the row of buttons** at 1280 × 800: its lower edge is cut off until you scroll.
+1. **One box, two words:** the box above the words says "Search 1,462 words", as the shortcuts and the guide (#332).
+2. **A deleted meaning or example** also says that it can be restored later in Activity (#406).
+3. **A meaning without a text** is "No gloss" in Activity too (#198). The list of histories of a word still says "Untitled".
+4. **Activity in a project that is on no server** has no crossed-out cloud and no "Not synced" (#198).
+5. **After a recording:** "Record again" (or "Select another file") instead of "Discard" beside "Cancel", and "1.9 sec" instead of "01.92" (#240). record-audio.md quotes it here only: #197 doesn't have #240.
+6. **Empty examples don't count as examples** in filters, on the dashboard, in tasks, for plugins and in the demo project: an example counts with a sentence that isn't blank, in any writing system, so a recording counts too. "Missing: Example translations" looks only at examples with a sentence, and needs a translation with a text (#190).
+7. **"Headword A-Z"** is "Word A-Z" (#162), and the dashboard says "Languages of the words" and "Languages of the meanings" (#381), in the FieldWorks Lite view.
+8. **In a task, the edge around the last field** was cut off above the buttons (#190).
+
+Left on purpose:
+
+1. **"Reset" in the filters and "Clear filters" above the list** aren't the same: Reset also clears the search and goes back to the view's own choice of morph types, Clear filters keeps the search and shows all morph types. One name for both would hide that.
+2. **"Match diacritics exactly" is a switch and "Also search definitions..." a checkbox:** the checkbox has a third state, on for this search only, which a switch can't show.
+3. **In the merge screens, "2 examples" counts empty ones too:** they move with the word.
+
+Empty strings and spaces elsewhere: a gloss, definition, sentence or translation that is an empty string counts as missing everywhere. One of
+only spaces counts as filled in for glosses, definitions and the filter by one field. A meaning always counts as a meaning, also without a
+gloss and definition: the tasks **Gloss** and **Definition** find those. sena-3 has neither spaces nor such meanings.
 
 ## Seen on batch 26, all fixed since
 
