@@ -57,8 +57,6 @@ public class TreeMeetsMoveTableTests(ITestOutputHelper output) : IAsyncLifetime
             .SelectMany(flex => TreeEdits.InFwLite(tree).Select(lite => new Case(tree, flex, lite))))
             // two moves in one list are for OrderHistoriesSyncTests
             .Where(c => !(c.Flex.IsReorder && c.Lite.Kind is TreeEdits.Kind.Move)).ToList();
-        // What is put before one that the other side deleted lands last. #370 fixes that, and then these belong here too
-        cases.RemoveAll(c => c.Flex.Kind is TreeEdits.Kind.Move && c.Lite is { Kind: TreeEdits.Kind.Delete, Sense: 'a' });
         // all trees of up to 3 senses, and a part of the bigger ones, which take minutes
         cases = [.. cases.Where(c => c.Tree.Items.Count < 4), .. cases.Where(c => c.Tree.Items.Count == 4).Where((_, i) => i % 11 == (int)timing)];
         foreach (var c in cases) await Create(c);
