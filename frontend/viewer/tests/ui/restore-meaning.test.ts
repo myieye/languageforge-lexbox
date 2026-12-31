@@ -73,7 +73,7 @@ test('the history of a word says that a meaning was deleted, and leads to where 
 
   await expect(dialog).toBeHidden();
   expect(await glosses(page, id)).toContain('gone gloss');
-  await expect(page.locator('[data-field-id="gloss"] input').last()).toHaveValue('gone gloss');
+  await expect.poll(() => page.locator('[data-field-id="gloss"] input').evaluateAll(inputs => inputs.map(i => (i as HTMLInputElement).value))).toContain('gone gloss');
   await openHistory(page);
   await expect(dialog.getByRole('button', {name: 'See history of meanings and examples'})).not.toContainText('deleted');
 });

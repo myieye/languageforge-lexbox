@@ -142,7 +142,7 @@ public class PartRestoreTests : IAsyncLifetime
         (await CommitCount()).Should().Be(commits + 1);
         var history = _fixture.GetService<HistoryService>();
         (await history.ProjectActivity(0, 1))[0].ChangeName.Should().Be("Restore sense");
-        (await history.GetHistory(entry.Senses[0].Id).Select(h => h.ChangeName).ToArrayAsync()).Should().Contain(["Delete sense", "Restore sense"]);
+        (await history.GetHistory(entry.Senses[0].Id).Select(h => h.ChangeName).ToArrayAsync()).Should().Equal("Create sense", "Delete sense", "Restore sense");
         await Api.DeleteExampleSentence(entry.Id, entry.Senses[0].Id, entry.Senses[0].ExampleSentences[0].Id);
         await Restore(entry.Senses[0].ExampleSentences[0].Id);
         (await history.ProjectActivity(0, 1))[0].ChangeName.Should().Be("Restore example sentence");

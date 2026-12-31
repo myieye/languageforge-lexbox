@@ -244,19 +244,34 @@ public class EntryRestoreService(
             ids.UnionWith(await GetNewParentIds(change).Where(restoredIds.Contains).ToArrayAsync());
         }
 
-        if (ids.Count > 0) ids.IntersectWith(await GetIdsWithLostParts(db));
-        var changed = new HashSet<Guid>();
-        foreach (var id in ids.Order())
+        return await RestoreLateParts(db, ids);
+    }
+
+    /// <summary>
+    /// The same whoever restored the entries or changed the parts, and whenever they arrived. For the sync with FieldWorks, which would delete the parts there
+    /// before a device of their authors does this. If one does it as well, the result is the same.
+    /// </summary>
+    public async Task<Guid[]> RestoreEverybodysLateParts()
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        return await RestoreLateParts(db, await GetRestoredIds(db), ofEverybody: true);
+    }
+
+    private async Task<Guid[]> RestoreLateParts(LcmCrdtDbContext db, HashSet<Guid> restoredIds, bool ofEverybody = false)
+    {
+        if (restoredIds.Count > 0) restoredIds.IntersectWith(await GetIdsWithLostParts(db));
+        var changedEntryIds = new HashSet<Guid>();
+        foreach (var id in restoredIds.Order())
         {
             var sense = await db.Senses.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
             if (sense is null && !await db.Entries.AnyAsync(e => e.Id == id)) continue;
-            if (await RestoreLateParts(db, id, sense)) changed.Add(sense?.EntryId ?? id);
+            if (await RestoreLateParts(db, id, sense, ofEverybody)) changedEntryIds.Add(sense?.EntryId ?? id);
         }
-        return [.. changed];
+        return [.. changedEntryIds];
     }
 
     /// <param name="restoredSense">null when an entry was restored</param>
-    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid restoredId, Sense? restoredSense)
+    private async Task<bool> RestoreLateParts(LcmCrdtDbContext db, Guid restoredId, Sense? restoredSense, bool ofEverybody)
     {
         await using var history = await PartsHistory.Load(dataModel, db, restoredId);
         var clientId = changeWriter.ProjectData.ClientId;
@@ -284,7 +299,7 @@ public class EntryRestoreService(
         }
 
         Guid[] partIds = [.. senses.Select(s => s.Id), .. examples.Select(e => e.Id), .. links.Select(l => l.Id)];
-        if (partIds.Length == 0 || !(history.IsRestoredBy(clientId) || partIds.Any(id => history.IsChangedBy(id, clientId)))) return false;
+        if (partIds.Length == 0 || !(ofEverybody || history.IsRestoredBy(clientId) || partIds.Any(id => history.IsChangedBy(id, clientId)))) return false;
         await changeWriter.AddCommit(
         [
             ..senses.Select(s => Undelete.Sense(s.Id, s.EntryId)),

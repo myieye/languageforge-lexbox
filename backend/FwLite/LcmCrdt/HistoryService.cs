@@ -313,6 +313,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
                 snapshot.Entity);
         await foreach (var historyLineItem in query.ToLinqToDB().AsAsyncEnumerable())
         {
+            // A restore moves the object to where it is already, see EntryRestoreService
+            if (historyLineItem.change.Change is MoveSenseToEntryChange or MoveExampleSentenceToSenseChange
+                && historyLineItem.Metadata[CommitHelpers.RestoredEntryProp] is not null) continue;
             yield return historyLineItem;
         }
     }
