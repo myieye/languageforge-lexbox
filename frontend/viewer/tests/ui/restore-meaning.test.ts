@@ -72,6 +72,7 @@ test('the history of a word says that a meaning was deleted, and leads to where 
   await dialog.getByRole('button', {name: 'Restore: gone gloss'}).click();
 
   await expect(dialog).toBeHidden();
+  await expect(page.getByText('gone gloss\u2069 was restored')).toBeVisible();
   expect(await glosses(page, id)).toContain('gone gloss');
   await expect.poll(() => page.locator('[data-field-id="gloss"] input').evaluateAll(inputs => inputs.map(i => (i as HTMLInputElement).value))).toContain('gone gloss');
   await openHistory(page);
@@ -135,6 +136,7 @@ test('right after deleting a meaning, a message offers to restore it', async ({p
 
   await expect.poll(async () => (await glosses(page, id)).toSorted()).toEqual(before.toSorted());
   await expect(message(page)).toBeHidden();
+  await expect(page.getByText('was restored')).toBeVisible();
 });
 
 test('the message goes when the meaning comes back otherwise', async ({page}) => {

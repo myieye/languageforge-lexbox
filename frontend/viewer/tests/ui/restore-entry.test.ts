@@ -312,6 +312,7 @@ for (const [device, viewport] of Object.entries({'a phone': {width: 390, height:
     test.use({viewport, hasTouch: device === 'a phone'});
 
     test('can each be restored without a history, without opening a pile of notices first', async ({page}, testInfo) => {
+      test.slow(); // six dialogs, and each one takes WebKit on CI about 5 seconds
       const projectPage = new DemoProjectPage(page);
       await projectPage.goto();
       const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled', 'qpilee', 'qpilef'];
@@ -333,6 +334,24 @@ for (const [device, viewport] of Object.entries({'a phone': {width: 390, height:
       await expect(notice(page).filter({hasText: 'qpilea'})).toHaveCount(0);
       await expect(notice(page)).toHaveCount(5);
       expect(await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id)).toBeTruthy();
+    });
+
+    test('are a pile again while a dialog is open, so that it can be used', async ({page}) => {
+      const projectPage = new DemoProjectPage(page);
+      await projectPage.goto();
+      const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled'];
+      for (const word of words) await projectPage.api.createEntryWithForms({seh: word});
+      for (const word of words) await deleteFromList(page, projectPage, word);
+      await page.mouse.move(0, 0);
+      await expect(notice(page).filter({hasText: 'qpilea'})).toHaveAttribute('data-expanded', 'true');
+
+      await page.getByText('Add to dictionary').click();
+      const dialog = page.getByRole('dialog', {name: /New word/i});
+      // Fails if a notice lies over it
+      await dialog.locator('[data-field-id="gloss"] input').first().click();
+      await expect(notice(page).filter({hasText: 'qpilea'})).toHaveAttribute('data-expanded', 'false');
+      await page.keyboard.press('Escape');
+      await expect(notice(page).filter({hasText: 'qpilea'})).toHaveAttribute('data-expanded', 'true');
     });
   });
 }
