@@ -41,7 +41,10 @@ test.describe('The word list by keyboard', () => {
       await row.click({button: 'right'});
       await page.getByRole('menuitem', {name: 'Delete word'}).focus();
       await page.keyboard.press('Enter');
-      await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).focus();
+      const dialog = page.getByRole('alertdialog');
+      // It takes the focus a moment after it opens, sooner than anybody can press a key but not than a test
+      await expect(dialog).toBeFocused();
+      await dialog.getByRole('button', {name: /^Delete/}).focus();
       await page.keyboard.press('Enter');
       await expect(row).toHaveCount(0);
       await expect(rows.filter({hasText: next})).toBeFocused();
