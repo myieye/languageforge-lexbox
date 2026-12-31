@@ -136,7 +136,7 @@ test('an English text that starts with an Arabic word stays left-to-right in the
 test("the history says what a word was created as in the project's first writing system", async ({page}) => {
   const id = await openWordWithHistory(page);
   await page.evaluate((id) => {
-    const change = {$type: 'CreateEntryChange', LexemeForm: {ny: 'second', seh: 'first'}};
+    const change = {$type: 'CreateEntryChange', ['LexemeForm']: {ny: 'second', seh: 'first'}};
     window.__PLAYWRIGHT_UTILS__.setHistoryService({
       getHistory: () => Promise.resolve([{commitId: '0', entityId: id, changeIndex: 0, changeName: 'Create entry', timestamp: '2026-10-01T10:00:00Z',
         metadata: {extraMetadata: {}}, change: {commitId: '0', entityId: id, index: 0, change}, info: {}}]),
