@@ -343,6 +343,22 @@ class History {
       this.#windows = this.#windows.filter(other => other !== window);
       this.#left.push(window);
     },
+    'leave while a word is said': (window) => {
+      if (window.words.current?.data.recording) return false;
+      const sound = this.#text('sound');
+      let end!: () => void;
+      const what = this.#gets(window, sound, () => {
+        const recording = window.words.beginRecording('audio/webm');
+        recording.add(this.#pieceOf(sound));
+        end = () => void recording.end(1000);
+        return {data: [...this.#stored.values()].find(({recording}) => recording && this.#sounds.get(recording.pieces[0]) === sound)!};
+      });
+      window.leave();
+      setTimeout(() => window.isAlive && this.#in(window, end), 100);
+      this.#windows = this.#windows.filter(other => other !== window);
+      this.#left.push(window);
+      return what;
+    },
     'open another window': () => this.#windows.length < 2 && void this.#open(this.#windows[0].user),
     'somebody else signs in': (window) => {
       window.user = window.user === 'one' ? 'two' : 'one';

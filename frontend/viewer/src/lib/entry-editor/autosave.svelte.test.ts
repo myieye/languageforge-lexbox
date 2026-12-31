@@ -3,6 +3,9 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Autosave} from './autosave.svelte';
 
+// onGivenUp needs a component otherwise
+vi.mock('svelte', async (original) => ({...(await original<object>()), onDestroy: () => {}}));
+
 type Word = {id: string; lexeme: string; gloss: string; senses?: {id: string; definition: string}[]};
 
 const original: Word = {id: 'word', lexeme: 'lexeme', gloss: 'gloss'};
@@ -63,6 +66,29 @@ describe('Autosave', () => {
   afterEach(() => {
     connection('restored');
     stop();
+  });
+
+  it('says what is there instead of a text that was given up', async () => {
+    const givenUp = vi.fn();
+    autosave.onGivenUp(givenUp);
+    const mine = {...original, gloss: 'mine'};
+    refuse = () => true;
+    autosave.save(original, mine);
+    await vi.waitFor(() => expect(givenUp.mock.calls).toEqual([[mine, original]]));
+
+    refuse = () => false;
+    givenUp.mockClear();
+    connection('lost');
+    autosave.save(original, {...mine, lexeme: 'mine too'});
+    saved = {...original, gloss: 'theirs'};
+    connection('restored');
+    await vi.waitFor(() => expect(saved).toEqual({id: 'word', lexeme: 'mine too', gloss: 'theirs'}));
+    expect(givenUp.mock.calls).toEqual([[{...mine, lexeme: 'mine too'}, saved]]);
+
+    givenUp.mockClear();
+    autosave.save(saved, {...saved, gloss: 'saved'});
+    await vi.waitFor(() => expect(saved?.gloss).toBe('saved'));
+    expect(givenUp).not.toHaveBeenCalled();
   });
 
   it('says again on the next page what was refused just before this one closed', async () => {
