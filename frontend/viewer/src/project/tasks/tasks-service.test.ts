@@ -209,7 +209,7 @@ describe('tasks service', () => {
 
       it('filters on examples with a sentence', () => {
         expect(translationTask.gridifyFilter)
-          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.SentenceTranslation[en]=');
+          .toBe('(Senses.ExampleSentences.ExistingSentence[en]!=), Senses.ExampleSentences.SentenceTranslation[en]=');
       });
     });
 

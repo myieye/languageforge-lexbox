@@ -276,7 +276,7 @@ export class TasksService {
   /** Entries with an example sentence in any vernacular writing system, or '' when there are none. */
   public static hasExampleSentenceFilter(vernacular: IWritingSystem[]): string {
     return vernacular.length
-      ? `(${vernacular.map(ws => `Senses.ExampleSentences.Sentence[${ws.wsId}]!=`).join('|')})`
+      ? `(${vernacular.map(ws => `Senses.ExampleSentences.ExistingSentence[${ws.wsId}]!=`).join('|')})`
       : '';
   }
 
