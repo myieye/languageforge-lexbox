@@ -295,6 +295,9 @@ internal static class MergedTexts
             || (earlier.Length >= before.Length + after.Length && earlier.StartsWith(before, StringComparison.Ordinal) && earlier.EndsWith(after, StringComparison.Ordinal));
     }
 
+    /// <summary>The texts that were joined into this one</summary>
+    public static string[] PartsOf(string text) => [.. Parts(text)];
+
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);
 
     /// <summary>Whether one of these texts is exactly what FieldWorks makes when it merges the sense with <paramref name="added"/> into the one with <paramref name="before"/></summary>

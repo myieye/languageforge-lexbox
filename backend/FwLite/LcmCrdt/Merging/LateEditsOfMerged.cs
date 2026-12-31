@@ -278,6 +278,9 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
                     var (replaced, by) = (Texts(await dataModel.GetBeforeCommit<T>(commit.Id, into.Id) ?? New<T>()), Texts(await dataModel.GetAtCommit<T>(commit.Id, into.Id)));
                     foreach (var (key, text) in written.Where(t => HasPart(replaced, t) && !HasPart(by, t)))
                     {
+                        // What the edit added is in what the other device wrote, so that one had seen it and nothing was replaced unseen
+                        var (textBefore, textBy) = (Plain(before.GetValueOrDefault(key)), Plain(by.GetValueOrDefault(key)));
+                        if (MergedTexts.PartsOf(Plain(text)).Any(part => !MergedTexts.HasPart(textBefore, part) && MergedTexts.HasPart(textBy, part))) continue;
                         if (await LastSeen<T>(into.Id, edit, key, before.GetValueOrDefault(key), [.. own, .. others]) is { } seen) Set(old, key, seen);
                         Set(edited, key, text);
                     }
