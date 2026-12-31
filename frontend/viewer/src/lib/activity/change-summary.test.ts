@@ -31,6 +31,15 @@ describe('describeChange', () => {
     expect(facts).toEqual([{kind: 'setHomograph', value: '2'}]);
   });
 
+  it("labels with the project's first writing system that has text, not with the first code", () => {
+    const wsIds = ['seh', 'ar', 'en', 'fr'];
+    const domain = {'$type': 'AddSemanticDomainChange', SemanticDomain: {Code: '5.2', Name: {ar: 'طعام', fr: 'Nourriture', seh: 'Cakudya'}}};
+    expect(describeChange(changeEntity(domain), wsIds)).toEqual([{kind: 'addItem', entity: 'sense', fieldId: 'semanticDomains', label: '5.2 Cakudya'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {ar: 'بيت', seh: ''}}), wsIds)).toMatchObject([{label: 'بيت'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {aa: 'unknown', en: 'house'}}), wsIds)).toMatchObject([{label: 'house'}]);
+    expect(summarizeActivity([{entity: changeEntity(domain), info: {}}], wsIds).entries[0].fact).toMatchObject({label: '5.2 Cakudya'});
+  });
+
   it('tolerates camelCase wire format', () => {
     const facts = describeChange(changeEntity({
       '$type': 'jsonPatch:Sense',

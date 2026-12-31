@@ -35,8 +35,11 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {ActivityParam} from '$lib/utils/search-params';
   import {tick} from 'svelte';
+  import {useWritingSystemService} from '$project/data';
 
   const historyService = useHistoryService();
+  const writingSystemService = useWritingSystemService();
+  const wsIds = $derived(writingSystemService.allWritingSystems().map(ws => ws.wsId));
 
   function glyphFor(fact: ChangeFact) {
     return FACT_GLYPH[factCategory(fact)];
@@ -229,7 +232,7 @@
                    onscroll={onListScroll}
                    getKey={row => row.commitId} bufferSize={400}>
               {#snippet children(row)}
-                {@const summary = summarizeActivity(row.changes)}
+                {@const summary = summarizeActivity(row.changes, wsIds)}
                 <!-- The badge replaces the inline glyph on single-fact rows (it IS that fact's glyph,
                      relocated). Multi-fact commits get no badge — see commitBadge — and keep per-fact glyphs. -->
                 {@const badge = commitBadge(summary)}
