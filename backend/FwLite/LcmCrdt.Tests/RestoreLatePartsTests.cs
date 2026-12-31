@@ -6,6 +6,7 @@ using LcmCrdt.Tests.Utils;
 using LcmCrdt.Utils;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests;
 
@@ -419,6 +420,18 @@ public class RestoreLatePartsTests : IAsyncLifetime
                 // tried once, because it could have been dropped with the word
                 await d.Api.RestoreEverybodysLateParts();
             },
+            ["the same variant link twice"] = async (d, w) =>
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    await d.DataModel.AddChange(Guid.NewGuid(), new AddVariantChange(new Variant { Id = Guid.NewGuid(), VariantEntryId = w.Word, MainEntryId = w.Other, MainSenseId = w.OtherSense }));
+                }
+            },
+            ["another word merged into it, with a combined meaning"] = async (d, w) =>
+            {
+                var (other, word) = ((await d.Api.GetEntry(w.Other))!, (await d.Api.GetEntry(w.Word))!);
+                await d.Api.MergeEntries(other, word, word, new Dictionary<Guid, Guid> { [w.OtherSense] = w.Sense, [other.Senses[1].Id] = w.SecondSense });
+            },
             ["meaning moved out, and that word deleted"] = async (d, w) =>
             {
                 await d.Api.MoveSense(w.Other, w.Sense, new(null, null), MoveKind.Reparent);
@@ -468,6 +481,38 @@ public class RestoreLatePartsTests : IAsyncLifetime
                 }));
             }
         }
+    }
+
+    /// <summary>What a late link names was merged, so it is deleted, but the link follows it.</summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    public async Task ALateLinkToWhatWasMerged_IsBroughtBack(bool isVariant, bool toMeaning, bool combinesMeanings)
+    {
+        var device = await AddDevice();
+        var word = await device.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" } });
+        var merged = await device.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "merged" }, Senses = [NewSense("meaning")] });
+        var target = await device.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" }, Senses = [NewSense("other meaning")] });
+        Guid? senseId = toMeaning ? merged.Senses[0].Id : null;
+        await device.Api.DeleteEntry(word.Id);
+        await device.DataModel.AddChange(Guid.NewGuid(), isVariant
+            ? new AddVariantChange(new Variant { Id = Guid.NewGuid(), VariantEntryId = word.Id, MainEntryId = merged.Id, MainSenseId = senseId })
+            : new AddEntryComponentChange(new ComplexFormComponent { Id = Guid.NewGuid(), ComplexFormEntryId = word.Id, ComponentEntryId = merged.Id, ComponentSenseId = senseId }));
+        await device.Api.MergeEntries(merged, target, combinesMeanings ? target : target with { Senses = [.. target.Senses, .. merged.Senses] },
+            combinesMeanings ? new Dictionary<Guid, Guid> { [merged.Senses[0].Id] = target.Senses[0].Id } : null);
+        await device.DataModel.AddChange(Guid.NewGuid(), Undelete.Entry(word.Id), new CommitMetadata { [CommitHelpers.RestoredEntryProp] = word.Id.ToString() });
+        if (combinesMeanings) senseId = target.Senses[0].Id;
+
+        (await device.Api.RestoreEverybodysLateParts()).Should().Equal(word.Id);
+
+        var restored = (await device.Api.GetEntry(word.Id))!;
+        var links = restored.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId)).Concat(restored.VariantOf.Select(v => (v.MainEntryId, v.MainSenseId))).ToArray();
+        links.Should().Equal((target.Id, senseId));
+        (await EntryRestoreService.GetEntryIdsWithLostParts(device.DbContext)).Should().NotContain(word.Id);
     }
 
     [Fact]

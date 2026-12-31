@@ -270,7 +270,7 @@ public class EntryRestoreService(
     }
 
     /// <summary>
-    /// What is in a sense or an entry that is still deleted can't come back, unless that was merged: a link follows a merge. Some links can't either.
+    /// What is in a sense or an entry that is still deleted can't come back. Only a link can, if that was merged: it follows a merge. Some links can't either.
     /// Otherwise every sync would look again into each restored entry in which somebody later deleted a sense with examples, or that has a link which two people added.
     /// </summary>
     private static async Task RemoveThoseThatStayDeleted(LcmCrdtDbContext db, HashSet<Guid> lostIds, HashSet<Guid> deletedIds, ILookup<Guid, (Commit Commit, IChange Change)> changes)
@@ -278,7 +278,9 @@ public class EntryRestoreService(
         var entryIds = await db.Set<ObjectSnapshot>().Where(s => s.EntityIsDeleted && s.TypeName == nameof(Entry)).Select(s => s.EntityId)
             .Except(db.Entries.Select(e => e.Id)).ToHashSetAsync();
         HashSet<Guid> goneIds = [.. entryIds, .. deletedIds.Except(lostIds)];
-        goneIds.ExceptWith((await PartsHistory.GetChanges(db, goneIds)).Where(part => part.Any(c => PartsHistory.IsMerge(c.Change))).Select(part => part.Key));
+        var mergedInto = await GetMerges(db, [.. entryIds, .. deletedIds]);
+        lostIds.ExceptWith(mergedInto.Keys);
+        goneIds.UnionWith(mergedInto.Keys);
         var ids = lostIds.ToArray();
         var parents = (await db.Set<ObjectSnapshot>().AsNoTracking()
             .Where(s => s.EntityIsDeleted && s.TypeName != nameof(ComplexFormComponent) && s.TypeName != nameof(Variant) && EF.Parameter(ids).Contains(s.EntityId))
@@ -298,22 +300,29 @@ public class EntryRestoreService(
         var links = linkStates.Where(s => deletedIds.Contains(s.EntityId)).GroupBy(s => s.EntityId)
             .Select(states => (IObjectWithId)states.MaxBy(s => s.Commit.CompareKey)!.Entity.DbObject).ToArray();
         // A link to a sense follows it to another entry, and doesn't need the one that it names
-        var candidates = links.Where(l => lostIds.Contains(l.Id) && !goneIds.Contains(PartsHistory.EndsOf(l).Owner) && !goneIds.Contains(PartsHistory.EndsOf(l).Target)
+        var candidates = links.Where(l => lostIds.Contains(l.Id) && !goneIds.Contains(FollowMerges(PartsHistory.EndsOf(l).Owner)) && !goneIds.Contains(FollowMerges(PartsHistory.EndsOf(l).Target))
             && !PartsHistory.WasRestored(changes[l.Id])).ToArray();
         lostIds.ExceptWith(links.Select(l => l.Id).Except(candidates.Select(l => l.Id)));
         if (candidates.Length == 0) return;
 
-        // Every entry that one of its ends ever was in: a merge gives a sense or a link another one without a change that names it
-        HashSet<Guid> endIds = [.. candidates.SelectMany(l => l.GetReferences()), .. candidates.SelectMany(l => changes[l.Id]).SelectMany(c => ParentIdsOf(c.Change))];
-        var endStates = (await db.Set<ObjectSnapshot>().AsNoTracking().Where(s => s.TypeName == nameof(Sense) && EF.Parameter(endIds.ToArray()).Contains(s.EntityId))
-            .Select(s => new { s.EntityId, s.References }).ToArrayAsync()).ToLookup(s => s.EntityId, s => s.References);
-        var endChanges = await PartsHistory.GetChanges(db, endIds);
-        var ends = candidates.ToDictionary(l => l.Id, l =>
+        // Everything that one of its ends ever was in or was merged into: a merge gives a sense or a link another entry without a change that names it
+        var ends = candidates.ToDictionary(l => l.Id, l => (HashSet<Guid>)[.. l.GetReferences(), .. changes[l.Id].SelectMany(c => ParentIdsOf(c.Change))]);
+        var above = new Dictionary<Guid, Guid[]>();
+        for (Guid[] next = [.. ends.Values.SelectMany(id => id).Distinct()]; next.Length > 0; next = [.. above.Values.SelectMany(id => id).Distinct().Except(above.Keys)])
         {
-            HashSet<Guid> own = [.. l.GetReferences(), .. changes[l.Id].SelectMany(c => ParentIdsOf(c.Change))];
-            return (HashSet<Guid>)[.. own, .. own.SelectMany(id => endStates[id]).SelectMany(id => id), .. own.SelectMany(id => endChanges[id]).SelectMany(c => ParentIdsOf(c.Change))];
-        });
-        endChanges = await PartsHistory.GetChanges(db, [.. ends.Values.SelectMany(id => id)]);
+            var states = (await db.Set<ObjectSnapshot>().AsNoTracking().Where(s => s.TypeName == nameof(Sense) && EF.Parameter(next).Contains(s.EntityId))
+                .Select(s => new { s.EntityId, s.References }).ToArrayAsync()).ToLookup(s => s.EntityId, s => s.References);
+            var nextChanges = await PartsHistory.GetChanges(db, [.. next]);
+            foreach (var id in next)
+            {
+                above[id] = [.. states[id].SelectMany(r => r), .. nextChanges[id].SelectMany(c => ParentIdsOf(c.Change)), .. mergedInto.TryGetValue(id, out var intoId) ? [intoId] : Array.Empty<Guid>()];
+            }
+        }
+        foreach (var own in ends.Values)
+        {
+            for (Guid[] next = [.. own]; next.Length > 0;) next = [.. next.SelectMany(id => above[id]).Where(own.Add)];
+        }
+        var endChanges = await PartsHistory.GetChanges(db, [.. above.Keys]);
         var ownerIds = candidates.Select(l => PartsHistory.EndsOf(l).Owner).ToArray();
         HashSet<(Type, (Guid, Guid))> existing =
         [
@@ -327,6 +336,22 @@ public class EntryRestoreService(
             || changes[link.Id].Last(c => c.Change is AddEntryComponentChange or AddVariantChange).Commit.DateTime == link.DeletedAt
                 && !ends[link.Id].SelectMany(id => endChanges[id]).Any(c => PartsHistory.IsDelete(c.Change) && c.Commit.DateTime <= link.DeletedAt)
             || removedLinks[(link.GetType(), PartsHistory.EndsOf(link))].Any(l => PartsHistory.WasRemovedSince(changes[l.Id], changes[link.Id]))).Select(l => l.Id));
+
+        Guid FollowMerges(Guid id)
+        {
+            while (mergedInto.TryGetValue(id, out var intoId)) id = intoId;
+            return id;
+        }
+    }
+
+    /// <summary>What each of these went into, if it is merged now. No change says so for a sense that was combined when its entry was merged.</summary>
+    private static async Task<Dictionary<Guid, Guid>> GetMerges(LcmCrdtDbContext db, HashSet<Guid> ids)
+    {
+        var everMerged = await db.Database.SqlQuery<Guid>($"SELECT DISTINCT EntityId AS Value FROM Snapshots WHERE EntityIsDeleted AND json_extract(Entity, '$.Obj.Merged.IntoId') IS NOT NULL").ToArrayAsync();
+        Guid[] mergedIds = [.. everMerged.Where(ids.Contains)];
+        var states = await db.Set<ObjectSnapshot>().AsNoTracking().Include(s => s.Commit).Where(s => EF.Parameter(mergedIds).Contains(s.EntityId)).ToArrayAsync();
+        return states.GroupBy(s => s.EntityId).Select(s => (s.Key, State: s.MaxBy(state => state.Commit.CompareKey)!.Entity.DbObject))
+            .Where(s => s.State is IMergeable { DeletedAt: not null, Merged: not null }).ToDictionary(s => s.Key, s => ((IMergeable)s.State).Merged!.IntoId);
     }
 
     private static Guid[] ParentIdsOf(IChange change) => change switch
@@ -337,6 +362,8 @@ public class EntryRestoreService(
         MoveExampleSentenceToSenseChange move => [move.SenseId],
         AddEntryComponentChange add => [add.ComplexFormEntryId, add.ComponentEntryId, add.ComponentSenseId ?? add.ComponentEntryId],
         AddVariantChange add => [add.VariantEntryId, add.MainEntryId, add.MainSenseId ?? add.MainEntryId],
+        MergeChange<Entry> merge => [merge.IntoId],
+        MergeChange<Sense> merge => [merge.IntoId],
         _ => [],
     };
 
@@ -544,9 +571,6 @@ public class EntryRestoreService(
             return changes.OrderBy(c => commits[c.CommitId].CompareKey).ThenBy(c => c.Index)
                 .ToLookup(c => c.EntityId, c => (commits[c.CommitId], c.Change));
         }
-
-        public static bool IsMerge(IChange change) =>
-            change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(DeleteWithMergedChange<>);
 
         public static bool IsDelete(IChange change) =>
             change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() is var definition
