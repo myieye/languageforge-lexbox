@@ -1,4 +1,3 @@
-using MiniLcm;
 using FluentAssertions.Execution;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Media;
