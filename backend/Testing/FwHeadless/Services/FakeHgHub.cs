@@ -185,8 +185,17 @@ internal sealed class FakeHgHub : ISendReceiveService
         return Task.FromResult(ancestors.Except(undone).Any(revision => revision.Message == commitMessage));
     }
 
-    // Nothing is ever left unfinished here
-    public Task RecoverInterruptedSendReceive(FwDataProject project) => Task.CompletedTask;
+    /// <summary>For example because FieldWorks users have upgraded the project</summary>
+    public bool CannotRecover { get; set; }
+
+    // Nothing is ever left unfinished here, but the file can be damaged
+    public Task RecoverInterruptedSendReceive(FwDataProject project)
+    {
+        if (!Directory.Exists(project.ProjectFolder)) return Task.CompletedTask;
+        if (CannotRecover) throw new SendReceiveException("can't recover", new SendReceiveHelpers.LfMergeBridgeResult("newer model"));
+        if (!SendReceiveHelpers.HasWholeFwData(project)) File.WriteAllText(project.FilePath, _workingCopy!.FwData);
+        return Task.CompletedTask;
+    }
 
     public Task<bool> EverHadCommit(FwDataProject project, string commitMessage) =>
         Task.FromResult(_local.Any(revision => revision.Message == commitMessage));

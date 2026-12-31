@@ -300,8 +300,8 @@ public static class SendReceiveHelpers
     private static async Task<bool> HgWasStoppedWhileItChangedFiles(string folder, IProgress progress) =>
         (await CheckedOutRevisions(folder, progress)).Length > 1 || File.Exists(UpdateStatePath(folder));
 
-    // LfMergeBridge writes over the file that is there, and may be stopped halfway
-    private static bool HasWholeFwData(FwDataProject project)
+    /// <summary>LfMergeBridge writes over the file that is there, and may be stopped halfway</summary>
+    public static bool HasWholeFwData(FwDataProject project)
     {
         if (!File.Exists(project.FilePath)) return false;
         using var file = File.OpenRead(project.FilePath);
