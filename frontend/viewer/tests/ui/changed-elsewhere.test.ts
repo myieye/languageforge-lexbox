@@ -62,6 +62,30 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await expect(note).toBeHidden();
   });
 
+  test('a change that arrives after leaving the field, before the save, is kept or named', async ({page}) => {
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.fill('mine');
+    // Somebody else's save is stored while this one is on its way
+    await page.evaluate((id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [update, updateIfUnchanged] = [api.updateEntry.bind(api), api.updateEntryIfUnchanged.bind(api)];
+      let theirs: Promise<IEntry> | undefined;
+      const saveTheirs = () => theirs ??= (async () => {
+        const before = (await api.getEntry(id))!;
+        const after: IEntry = structuredClone(before);
+        after.senses[0].gloss.en = 'theirs';
+        return update(before, after);
+      })();
+      api.updateEntry = async (before, after) => (await saveTheirs(), update(before, after));
+      api.updateEntryIfUnchanged = async (before, after) => (await saveTheirs(), updateIfUnchanged(before, after));
+    }, entryId);
+    await gloss.blur();
+
+    const storedOrShown = async () => [await projectPage.api.getEntryGloss(entryId, 'en'), await page.locator('body').innerText()].join(' ');
+    await expect.poll(storedOrShown).toContain('mine');
+    await expect.poll(storedOrShown).toContain('theirs');
+  });
+
   test('the note is there for formatted text too', async ({page}) => {
     await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
     await page.keyboard.type('mine');
