@@ -24,6 +24,7 @@
 
   let {
     canComment,
+    canStart = canComment,
     canResolve,
     loading,
     saving,
@@ -52,6 +53,8 @@
     onMarkUnread,
   }: {
     canComment: boolean;
+    /** Not on a deleted word. What was typed before can still be sent */
+    canStart?: boolean;
     canResolve: boolean;
     loading: boolean;
     saving: boolean;
@@ -208,7 +211,7 @@
         <h2 class="text-sm font-semibold">{$t`Comments`}</h2>
       </div>
       <div class="flex items-center gap-1.5">
-        {#if canComment}
+        {#if canStart}
           <Button size="xs" icon="i-mdi-plus" class="h-7 px-2.5 text-xs" onclick={startAdding}>
             {$t`Start a conversation`}
           </Button>
@@ -356,7 +359,7 @@
                         <span title={subject.label} class="block truncate py-1">{subject.label}</span>
                       {/if}
                     </h3>
-                    {#if canComment && !subject.deleted && canStartAbout(subject.type)}
+                    {#if canStart && !subject.deleted && canStartAbout(subject.type)}
                       <Button variant="ghost" size="icon-xs" icon="i-mdi-plus" class="text-muted-foreground"
                         title={$t`Start a conversation`}
                         aria-label={`${$t`Start a conversation`}: ${subject.label}`}

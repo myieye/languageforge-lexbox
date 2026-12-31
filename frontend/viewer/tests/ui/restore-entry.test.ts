@@ -374,3 +374,25 @@ test.describe('on a phone', () => {
     await expect(page.getByText('Word not found')).toBeHidden();
   });
 });
+
+test('a deleted word gets no new conversation', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  await page.evaluate(async () => {
+    const {demoApi, setWrite} = window.__PLAYWRIGHT_UTILS__;
+    const supportedFeatures = demoApi.supportedFeatures.bind(demoApi);
+    demoApi.supportedFeatures = async () => ({...await supportedFeatures(), comments: true, commentWrite: true});
+    await setWrite(true);
+  });
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await projectPage.selectEntryByFilter(headword);
+  await page.getByRole('button', {name: /^Comments/}).first().click();
+  const start = page.getByRole('button', {name: 'Start a conversation'});
+  await expect(start).toBeVisible();
+  await page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), entryId);
+  await expect(page.getByText(/This word was deleted/)).toBeVisible();
+  await expect(start).toBeHidden();
+  await expect(page.getByRole('heading', {name: 'Comments'})).toBeVisible();
+  await page.getByRole('button', {name: 'Restore'}).click();
+  await expect(start).toBeVisible();
+});

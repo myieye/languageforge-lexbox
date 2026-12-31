@@ -704,6 +704,7 @@
             <CommentDialog
               bind:open={() => showCommentDialog, (v) => void toggleComments(v)}
               {entry}
+              entryDeleted={deleted}
               bind:requestedSubjectId
               unreadComments={commentSummary.unread}
               onThreadsChange={() => void commentSummary.refetch()}

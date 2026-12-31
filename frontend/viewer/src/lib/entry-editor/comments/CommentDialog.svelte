@@ -29,6 +29,7 @@
   let {
     open = $bindable(false),
     entry,
+    entryDeleted = false,
     requestedSubjectId = $bindable(),
     unreadComments = null,
     class: className,
@@ -39,6 +40,7 @@
   }: {
     open: boolean;
     entry: IEntry;
+    entryDeleted?: boolean;
     /** A meaning or example whose conversations to show, or start (with the flag) if none is open or unread. Handled once. */
     requestedSubjectId?: string;
     /** When null, unread comments are fetched for the entry. When set, used as-is (no fetch). */
@@ -62,6 +64,7 @@
   projectEventBus.onSync(() => { if (open) void commentAuthor.refetch(); });
   // Commenters can comment but not edit the project, so resolving/reopening threads needs write access
   const canComment = $derived(!!projectContext.features.commentWrite);
+  const canStart = $derived(canComment && !entryDeleted);
   // It is stored in the comment, so entering one later doesn't help
   const needsName = $derived(!!commentAuthor.current?.id?.startsWith('anonymous:') && !commentAuthor.current.name);
   let nameDialog = $state<NameDialog>();
@@ -157,7 +160,7 @@
     mobileThreadId = null;
     const isAboutIt = ({id, subjectId, status}: ICommentThread) =>
       subjectId === requested && (status === ThreadStatus.Open || unreadThreadIds.has(id));
-    if (canComment && canStartAbout(SubjectType.Sense) && !threads.some(isAboutIt)) void startAdding(requested);
+    if (canStart && canStartAbout(SubjectType.Sense) && !threads.some(isAboutIt)) void startAdding(requested);
     else void tick().then(() => panel?.showSubject(requested));
   });
 
@@ -389,6 +392,7 @@
     {expandedThreadIds}
     bind:mobileThreadId
     {canComment}
+    {canStart}
     {canResolve}
     {loading}
     {saving}
