@@ -28,7 +28,7 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         await Fixture.Services.GetRequiredService<CurrentProjectService>().UpdateLastUser("Test", "test");
     }
 
-    public async Task DisposeAsync()
+    public virtual async Task DisposeAsync()
     {
         foreach (var entry in await FwData.GetAllEntries().ToArrayAsync()) await FwData.DeleteEntry(entry.Id);
         foreach (var entry in await Crdt.GetAllEntries().ToArrayAsync()) await Crdt.DeleteEntry(entry.Id);

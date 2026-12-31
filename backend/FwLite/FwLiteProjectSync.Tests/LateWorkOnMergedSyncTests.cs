@@ -217,7 +217,7 @@ public class LateWorkOnMergedSyncTests(SyncFixture fixture, ITestOutputHelper ou
 
     private async Task SyncDevice(MiniLcmApiFixture device)
     {
-        var server = CrdtServices.GetRequiredService<DataModel>();
+        var server = Fixture.Services.GetRequiredService<DataModel>();
         var results = await device.DataModel.SyncWith(server);
         if (!_takesAlong) return;
         var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
@@ -240,7 +240,7 @@ public class LateWorkOnMergedSyncTests(SyncFixture fixture, ITestOutputHelper ou
         var missing = _typed.Keys.Where(t => !shown.Contains(t) && !_deleted.Contains(t)).ToArray();
         // Only of words that are part of one that exists. What went with a deleted one was deleted too
         HashSet<string> inMerged = [];
-        var objects = await CrdtServices.GetRequiredService<DataModel>().GetLatestSnapshots().Select(s => s.Entity.DbObject).OfType<IMergeable>().ToDictionaryAsync(o => o.Id);
+        var objects = await Fixture.Services.GetRequiredService<DataModel>().GetLatestSnapshots().Select(s => s.Entity.DbObject).OfType<IMergeable>().ToDictionaryAsync(o => o.Id);
         foreach (var merged in objects.Values.Where(o => o.Merged is not null))
         {
             var end = merged;
