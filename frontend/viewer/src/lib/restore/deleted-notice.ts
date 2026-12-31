@@ -49,7 +49,7 @@ export function useDeletedNotice() {
     }, {
       // The same text as in RestoreNote. Once is enough: several notices have to fit on a phone
       description: projectContext.projectType === 'fwdata' && AppNotification.spreadCount === 0
-        ? gt`Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`
+        ? gt`Restore adds what FieldWorks Lite shows, except allomorphs. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`
         : isOnlyWay ? undefined : gt`You can also restore it later in Activity.`,
       timeout: isOnlyWay ? 'infinite' : 'long',
       spread: isOnlyWay,
