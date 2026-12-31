@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import type * as Notifications from '$lib/notifications/notifications';
 import type {ICreateEntryOptions, IEntry} from '$lib/dotnet-types';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
@@ -307,19 +308,36 @@ test('each deletion keeps its notice without a history, and it goes when another
   await expect(notice(page)).toContainText('qnoticea');
 });
 
+const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled', 'qpilee', 'qpilef'];
+
+/** What the deletion of each word shows, without a dialog for each: a slow WebKit takes about 5 seconds for one */
+async function showNotices(page: Page, headwords: string[]) {
+  await page.evaluate(async (headwords) => {
+    const path = '/src/lib/notifications/notifications.ts';
+    const notifications = await import(/* @vite-ignore */ path) as typeof Notifications;
+    for (const word of headwords) notifications.AppNotification.displayAction(`\u2068${word}\u2069 was deleted`, {label: 'Restore', callback: () => {}}, {spread: true});
+  }, headwords);
+  await expect(notice(page).filter({hasText: headwords.at(-1)})).toBeVisible();
+}
+
 for (const [device, viewport] of Object.entries({'a phone': {width: 390, height: 844}, 'a desktop': {width: 1280, height: 720}})) {
   test.describe(`several deleted words on ${device}`, () => {
     test.use({viewport, hasTouch: device === 'a phone'});
 
-    test('can each be restored without a history, without opening a pile of notices first', async ({page}, testInfo) => {
-      test.slow(); // six dialogs, and each one takes WebKit on CI about 5 seconds
+    test('the next word can be deleted under the notices of the ones before', async ({page}) => {
       const projectPage = new DemoProjectPage(page);
       await projectPage.goto();
-      const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled', 'qpilee', 'qpilef'];
-      const {id} = await projectPage.api.createEntryWithForms({seh: words[0]});
-      for (const word of words.slice(1)) await projectPage.api.createEntryWithForms({seh: word});
-      // Fails if the notices lie over the button of the next dialog
-      for (const word of words) await deleteFromList(page, projectPage, word);
+      await projectPage.api.createEntryWithForms({seh: 'qpilef'});
+      await showNotices(page, words.slice(0, 5));
+      // Fails if the notices lie over the button of the dialog
+      await deleteFromList(page, projectPage, 'qpilef');
+      await expect(notice(page)).toHaveCount(6);
+      await expect(notice(page).filter({hasText: 'qpilef'})).toHaveAttribute('data-visible', 'true');
+    });
+
+    test('can all be read without opening a pile of notices first', async ({page}, testInfo) => {
+      await new DemoProjectPage(page).goto();
+      await showNotices(page, words);
       await page.mouse.move(0, 0);
 
       for (const word of words) {
@@ -329,6 +347,17 @@ for (const [device, viewport] of Object.entries({'a phone': {width: 390, height:
         await expect(itsNotice.getByRole('button', {name: 'Restore'})).toBeInViewport({ratio: 1});
       }
       await testInfo.attach('notices', {body: await page.screenshot(), contentType: 'image/png'});
+    });
+
+    test('the one deleted first can be restored under the notices of the others', async ({page}) => {
+      const projectPage = new DemoProjectPage(page);
+      await projectPage.goto();
+      const {id} = await projectPage.api.createEntryWithForms({seh: 'qpilea'});
+      await deleteFromList(page, projectPage, 'qpilea');
+      await expect(notice(page)).toHaveCount(1);
+      await showNotices(page, words.slice(1));
+      await page.mouse.move(0, 0);
+
       // Fails if another notice lies over the button
       await notice(page).filter({hasText: 'qpilea'}).getByRole('button', {name: 'Restore'}).click();
       await expect(notice(page).filter({hasText: 'qpilea'})).toHaveCount(0);
@@ -339,9 +368,8 @@ for (const [device, viewport] of Object.entries({'a phone': {width: 390, height:
     test('are a pile again while a dialog is open, so that it can be used', async ({page}) => {
       const projectPage = new DemoProjectPage(page);
       await projectPage.goto();
-      const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled'];
-      for (const word of words) await projectPage.api.createEntryWithForms({seh: word});
-      for (const word of words) await deleteFromList(page, projectPage, word);
+      await projectPage.entriesList.filterByText('qpilee');
+      await showNotices(page, words.slice(0, 4));
       await page.mouse.move(0, 0);
       await expect(notice(page).filter({hasText: 'qpilea'})).toHaveAttribute('data-expanded', 'true');
 
