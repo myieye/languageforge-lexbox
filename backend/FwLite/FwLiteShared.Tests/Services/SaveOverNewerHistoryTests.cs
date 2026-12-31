@@ -21,6 +21,7 @@ namespace FwLiteShared.Tests.Services;
 public class SaveOverNewerHistoryTests : IDisposable
 {
     private static readonly Guid FieldId = CustomFieldDefinition.MakeId("LexSense", "MultiUnicode", "extra");
+    private static readonly Guid SingleFieldId = CustomFieldDefinition.MakeId("LexSense", "String", "single");
     private readonly string _projectPath = Directory.CreateTempSubdirectory("fwlite-over-newer-").FullName;
     private readonly List<ServiceProvider> _devices = [];
     private readonly ProjectSaveQueue _queue = new(NullLogger<ProjectSaveQueue>.Instance);
@@ -51,6 +52,14 @@ public class SaveOverNewerHistoryTests : IDisposable
             Field.Rich("translation", ws, e => e.Senses[0].ExampleSentences[0].Translations[0].Text),
             Field.Rich("custom", ws, e => e.Senses[0].CustomFields!.Texts.TryGetValue(FieldId, out var texts) ? texts : e.Senses[0].CustomFields!.Texts[FieldId] = new()),
         }),
+        // One text, in whatever language it was typed last
+        new("single", e => e.Senses[0].CustomFields!.Texts.GetValueOrDefault(SingleFieldId)?.Values.Single().GetPlainText(), (e, text) =>
+        {
+            e.Senses[0].CustomFields!.Texts.Remove(SingleFieldId);
+            if (text == "") return;
+            var ws = text[^1] % 2 == 0 ? "en" : "fr";
+            e.Senses[0].CustomFields!.Texts[SingleFieldId] = new() { [ws] = new RichString(text, ws) };
+        }),
         new("reference", e => e.Senses[0].ExampleSentences[0].Reference?.GetPlainText(), (e, text) => e.Senses[0].ExampleSentences[0].Reference = text == "" ? null : new RichString(text, "en")),
     ];
 
@@ -60,6 +69,9 @@ public class SaveOverNewerHistoryTests : IDisposable
     public async Task EachReplacedTextWasSeenOrIsInTheAnswer(int seed)
     {
         var random = new Random(seed);
+        var fields = Fields.ToArray();
+        random.Shuffle(fields);
+        fields = [.. fields.Take(6), Fields.Single(f => f.Name == "single")]; // few, so that they meet
         var projectId = Guid.NewGuid();
         var here = await Open("here", projectId);
         var there = await Open("there", projectId);
@@ -69,6 +81,7 @@ public class SaveOverNewerHistoryTests : IDisposable
                 await here.Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = ws, Type = type, Name = ws, Abbreviation = ws, Font = "" });
         }
         await here.Api.CreateCustomFieldDefinition(new() { Id = FieldId, Class = "LexSense", Type = "MultiUnicode", Name = "extra", Label = "extra" });
+        await here.Api.CreateCustomFieldDefinition(new() { Id = SingleFieldId, Class = "LexSense", Type = "String", Name = "single", Label = "single" });
         var entryId = (await here.Api.CreateEntry(new()
         {
             Id = Guid.NewGuid(),
@@ -127,7 +140,7 @@ public class SaveOverNewerHistoryTests : IDisposable
         Entry Edited(Entry entry)
         {
             var edited = entry.Copy();
-            foreach (var field in random.GetItems(Fields, random.Next(1, 4))) field.Set(edited, random.Next(8) == 0 ? "" : $"text {++texts}");
+            foreach (var field in random.GetItems(fields, random.Next(1, 4))) field.Set(edited, random.Next(8) == 0 ? "" : $"text {++texts}");
             return edited;
         }
     }

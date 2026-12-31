@@ -2447,7 +2447,11 @@ public partial class FwDataMiniLcmApi(
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        if (onlyIfStill is not null) ReplacedValues.ThrowIfAny(before, after, onlyIfStill, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
+        if (onlyIfStill is not null)
+        {
+            var current = await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence);
+            ReplacedValues.ThrowIfAny(before, after, onlyIfStill, current, await ReplacedValues.SingleTexts(GetCustomFieldDefinitions()));
+        }
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
             async () =>
