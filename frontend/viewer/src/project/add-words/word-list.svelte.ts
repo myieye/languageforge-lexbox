@@ -186,9 +186,7 @@ export class WordList {
   }
 
   #show(): void {
-    this.words.commitRemoval();
-    this.words.current = undefined;
-    this.words.prompt = this.open && !this.atEnd ? {gloss: this.prompts[this.index], language: this.language!} : undefined;
+    this.words.ask(this.open && !this.atEnd ? {gloss: this.prompts[this.index], language: this.language!} : undefined);
   }
 
   #storePlace(): void {

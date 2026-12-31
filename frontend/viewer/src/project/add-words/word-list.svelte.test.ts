@@ -2,9 +2,9 @@ import {MorphTypeKind, type IEntry, type IEntryOutline, type IMiniLcmJsInvokable
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {StoredWordList} from '$lib/storage/stored-word-list';
-import {beforeEach, expect, it, vi} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {AddedWords} from './added-words.svelte';
-import type {StoredWord, WordStore} from './word-store';
+import {isSaved, type StoredWord, type WordStore} from './word-store';
 import {WordList} from './word-list.svelte';
 
 let entries: Map<string, IEntry>;
@@ -320,6 +320,167 @@ it('asks again for a meaning that has only a photo', async () => {
   expect(words.current).toBe(word);
   expect(list.answered).toBe(true);
   await settled(words);
+});
+
+describe('a photo of an earlier visit waits for its word', () => {
+  const photo = () => new File(['photo'], 'photo.jpg', {type: 'image/jpeg'});
+  const inDictionary = () => [...entries.values()]
+    .map(({lexemeForm, senses}) => [Object.keys(lexemeForm).join(), senses.map(({gloss, pictures}) => `${gloss.en} ${pictures?.length ?? 0}`).join()]);
+
+  async function photoTaken() {
+    const {words, list} = await start(['water', 'moon']);
+    const {id} = words.addPhoto(photo(), words.prompt);
+    await settled(words);
+    list.next();
+    return {id, words, list};
+  }
+
+  async function restart() {
+    const next = open();
+    await Promise.all([next.words.start(), next.list.visit()]);
+    await settled(next.words);
+    return next;
+  }
+
+  it.each(['say', 'type'])('and becomes one word with it: %s', async (how) => {
+    const {id} = await photoTaken();
+    const {words, list} = await restart();
+    expect(words.current).toBeUndefined(); // it is the turn of the moon
+    list.next();
+    list.startAgain();
+    expect(at(list)).toBe('water');
+    expect(words.current).toMatchObject({id, photoUrl: 'blob:word'});
+    expect(list.existing).toEqual([]);
+    if (how === 'say') say(words);
+    else type(words, 'madzi');
+    await settled(words);
+    expect(inDictionary()).toEqual([[how === 'say' ? 'seh-Zxxx-x-audio' : 'seh', 'water 1']]);
+    expect(stored.size).toBe(0);
+    list.next();
+    list.back();
+    expect(words.current).toBeUndefined();
+  });
+
+  it('also when the app opens at its line', async () => {
+    const {list} = await photoTaken();
+    list.back();
+    const {words} = await restart();
+    say(words);
+    await settled(words);
+    expect(inDictionary()).toEqual([['seh-Zxxx-x-audio', 'water 1']]);
+  });
+
+  it('also without closing the app', async () => {
+    const {id, words, list} = await photoTaken();
+    list.back();
+    expect(words.current?.id).toBe(id);
+  });
+
+  it('also without a connection', async () => {
+    const {id} = await photoTaken();
+    failing = 'getEntry';
+    const {words, list} = await restart();
+    list.back();
+    await Promise.resolve();
+    expect(words.current).toMatchObject({id, status: 'saved'});
+    failing = undefined;
+    say(words);
+    await settled(words);
+    expect(inDictionary()).toEqual([['seh-Zxxx-x-audio', 'water 1']]);
+  });
+
+  it.each<[string, (id: string) => void]>([
+    ['wrote its word', id => (entries.get(id)!.lexemeForm.seh = 'theirs')],
+    ['wrote the word as it is displayed', id => (entries.get(id)!.citationForm.seh = 'theirs')],
+    ['recorded it', id => (entries.get(id)!.lexemeForm['seh-Zxxx-x-audio'] = 'theirs')],
+    ['changed its meaning', id => (entries.get(id)!.senses[0].gloss.en = 'river')],
+    ['took the photo out', id => (entries.get(id)!.senses[0].pictures = [])],
+    ['deleted it', id => entries.delete(id)],
+  ])('but not when somebody %s meanwhile', async (what, change) => {
+    const {id, words: first} = await photoTaken();
+    change(id);
+    const theirs = structuredClone(entries.get(id));
+    for (const {words, list} of [{words: first, list: undefined}, await restart()]) {
+      if (list) list.back();
+      else words.ask({gloss: 'water', language: 'en'});
+      await vi.waitFor(() => expect(words.current).toBeUndefined());
+      expect(words.words).toEqual([]);
+      if (list && /word|recorded/.test(what)) expect(list.answered).toBe(true);
+    }
+    await vi.waitFor(() => expect(stored.size).toBe(0));
+    const {words, list} = await restart();
+    if (list.index) list.back();
+    say(words);
+    await settled(words);
+    expect(entries.get(id)).toEqual(theirs);
+    expect(entries.size).toBe(theirs ? 2 : 1);
+  });
+
+  it('the recording stays when it ends before the answer that the word is gone', async () => {
+    const {id, words, list} = await photoTaken();
+    let answer!: () => void;
+    const {getEntry} = api;
+    api.getEntry = (id) => new Promise(resolve => (answer = () => { api.getEntry = getEntry; resolve(getEntry(id)); }));
+    list.back();
+    entries.delete(id);
+    const word = say(words);
+    answer();
+    await settled(words);
+    expect(words.current).toBe(word);
+    expect(inDictionary()).toEqual([['seh-Zxxx-x-audio', 'water 1']]);
+  });
+
+  it('leaves nothing on the device when the word is found deleted by trying again', async () => {
+    const {id, words, list} = await photoTaken();
+    entries.delete(id);
+    list.back();
+    words.retry(words.current!);
+    await vi.waitFor(() => expect(words.words).toEqual([]));
+    await words.stored;
+    expect(stored.size).toBe(0);
+  });
+
+  it('but not when it is somebody else’s photo', async () => {
+    has('water', 'old-water', 'en', {});
+    const {words, list} = await start(['water', 'moon']);
+    list.back();
+    expect(words.current).toBeUndefined();
+    say(words);
+    await settled(words);
+    expect(entries.size).toBe(2);
+  });
+
+  it('goes with the bin, and comes back from it', async () => {
+    await photoTaken();
+    const {words, list} = await restart();
+    list.back();
+    words.remove(words.current!);
+    expect(words.current).toBeUndefined();
+    words.putBack();
+    await settled(words);
+    expect([...stored.values()].map(({removed}) => removed)).toEqual([undefined]);
+    words.remove(words.current!);
+    list.next();
+    await vi.waitFor(() => expect(entries.size + stored.size).toBe(0));
+  });
+
+  it('a second photo for the same meaning is another word', async () => {
+    const {words, list} = await photoTaken();
+    list.back();
+    words.addPhoto(photo(), words.prompt);
+    await settled(words);
+    expect(inDictionary()).toEqual([['', 'water 1'], ['', 'water 1']]);
+  });
+
+  it('is not what is only on this device', async () => {
+    const {words, list} = await photoTaken();
+    expect([...stored.values()].map(isSaved)).toEqual([true]);
+    list.back();
+    failing = 'updateEntry';
+    say(words);
+    await settled(words);
+    expect([...stored.values()].map(isSaved)).toEqual([false]);
+  });
 });
 
 it('gives no meaning to a word that was typed before the list was opened', async () => {
