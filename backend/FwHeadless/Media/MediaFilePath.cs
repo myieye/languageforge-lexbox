@@ -14,6 +14,18 @@ public static class MediaFilePath
 {
     public static string Normalize(string path) => path.Replace('\\', '/');
 
+    /// <summary>
+    /// The same name in a folder of its own, like an upload. For a file that isn't there: FieldWorks may give its name to another one.
+    /// </summary>
+    public static string InOwnFolder(string path, Guid fileId)
+    {
+        if (IsInOwnFolder(path, fileId)) return path;
+        var name = Normalize(path).Split('/')[^1];
+        return $"{Normalize(path)[..^name.Length]}{fileId}/{name}";
+    }
+
+    public static bool IsInOwnFolder(string path, Guid fileId) => Normalize(path).Split('/') is [.., var folder, _] && folder == fileId.ToString();
+
     // NFC like FLEx names recordings (LabeledMultiStringView.CreateNewSoundFilename); other FLEx media keeps the source spelling.
     public static string ForUpload(string subfolder, Guid fileId, string filename) =>
         Normalize(Path.Join(MediaFileController.LinkedFiles, subfolder, fileId.ToString(), filename.Normalize(NormalizationForm.FormC)));
