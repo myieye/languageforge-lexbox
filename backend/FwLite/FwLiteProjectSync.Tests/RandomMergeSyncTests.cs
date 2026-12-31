@@ -563,9 +563,11 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         // The merge deleted that
         async Task<bool> WentWithItsSubject(string comment)
         {
-            if (await Latest<CommentThread>(comment) is not { DeletedAt: { } deletedAt, SubjectId: var id }) return false;
+            if (await Latest<CommentThread>(comment) is not { SubjectId: var id, DeletedAt: var deletedAt }) return false;
             var dataModel = CrdtServices.GetRequiredService<DataModel>();
-            return await dataModel.GetAtTime<IObjectWithId>(deletedAt, id) is { DeletedAt: not null };
+            if (await dataModel.GetLatest<IObjectWithId>(id) is { DeletedAt: not null }) return true;
+            // or it is back since
+            return deletedAt is not null && await dataModel.GetAtTime<IObjectWithId>(deletedAt.Value, id) is { DeletedAt: not null };
         }
 
         async Task<bool> IsPartOfAnother(string sense)
