@@ -2,7 +2,7 @@
 
 The sync checks can replay 521 commits of a FieldWorks history. A normal run takes 26. This lists every commit that has been through it, so that the next one can continue. State of December 31, 2026, on `claude/lab-replays-3`.
 
-**521 replayed, 0 never.** Of the first 272, 132 have run a second time, on newer code (see below). An agent has judged the proposals of the last 249, and Tim hasn't yet. No person has approved the entries under `OutsideTheNormalRun`.
+**521 replayed, 0 never.** The first 272 have run a second time, on newer code (see below). An agent has judged the proposals of the last 249, and Tim hasn't yet. No person has approved the entries under `OutsideTheNormalRun`.
 
 ## Normal run
 
@@ -126,14 +126,14 @@ The count is behind the replay. Each was looked at in the raw files of both comm
 
 ## The first 272 again
 
-They had run on older builds. State: 132 of 272 have run again, the first on `claude/everything` at 7c8ef3323 (as 6692df15c), the others with the judge's changes on top (3e671efad and 91169e5b5). All are green with the list as it is now.
+They had run on older builds. All 272 have run again, on `claude/everything` at 7c8ef3323 with the judge's changes on top (3e671efad, 91169e5b5 or 213044b96). All are green with the list as it is now.
 
 Nothing was found that the list didn't expect. What no longer happens, and why:
 
 - **The product:** the findings about the default font (10 commits), since the fix above.
 - **The checks:** all findings about homograph numbers (8 commits) and about references that link nothing (19 commits). One of these, 5f0db1e9c379, was listed as a reference with a type. The files show that its two have none. The sync does the same as before, and the replay demands it now.
 - **The full run:** f84968209677, the commit with a merge, was red. The general test synced the merge back to a FLEx project that hadn't made it, while merges aren't repeated, and no server does that. The commit has two tests of its own, and only these run now.
-- Not run again yet (140): 531359f3f850 af5cd13df226 23bb2b435a0e 8fcb7e966d15 9a0477fceafa e48e4ae46430 90789e83b9a7 a50c8223f0ea ae2bd9d5525a 3f8a84fb12f4 ab6a704bd1d4 75e25a67ba59 e23e94f33cce 791f53f64f2d 624e4ef48bf9 465f8e39a030 71004517c2c5 97a8fd980e6f 9c5933a9cb0d 7063407e7d9a 8ace66e11069 1180898bb90a 0b1cf17fbbc3 e3f6219ac5b3 dd24c91c92b8 10c0262d134e 1047586aed54 a43550904f5f abc5d9e5b2e9 4a301c0b0c0f f834705a4c70 1ff76b9c2dc0 4aa7ac0786bf dfbdc2486066 577564bc0abd 3ce018999f6c b092fe3f1b95 8365c8bcfaaf a3573efcbbb2 6b31ed2c019e ae0f2f5bb156 61ce16fb042e 6aa164dbcf99 543e0a4cce97 1484c4f74d0a 23315c4f6729 3cea21d47c5f d17cdcc3f4a6 6fe00e943c0b 27b25f6958ce 1b84d0829fae 07a205afd7ba 7fb4f4fb1be3 3a915dd34cbc 31c55fa6f091 2e25a7bdc648 cd0b380fb1c5 3842ebc7bbe4 478635e7715d 1e1042a495a2 e00d942cea8f b1ab13ea8986 444c8e2e0c08 8871d7bf0eed c9e0854e77c7 1ce34210bf1b 8343d46b3677 fda4e6a4e81c ce3058eac3ca 87ffb42ab919 5e9c16211ec0 2e298f2fffd1 5f747bac4f06 358eaf67b52b e2b10163e842 8182fb8e1ab9 5b8e6a37abe6 878ff1b86329 ff83af02bdd4 a1539ca3af4d f2a34c8dc5a1 c6a70489dced f093ea81cc6c 5127c386208d 6bc43ecbec13 f202b32d61fd 7150efa3e4cb 403c292341ce 349ae038ae77 70a6dde7fc76 a6b60226f33e 202da8ef023f a8ceae351f3f bf4aab5cc8d2 d613dc02aa4e 62757e6c2d8d 2fb48b53935f fd9a618b3479 9afb7f33647c ee55e219402c 654fb820cdbb a9a8cfed4a1b d4de0461491a 5d2fb30f6dae 49d743f557a6 ab85333286ac a84da360551e 002bd52b2cdf b5231312a863 1989e31e8ae3 443c2e9546ea 3e957847b6d4 33a5d2a869eb fc2da7ec3853 76d363288bb4 5ac65581e50c d61d6b13ef91 8378d593f361 eee8eecc8e35 89db66291520 69befaad39f5 f5b6d8d0b2a1 d15c3751bfec ac16f41060ce 8081d9c7aae1 adc5a8e016cc 9af4fbd436e2 939815dde184 b843e657b3e1 041173b9130f 2a364021c112 77a17159a673 686a8e40c845 cc67aa0f1a6a ba47ec458edf 38128a5f440a 11b0064004db 4a1467eaaa5f 473173ea31b6 7eea47ad5759
+
 
 ## Never replayed
 
