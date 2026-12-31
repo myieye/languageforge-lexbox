@@ -159,7 +159,7 @@ describe('restoring a deleted entry', () => {
   describe('the notice about a deleted entry', () => {
     type Deletion = Promise<() => void>;
 
-    async function open() {
+    async function open({hasHistory = false} = {}) {
       const {toast} = await import('svelte-sonner');
       toast.dismiss();
       const live = new Set<string>();
@@ -167,7 +167,7 @@ describe('restoring a deleted entry', () => {
         getEntry: vi.fn((id: string) => Promise.resolve((live.has(id) ? {id} : undefined) as IEntry)),
         createEntry: vi.fn((entry: IEntry) => Promise.resolve(entry)),
       };
-      app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api}});
+      app = mount((await import('./test/NoticeHost.svelte')).default, {target: document.body, props: {api, hasHistory}});
       const {notice, eventBus} = app as unknown as {
         notice: {prepare: (id: string, headword: string) => Deletion};
         eventBus: ProjectEventBus;
@@ -176,11 +176,27 @@ describe('restoring a deleted entry', () => {
       return {api, notice, eventBus, notices, live};
     }
 
-    it('is replaced when another entry is deleted', async () => {
-      const {notice, notices} = await open();
+    it('is replaced when another entry is deleted that Activity can restore too', async () => {
+      const {notice, notices} = await open({hasHistory: true});
       (await notice.prepare('one', 'plum'))();
       (await notice.prepare('two', 'fig'))();
       expect(notices()).toEqual([expect.stringContaining('fig')]);
+    });
+
+    it('stays when another entry is deleted in a FieldWorks project, where it is the only way back', async () => {
+      const {toast} = await import('svelte-sonner');
+      const {api, notice, notices} = await open();
+      api.getEntry.mockResolvedValueOnce({id: 'one', components: [], complexForms: [], variantOf: [], variants: [], senses: []} as unknown as IEntry);
+      (await notice.prepare('one', 'plum'))();
+      (await notice.prepare('two', 'fig'))();
+      expect(notices()).toEqual([expect.stringContaining('fig'), expect.stringContaining('plum')]);
+      // Said once, so that they fit on a phone
+      expect(toast.getActiveToasts().map(({description}) => !!description)).toEqual([false, true]);
+
+      const [, first] = toast.getActiveToasts();
+      (first.action as {onClick: (e: unknown) => void}).onClick({preventDefault: () => {}});
+      await vi.waitFor(() => expect(notices()).toEqual([expect.stringContaining('fig')]));
+      expect(api.createEntry).toHaveBeenCalledOnce();
     });
 
     it.each(['restored', 'deleted and restored'])('goes when a sync brings its entry back, %s', async (how) => {

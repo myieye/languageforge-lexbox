@@ -285,7 +285,7 @@ describe('undo', () => {
     await addAndOffer(all);
     expect(dismissDeletion).not.toHaveBeenCalled();
     all.openNotice.show('other', () => vi.fn(), {isOnlyWay: true});
-    expect(dismissDeletion).toHaveBeenCalledTimes(1);
+    expect(dismissDeletion).not.toHaveBeenCalled();
     expect(dismiss).not.toHaveBeenCalled();
   });
 
