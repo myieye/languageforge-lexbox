@@ -104,6 +104,10 @@ SYNC_CHECKS_FULL_SIMULATION=1 dotnet test backend/FwLite/SyncChecks/Simulator/Sy
 This prints everything that isn't as if nobody had been in the way, for all pairs, in about 12 minutes for each timing. `BOTH_SIDES_CASES="gloss x word-deleted;note x "` picks pairs, `BOTH_SIDES_PART=1/4` a quarter,
 and `BOTH_SIDES_OUTPUT` is a folder for the list. `OnlyFlexXFirst` and `OnlyFlexXSecond` make both edits in FieldWorks, to see what Chorus does without us: it doubles what one person moves or merges
 while the other edits it, drops the grammatical info of a meaning that comes back, and brings back a word without its links.
+The second FieldWorks user then makes the change that the sync makes in FieldWorks' data, such as a meaning moved to another word, also where FieldWorks has no command for it.
+Compare `OnlyFlexXFirst` with `DuringTheSync` and `WhileAMergeWaits`, and `OnlyFlexXSecond` with `AfterTheSync`. Chorus's result for a meaning moved to a new word differs from run to run, because the word gets a random id.
+
+Orders are judged among siblings: when FieldWorks swaps two subsenses and FwLite moves another meaning first, both have to be there. That is what two FieldWorks users get.
 
 ## Random plans
 

@@ -147,5 +147,17 @@ public static class SharedWordInFlex
         /// <summary>As FLEx's grammatical info does</summary>
         public void SetPartOfSpeech(ILexSense sense, Guid? partOfSpeech) => sense.SandboxMSA =
             SandboxGenericMSA.Create(MsaType.kStem, partOfSpeech is { } id ? cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(id) : null);
+
+        /// <summary>As under "Grammatical Info. Details": the grammatical info stays the same object, which the sync needs so that analyses of texts keep it.</summary>
+        public void ChangePartOfSpeechInPlace(ILexSense sense, Guid? partOfSpeech) => ((IMoStemMsa)sense.MorphoSyntaxAnalysisRA).PartOfSpeechRA =
+            partOfSpeech is { } id ? cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(id) : null;
+
+        /// <summary>FieldWorks deletes the subsenses too, but the sync puts them in the place of their parent.</summary>
+        public void DeleteOnlyTheSense(ILexSense sense)
+        {
+            var place = sense.IndexInOwner + 1;
+            foreach (var subsense in sense.SensesOS.Reverse().ToArray()) sense.Entry.SensesOS.Insert(place, subsense);
+            sense.Delete();
+        }
     }
 }

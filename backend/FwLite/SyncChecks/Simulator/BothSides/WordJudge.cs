@@ -95,27 +95,41 @@ public class WordJudge(WordState before, Author[] authors, WordState result, Rul
             select $"NOWHERE {key}: {text}";
     }
 
+    /// <summary>
+    /// FwLite shows subsenses in one list with the other meanings, but FieldWorks orders them inside their parent, and moves them along with it. So only the order of siblings says
+    /// what somebody did: whoever moves the first meaning to the end hasn't said anything about the subsenses of another one.
+    /// </summary>
     private void JudgeOrder(string list)
     {
-        var lists = authors.Select(author => author.After.Lists.GetValueOrDefault(list)).Append(before.Lists[list]).Append(result.Lists[list]).OfType<string[]>().ToArray();
-        var common = lists.Aggregate((a, b) => [.. a.Intersect(b)]);
-        string[] Common(string[] items) => [.. items.Where(common.Contains)];
-        var (old, now) = (Common(before.Lists[list]), Common(result.Lists[list]));
-        var orders = authors.Where(author => author.After.Lists.ContainsKey(list)).Select(author => (Author: author, Order: Common(author.After.Lists[list]))).ToArray();
-        var changed = orders.Where(order => !order.Order.SequenceEqual(old)).ToArray();
-        var allowed = changed.Length == 0 ? [old] : changed.Select(order => order.Order).ToArray();
+        var states = authors.Select(author => author.After).Append(before).Append(result);
+        foreach (var parent in states.SelectMany(state => state.Lists.GetValueOrDefault(list, []).Select(item => ParentOf(state, item))).Distinct().ToArray())
+            JudgeSiblings(list, parent);
+    }
+
+    private static string? ParentOf(WordState state, string item) => state[item + "^"];
+
+    private void JudgeSiblings(string list, string? parent)
+    {
+        var name = parent is null ? list : $"the subsenses of {parent}";
+        string[] Items(WordState state) => [.. state.Lists.GetValueOrDefault(list, []).Where(item => ParentOf(state, item) == parent)];
+        var withList = authors.Where(author => author.After.Lists.ContainsKey(list)).ToArray();
+        var common = withList.Select(author => Items(author.After)).Append(Items(before)).Append(Items(result)).Aggregate((a, b) => [.. a.Intersect(b)]);
+        string[] Common(WordState state) => [.. Items(state).Where(common.Contains)];
+        var (old, now) = (Common(before), Common(result));
+        var changed = withList.Select(author => Common(author.After)).Where(order => !order.SequenceEqual(old)).ToArray();
+        var allowed = changed.Length == 0 ? [old] : changed;
         if (!allowed.Any(order => order.SequenceEqual(now)))
-            _findings.Add($"ORDER of {list} is {Show(now)}, not {string.Join(" or ", allowed.Select(Show))}");
+            _findings.Add($"ORDER of {name} is {Show(now)}, not {string.Join(" or ", allowed.Select(Show))}");
         if (changed.Length > 0) return;
-        // Nobody reordered it, so what was added is still behind the same item
-        foreach (var author in authors)
+        // Nobody reordered it, so what was added or moved here is still behind the same item
+        foreach (var author in withList)
         {
-            if (!author.After.Lists.TryGetValue(list, out var items)) continue;
+            var items = Items(author.After);
             foreach (var (index, item) in items.Index())
             {
-                if (before.Lists[list].Contains(item) || !result.Lists[list].Contains(item)) continue;
-                var (wanted, found) = (items[..index].LastOrDefault(common.Contains), result.Lists[list].TakeWhile(other => other != item).LastOrDefault(common.Contains));
-                if (wanted != found) _findings.Add($"PLACE of {item} by {author.Name} in {list} is behind {Show(found)}, not {Show(wanted)}: {Show(result.Lists[list])}");
+                if (Items(before).Contains(item) || !Items(result).Contains(item)) continue;
+                var (wanted, found) = (items[..index].LastOrDefault(common.Contains), Items(result).TakeWhile(other => other != item).LastOrDefault(common.Contains));
+                if (wanted != found) _findings.Add($"PLACE of {item} by {author.Name} in {name} is behind {Show(found)}, not {Show(wanted)}: {Show(Items(result))}");
             }
         }
     }
