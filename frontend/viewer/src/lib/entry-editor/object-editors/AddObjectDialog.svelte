@@ -59,12 +59,16 @@
     e.preventDefault();
     e.stopPropagation();
     if (!open || submitting) return;
+    const focused = document.activeElement as HTMLElement | null;
     submitting = true;
     try {
       // flush blur-only change handlers (stomp guards, rich-string WS) before reading the draft
       await editor?.commit();
       errors = validate();
-      if (errors.length) return;
+      if (errors.length) {
+        focused?.focus(); // the commit took it
+        return;
+      }
       await onsubmit();
       open = false;
     } finally {

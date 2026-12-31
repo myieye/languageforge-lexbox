@@ -914,8 +914,7 @@
   </p>
 {/if}
 <!-- The keys come from the rows, which are buttons. -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-<div class="flex-1 h-full relative flex flex-col" role="table" aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}
+<div class="flex-1 h-full relative flex flex-col" role="grid" aria-label={pt($t`Entries`, $t`Words`, viewService.currentView)} aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}
   tabindex="0" onfocus={onListFocus} onfocusout={onListFocusOut} onkeydown={(event) => { onListKeydown(event); onListTab(event); }}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>

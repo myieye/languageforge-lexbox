@@ -35,7 +35,7 @@
 
   type Value = ReadonlyDeep<MutableValue>;
 
-  const labelId = tryUseFieldBody()?.labelId;
+  const fieldLabelId = tryUseFieldBody()?.labelId;
 
   let {
     value = $bindable(),
@@ -58,6 +58,8 @@
     filterPlaceholder?: string;
     emptyResultsPlaceholder?: string;
     drawerTitle?: string;
+    /** Id of the label, when it isn't in a field */
+    labelledBy?: string;
     onchange?: (value: Value | undefined) => void;
     class?: string;
     /** A last row that does something else than choosing a value; it gets what was typed in the filter */
@@ -77,10 +79,12 @@
     filterPlaceholder,
     emptyResultsPlaceholder,
     drawerTitle,
+    labelledBy,
     onchange,
     class: className,
     action,
   } = $derived(constProps);
+  const labelId = $derived(labelledBy ?? fieldLabelId);
   const fieldReadonly = useFieldReadonly(() => constProps.readonly);
   const readonly = $derived(fieldReadonly.current);
 
@@ -408,6 +412,7 @@
     <DrawerContent
       handle={true}
       class="overflow-hidden"
+      {...drawerTitle ? {} : {'aria-labelledby': labelId}}
       onOpenAutoFocus={(e) => {
         if (!typeToFilter.active) return;
         e.preventDefault();

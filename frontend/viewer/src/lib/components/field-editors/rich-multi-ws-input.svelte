@@ -77,12 +77,13 @@
     {@const audio = row.audio}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
+    {@const wsTitle = `${ws.name} (${ws.wsId})`}
     <div
       class={cn(
         'grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline',
         row.kind === 'text' && audio && rowWithAudioClass,
       )}
-      title={`${ws.name} (${ws.wsId})`}
+      title={wsTitle}
     >
       <Label id={labelId} for={inputId}>{shortLabel(ws, visibleWritingSystems)}</Label>
       {#if row.kind === 'text'}
@@ -91,6 +92,7 @@
           normalWs={ws.wsId}
           dir={directionFor(ws)}
           id={inputId}
+          title={wsTitle}
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}
           {...lettersAttribute(ws, readonly)}

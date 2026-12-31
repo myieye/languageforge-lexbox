@@ -76,6 +76,7 @@
     {@const audio = row.audio}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
+    {@const wsTitle = `${ws.name} (${ws.wsId})`}
     {@const offersAudio = offerAudio && !audioReadonly && i === 0}
     {@const note = notes?.[ws.wsId]}
     {@const noteId = `${inputId}-note`}
@@ -84,7 +85,7 @@
         'grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline',
         row.kind === 'text' && (audio || offersAudio) && rowWithAudioClass,
       )}
-      title={`${ws.name} (${ws.wsId})`}
+      title={wsTitle}
     >
       <Label id={labelId} for={inputId}>{shortLabel(ws, visibleWritingSystems)}</Label>
       {#if row.kind === 'text'}
@@ -94,6 +95,7 @@
           lang={ws.wsId}
           dir={directionFor(ws)}
           data-ws={ws.wsId}
+          title={wsTitle}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}

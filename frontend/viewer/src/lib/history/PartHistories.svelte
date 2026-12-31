@@ -23,7 +23,7 @@
 </script>
 
 {#snippet row(part: HistoryPart, className?: string)}
-  <ListItem class={className} onclick={() => onselect(part)}>
+  <ListItem role={undefined} class={className} onclick={() => onselect(part)}>
     <span class="wrap-break-word">
       <span class="text-muted-foreground">{part.label}</span>
       <bdi class="ms-1 font-medium">{part.text || $t`Untitled`}</bdi>

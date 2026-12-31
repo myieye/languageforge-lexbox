@@ -393,7 +393,7 @@ test('leaving a task on a phone while its list still scrolls to the picked word 
   await page.setViewportSize({width: 375, height: 700});
   await page.goto(tasksUrl);
   await page.locator('[data-task-id="missing-semantic-domain"]').first().click();
-  const list = page.locator('[role="table"]');
+  const list = page.locator('[role="grid"]');
   await expect(list.locator('[role="row"]:not([data-skeleton])').first()).toBeVisible();
 
   const scrolled = await list.evaluate(async table => {

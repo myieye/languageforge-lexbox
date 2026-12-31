@@ -23,6 +23,11 @@
 
   let audioApi = $state<WaveSurfer>();
   let playing = $state(false);
+  let playButton = $state<HTMLElement | null>(null);
+  // The button that stopped the recording is gone, and the focus with it
+  $effect(() => {
+    if (audioApi && document.activeElement === document.body) playButton?.focus();
+  });
   let duration = $state<number | null>(null);
   const mb = $derived(!finalAudio ? '0' : (finalAudio.size / 1024 / 1024).toFixed(2));
   const formattedDuration = $derived(duration ? formatDigitalDuration({seconds: duration}) : 'unknown');
@@ -110,6 +115,7 @@
         >{$t`Discard`}</Button
       >
       <Button
+        bind:ref={playButton}
         icon={playing ? 'i-mdi-pause' : 'i-mdi-play'}
         onclick={() => (playing ? audioApi?.pause() : audioApi?.play())}
         disabled={!audioApi}

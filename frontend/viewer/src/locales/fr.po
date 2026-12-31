@@ -490,6 +490,8 @@ msgstr ""
 msgid "{num, plural, one {# publication} other {# publications}}"
 msgstr ""
 
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/reversal/ReversalList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
@@ -761,6 +763,7 @@ msgid "Account"
 msgstr "Compte"
 
 #. Sidebar menu item
+#: src/lib/activity/ActivityView.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Activity"
 msgstr "Activité"
@@ -2163,6 +2166,7 @@ msgid "Copied to clipboard"
 msgstr "Copié dans le presse-papiers"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/notifications/notifications.ts
 msgid "Copy"
 msgstr ""
 
@@ -3212,6 +3216,8 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Entries"
 msgstr ""
 
@@ -3297,6 +3303,7 @@ msgstr "Entrée seulement"
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
 #. Label for picker when creating relationships: select a specific sense (not just the entry itself)
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry or sense:"
 msgstr "Entrée ou sens :"
@@ -4101,6 +4108,7 @@ msgid "history"
 msgstr ""
 
 #: src/lib/activity/ActivityItem.svelte
+#: src/lib/history/HistoryView.svelte
 #: src/lib/history/HistoryView.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
@@ -5350,6 +5358,10 @@ msgstr "Suivant"
 #. Icon button on an open entry: opens the entry after it in the entry list. FieldWorks Classic view; the Lite view says "Next word"
 #: src/project/browse/EntryView.svelte
 msgid "Next entry"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Next milestone"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
@@ -7125,6 +7137,8 @@ msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
 #. Name of the list of found words, for screen readers
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Results"
 msgstr ""
@@ -9718,6 +9732,7 @@ msgstr "Mot ou affichage tel que requis"
 #. Classic view equivalent: "Entry or sense:"
 #. Label for picker: allows selecting word-level or meaning-level link
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "Mot ou sens :"
 
@@ -9731,6 +9746,8 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Words"
 msgstr ""
 

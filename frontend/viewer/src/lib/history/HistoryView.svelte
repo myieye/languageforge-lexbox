@@ -198,7 +198,7 @@
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
           {:else}
-            <VList data={history}
+            <VList data={history} role="grid" aria-label={$t`History`}
                    getKey={row => `${row.commitId}_${row.changeIndex}`}
                    class="h-full p-0.5 md:pr-3 after:h-12 after:block !contain-content">
               {#snippet children(row)}

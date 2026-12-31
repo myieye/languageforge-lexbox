@@ -15,7 +15,7 @@
   import {SortField} from '$lib/dotnet-types';
   import {onEditorCommit} from '$lib/components/editor/editor-root.svelte';
   import NewEntryButton from './NewEntryButton.svelte';
-  import {resource, watch} from 'runed';
+  import {Debounced, resource, watch} from 'runed';
   import {Button, buttonVariants} from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
   import {ComposableInput} from '$lib/components/ui/input';
@@ -25,7 +25,7 @@
   import EntryRow from '../../project/browse/EntryRow.svelte';
   import SenseRow from '../../project/browse/SenseRow.svelte';
   import Loading from '$lib/components/Loading.svelte';
-  import {t, T} from 'svelte-i18n-lingui';
+  import {plural, t, T} from 'svelte-i18n-lingui';
   import ListItem from '$lib/components/ListItem.svelte';
   import type {DialogTriggerProps} from 'bits-ui';
   import {Badge} from '$lib/components/ui/badge';
@@ -94,6 +94,10 @@
   }, {initialValue: [], debounce: DEFAULT_DEBOUNCE_TIME});
   const displayedEntries = $derived(searchResource.current?.slice(0, displayCount) ?? []);
   // An added entry can be among the results: a meaning was added to it instead, or the search finished later
+  // Once they stay: between the last key and the search, the old ones are still there
+  const resultsAnnouncement = new Debounced(() => searchResource.loading || !search ? ''
+    : $plural(searchResource.current.length, {one: '# result', other: '# results'}), DEFAULT_DEBOUNCE_TIME * 2);
+
   const listedEntries = $derived([
     ...displayedEntries.map(entry => addedEntries.find(added => added.id === entry.id) ?? entry),
     ...addedEntries.filter(added => !displayedEntries.some(entry => entry.id === added.id)),
@@ -227,6 +231,8 @@
     </Dialog.Header>
 
     <div class="space-y-2">
+      <p class="sr-only" role="status">{resultsAnnouncement.current}</p>
+      <div class="space-y-2" role={listedEntries.length ? 'grid' : undefined} aria-label={$t`Results`}>
       {#each listedEntries as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry?.id === entry.id} onclick={() => select(entry)}>
@@ -262,6 +268,7 @@
           </div>
         {/if}
       {/each}
+      </div>
       {#if searchResource.current.length > displayedEntries.length}
         {@const remainingEntries = searchResource.current.length - displayedEntries.length}
         <Button class="w-full h-14" variant="outline" onclick={showMoreEntries}>
@@ -290,7 +297,7 @@
                 </span>
                 <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
               </Collapsible.Trigger>
-              <Collapsible.Content class="space-y-2 py-2.5">
+              <Collapsible.Content class="space-y-2 py-2.5" role="grid" aria-label={pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}>
                 <ListItem
                   class="flex-row justify-between"
                   disabled={!!disableEntry?.(selectedEntry)}
