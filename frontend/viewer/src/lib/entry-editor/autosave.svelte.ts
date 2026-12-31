@@ -106,12 +106,14 @@ export class Autosave<T extends {id: string}> {
     try {
       current = await unlessConnectionLost(() => this.options.load(id));
     } catch (error) {
-      if (!(error instanceof ConnectionLostError)) throw error;
+      const isLost = error instanceof ConnectionLostError;
       const [first] = this.#unsaved.get(id) ?? [];
-      if (first?.status !== 'refused') return;
-      first.status = 'unanswered';
-      this.#keep(id, this.#unsaved.get(id)!);
-      return;
+      if (first?.status === 'refused' && (isLost || !refused)) {
+        first.status = 'unanswered';
+        this.#keep(id, this.#unsaved.get(id)!);
+      }
+      if (isLost) return;
+      throw error; // for a refused edit, #send gives it up
     }
     const edits = this.#unsaved.get(id);
     if (!edits || !isInterrupted(edits)) return;
@@ -186,6 +188,7 @@ export class Autosave<T extends {id: string}> {
   #settle(id: string, left: UnsavedEdit<T>[]): void {
     this.#keep(id, left);
     if (!left.length) this.#settledCallbacks.forEach((callback) => callback(id));
+    else if (left[0].status === 'refused') void this.#recover(id); // it had to wait for the edits before it
   }
 
   // A page that lost its backend reloads by itself. Session storage survives that, but not closing the tab, so an
