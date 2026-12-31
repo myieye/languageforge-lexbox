@@ -1165,7 +1165,6 @@ public class FwDataMiniLcmApi(
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;
-        if (!options.AllowExistingIds) ThrowIfInUse(CreatedIds.Of(entry));
         entry.Id = entry.Id == default ? Guid.NewGuid() : entry.Id;
         if (options.AutoAddMainPublication)
         {
@@ -1182,6 +1181,7 @@ public class FwDataMiniLcmApi(
                 Cache.ServiceLocator.ActionHandler,
                 () =>
                 {
+                    if (!options.AllowExistingIds) ThrowIfInUse(CreatedIds.Of(entry));
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
@@ -1221,7 +1221,7 @@ public class FwDataMiniLcmApi(
                     }
                 });
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not DuplicateObjectException)
         {
             throw new CreateObjectException($"Failed to create entry {entry}", e);
         }
@@ -1230,6 +1230,7 @@ public class FwDataMiniLcmApi(
     }
 
     // LCM accepts a reused entry id without complaint. It keeps no trace of deleted objects, so unlike CRDT this only catches live ones.
+    // Must be called in the edit that creates the object, or two creates at the same moment both pass.
     private void ThrowIfInUse(IEnumerable<Guid> ids)
     {
         foreach (var id in ids)
@@ -1662,14 +1663,17 @@ public class FwDataMiniLcmApi(
 
     public Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
     {
-        ThrowIfInUse(CreatedIds.Of(sense));
         if (sense.Id == default) sense.Id = Guid.NewGuid();
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
             throw new InvalidOperationException("Entry not found");
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Sense",
             "Remove sense",
             Cache.ServiceLocator.ActionHandler,
-            () => CreateSense(lexEntry, sense, between));
+            () =>
+            {
+                ThrowIfInUse(CreatedIds.Of(sense));
+                CreateSense(lexEntry, sense, between);
+            });
         return Task.FromResult(FromLexSense(SenseRepository.GetObject(sense.Id)));
     }
 
@@ -1836,14 +1840,17 @@ public class FwDataMiniLcmApi(
 
     public Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence, BetweenPosition? between = null)
     {
-        ThrowIfInUse([exampleSentence.Id]);
         if (exampleSentence.Id == default) exampleSentence.Id = Guid.NewGuid();
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Example Sentence",
             "Remove example sentence",
             Cache.ServiceLocator.ActionHandler,
-            () => CreateExampleSentence(lexSense, exampleSentence, between));
+            () =>
+            {
+                ThrowIfInUse([exampleSentence.Id]);
+                CreateExampleSentence(lexSense, exampleSentence, between);
+            });
         return Task.FromResult(
             FromLexExampleSentence(senseId, ExampleSentenceRepository.GetObject(exampleSentence.Id)));
     }
