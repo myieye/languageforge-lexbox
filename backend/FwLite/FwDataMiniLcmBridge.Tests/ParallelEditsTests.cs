@@ -77,6 +77,158 @@ public class ParallelEditsTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadingWaitsForTheEditThatIsRunning_ButNotForOtherReading()
+    {
+        using var window = Open();
+        using var request = Open();
+        await window.CreateEntry(NewEntry("one"));
+        using var release = new ManualResetEventSlim();
+        var slowRead = Task.Factory.StartNew(() => window.Cache.Read(() => release.Wait(Timeout)), TaskCreationOptions.LongRunning);
+        (await Task.Run(() => request.GetEntries().CountAsync().AsTask()).WaitAsync(Timeout)).Should().Be(1);
+        release.Set();
+        await slowRead;
+
+        release.Reset();
+        var slow = EditSlowly(window, release);
+        var read = Task.Run(() => request.GetEntries().CountAsync().AsTask());
+        await ShouldWait(read);
+        release.Set();
+        await Task.WhenAll(slow, read).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task AnEntryThatIsDeletedWhileTheListIsReadIsLeftOut()
+    {
+        using var window = Open();
+        for (var i = 0; i < 3; i++) await window.CreateEntry(NewEntry($"word {i}"));
+        await using var reading = window.GetEntries().GetAsyncEnumerator();
+        (await reading.MoveNextAsync()).Should().BeTrue();
+
+        foreach (var entry in await window.GetEntries().ToArrayAsync())
+            if (entry.LexemeForm["en"] == "word 1") await window.DeleteEntry(entry.Id);
+
+        (await reading.MoveNextAsync()).Should().BeTrue();
+        reading.Current.LexemeForm["en"].Should().Be("word 2");
+    }
+
+    [Theory]
+    [InlineData(nameof(PartOfSpeech))]
+    [InlineData(nameof(SemanticDomain))]
+    [InlineData(nameof(Publication))]
+    [InlineData(nameof(ComplexFormType))]
+    public async Task ASmallListShowsNoHalfEditAndCanBeReadWhileItsItemsAreDeleted(string list)
+    {
+        using var window = Open();
+        var id = Guid.NewGuid();
+        var name = new MultiString { ["en"] = "zzz" };
+        Func<IAsyncEnumerable<(Guid Id, MultiString Name)>> read = list switch
+        {
+            nameof(PartOfSpeech) => () => window.GetPartsOfSpeech().Select(p => (p.Id, p.Name)),
+            nameof(SemanticDomain) => () => window.GetSemanticDomains().Select(d => (d.Id, d.Name)),
+            nameof(Publication) => () => window.GetPublications().Select(p => (p.Id, p.Name)),
+            _ => () => window.GetComplexFormTypes().Select(t => (t.Id, t.Name)),
+        };
+        Func<Task> create = list switch
+        {
+            nameof(PartOfSpeech) => () => window.CreatePartOfSpeech(new PartOfSpeech { Id = id, Name = name }),
+            nameof(SemanticDomain) => () => window.CreateSemanticDomain(new SemanticDomain { Id = id, Name = name, Code = "9.9.9", Abbreviation = { ["en"] = "9.9.9" } }),
+            nameof(Publication) => () => window.CreatePublication(new Publication { Id = id, Name = name }),
+            _ => () => window.CreateComplexFormType(new ComplexFormType { Id = id, Name = name }),
+        };
+        Func<Task> delete = list switch
+        {
+            nameof(PartOfSpeech) => () => window.DeletePartOfSpeech(id),
+            nameof(SemanticDomain) => () => window.DeleteSemanticDomain(id),
+            nameof(Publication) => () => window.DeletePublication(id),
+            _ => () => window.DeleteComplexFormType(id),
+        };
+
+        await create();
+        await using (var reading = read().GetAsyncEnumerator())
+        {
+            (await reading.MoveNextAsync()).Should().BeTrue();
+            await delete();
+            while (await reading.MoveNextAsync()) reading.Current.Name.Values.Should().NotBeEmpty();
+        }
+        (await read().ToArrayAsync()).Should().NotContain(item => item.Id == id);
+
+        using var release = new ManualResetEventSlim();
+        // Creating is an edit within this one, which takes it back
+        var undone = EditSlowly(window, release, () =>
+        {
+            create().GetAwaiter().GetResult();
+            throw new OperationCanceledException();
+        });
+        var whole = Task.Run(() => read().ToArrayAsync().AsTask());
+        await ShouldWait(whole);
+        release.Set();
+        await undone.Awaiting(u => u.WaitAsync(Timeout)).Should().ThrowAsync<OperationCanceledException>();
+        (await whole.WaitAsync(Timeout)).Should().NotContain(item => item.Id == id);
+    }
+
+    [Fact]
+    public async Task ReadingWithinReadingDoesNotWaitForAnEditThatWaits()
+    {
+        using var window = Open();
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var read = Task.Factory.StartNew(() => window.Cache.Read(() =>
+        {
+            reading.Set();
+            release.Wait(Timeout);
+            return window.Cache.Read(() => 1);
+        }), TaskCreationOptions.LongRunning);
+        reading.Wait(Timeout).Should().BeTrue();
+        var edit = Task.Run(() => window.CreateEntry(NewEntry("waits")));
+        await ShouldWait(edit);
+        release.Set();
+
+        // Each would wait for the other for ever
+        await Task.WhenAll(read, edit).WaitAsync(Timeout / 6);
+    }
+
+    [Fact]
+    public async Task ReadingAListOfAProjectThatIsClosedMeanwhileIsAnError()
+    {
+        using var window = Open();
+        for (var i = 0; i < 2; i++) await window.CreateEntry(NewEntry($"word {i}"));
+        await using var reading = window.GetEntries().GetAsyncEnumerator();
+        (await reading.MoveNextAsync()).Should().BeTrue();
+
+        using var release = new ManualResetEventSlim();
+        var slow = EditSlowly(window, release);
+        var close = _factory.CloseProjectAsync(_project);
+        await ShouldWait(close);
+        var last = Task.Run(() => reading.MoveNextAsync().AsTask());
+        await ShouldWait(last);
+        release.Set();
+
+        // A list that just ends looks like deleted words to a sync
+        await last.Awaiting(l => l.WaitAsync(Timeout)).Should().ThrowAsync<ObjectDisposedException>();
+        await Task.WhenAll(slow, close).WaitAsync(Timeout);
+    }
+
+    [Fact]
+    public async Task AnEditIsNotKeptWaitingByReadingThatNeverPauses_NorReadingByEdits()
+    {
+        using var window = Open();
+        await window.CreateEntry(NewEntry("one"));
+        using var done = new CancellationTokenSource();
+        var reading = Repeat(4, () => window.Cache.Read(() => { Thread.Sleep(20); return 0; }));
+        for (var i = 0; i < 10; i++) await Task.Run(() => window.CreateEntry(NewEntry($"{i}"))).WaitAsync(Timeout / 6);
+
+        var editing = Repeat(3, () => window.Cache.DoUsingNewOrCurrentUOW("edit", "undo", () => Thread.Sleep(20)));
+        for (var i = 0; i < 10; i++) await Task.Run(() => window.GetEntries().CountAsync().AsTask()).WaitAsync(Timeout / 6);
+        await done.CancelAsync();
+        await Task.WhenAll([..reading, ..editing]).WaitAsync(Timeout);
+
+        Task[] Repeat(int threads, Action action) => [.. Enumerable.Range(0, threads).Select(_ => Task.Factory.StartNew(() =>
+        {
+            while (!done.IsCancellationRequested) action();
+        }, TaskCreationOptions.LongRunning))];
+    }
+
+    [Fact]
     public async Task ClosingWaitsForTheEditThatIsRunning()
     {
         using var window = Open();
@@ -289,10 +441,26 @@ public class ParallelEditsTests : IDisposable
         var partsOfSpeech = new ConcurrentDictionary<Guid, bool>();
         var unexpected = new ConcurrentQueue<Exception>();
 
+        using var done = new CancellationTokenSource();
+        var reader = Task.Factory.StartNew(() =>
+        {
+            using var api = Open();
+            while (!done.IsCancellationRequested)
+            {
+                try
+                {
+                    var some = api.GetEntries().ToBlockingEnumerable().FirstOrDefault();
+                    if (some is not null) api.GetEntriesByIds([some.Id]).GetAwaiter().GetResult();
+                }
+                catch (Exception e) { unexpected.Enqueue(e); }
+            }
+        }, TaskCreationOptions.LongRunning);
         // Threads of their own: the pool would start them one by one, and block when the edits do
         var editing = Enumerable.Range(0, editors).Select(editor => Task.Factory.StartNew(
             () => Edit(editor, new Random(seed * 100 + editor)).GetAwaiter().GetResult(), TaskCreationOptions.LongRunning)).ToArray();
         await Task.WhenAll(editing).WaitAsync(Timeout);
+        await done.CancelAsync();
+        await reader.WaitAsync(Timeout);
         await _factory.CloseProjectAsync(_project).WaitAsync(Timeout);
 
         unexpected.Should().BeEmpty();
