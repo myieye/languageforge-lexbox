@@ -80,6 +80,16 @@ test('changes have plain names, also ones from a newer version', async ({page}) 
   await expect(page.getByText(/backend|FromTheFuture/)).toHaveCount(0);
 });
 
+test('a word that nobody has written yet is described in the words of the view', async ({page}) => {
+  await openDemoWithHistory(page);
+  await page.evaluate(() => (window as unknown as {activityCommits: {info: object}[]}).activityCommits[0].info = {});
+  await page.getByRole('button', {name: 'Activity', exact: true}).click();
+  await expect(rows(page).first()).toContainText(/Created word\s*\(no text\)/);
+  await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
+  await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+  await expect(rows(page).first()).toContainText(/Created entry\s*\(no headword\)/);
+});
+
 test('the filter narrows the list by group or type, and pages within it', async ({page}) => {
   await openActivity(page);
   await trigger(page).click();

@@ -153,7 +153,7 @@
 {#snippet labelChip(text: string, homographNumber = 0)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground ms-1">{text}<HomographNumber {homographNumber} /></span>{/snippet}
 <!-- foreground/60, not text-muted-foreground, which misses WCAG AA on (selected) list rows. Muted and in parentheses so the abbreviation reads as part of the field label, not as data (chips) or a homograph number (subscript) -->
 {#snippet wsAbbr(wsId: string)}{@const ws = writingSystemService.getWritingSystem(wsId) ?? {wsId, name: wsId, abbreviation: wsId}}<span class="ms-1 whitespace-nowrap text-foreground/60" title={ws.name === ws.wsId ? ws.wsId : `${ws.name} (${ws.wsId})`}>(<bdi>{ws.abbreviation}</bdi>)</span>{/snippet}
-{#snippet noHeadword()}<span class="ms-1 italic text-foreground/60">{$t`(no headword)`}</span>{/snippet}
+{#snippet noHeadword()}<span class="ms-1 italic text-foreground/60">{pt($t`(no headword)`, $t`(no text)`, viewService.currentView)}</span>{/snippet}
 <!-- Audio marker: a media value has no readable text, so show an icon + "audio" chip instead of a URI.
   Plain inline span (not inline-flex) so it sits on the text baseline like the other data chips; the icon
   is aligned within it. An inline-flex chip aligns by its bottom edge and rides low against the text. -->

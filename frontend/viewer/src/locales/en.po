@@ -86,6 +86,10 @@ msgstr "(empty)"
 msgid "(no headword)"
 msgstr "(no headword)"
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(no text)"
+msgstr "(no text)"
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(unknown)"

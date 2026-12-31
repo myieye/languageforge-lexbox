@@ -91,6 +91,10 @@ msgstr ""
 msgid "(no headword)"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(no text)"
+msgstr ""
+
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "(unknown)"
 msgstr "(Haijulikani)"
