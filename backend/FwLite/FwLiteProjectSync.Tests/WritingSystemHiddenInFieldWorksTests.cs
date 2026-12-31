@@ -58,6 +58,65 @@ public class WritingSystemHiddenInFieldWorksTests : IAsyncLifetime
         (await Sync()).Should().Be(new SyncResult(0, 0));
     }
 
+    /// <summary>Adding one always puts it last, so it comes back there and FW Lite follows</summary>
+    [Fact]
+    public async Task IsSyncedAsUsual_WhenItIsShownAgainInFieldWorks()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(French() with { Id = Guid.NewGuid(), WsId = "de", Name = "German", Abbreviation = "De" });
+        await Import();
+        Hide("fr");
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        ShownInFieldWorks.Should().Be("en de");
+
+        await _fixture.FwDataApi.CreateWritingSystem(French());
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        ShownInFieldWorks.Should().Be("en de fr");
+        (await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "de", "fr");
+        (await _fixture.FwDataApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be("pomme");
+        (await _fixture.CrdtApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be("pomme");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DoesNotStopTheSync_WhenItIsDeletedInFieldWorks(bool hiddenBefore)
+    {
+        await Import();
+        if (hiddenBefore)
+        {
+            Hide("fr");
+            await Sync();
+        }
+        var cache = _fixture.FwDataApi.Cache;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("delete", "undelete", cache.ActionHandlerAccessor, () =>
+            SIL.LCModel.DomainServices.WritingSystemServices.DeleteWritingSystem(cache, cache.ServiceLocator.WritingSystemManager.Get("fr")));
+
+        await Sync();
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        // Both sides agree on the text, whatever they show
+        (await _fixture.CrdtApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be((await _fixture.FwDataApi.GetEntry(_entryId))!.LexemeForm["fr"]);
+    }
+
+    /// <summary>Hidden as an analysis writing system only, while the same one stays a vernacular one</summary>
+    [Fact]
+    public async Task StaysHiddenInOneList_WhileTheOtherListShowsIt()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(French() with { Id = Guid.NewGuid(), Type = WritingSystemType.Analysis });
+        await Import();
+        var cache = _fixture.FwDataApi.Cache;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("hide", "show", cache.ActionHandlerAccessor, () =>
+            cache.ServiceLocator.WritingSystems.CurrentAnalysisWritingSystems.Remove(cache.ServiceLocator.WritingSystemManager.Get("fr")));
+
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        ShownInFieldWorks.Should().Be("en fr");
+        cache.LangProject.CurAnalysisWss.Should().Be("en");
+    }
+
     private static WritingSystem French() => new()
     {
         Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "fr", Name = "French", Abbreviation = "Fr", Font = "",

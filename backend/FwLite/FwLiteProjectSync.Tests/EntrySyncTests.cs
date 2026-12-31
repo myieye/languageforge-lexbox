@@ -813,6 +813,23 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
     }
 
     [Fact]
+    public async Task SyncFull_TurnsALinkAroundInOneEntry()
+    {
+        var a = await Api.CreateEntry(new() { LexemeForm = { { "en", "a" } } });
+        var b = await Api.CreateEntry(new() { LexemeForm = { { "en", "b" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b));
+        var before = (await Api.GetEntry(b.Id))!;
+        var after = before.Copy();
+        after.ComplexForms = [];
+        after.Components = [ComplexFormComponent.FromEntries(b, a)];
+
+        await EntrySync.SyncFull(before, after, Api);
+
+        (await Api.GetEntry(b.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(a.Id);
+        (await Api.GetEntry(a.Id))!.Components.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task SyncComplexFormsAndComponents_ThrowsExceptionIfEntryNotInBefore()
     {
         // Arrange
