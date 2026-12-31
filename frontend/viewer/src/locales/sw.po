@@ -4908,7 +4908,7 @@ msgid "Snapshots rebuilt"
 msgstr ""
 
 #: src/home/HomeView.svelte
-msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first."
 msgstr ""
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
