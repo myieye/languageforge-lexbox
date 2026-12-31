@@ -39,7 +39,7 @@
 
   const historyService = useHistoryService();
   const writingSystemService = useWritingSystemService();
-  const wsIds = $derived(writingSystemService.allWritingSystems().map(ws => ws.wsId));
+  const wsIds = $derived(writingSystemService.wsIds);
 
   function glyphFor(fact: ChangeFact) {
     return FACT_GLYPH[factCategory(fact)];

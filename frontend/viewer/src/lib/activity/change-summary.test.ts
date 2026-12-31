@@ -31,13 +31,16 @@ describe('describeChange', () => {
     expect(facts).toEqual([{kind: 'setHomograph', value: '2'}]);
   });
 
-  it("labels with the project's first writing system that has text, not with the first code", () => {
-    const wsIds = ['seh', 'ar', 'en', 'fr'];
+  it("labels with the project's first writing system that has text, for anything but a word or an example an analysis one", () => {
+    const wsIds = {vernacular: ['seh', 'ar'], analysis: ['en', 'fr', 'ar']};
     const domain = {'$type': 'AddSemanticDomainChange', SemanticDomain: {Code: '5.2', Name: {ar: 'طعام', fr: 'Nourriture', seh: 'Cakudya'}}};
-    expect(describeChange(changeEntity(domain), wsIds)).toEqual([{kind: 'addItem', entity: 'sense', fieldId: 'semanticDomains', label: '5.2 Cakudya'}]);
+    expect(describeChange(changeEntity(domain), wsIds)).toEqual([{kind: 'addItem', entity: 'sense', fieldId: 'semanticDomains', label: '5.2 Nourriture'}]);
     expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {ar: 'بيت', seh: ''}}), wsIds)).toMatchObject([{label: 'بيت'}]);
     expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {aa: 'unknown', en: 'house'}}), wsIds)).toMatchObject([{label: 'house'}]);
-    expect(summarizeActivity([{entity: changeEntity(domain), info: {}}], wsIds).entries[0].fact).toMatchObject({label: '5.2 Cakudya'});
+    expect(summarizeActivity([{entity: changeEntity(domain), info: {}}], wsIds).entries[0].fact).toMatchObject({label: '5.2 Nourriture'});
+    expect(describeChange(changeEntity({'$type': 'CreatePublicationChange', Name: {seh: 'Bukhu'}}), wsIds)).toMatchObject([{label: 'Bukhu'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateSenseChange', Gloss: {ar: 'بيت', fr: 'maison'}}), wsIds)).toMatchObject([{label: 'maison'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateExampleSentenceChange', Sentence: {fr: 'La maison', ar: 'بيت'}}), wsIds)).toMatchObject([{label: 'بيت'}]);
   });
 
   it('tolerates camelCase wire format', () => {
