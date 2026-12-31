@@ -2,12 +2,15 @@ import {onDestroy} from 'svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 
+type Notice = {id: string, entryId?: string, isOnlyWay: boolean, dismiss: () => void};
+
 /**
  * The one notice that offers to take back a deletion, a merge or an added meaning that a project can have on the screen: a newer one replaces it.
  * It goes after a while if the same can still be done elsewhere, as in the history, and stays if it is the only way.
+ * Then only another one like it replaces it.
  */
 export class OpenNotice {
-  #current?: {id: string, entryId?: string, dismiss: () => void};
+  #open: Notice[] = [];
   #projectClosed = false;
 
   constructor(private projectContext: ProjectContext) {}
@@ -15,43 +18,48 @@ export class OpenNotice {
   /**
    * Replaces the earlier notice
    * @param entryId what was deleted or merged away
-   * @param partId what was deleted from the entry, if not the entry itself
+   * @param options.partId what was deleted from the entry, if not the entry itself
    */
-  show(entryId: string, display: () => () => void, partId?: string) {
-    this.#replace({id: partId ?? entryId, entryId}, display);
+  show(entryId: string, display: () => () => void, {partId, isOnlyWay = false}: {partId?: string, isOnlyWay?: boolean} = {}) {
+    this.#replace({id: partId ?? entryId, entryId, isOnlyWay}, display);
   }
 
   /** The same for something that was added. That it exists doesn't end the notice. */
   showForAdded(id: string, display: () => () => void) {
-    this.#replace({id}, display);
+    this.#replace({id, isOnlyWay: false}, display);
   }
 
-  #replace(shown: {id: string, entryId?: string}, display: () => () => void) {
+  #replace(shown: Omit<Notice, 'dismiss'>, display: () => () => void) {
     if (this.#projectClosed) return;
-    this.#current?.dismiss();
-    this.#current = {...shown, dismiss: display()};
+    this.#dismiss(notice => notice.isOnlyWay === shown.isOnlyWay || notice.id === shown.id);
+    this.#open.push({...shown, dismiss: display()});
   }
 
   dismiss(id: string) {
-    if (this.#current?.id !== id) return;
-    this.#current.dismiss();
-    this.#current = undefined;
+    this.#dismiss(notice => notice.id === id);
+  }
+
+  #dismiss(isOver: (notice: Notice) => boolean) {
+    const over = this.#open.filter(isOver);
+    this.#open = this.#open.filter(notice => !over.includes(notice));
+    over.forEach(notice => notice.dismiss());
   }
 
   async dismissIfBack() {
-    const checked = this.#current;
-    if (!checked?.entryId) return;
-    const {id, entryId} = checked;
-    const entry = await this.projectContext.api.getEntry(entryId);
-    // Meanwhile it can have been deleted again, with a new notice
-    const isBack = entry && !entry.deletedAt
-      && (id === entryId || entry.senses.some(s => s.id === id || s.exampleSentences.some(e => e.id === id)));
-    if (isBack && checked === this.#current) this.dismiss(id);
+    await Promise.all(this.#open.map(async checked => {
+      const {id, entryId} = checked;
+      if (!entryId) return;
+      const entry = await this.projectContext.api.getEntry(entryId);
+      const isBack = entry && !entry.deletedAt
+        && (id === entryId || entry.senses.some(s => s.id === id || s.exampleSentences.some(e => e.id === id)));
+      // Meanwhile it can have been deleted again, with a new notice
+      if (isBack) this.#dismiss(notice => notice === checked);
+    }));
   }
 
   closeProject() {
     this.#projectClosed = true;
-    this.#current?.dismiss();
+    this.#dismiss(() => true);
   }
 }
 

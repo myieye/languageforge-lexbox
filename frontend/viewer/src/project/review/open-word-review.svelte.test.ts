@@ -165,6 +165,16 @@ describe('OpenWordReview', () => {
       expect(open.changedWhileOpen).toBe(false);
     });
 
+    it('an own edit while it is being saved', async () => {
+      await open.savingPart(async () => {
+        await edit('typed');
+        project.changes.a.push('picture');
+        return 'picture';
+      }, withPart);
+      await reload();
+      expect(open.changedWhileOpen).toBe(false);
+    });
+
     it('an own edit that isn\'t stored still stops a mark after it', async () => {
       await expect(edit('typed', () => Promise.reject(new Error('no space')))).rejects.toThrow('no space');
       await expect(open.savingPart(() => Promise.reject(new Error('too large')), entry => entry)).rejects.toThrow('too large');
