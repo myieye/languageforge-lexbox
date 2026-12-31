@@ -74,7 +74,7 @@ export class Autosave<T extends {id: string}> {
   }
 
   /**
-   * An edit replaces what somebody else wrote since `before`, unless `onlyIfUnchanged`. Then theirs stays, and the own text
+   * An edit replaces what somebody else wrote since `before`, and `save` says what that was, unless `onlyIfUnchanged`. Then theirs stays, and the own text
    * is shown to copy, as after a lost connection. So `before` has to be what the edit began with, however old that is.
    */
   save(before: T, after: T, {onlyIfUnchanged = false} = {}): void {

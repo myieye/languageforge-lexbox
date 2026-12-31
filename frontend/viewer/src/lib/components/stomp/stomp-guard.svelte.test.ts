@@ -163,6 +163,26 @@ describe('StompGuard', () => {
       expect(guard.replacedText).toBeUndefined();
     });
 
+    it('is known too when only the save found it', async () => {
+      guard.value = 'mine';
+      guard.commitAndUnlock();
+      expect(guard.showReplaced('mine', 'theirs')).toBeDefined();
+      expect(guard.replacedText).toBe('theirs');
+      await arrives('mine');
+      expect(guard.replacedText).toBe('theirs');
+      await arrives('changed again');
+      expect(guard.replacedText).toBeUndefined();
+
+      // The same field in a dialog, which doesn't have what was typed
+      expect(guard.showReplaced('mine', 'theirs')).toBeUndefined();
+      // Typing goes on already
+      guard.value = 'more';
+      expect(guard.showReplaced('mine', 'theirs')).toBeDefined();
+      expect(guard.replacedText).toBe('theirs');
+      expect(guard.showReplaced('mine', 'more')).toBeDefined();
+      expect(guard.replacedText).toBeUndefined();
+    });
+
     it('goes when the change elsewhere is undone', async () => {
       guard.value = 'mine';
       await arrives('theirs');

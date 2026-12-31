@@ -3933,6 +3933,10 @@ msgstr "Record Display as"
 msgid "Record Word or Display as"
 msgstr "Record Word or Display as"
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Recording"
+msgstr "Recording"
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
 msgstr "Recording isn't available on this device."
@@ -5343,6 +5347,7 @@ msgstr "Unsaved changes"
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5765,6 +5770,10 @@ msgstr "You're offline and this plugin's file isn't on this device yet. Connect 
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "You've passed every milestone. What an achievement!"
+
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Your changes to \"{0}\" replaced something that was changed somewhere else"
+msgstr "Your changes to \"{0}\" replaced something that was changed somewhere else"
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."

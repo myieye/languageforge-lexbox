@@ -3938,6 +3938,10 @@ msgstr "표시 방식 기록하기"
 msgid "Record Word or Display as"
 msgstr "단어 또는 표시 방식 기록하기"
 
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Recording"
+msgstr ""
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
 msgstr ""
@@ -5348,6 +5352,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
@@ -5770,6 +5775,10 @@ msgstr ""
 #: src/project/dashboard/DashboardView.svelte
 msgid "You've passed every milestone. What an achievement!"
 msgstr "모든 이정표를 하나하나 달성하셨군요. 정말 대단한 성과입니다!"
+
+#: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Your changes to \"{0}\" replaced something that was changed somewhere else"
+msgstr ""
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Your changes to this plugin will be lost."

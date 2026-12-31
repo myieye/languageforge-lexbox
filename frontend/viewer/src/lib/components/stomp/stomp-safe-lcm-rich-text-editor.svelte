@@ -48,4 +48,4 @@
     rest,
   )}
 />
-<ReplacedTextNote text={guard.replacedText} />
+<ReplacedTextNote {guard} wsId={rest.normalWs} />
