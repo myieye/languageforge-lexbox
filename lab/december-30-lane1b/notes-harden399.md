@@ -28,3 +28,4 @@ T = checked by an existing test that ran green here, P = tried with a temporary 
 | Caption, dialog reopened with a kept text | theirs | own to copy | T sense-pictures:510 (not run by me) |
 | Caption, dialog open meanwhile | own | NOTHING. mergePicture drops the conflict, updatePicture has no condition | P |
 Two silent places (custom field, caption) are new findings, not fixed: no code was asked for here.
+02:27 DONE. 84 Playwright tests (drafts, forget-unsaved) green on ba5eb6f71.

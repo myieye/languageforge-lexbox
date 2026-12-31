@@ -6,7 +6,7 @@
 | #398 and #143 | The note of a deleted word isn't found, and is found again once the word is restored. New test |
 | #397, #398 and #399 | A note that was refused because somebody else changed it isn't found, the other one is. New test |
 | #398 and the list by gloss | That list has a search of its own, which now looks in notes too: every meaning of the word is listed. Test for both kinds of project, and for the filter by one field |
-| #398, #321 and #192 | **Gap found here:** the check that the index is current after random edits compared neither notes nor custom fields. It does now, and passes. An app from before this batch leaves the new column empty, and the next opening here fills the table again |
+| #398, #321 and #192 | **Gap found here:** the check that the index is current after random edits compared neither notes nor custom fields, so it passed with a planted mistake that skips changes of a note. It compares both now and fails with that mistake. The index itself was right. Not on the branches of #192, #321 and #398 yet. An app from before this batch leaves the new column empty, and the next opening here fills the table again |
 | #397 and #162, #321 | The new fields stand in the same filter as "Is empty" and the custom fields, also with the largest text and on a phone |
 | #125 and #386 | The demo project sorts results like the backend |
 | #396 and #162 | The title of an open word stays readable with large text beside the buttons for the next and previous word |
@@ -14,7 +14,7 @@
 | #298 and reversal entries | Beside "Undo merge" the app says that reversal entries keep the other meaning when two meanings were joined. The guide here leaves out "Undo merge", so it doesn't say it; the guide on #298 does |
 | #395 and #156 | The preview shows semantic domains under their new name |
 | #399 and #391 | Examples that moved into another word are compared too, and nothing is saved in a word that was deleted. From the second reader of batch twenty-nine |
-| #401 | No error message when a list is left while it scrolls |
+| #401 and #162 | No error message when a list is left while it scrolls. The test of a slow step to the next word picks its row by name now, because the list may scroll by itself just before the click |
 | #132 and the replays | One list of known failures with the entries of both, for 91 commits. A second Claude judged the new ones; no person did |
 
-**Known limits:** a project that was opened here can't go back to an older build without its search table being filled again on the next opening here. "Is empty in an example" doesn't list words without examples. The note about reversal entries only shows when merges are switched on. Those of batch twenty-nine still hold, apart from the example that was moved alone.
+**Known limits:** "Is empty in an example" doesn't list words without examples. The note about reversal entries only shows when merges are switched on. Those of batch twenty-nine still hold, apart from the example that was moved alone.
