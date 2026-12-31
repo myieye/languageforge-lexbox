@@ -47,6 +47,22 @@ public class WritingSystemTests(ITestOutputHelper output) : FootprintTests(outpu
         StoredChanges = new Dictionary<string, int> { ["jsonPatch:WritingSystem"] = 1 },
     });
 
+    internal static string OnlyFont(string name) =>
+        $"<Values><external-resources xmlns=\"urn://www.sil.org/ldml/0.1\"><font name=\"{name}\" types=\"default\" /></external-resources></Values>";
+
+    /// <summary>The file of this writing system has the new font as its default, and no other file changes.</summary>
+    [Fact]
+    public Task Font_EditedInFwLite() => Check(SyncedProject.Untidy, files =>
+    {
+        var ws = files.Vernacular[0];
+        return new()
+        {
+            InFwLite = api => api.UpdateWritingSystem(ws, WritingSystemType.Vernacular, new UpdateObjectInput<WritingSystem>().Set(w => w.Font, "Arial")),
+            Edited = new($"Vernacular {ws}", "WritingSystem.Font", "Arial"),
+            Expected = [new($"WritingSystemStore/{ws}.ldml", "(writing system file).special/external-resources", OnlyFont("Arial"))],
+        };
+    });
+
     /// <summary>Is the only one of these in which the retry creates something that is already there.</summary>
     [Fact]
     public Task Abbreviation_EditedInFlex() => Check(SyncedProject.Untidy, files =>
