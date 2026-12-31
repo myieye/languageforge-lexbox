@@ -35,9 +35,10 @@ const writingSystems = {vernacular: ['seh'], analysis: ['en', 'pt']};
 
 describe('findEntryMatchLine', () => {
   it('finds the note of the word, after its definitions and examples and in any writing system', () => {
-    const withNote = {...entry(sense('a clay pot')), note: {en: rich('ask the potter', 'en'), fr: rich('à vérifier', 'fr')}};
+    const withNote = {...entry(sense('a clay pot')), note: {en: rich('ask the potter', 'en'), pt: rich('perguntar', 'pt'), fr: rich('à vérifier', 'fr')}};
     expect(findEntryMatchLine(withNote, {query: 'pot', ...writingSystems})?.field).toBe('definition');
     expect(findEntryMatchLine(withNote, {query: 'potter', ...writingSystems})).toEqual({field: 'note', wsId: 'en', text: 'ask the potter'});
+    expect(findEntryMatchLine(withNote, {query: 'perguntar', ...writingSystems})).toEqual({field: 'note', wsId: 'pt', text: 'perguntar'});
     expect(findEntryMatchLine(withNote, {query: 'verifier', ...writingSystems})).toEqual({field: 'note', wsId: 'fr', text: 'à vérifier'});
   });
 
