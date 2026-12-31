@@ -4,14 +4,14 @@ Tested: claude/lab-batch31-lane3 at a81952959. FieldWorks, Lexbox and phones wer
 
 ## Findings
 
-| # | Finding | How bad | On develop | Where |
-| --- | --- | --- | --- | --- |
-| 1 | A photo is lost for everybody but the person who added it, when a FieldWorks user deletes the last picture that used the same file, and the file, before that person syncs | data loss, rare | yes, from the code | `LcmMediaService.SaveFile` reuses the id of an identical file; `MediaFileService.SyncMediaFiles` then deletes that id because the file is gone, without looking whether a word uses it |
-| 2 | Searching for an allomorph finds nothing and offers "Add to dictionary"; "New word" says "No similar words found" | misleads, leads to duplicates | yes (no allomorphs there at all) | `FwDataMiniLcmApi.cs:1583`, the search looks at the headword, the lexeme form and the glosses |
-| 3 | "Remove audio", right below "Replace audio", removes a recording without asking and without Undo. Pictures ask first. In a downloaded project the history can bring it back; in a FieldWorks project only the file is left | annoying | yes | `audio-input.svelte:356` |
-| 4 | A picture or recording that its author's device hasn't uploaded yet says "Picture not found" / "File not found" on other devices, as if it were gone | small | not checked | |
-| 5 | A sound or picture file that is changed under the same name outside FW Lite isn't downloaded again by devices that have the old one | small; only if somebody edits the file itself | yes, from the code | `MediaFileService.SyncMediaFiles` compares names only |
-| 6 | Two people who add a part of speech with the same new name at the same time get it twice, also in FieldWorks. From the standard list it is added once | small | not checked | |
+| #   | Finding                                                                                                                                                                                                                    | How bad                                       | On develop                       | Where                                                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A photo is lost for everybody but the person who added it, when a FieldWorks user deletes the last picture that used the same file, and the file, before that person syncs                                                 | data loss, rare                               | yes, from the code               | `LcmMediaService.SaveFile` reuses the id of an identical file; `MediaFileService.SyncMediaFiles` then deletes that id because the file is gone, without looking whether a word uses it |
+| 2   | Searching for an allomorph finds nothing and offers "Add to dictionary"; "New word" says "No similar words found"                                                                                                          | misleads, leads to duplicates                 | yes (no allomorphs there at all) | `FwDataMiniLcmApi.cs:1583`, the search looks at the headword, the lexeme form and the glosses                                                                                          |
+| 3   | "Remove audio", right below "Replace audio", removes a recording without asking and without Undo. Pictures ask first. In a downloaded project the history can bring it back; in a FieldWorks project only the file is left | annoying                                      | yes                              | `audio-input.svelte:356`                                                                                                                                                               |
+| 4   | A picture or recording that its author's device hasn't uploaded yet says "Picture not found" / "File not found" on other devices, as if it were gone                                                                       | small                                         | not checked                      |                                                                                                                                                                                        |
+| 5   | A sound or picture file that is changed under the same name outside FW Lite isn't downloaded again by devices that have the old one                                                                                        | small; only if somebody edits the file itself | yes, from the code               | `MediaFileService.SyncMediaFiles` compares names only                                                                                                                                  |
+| 6   | Two people who add a part of speech with the same new name at the same time get it twice, also in FieldWorks. From the standard list it is added once                                                                      | small                                         | not checked                      |                                                                                                                                                                                        |
 
 ### Steps for 1
 
@@ -34,19 +34,19 @@ Y has a picture with a dead id: B sees it, everybody else gets "Picture not foun
 
 Four cores that other work was using too.
 
-| | FieldWorks project | Synced project |
-| --- | --- | --- |
-| Open, cold / again | 10.9 s / 3.4 s | 4.6 s / 1.0 s |
-| Open on a phone screen | 1.7 s (warm) | 4.3 s (cold) |
-| Search, after the last key | 1.1 to 3.5 s | 0.2 to 1.3 s |
-| Jump to the middle or the end | 0.3 to 0.4 s | 0.4 to 0.5 s |
-| Filter: no part of speech | 0.8 s | not timed |
-| Open a word | 0.1 to 0.2 s | not timed |
-| An edit is in the file | 0.9 to 1.8 s | not timed |
-| First import by the FieldWorks sync | | 53 s |
-| Sync without changes / with 10 words / with 3,000 | | 35 s / 38 s / 98 s |
-| First download by a device | | 39 s |
-| Device gets 3,000 changes | | 8.5 s, typing goes on meanwhile (longest key 0.2 s) |
+|                                                   | FieldWorks project | Synced project                                      |
+| ------------------------------------------------- | ------------------ | --------------------------------------------------- |
+| Open, cold / again                                | 10.9 s / 3.4 s     | 4.6 s / 1.0 s                                       |
+| Open on a phone screen                            | 1.7 s (warm)       | 4.3 s (cold)                                        |
+| Search, after the last key                        | 1.1 to 3.5 s       | 0.2 to 1.3 s                                        |
+| Jump to the middle or the end                     | 0.3 to 0.4 s       | 0.4 to 0.5 s                                        |
+| Filter: no part of speech                         | 0.8 s              | not timed                                           |
+| Open a word                                       | 0.1 to 0.2 s       | not timed                                           |
+| An edit is in the file                            | 0.9 to 1.8 s       | not timed                                           |
+| First import by the FieldWorks sync               |                    | 53 s                                                |
+| Sync without changes / with 10 words / with 3,000 |                    | 35 s / 38 s / 98 s                                  |
+| First download by a device                        |                    | 39 s                                                |
+| Device gets 3,000 changes                         |                    | 8.5 s, typing goes on meanwhile (longest key 0.2 s) |
 
 Dashboard and possible duplicates open in under half a second once compared. Eight edits in four seconds while going from word to word were all saved.
 

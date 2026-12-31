@@ -1,2 +1,11 @@
-await C.getByText('FieldWorks Classic').first().click();await wait(1200);await C.keyboard.press('Escape');await wait(500);await C.locator('[data-field-id=allomorphs]').scrollIntoViewIfNeeded();await shot(C,'c3');log(await C.locator('[data-field-id=allomorphs]').innerText());
-await C.getByRole('button',{name:/Add allomorph/}).click();await wait(800);await shot(C,'c4');log(await dlg(C).innerText());
+await C.getByText("FieldWorks Classic").first().click();
+await wait(1200);
+await C.keyboard.press("Escape");
+await wait(500);
+await C.locator("[data-field-id=allomorphs]").scrollIntoViewIfNeeded();
+await shot(C, "c3");
+log(await C.locator("[data-field-id=allomorphs]").innerText());
+await C.getByRole("button", { name: /Add allomorph/ }).click();
+await wait(800);
+await shot(C, "c4");
+log(await dlg(C).innerText());
