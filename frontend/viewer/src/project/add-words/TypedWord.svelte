@@ -37,7 +37,8 @@
     const observer = new ResizeObserver(() => {
       if (!wordInput?.checkVisibility()) return;
       observer.disconnect();
-      wordInput.focus();
+      // On a slow device somebody can be in the other field by now
+      if (document.activeElement !== glossInput) wordInput.focus();
     });
     observer.observe(wordInput);
     return () => observer.disconnect();
