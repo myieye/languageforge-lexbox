@@ -1,0 +1,78 @@
+using FwLiteProjectSync.Tests;
+using SIL.LCModel;
+using Xunit.Abstractions;
+
+namespace SyncChecks.Simulator;
+
+public class ScratchTreeControl(ITestOutputHelper output)
+{
+    private sealed record Case(TreeEdits.Tree Tree, TreeEdits.Edit Flex, TreeEdits.Edit Lite) { public Guid EntryId = Guid.NewGuid(); public Dictionary<char, Guid> Ids = []; }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task Run(bool flexSendsFirst)
+    {
+        var cases = TreeEdits.Trees(4).SelectMany(t => TreeEdits.InFieldWorks(t).SelectMany(f => TreeEdits.InFwLite(t).Select(l => new Case(t, f, l))))
+            .Where(c => c.Lite.Kind != TreeEdits.Kind.Delete || c.Tree.Group(c.Lite.Sense).Length == 1).ToList();
+        cases = [.. cases.Where(c => c.Tree.Items.Count < 4), .. cases.Where(c => c.Tree.Items.Count == 4).Where((_, i) => i % 11 == 0)];
+        await using var simulation = await Simulation.StartUnsynced();
+        var one = await simulation.AddFlexUser("one");
+        one.Edit(cache =>
+        {
+            foreach (var c in cases)
+            {
+                var entry = cache.ServiceLocator.GetInstance<ILexEntryFactory>().Create(c.EntryId, cache.LangProject.LexDbOA);
+                entry.LexemeFormOA = cache.ServiceLocator.GetInstance<IMoStemAllomorphFactory>().Create();
+                entry.LexemeFormOA.Form.set_String(cache.DefaultVernWs, c.EntryId.ToString());
+                foreach (var i in c.Tree.Items) Create(cache, c, i.Name, i.Parent, int.MaxValue);
+            }
+        });
+        await one.SendReceive();
+        var two = await simulation.AddFlexUser("two");
+        one.Edit(cache => { foreach (var c in cases) Do(cache, c, flexSendsFirst ? c.Flex : c.Lite); });
+        two.Edit(cache => { foreach (var c in cases) Do(cache, c, flexSendsFirst ? c.Lite : c.Flex); });
+        await two.CommitBeforePulling();
+        await one.SendReceive();
+        await two.SendReceive();
+        List<string> lost = [];
+        two.Edit(cache =>
+        {
+            foreach (var c in cases)
+            {
+                var entry = cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(c.EntryId);
+                char Name(ICmObject s) => ((ILexSense)s).Gloss.AnalysisDefaultWritingSystem.Text is { Length: 1 } g ? g[0] : '?';
+                List<TreeEdits.Item> items = [.. entry.AllSenses.Select(s => new TreeEdits.Item(Name(s), s.Owner is ILexSense p ? Name(p) : null, s.Definition.AnalysisDefaultWritingSystem.Length > 0))];
+                var d = $"Chorus-{(flexSendsFirst ? "flexfirst" : "litefirst")}\t{c.Tree}\t{c.Flex}\t{c.Lite}\t{string.Concat(items.Select(i => $"{i.Name}{(i.Parent is { } p ? $"^{p}" : "")} "))}";
+                if (items.GroupBy(i => i.Name).Any(g => g.Count() > 1)) { lost.Add($"{d}\ta sense is there twice"); continue; }
+                foreach (var f in TreeEdits.WhatIsLost(c.Tree, c.Flex, c.Lite, items)) lost.Add($"{d}\t{f}");
+            }
+        });
+        output.WriteLine($"{cases.Count} cases, {lost.Count} faults");
+        await File.WriteAllLinesAsync($"/tmp/run/unex/chorus-{flexSendsFirst}.tsv", lost);
+    }
+
+    private static ILcmOwningSequence<ILexSense> Siblings(LcmCache cache, Case c, char? parent) =>
+        parent is { } p ? Sense(cache, c, p).SensesOS : cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(c.EntryId).SensesOS;
+    private static ILexSense Sense(LcmCache cache, Case c, char name) => cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(c.Ids[name]);
+    private static void Create(LcmCache cache, Case c, char name, char? parent, int index)
+    {
+        var sense = cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(c.Ids[name] = Guid.NewGuid());
+        var siblings = Siblings(cache, c, parent);
+        siblings.Insert(Math.Min(index, siblings.Count), sense);
+        sense.Gloss.set_String(cache.DefaultAnalWs, name.ToString());
+    }
+    private static void Do(LcmCache cache, Case c, TreeEdits.Edit edit)
+    {
+        switch (edit.Kind)
+        {
+            case TreeEdits.Kind.Add: Create(cache, c, edit.Sense, edit.Parent, edit.Sense == 'f' ? 0 : edit.Order[0] == 'n' ? 0 : int.MaxValue); break;
+            case TreeEdits.Kind.Delete: Sense(cache, c, edit.Sense).Delete(); break;
+            case TreeEdits.Kind.EditText: Sense(cache, c, edit.Sense).Definition.set_String(cache.DefaultAnalWs, "edited"); break;
+            default:
+                var siblings = Siblings(cache, c, edit.Parent);
+                var sense = Sense(cache, c, edit.Sense);
+                var others = siblings.Where(s => s != sense).ToList();
+                siblings.Insert(edit.Index < others.Count ? siblings.IndexOf(others[edit.Index]) : siblings.Count, sense);
+                break;
+        }
+    }
+}
