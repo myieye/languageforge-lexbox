@@ -228,9 +228,11 @@ export class Robot {
     await wait(20);
     const now = await locator.first().boundingBox({timeout}).catch(() => undefined);
     if (at.hit && (!now || Math.abs(now.x + now.width / 2 - at.x) > 3 || Math.abs(now.y + Math.min(now.height / 2, 200) - at.y) > 3)) return this.moving ? false : ((this.moving = true), wait(200).then(() => this.click(locator, {timeout})).finally(() => (this.moving = false)));
-    // beside an open dialog: that closes it
+    // an open list follows its field a moment after the page scrolled, and can be in front now (96000)
+    if (at.hit) at.hit = await locator.first().evaluate((e, {x, y}) => { const top = document.elementFromPoint(x, y); return !!top && (e.contains(top) || top.contains(e)); }, at, {timeout}).catch(() => false);
     if (at.hit) await this.p.mouse.click(at.x, at.y);
-    else if (await this.dialogTitle()) { await this.p.mouse.click(at.x, at.y); await wait(250); }
+    // beside an open dialog or list: that closes it, and the next dialog is another one (96107)
+    else if (await this.dialogTitle()) { await this.p.mouse.click(at.x, at.y); await wait(250); await this.sync(); }
     return at.hit;
   }
 
@@ -396,7 +398,7 @@ export class Robot {
     const title = await this.p.evaluate(() => document.activeElement?.title ?? '').catch(() => '');
     if (/^\W*Delete/.test(on) || /^Delete/.test(title)) return 'not on ' + (on || title);
     this.taskLeft('submitted'); // goes to the next one
-    if (/^\W*Restore/.test(on) && this.model.removed.has(id)) this.model.restore(id);
+    if (/^\W*Restore/.test(on) && this.model.removed.has(id)) { this.model.restore(id); (this.p.robot.restored ??= []).push(id); }
     await this.p.keyboard.press('Enter'); }
   async submit(r) {
     const title = await this.dialogTitle();

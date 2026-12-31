@@ -25,6 +25,7 @@ Analytics are off. `CHROMIUM` is the path of the browser.
 - `wide.mjs`: deleting, other people (through the API), windows, tasks, "Add words", and faults (frozen, killed, locked database).
 - `lists.mjs`: parts of speech, domains, links between words, and "Add as new meaning", also with a lost answer and somebody else's edit before the second try.
 - `media.mjs`: pictures with captions, and recordings from a file or Chromium's fake microphone.
+- `unanswered-restore.orders.mjs`, `cleared-after-leaving.orders.mjs`: like the other `*.orders.ts` files, they force every order of a race, here in the real app.
 - `moves.mjs`: moving meanings and examples, a second project with the same words and ids, and typing on until a dialog has closed.
 - `same.mjs`: a second person changes, clears, deletes or merges what is being typed, at a chosen moment: before the page hears of it, while typing, exactly
   between what the page last read and its save (the save is held back), right after it, or with a frozen backend. In words, examples, tasks and "Add words",

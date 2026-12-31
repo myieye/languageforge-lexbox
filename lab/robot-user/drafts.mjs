@@ -41,9 +41,11 @@ async function look(robot, item) {
   if (item.topic) { // of "Add words": half typed, or not saved yet
     await robot.goto(`${robot.app.base}/${robot.code}/add-words`);
     let seen = '';
+    // Windows that load again can take over each other's half-typed words (96302)
+    for (const other of robot.pages) if (other !== p) { await other.goto(`${robot.app.url}${robot.app.base}/${robot.code}/add-words`).catch(() => {}); await other.locator('#add-word').waitFor({timeout: 8000}).catch(() => {}); }
     for (let i = 0; i < 15 && !marks.every((t) => seen.includes(t)); i++) {
       await wait(200);
-      seen = await p.evaluate(() => [...document.querySelectorAll('main input,main textarea')].map((e) => e.value).join(' ') + ' ' + document.querySelector('main').innerText);
+      seen = (await Promise.all(robot.pages.map((p) => p.evaluate(() => [...document.querySelectorAll('main input,main textarea')].map((e) => e.value).join(' ') + ' ' + document.querySelector('main').innerText).catch(() => '')))).join(' ');
       const stored = [...(await robot.stored()).values()].join(' ');
       if (marks.every((t) => stored.includes(t))) return stored; // it went on saving
     }

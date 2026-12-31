@@ -33,6 +33,8 @@ export const media = {
   async chooseFile(s, file) {
     // Playwright hands a file over even where nobody could press the button, because another word is just opening (93005)
     if (await this.spot(s).evaluate((e) => !!e.closest('[inert]'), undefined, {timeout: 500}).catch(() => true)) return;
+    // A person has to press the button for it, which closes an open list (96000)
+    if (await this.p.locator('[role=option]:visible').count()) { await this.p.keyboard.press('Escape'); await wait(250); }
     await this.spot(s).locator('xpath=ancestor::*[@data-field-id="pictures"]//input[@type="file"]').setInputFiles({name: file.name, mimeType: 'image/png', buffer: png(file.n)}, {timeout: 2000});
     await wait(300);
   },

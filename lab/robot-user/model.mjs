@@ -65,6 +65,8 @@ export class Model {
   removedMarks = new Map();
   /** Marks that have to be somewhere, or in a message: of merged words, whose texts move and are joined */
   somewhere = new Set();
+  /** Words whose restoring wasn't answered */
+  maybeBack = new Map();
   /** Places of merged words, or of what a version was restored of */
   loose = new Set();
   /** Marks that somebody replaced with something else */
@@ -143,6 +145,12 @@ export class Model {
     this.removed.delete(id);
     this.removedMarks.get(id)?.forEach((t) => this.typedOver.delete(t));
   }
+  /** The app died before it answered: all of it is back or nothing, and then the page still says that it was deleted. `judge` finds out which. */
+  maybeRestored(id) {
+    const texts = new Map();
+    for (const i of this.children(id)) for (const [k, v] of this.places) if (k.startsWith(i + '/')) { const either = new Set([...v, '']); texts.set(k, [v, either]); this.places.set(k, either); }
+    this.maybeBack.set(id, texts);
+  }
   /** From now on it only matters that every text is still somewhere */
   loosen(ids) {
     for (const id of ids.flatMap((i) => this.children(i))) {
@@ -167,6 +175,7 @@ export class Model {
    * @returns what was lost, doubled or misplaced, and in `notes` what is only explained by a message or a draft
    */
   judge(actual, comments, said, drafts, screen = '') {
+    for (const [id, texts] of this.maybeBack) for (const [k, [before, either]] of texts) if (this.places.get(k) === either) this.places.set(k, actual.has(id + '/@in') ? before : new Set(['']));
     const findings = [], notes = [];
     const report = (kind, place, expected, found) => {
       const lost = [...new Set(tokens([expected].flat().join(' ')))].filter((t) => !tokens(found).includes(t));

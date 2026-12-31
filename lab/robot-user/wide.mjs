@@ -62,8 +62,17 @@ export const wide = {
     if (id && !(await button.count())) await wait(600);
     if (!id || !(await button.count()) || !(await this.click(button))) return 'nothing to restore';
     await wait(this.healthy ? 800 : 100);
-    if (this.model.removed.has(id)) this.model.restore(id);
+    if (this.model.removed.has(id)) { this.model.restore(id); (this.p.robot.restored ??= []).push(id); }
     return id;
+  },
+  /** Restoring takes a while when others edit, and is lost if the app dies before that (96206). An answered one takes the button away. */
+  async unansweredRestores() {
+    for (const p of this.pages) for (const id of p.robot.restored?.splice(0) ?? []) {
+      const pending = await p.getByRole('button', {name: /^\W*Restore/}).count().catch(() => 1);
+      if (!pending && p.url().includes(id)) continue;
+      this.note('  restoring was not answered:', id);
+      this.model.maybeRestored(id);
+    }
   },
 
   /** An older version of a meaning, from its history */
@@ -345,6 +354,7 @@ export const wide = {
     await this.recover();
     // liblcm writes the file after the answer, on another thread: what was saved less than a second ago can be gone. Seen in 72060.
     await this.crowd?.pause();
+    await this.unansweredRestores();
     if (this.app.kind === 'FwData') await this.fileIsWritten();
     await this.app.kill();
     this.crowd?.go();

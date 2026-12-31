@@ -208,3 +208,23 @@ Followed up on 83056e329, all with `--crowd`.
    The dialog closed when the word arrived, and the last letter went into its headword. Now the robot leaves out what is inert.
 
 "Overwritten without a word" in Browse came up in the replays too: known, not looked into here.
+
+# Runs of December 31, 2026, afternoon: five finds on claude/lab-batch33-lane3
+
+Followed up on 6af4724f1. One was a fault of the app, four were the robot's.
+
+1. **96206, a deleted word that was restored was gone: the robot's mistake.** Restore had reached the backend, but waited for the edits of `--crowd`. The app was killed
+   before it was stored and before it was answered. The robot took it for done. `unanswered-restore.orders.mjs` kills the app before it hears of it, while it waits for the
+   database, and after storing but before the answer, on a wide and a narrow screen. In all six the page then shows the truth: the word, or "This word was deleted" with
+   Restore. Now the robot accepts both if the button was still there when the app was killed, but only the whole word or nothing.
+2. **96305, a text that somebody cleared was back without a message: a fault of the app,** though not of FieldWorks projects or formatted text. The own edit wins, and a note
+   below the field says so. If the field was gone by then, the message for that names the replaced text, and an empty one ended it without a word. Fixed on
+   claude/cleared-after-leaving (#419). `cleared-after-leaving.orders.mjs`: of 24 orders in each kind of project the same 6 were silent before, those that cleared the text and
+   left with Next word or to another page. Nothing typed was lost.
+3. **96000, another part of speech than the one that was chosen: the robot's mistake.** Its Enter opened the list of parts of speech again. It then handed over a photo without
+   pressing the button, which would have closed the list. The page scrolled for the next click, the list followed its field a moment later, and the click chose "Verb".
+   Now it closes an open list first, and looks again what is under the mouse right before it clicks.
+4. **96107, an example in another meaning: the robot's mistake.** Its click beside the dialog of meaning 3 closed that, with a draft in it. Then it opened the dialog of
+   meaning 4, and took it for the same one. The example was saved where it was typed, and the draft was kept.
+5. **96302, a half-typed word that wasn't shown: the robot's mistake.** It was in the other window. When windows load again, one can take over what was half typed in another.
+   Ten orders of two windows and their reloads: both words are always shown, in three of them exchanged. Now the robot looks in all windows.
