@@ -264,6 +264,21 @@ public class SyncServiceTests : IAsyncLifetime
         (await _device.Sync.CountUnsentChanges()).Should().Be(1);
     }
 
+    [Fact]
+    public async Task ASyncOfAnotherUser_TellsTheOpenProjectWhoItIs()
+    {
+        var project = _device.Scope.ServiceProvider.GetRequiredService<CurrentProjectService>();
+        await project.UpdateLastUser("First", "first");
+        var announced = new List<string?>();
+        using var _ = _device.OnUserChange(announced.Add);
+
+        await _device.Sync.ExecuteSync();
+        await _device.Sync.ExecuteSync();
+
+        project.ProjectData.LastUserId.Should().NotBeNull().And.NotBe("first");
+        announced.Where(id => id != "first").Distinct().Should().Equal(project.ProjectData.LastUserId);
+    }
+
     // The check says the user has access, yet the download keeps being refused
     [Fact]
     public async Task ARefusedSync_IsRepeatedOnlyOnce()
@@ -650,6 +665,8 @@ public class SyncServiceTests : IAsyncLifetime
             (await Data.GetSyncState()).ClientStates.Sum(c => c.CommitCount);
 
         public IDisposable OnSyncStatus(Action<SyncStatus> onStatus) => OnEvent<SyncEvent>(e => onStatus(e.Status));
+
+        public IDisposable OnUserChange(Action<string?> onUser) => OnEvent<ProjectRoleChangedEvent>(e => onUser(e.LastUserId));
 
         public IDisposable OnRoleChange(Action<UserProjectRole> onRole) => OnEvent<ProjectRoleChangedEvent>(e => onRole(e.Role));
 

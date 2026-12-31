@@ -90,20 +90,20 @@ public partial class CrdtProjectsService(
         await Task.WhenAll(tasks);
     }
 
-    /// <returns>true if the role changed</returns>
+    /// <returns>true if the user or the role changed</returns>
     public async ValueTask<bool> UpdateProjectServerInfo(CrdtProject project,
         string? userName,
         string? userId,
         UserProjectRole role)
     {
         if (project.Data?.LastUserName == userName && project.Data?.LastUserId == userId && project.Data?.Role == role) return false;
-        var roleChanged = false;
+        var changed = false;
         await ExecInProject(project, async (scopedServices, currentProjectService) =>
         {
-            await currentProjectService.UpdateLastUser(userName, userId);
-            roleChanged = await currentProjectService.UpdateUserRole(role);
+            changed = await currentProjectService.UpdateLastUser(userName, userId);
+            changed |= await currentProjectService.UpdateUserRole(role);
         });
-        return roleChanged;
+        return changed;
     }
 
     public IEnumerable<CrdtProject> ListProjects()

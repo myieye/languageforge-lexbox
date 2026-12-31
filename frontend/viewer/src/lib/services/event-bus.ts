@@ -197,6 +197,10 @@ export class ProjectEventBus {
     this.notifyProjectEvent({status, type: FwEventType.Sync, isGlobal: false} satisfies ISyncEvent);
   }
 
+  public notifyLateEditsOfMerged(edits: ILateEditsOfMergedEvent['edits']) {
+    this.notifyProjectEvent({edits, type: FwEventType.LateEditsOfMerged, isGlobal: false} satisfies ILateEditsOfMergedEvent);
+  }
+
   public notifyCommentsChanged(readStatusOnly = false) {
     this.notifyProjectEvent({readStatusOnly, type: FwEventType.CommentsChanged, isGlobal: false} satisfies ICommentsChangedEvent);
   }

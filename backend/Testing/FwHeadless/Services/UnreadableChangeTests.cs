@@ -68,7 +68,7 @@ public class UnreadableChangeTests : IAsyncLifetime
         _media = new Mock<MediaFileService>(null!, Options.Create(new FwHeadlessConfig
             { LexboxUrl = "", LexboxUsername = "", LexboxPassword = "", ProjectStorageRoot = "", MediaFileAuthority = "" }), _sendReceive.Object);
         _media.Setup(m => m.SyncMediaFiles(It.IsAny<SIL.LCModel.LcmCache>())).ReturnsAsync(new MediaFileService.MediaFileSyncResult([], []));
-        _media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>())).Returns(Task.CompletedTask);
+        _media.Setup(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>(), It.IsAny<MediaInUse>())).Returns(Task.CompletedTask);
     }
 
     public async Task InitializeAsync()
@@ -340,13 +340,13 @@ public class UnreadableChangeTests : IAsyncLifetime
     {
         _media.Invocations.Clear();
         await Sync(onlyHarmony: onlyHarmony);
-        _media.Verify(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>()), Times.Once);
+        _media.Verify(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>(), It.IsAny<MediaInUse>()), Times.Once);
         _media.Invocations.Clear();
         NewerAppMovesASense(UnknownType);
 
         await Sync(onlyHarmony: onlyHarmony);
 
-        _media.Verify(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>()), Times.Never);
+        _media.Verify(m => m.SyncMediaFiles(It.IsAny<Guid>(), It.IsAny<LcmMediaService>(), It.IsAny<MediaInUse>()), Times.Never);
     }
 
     /// <summary>a Harmony sync that somebody asks for brings the change in while the merge writes</summary>

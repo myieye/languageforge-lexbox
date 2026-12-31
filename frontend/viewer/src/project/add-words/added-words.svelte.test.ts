@@ -37,14 +37,13 @@ const api = {
     if (entries.has(entry.id)) throw new Error('exists');
     entries.set(entry.id, structuredClone(entry));
   }),
-  updateEntry: (_: IEntry, after: IEntry) => call('updateEntry', () => {
-    if (morphTypeChangeProblem(entries.get(after.id)!, after.morphType)) throw new Error('Cannot change the morph type');
-    entries.set(after.id, structuredClone(after));
-  }),
   updateEntryIfUnchanged: async (before: IEntry, after: IEntry) => {
     const {merged, conflicts} = mergeEdit(before, after, entries.get(after.id)!);
     if (conflicts.length) return null;
-    await api.updateEntry(before, merged);
+    await call('updateEntry', () => {
+      if (morphTypeChangeProblem(entries.get(after.id)!, merged.morphType)) throw new Error('Cannot change the morph type');
+      entries.set(after.id, structuredClone(merged));
+    });
     return merged;
   },
   createPicture: (entryId: string, _: string, picture: IPicture) => call('createPicture', () => entries.get(entryId)!.senses[0].pictures.push(picture)),

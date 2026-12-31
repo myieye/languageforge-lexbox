@@ -20,7 +20,7 @@ await edit(a,'maji',e=>{e.note=rich('A old note');e.senses[0].gloss.en='water A'
 {const e=await add(a,'kitabu','book','volume');log(e.id);} await add(a,'kazi','third homonym A');
 await comment(a,'maji','A asks offline'); await edit(a,'kazi',e=>{}).catch(()=>{});
 {const e=await E(a,'njira'); await api(a,'deleteEntry',e.id)}
-{const e=(await api(a,'searchEntries','kazi',undefined)).find(e=>e.senses.length===3); const f=structuredClone(e); f.senses.reverse(); await api(a,'updateEntry',e,f); log('reversed',f.senses.map(s=>s.gloss.en))}
+{const e=(await api(a,'searchEntries','kazi',undefined)).find(e=>e.senses.length===3); const f=structuredClone(e); f.senses.reverse(); await api(a,'updateEntryOverNewer',e,f); log('reversed',f.senses.map(s=>s.gloss.en))}
 {const e=await E(a,'dzuwa'),s=e.senses[0]; await api(a,'createExampleSentence',e.id,s.id,{id:uid(),senseId:s.id,sentence:rich('jua A','seh'),translations:[{id:uid(),text:rich('sun A')}]})}
 await edit(b,'moto',e=>{e.senses[0].definition=rich('B old def')}); await add(b,'kalamu','pen');
 // preferences, through the screen

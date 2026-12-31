@@ -63,9 +63,10 @@ import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery
 import {copy} from '$lib/entry-editor/copy';
 import {mergeDemoEntries, type DemoMerge} from './demo-merge';
 import {countLetters} from './count-letters';
-import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
+import {applyEdit, mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
+import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
 import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
 import {fallbackPlatformFeaturesService, refreshPlatformFeatures} from '$lib/services/platform-features-service';
@@ -283,6 +284,9 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       async receiveAudio(audioWsId: string) {
         await inMemoryLexboxApi.turnOnAudio(audioWsId);
         inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
+      },
+      receiveLateEdits(edits: ILateEdits[]) {
+        inMemoryLexboxApi.#projectEventBus.notifyLateEditsOfMerged(edits);
       },
       async setMerging(offer: boolean, undo = offer) {
         inMemoryLexboxApi.setMerging(offer, undo);
@@ -974,6 +978,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       [
         ...this.#writingSystemService.vernacular.map(ws => this.#writingSystemService.headword(entry, ws.wsId)),
         ...Object.values(entry.lexemeForm ?? {}),
+        ...(this.#allomorphs ?? []).filter(a => a.entryId === entry.id).flatMap(a => Object.values(a.form)),
         ...entry.senses.flatMap(sense => [
           ...Object.values(sense.gloss ?? {}),
         ]),
@@ -1151,16 +1156,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entry;
   }
 
-  async updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
+  async updateEntry(before: IEntry, after: IEntry): Promise<IEntry> {
     this.checkCustomFields(after);
     const index = this._entries.findIndex(e => e.id === after.id);
     if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
     this.#rememberParts(this._entries[index]);
+    const saved = applyEdit(before, after, this._entries[index]);
     this.#replaced.set(after.id, this._entries[index]);
-    this._entries.splice(index, 1, after);
-    this.#updateVariantsOfOtherEntries(after);
-    this.#changed(after);
-    return Promise.resolve(after);
+    this._entries.splice(index, 1, saved);
+    this.#updateVariantsOfOtherEntries(saved);
+    this.#changed(saved);
+    return Promise.resolve(saved);
   }
 
   updateEntryIfUnchanged(before: IEntry, after: IEntry): Promise<IEntry | undefined> {
@@ -1173,7 +1179,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   /** What the last save of each entry replaced */
   #replaced = new Map<string, IEntry>();
 
-  /** Unlike the real one, it also replaces what else was changed in the entry since `before` */
   async updateEntryOverNewer(before: IEntry, after: IEntry): Promise<ISavedOver> {
     const saved = await this.updateEntry(before, after);
     const replaced = this.#replaced.get(after.id);

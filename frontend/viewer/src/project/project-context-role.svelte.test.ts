@@ -18,8 +18,8 @@ function fakeEventBus() {
       return () => callbacks.delete(callback);
     },
   } as unknown as EventBus;
-  function publish(role: UserProjectRole) {
-    callbacks.forEach(cb => cb({role, type: FwEventType.ProjectRoleChanged, isGlobal: false}));
+  function publish(role: UserProjectRole, lastUserId?: string) {
+    callbacks.forEach(cb => cb({role, lastUserId, type: FwEventType.ProjectRoleChanged, isGlobal: false}));
   }
   return {eventBus, publish, subscriberCount: () => callbacks.size};
 }
@@ -74,6 +74,17 @@ describe('ProjectContext.watchProjectRole', () => {
 
     expect(context.projectData?.role).toBe(UserProjectRole.Observer);
     await vi.waitFor(() => expect(context.features.write).toBe(false));
+  });
+
+  it('knows who signed in while the project is open', () => {
+    const {eventBus, publish} = fakeEventBus();
+    const context = setupContext();
+    context.watchProjectRole(eventBus);
+    context.setup({api: fakeApi(() => true), projectName: projectCode, projectCode, projectData: {...projectData(UserProjectRole.Editor), lastUserId: 'first'}});
+
+    publish(UserProjectRole.Editor, 'second');
+
+    expect(context.projectData?.lastUserId).toBe('second');
   });
 
   it('unsubscribes on destroy', () => {

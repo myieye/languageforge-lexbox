@@ -6148,6 +6148,13 @@ msgstr ""
 msgid "Other FieldWorks Lite users"
 msgstr ""
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Same allomorph"
+#. Badge on a possible-duplicate result: the typed word is another form (allomorph) of this one
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Other form of this word"
+msgstr ""
+
 #: src/project/browse/EntriesList.svelte
 msgid "Over {0} more results"
 msgstr ""
@@ -6718,6 +6725,11 @@ msgstr "Rekodi Neno au Onyesha kama"
 msgid "Recorded word"
 msgstr ""
 
+#. Standalone noun used as {0} in "Delete {0}" and "Are you sure you want to delete {0}?". A sound recording in a field of a word, not the act of recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "recording"
+msgstr ""
+
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
@@ -7268,6 +7280,13 @@ msgstr ""
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Runs in a sandbox, separate from the app"
+msgstr ""
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Other form of this word"
+#. Badge on a possible-duplicate result: one of its allomorphs is identical to the word being typed in the New Entry dialog
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Same allomorph"
 msgstr ""
 
 #. Hint after a disabled custom view checkbox (e.g. "Part of" in the Meaning panel) that is always ticked the same as a checkbox in another panel. {0} is that panel (e.g. "Word" or "Entry"), {1} is the checkbox (e.g. "Part of" or "Complex forms")
@@ -8525,6 +8544,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
+msgstr ""
+
+#. Warning after somebody chose "Delete recording", when meanwhile somebody else recorded it anew, deleted the word, or took away the right to edit. The recording is still there
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "The recording was not removed, because its field has changed."
 msgstr ""
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
@@ -10155,12 +10179,20 @@ msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when t
 msgstr ""
 
 #: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved, and it has no text to copy."
+msgstr ""
+
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Copy it before you leave."
 msgstr ""
 
 #. On a word that someone merged into another one while you typed. "Undo the merge" is the button below
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
+msgstr ""
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved. Undo the merge to save it."
 msgstr ""
 
 #: src/home/HomeView.svelte

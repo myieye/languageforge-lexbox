@@ -12,5 +12,6 @@ export interface IProjectRoleChangedEvent extends IFwEvent
 	type: FwEventType;
 	isGlobal: boolean;
 	role: UserProjectRole;
+	lastUserId?: string;
 }
 /* eslint-enable */

@@ -1,3 +1,4 @@
+import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {InMemoryDemoApi} from '$project/demo/in-memory-demo-api';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
@@ -16,7 +17,7 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     __PLAYWRIGHT_UTILS__: {
-      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks'> & {
+      demoApi: IMiniLcmJsInvokable & Pick<InMemoryDemoApi, 'reviews' | 'receiveChange' | 'receiveMarks' | 'updateEntry'> & {
         /** Gives the demo project reversal entries, by the index's writing system, and announces them like a sync does. */
         setReversalIndexes: (indexes: Record<string, DemoReversalEntry[]>, from?: 'lexbox' | 'another device') => void;
       };
@@ -46,6 +47,7 @@ declare global {
       removeAudio: () => Promise<void>;
       /** Turns on audio as a teammate would, and announces it like a sync does. */
       receiveAudio: (audioWsId: string) => Promise<void>;
+      receiveLateEdits: (edits: ILateEdits[]) => void;
     };
   }
 }

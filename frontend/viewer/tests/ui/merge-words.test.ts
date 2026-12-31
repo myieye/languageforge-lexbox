@@ -440,6 +440,29 @@ test.describe('when something changes meanwhile', () => {
     await expect.poll(async () => (await getEntry(page, GOES))?.note.en.spans.map(s => s.text).join('')).toBe('Ask again. Soon.');
   });
 
+  test('an edit that left no text is not called something to copy', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const note = page.locator('[data-field-id="note"] [contenteditable="true"]').first();
+    await note.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await expect(note).toHaveText('');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+    await expect(alert).toContainText('Undo the merge to save it.');
+    await expect(alert).not.toContainText('copy');
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden();
+    await expect.poll(async () => (await getEntry(page, GOES))?.note.en?.spans.length ?? 0).toBe(0);
+  });
+
   test('after "Undo merge" nothing can be typed until the text that was typed before is back too', async ({page}) => {
     await start(page);
     await openEntry(page, GOES);
@@ -605,6 +628,52 @@ test.describe('when something changes meanwhile', () => {
       await expect(message).toContainText('Ask again. Soon.');
     });
   }
+
+  test('text that was saved before a merge arrived is named once, and apart from what was only typed', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    const field = (id: string) => page.locator(`[data-field-id="${id}"] [contenteditable="true"]`).first();
+    await field('note').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await field('definition').click(); // saves the note
+    await expect.poll(async () => JSON.stringify((await getEntry(page, GOES))?.note)).toContain('Soon.');
+    await page.keyboard.press('End');
+    await page.keyboard.type(' at all');
+    // A sync brings the merge, and the app takes the saved text along
+    await page.evaluate(async ([stays, goes]) => {
+      const {demoApi: api, receiveLateEdits} = window.__PLAYWRIGHT_UTILS__;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+      receiveLateEdits([{mergedEntryId: goes, entryId: stays, headword: 'kalumba', takenAlong: true, leftOut: []}]);
+    }, [STAYS, GOES]);
+
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toContainText("Your last edit wasn't saved.");
+    await expect(alert).toContainText('not yet grown up at all');
+    await expect(alert).not.toContainText('Soon.');
+    const messages = page.locator('[data-sonner-toast]');
+    await expect(messages).toHaveCount(1);
+    await expect(messages).toContainText('The new texts are in kalumba₁ now.');
+  });
+
+  test('what was typed in a merged word is still there after the page is loaded again', async ({page}) => {
+    await start(page);
+    await openEntry(page, GOES);
+    await page.locator('[data-field-id="note"] [contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Soon.');
+    await page.evaluate(async ([stays, goes]) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const [target, source] = [(await api.getEntry(stays))!, (await api.getEntry(goes))!];
+      await api.mergeEntries(source, target, target, {});
+    }, [STAYS, GOES]);
+    await expect(page.getByTestId('merged-entry-alert')).toContainText("Your last edit wasn't saved.");
+    await page.reload();
+    // The demo has forgotten the merge and what start() wrote, so the edit is redone in the word as it was
+    const message = page.locator('[data-sonner-toast]').filter({hasText: /were not saved|while you were changing it/});
+    await expect.poll(async () => JSON.stringify(await getEntry(page, GOES).catch(() => '')) + (await message.allInnerTexts()).join()).toContain('Soon.');
+  });
 
   test('the "Edit word" dialog never saves to a word that is merged away, and saves after an undo', async ({page}) => {
     await start(page);

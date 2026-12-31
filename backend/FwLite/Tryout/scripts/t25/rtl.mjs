@@ -1,7 +1,7 @@
 import {start,sleep,log,shot,btns,words,api,rich,uid,open} from './lib.mjs';
 const B=await start('D'),A=await start('C'); const p=B.page,q=A.page; await p.goto('/project/lab/browse'); await sleep(8000);
 const ar={nyumba:['بَيْتٌ','مسكن (دار) 12'],mbuzi:['مَاعِزٌ','حيوان، له قرون'],mwana:['وَلَدٌ','abc طفل'],maji:['مَاءٌ','ماء 3.5']};
-for(const w in ar){const e=(await words('D')).find(e=>e.lexemeForm.ar===w);const f=structuredClone(e);f.lexemeForm.ar=ar[w][0];f.senses[0].gloss.en=ar[w][1];f.senses[0].exampleSentences[0].sentence=rich('قال: "'+ar[w][0]+'" (2)','ar');await api(p,'updateEntry',e,f);}
+for(const w in ar){const e=(await words('D')).find(e=>e.lexemeForm.ar===w);const f=structuredClone(e);f.lexemeForm.ar=ar[w][0];f.senses[0].gloss.en=ar[w][1];f.senses[0].exampleSentences[0].sentence=rich('قال: "'+ar[w][0]+'" (2)','ar');await api(p,'updateEntryOverNewer',e,f);}
 const l=await words('D');const id=l.find(e=>e.lexemeForm.ar===ar.mwana[0]).id;
 await open(p,id);await sleep(800);await shot(p,'rtl-1');await p.locator('[data-field-id="sentence"]').first().scrollIntoViewIfNeeded();await sleep(300);await shot(p,'rtl-2');
 await p.goto('/project/lab/duplicates');await sleep(3000);

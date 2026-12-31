@@ -6143,6 +6143,13 @@ msgstr "Other devices on this network can join at"
 msgid "Other FieldWorks Lite users"
 msgstr "Other FieldWorks Lite users"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Same allomorph"
+#. Badge on a possible-duplicate result: the typed word is another form (allomorph) of this one
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Other form of this word"
+msgstr "Other form of this word"
+
 #: src/project/browse/EntriesList.svelte
 msgid "Over {0} more results"
 msgstr "Over {0} more results"
@@ -6713,6 +6720,11 @@ msgstr "Record Word or Display as"
 msgid "Recorded word"
 msgstr "Recorded word"
 
+#. Standalone noun used as {0} in "Delete {0}" and "Are you sure you want to delete {0}?". A sound recording in a field of a word, not the act of recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "recording"
+msgstr "recording"
+
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
@@ -7264,6 +7276,13 @@ msgstr "Runs from an entry's menu"
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Runs in a sandbox, separate from the app"
 msgstr "Runs in a sandbox, separate from the app"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Other form of this word"
+#. Badge on a possible-duplicate result: one of its allomorphs is identical to the word being typed in the New Entry dialog
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Same allomorph"
+msgstr "Same allomorph"
 
 #. Hint after a disabled custom view checkbox (e.g. "Part of" in the Meaning panel) that is always ticked the same as a checkbox in another panel. {0} is that panel (e.g. "Word" or "Entry"), {1} is the checkbox (e.g. "Part of" or "Complex forms")
 #: src/lib/views/custom/CustomViewEntityFields.svelte
@@ -8521,6 +8540,11 @@ msgstr "The projects on this device couldn't be loaded."
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
+
+#. Warning after somebody chose "Delete recording", when meanwhile somebody else recorded it anew, deleted the word, or took away the right to edit. The recording is still there
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "The recording was not removed, because its field has changed."
+msgstr "The recording was not removed, because its field has changed."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "The sense may not have been added. Try again when the connection is back."
@@ -10150,6 +10174,10 @@ msgid "Your last changes to \"{0}\" are not saved yet. They will be saved when t
 msgstr "Your last changes to \"{0}\" are not saved yet. They will be saved when the connection is back."
 
 #: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved, and it has no text to copy."
+msgstr "Your last edit wasn't saved, and it has no text to copy."
+
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Copy it before you leave."
 msgstr "Your last edit wasn't saved. Copy it before you leave."
 
@@ -10157,6 +10185,10 @@ msgstr "Your last edit wasn't saved. Copy it before you leave."
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
 msgstr "Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave."
+
+#: src/lib/merge/MergedEntryAlert.svelte
+msgid "Your last edit wasn't saved. Undo the merge to save it."
+msgstr "Your last edit wasn't saved. Undo the merge to save it."
 
 #: src/home/HomeView.svelte
 #: src/home/new-dictionary/NewDictionaryDialog.svelte

@@ -30,7 +30,8 @@ permissions:
 jobs:
   dotnet:
     name: ${{ matrix.name }}
-    timeout-minutes: 45
+    # The sync tests take 21 to 35 minutes, and a slow runner was cut off at 45. A test that hangs is stopped and named after 15.
+    timeout-minutes: 65
     # Every test runs in exactly one of these jobs. The two largest test projects need 25 and 33 minutes side by side,
     # and half as long again on a slow runner, so each has a job of its own. The simulator's tests are split so that both parts take about 30 minutes.
     # So are those of LcmCrdt: with all small histories of late work on merged words, one job ran into the limit.
@@ -90,7 +91,7 @@ jobs:
         env:
           TZ: America/New_York
           SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
-        run: dotnet test FwLiteCore.slnf --logger GitHubActions --logger trx --results-directory ${{ runner.temp }}/test-times --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
+        run: dotnet test FwLiteCore.slnf --blame-hang-timeout 15m --blame-hang-dump-type none --logger GitHubActions --logger trx --results-directory ${{ runner.temp }}/test-times --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
       - name: Keep how long each test took
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0

@@ -597,6 +597,7 @@ test.describe('EntriesList', () => {
     });
 
     test('adding entry at end increases scroll height without affecting visible entries', async () => {
+      await projectPage.entriesList.waitForRowsToSettle();
       const initialVisibleTexts = await projectPage.entriesList.getVisibleEntryTexts();
       const oldScrollHeight = await projectPage.entriesList.getScrollHeight();
 

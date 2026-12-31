@@ -94,7 +94,7 @@ public class SyncService(
         try
         {
             var currentUser = await oAuthClient.GetCurrentUser();
-            await currentProjectService.UpdateLastUser(currentUser?.Name, currentUser?.Id);
+            if (await currentProjectService.UpdateLastUser(currentUser?.Name, currentUser?.Id)) PublishUserAndRole();
 
             var syncDate = DateTimeOffset.UtcNow;//create sync date first to ensure it's consistent and not based on how long it takes to sync
             var remoteModel = await remoteSyncServiceServer.CreateProjectSyncable(project, httpClient, syncDate);
@@ -225,12 +225,18 @@ public class SyncService(
             if (serverProject is null) return;
             var role = serverProject.Role.ToUserProjectRole();
             if (await currentProjectService.UpdateUserRole(role))
-                changeEventBus.PublishEvent(currentProjectService.Project, new ProjectRoleChangedEvent(role));
+                PublishUserAndRole();
         }
         catch (Exception e)
         {
             logger.LogWarning(e, "Failed to refresh the user's role");
         }
+    }
+
+    private void PublishUserAndRole()
+    {
+        var data = currentProjectService.ProjectData;
+        changeEventBus.PublishEvent(currentProjectService.Project, new ProjectRoleChangedEvent(data.Role, data.LastUserId));
     }
 
     private async Task TryEnsureProjectChangeListener(ProjectData project, CancellationToken cancellationToken = default)

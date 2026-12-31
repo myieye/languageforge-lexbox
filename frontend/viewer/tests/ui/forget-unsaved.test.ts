@@ -1,4 +1,4 @@
-import {expect, test, type BrowserContext, type Page} from '@playwright/test';
+import {expect, test, type BrowserContext, type Locator, type Page} from '@playwright/test';
 
 import {projectName} from '../../src/project/demo/demo-project-name';
 import {find, openPage} from './add-words.page';
@@ -52,6 +52,15 @@ async function askToDelete(page: Page, name: string) {
   return page.getByRole('alertdialog');
 }
 
+/** Until the project is gone from the list. It stops being a link as soon as the deletion begins, long before what isn't saved is gone too. */
+async function confirmDeletion(page: Page, dialog: Locator) {
+  const row = page.getByText(`(${projectName})`);
+  await expect(row).toHaveCount(1);
+  await dialog.getByRole('switch').click();
+  await dialog.getByRole('button', {name: 'Delete project'}).click();
+  await expect(row).toHaveCount(0);
+}
+
 /** As a dialog leaves it when the app stops */
 async function leaveRecording(context: BrowserContext, user?: string) {
   const {page} = await openAgain(context, user);
@@ -77,10 +86,28 @@ test('what is not saved yet is named before its project is deleted, and does not
   const home = await openHomeWithDemo(context);
   const dialog = await askToDelete(home, 'Demo');
   await expect(dialog).toContainText(WARNING);
+  await confirmDeletion(home, dialog);
+  await home.close();
+
+  const {page, word} = await openAgain(context);
+  await page.waitForTimeout(1500);
+  expect(await added(page)).toEqual([]);
+  await expect(word).toHaveValue('');
+});
+
+test('it does not come back either when the window was closed during the deletion', async ({context}) => {
+  await leaveWords(context);
+  const home = await openHomeWithDemo(context);
+  await home.evaluate(() => window.fakeHome.hold.push('deleteProject'));
+  const dialog = await askToDelete(home, 'Demo');
   await dialog.getByRole('switch').click();
   await dialog.getByRole('button', {name: 'Delete project'}).click();
-  await expect(home.getByRole('link', {name: 'Demo'})).toBeHidden();
+  await expect.poll(() => home.evaluate(() => window.fakeHome.calls)).toContain(`deleteProject:${projectName}`);
   await home.close();
+  const later = await context.newPage();
+  await openHome(later, {local: [fakeProject('Another')]});
+  await expect(later.getByRole('link', {name: 'Another'})).toBeVisible();
+  await later.close();
 
   const {page, word} = await openAgain(context);
   await page.waitForTimeout(1500);
@@ -131,9 +158,7 @@ test('a recording that is not saved yet belongs to its user and goes with its pr
   const home = await openHomeWithDemo(context);
   const dialog = await askToDelete(home, 'Demo');
   await expect(dialog).toContainText(WARNING);
-  await dialog.getByRole('switch').click();
-  await dialog.getByRole('button', {name: 'Delete project'}).click();
-  await expect(home.getByRole('link', {name: 'Demo'})).toBeHidden();
+  await confirmDeletion(home, dialog);
   await home.close();
   const again = await openAgain(context, 'first-user');
   await again.page.waitForTimeout(1500);

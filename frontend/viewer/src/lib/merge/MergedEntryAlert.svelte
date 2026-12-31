@@ -55,7 +55,11 @@
     </p>
     {#if unsaved}
       <p class="font-medium">
-        {features.undoMergeEntries ? $t`Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave.` : $t`Your last edit wasn't saved. Copy it before you leave.`}
+        {#if unsavedText}
+          {features.undoMergeEntries ? $t`Your last edit wasn't saved. Undo the merge to save it, or copy it before you leave.` : $t`Your last edit wasn't saved. Copy it before you leave.`}
+        {:else}
+          {features.undoMergeEntries ? $t`Your last edit wasn't saved. Undo the merge to save it.` : $t`Your last edit wasn't saved, and it has no text to copy.`}
+        {/if}
       </p>
       {#if unsavedText}
         <div class="flex items-start gap-1">

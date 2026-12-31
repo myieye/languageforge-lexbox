@@ -129,6 +129,27 @@ function startOf(before: unknown, shown: unknown, current: unknown): unknown {
   return before;
 }
 
+/** For the demo. What the backend stores of an edit that wins: only what it changed, but that also where `current` was changed since `before`. */
+export function applyEdit<T>(before: T, after: T, current: T): T {
+  return mergeEdit(before, after, takeBack(before, after, current) as T).merged;
+}
+
+/** `current`, but where the edit changes something, what was there `before` */
+function takeBack(before: unknown, after: unknown, current: unknown): unknown {
+  if (same(before, after)) return current;
+  if (isList(before) && isList(after) && isList(current)) {
+    return current.map((item) => {
+      const [old, edited] = [find(before, item), find(after, item)];
+      return old && edited ? takeBack(old, edited, item) : (old ?? item);
+    });
+  }
+  if (isObject(before) && isObject(after) && isObject(current)) {
+    const keys = new Set([...Object.keys(current), ...Object.keys(before), ...Object.keys(after)]);
+    return Object.fromEntries([...keys].map((key) => [key, takeBack(before[key], after[key], current[key])]));
+  }
+  return before;
+}
+
 const NOT_TYPED_TEXT =
   /^(id|partOfSpeech|semanticDomains|publishIn|complexFormTypes|components|complexForms|variantOf|variants|pictures)$|Id$|At$/;
 

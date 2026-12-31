@@ -41,5 +41,5 @@ export const up=(d,b)=>sh('app.sh',d,b,world()); export const down=d=>{sh('down.
 export const uid=()=>crypto.randomUUID();
 export const E=async(page,w)=>{const l=await api(page,'searchEntries',w,undefined).catch(async()=>[]);const r=l.find(e=>Object.values(e.lexemeForm).includes(w));if(!r)throw new Error('no '+w);return await api(page,'getEntry',r.id)};
 export const rich=(t,ws='en')=>({[ws]:{spans:[{text:t,ws}]}});
-export const edit=async(page,w,f)=>{const b=await E(page,w);const a=structuredClone(b);f(a);await api(page,'updateEntry',b,a)};
+export const edit=async(page,w,f)=>{const b=await E(page,w);const a=structuredClone(b);f(a);await api(page,'updateEntryOverNewer',b,a)};
 const F0=globalThis.fetch; globalThis.fetch=async(...a)=>{for(let i=0;;i++)try{return await F0(...a)}catch(e){if(i>2)throw e;await sleep(500)}};
