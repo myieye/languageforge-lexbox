@@ -57,7 +57,7 @@ public static class TestRoutes
             return texts;
         });
         // Lab only: a sync over HTTP with a stand-in for the server
-        group.MapPost("/lab-http", async (IServiceProvider services, FwLiteShared.Sync.SyncResultsProcessor processor, CurrentProjectService current, LcmCrdt.RemoteSync.CrdtHttpSyncService http, FwLiteShared.Sync.SyncService sync, string url) =>
+        group.MapPost("/lab-http", async (IServiceProvider services, FwLiteShared.Sync.SyncResultsProcessor processor, CurrentProjectService current, LcmCrdt.RemoteSync.CrdtHttpSyncService http, FwLiteShared.Sync.SyncService sync, LcmCrdt.Data.SyncRepository syncRepository, string url) =>
         {
             if (File.Exists(Environment.GetEnvironmentVariable("LAB_OFFLINE_FILE"))) return Results.Ok("offline");
             await sync.UploadPendingMedia();
@@ -65,7 +65,13 @@ public static class TestRoutes
             var project = await current.GetProjectData();
             await current.UpdateLastUser("User " + Environment.GetEnvironmentVariable("LAB_USER"), Environment.GetEnvironmentVariable("LAB_USER"));
             var remote = await http.CreateProjectSyncable(project, client);
+            // The same steps as SyncService.ExecuteSync
+            var syncDate = DateTimeOffset.UtcNow;
+            var unsynced = await syncRepository.GetUnsyncedCommits();
             var r = await processor.SyncWith(remote);
+            r = await processor.RestoreLateParts(remote, r, [.. r.MissingFromLocal, .. r.MissingFromRemote]);
+            r = await processor.TakeLateEditsAlong(remote, r, isLexbox: true);
+            await syncRepository.UpdateSyncDate(syncDate, [.. unsynced.Select(c => c.Id), .. r.MissingFromLocal.Select(c => c.Id), .. r.MissingFromRemote.Select(c => c.Id)]);
             await processor.ApplyCommentReadStatus(r);
             await processor.SendNotifications(r);
             return Results.Ok(new { got = r.MissingFromLocal.Length, sent = r.MissingFromRemote.Length, r.IsSynced });
