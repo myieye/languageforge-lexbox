@@ -9,5 +9,10 @@
 | #419 and #185 | #419 was taken over alone first and is merged now, in one version. A text that was cleared elsewhere is named after its word was left too |
 | #419 and the messages of #412 | Closing that message gives the focus back to where it was |
 | #144 and #397, #190, plugins | An example without a sentence or a recording no longer counts as an example: in the filter, on the dashboard, in the tasks and in the example plugins |
+| #399 and #298 | A text typed in a task, for a word that was merged meanwhile: the message names the other word and no longer says "deleted". It is the only one: #407 speaks only of texts that were saved |
+| #355 | **Fault found here:** when the page for adding words was slow to appear, the box for the word took the focus from the meaning, and the typed meaning went into the word. Rare; seen in WebKit under load |
+| #355 and #162, #346 and #332 | Only tests: "Word A-Z" and "Search" are new labels, and two tests looked for the old ones |
+| #352, #298 and #144 | Only a test: it pressed "Delete" within a frame of the dialog opening, before the dialog took the focus |
+| #132 and #420 | A complex form reference that sync only emptied is a finding, not a kind of edit that the replays have to cover. A new check: another font from FW Lite is the only default in the file of that writing system, and nothing else changes |
 
 **Known limits:** Rules that were changed and deleted on another computer than the one that syncs can't be found, so the ones that FW Lite had come back. Those of batch thirty-three still hold.

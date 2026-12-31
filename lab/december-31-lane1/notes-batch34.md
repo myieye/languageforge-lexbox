@@ -15,3 +15,11 @@ Plants: (1) type taken out of a variant reference that links nothing and that FL
 Playwright: about 700 in Chromium; red ones were the first tests of a cold Vite server (30 s), audio-in-fields:363 and edit-keeps-its-start:138 under load; all pass alone.
 #200: browser test long-select:30 red once in its CI, job started again.
 Open: FontSyncTests only on the combined branch; when #420 reaches develop with real files in SyncFixture, take it along. FieldWorks writes files with several fonts marked as default (seen in the public project); the first one counts. #132 needs the changed checks (744b8495a and the commit after eb9c1717e here).
+
+## Second round (18:14 to 19:27 UTC): CI red on b0a8c63a4
+Head e0e22f30a, pushed; CI FwLite 53024941073, API 53024943548, UI 53024946049, everything 53024948456. b34-*.md up to date.
+Causes are in b34-section.md. word-list-keyboard: bits-ui focuses an alert dialog by a timer after it opens; a click before that leaves the focus on the closing dialog, then on nothing. Only a script is that fast.
+Whole-project check: the lead "only an abbreviation is edited" is wrong, the test sets Font = Arial too; WritingSystemInBothLists_EditedInFwLite edits only an abbreviation and has no font change.
+#407: 288f81ad3 lost a late edit that the device sends for somebody else (sync nearby cut off, then first upload). Shown red with 8928f428e; lane 2 had cured it itself meanwhile (f8c85f1bd, 06a29aefe), so nothing of mine is on #407. With those two on top, 67 merging tests (LateWorkOnMerged, small histories, AutomaticWrites, RandomMerge) and 7 sync tests passed, on a state that isn't in the batch. The gap that the second reader found isn't covered by them.
+merge-words:72 (Chromium) once over 30 s at load 20, passes alone in 5 s. restore-version, merge-words, restore-entry ran in both browsers on the state with lane 2's part only.
+Nobody but its author has read: 6237db31d (#355), the test changes, e32426646, 0b49ca908.
