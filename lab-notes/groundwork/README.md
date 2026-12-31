@@ -117,7 +117,7 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 - **To the develop build and forward again: safe if no merge is pending** and no newer app wrote something that develop can't read. Each step rebuilds the project once.
 - **Before a rollback, look for `pending_merge/state.json` in the project folders** and let those projects sync first. Develop ignores it and merges again from the old snapshot: what people changed in the same words since can be lost. That is upstream issue 2512, and develop alone does the same when it's killed after sending (`develop-alone.py`: 2 of 2). The 1 of 106 is this. `cross.py` made a FieldWorks edit there of a word that was never sent, which can't happen; with a merge that was sent it can. 25 more histories that also edited the same words after a fault (`rollback-any`) happened to lose nothing.
 - Forward again, this build notices the outdated merge and moves it to `pending_merge_outdated_…`.
-- **To a build from before the hash columns were dropped (December 1 or older): not possible** once this one has opened a project. That's develop's migration, by reading.
+- **To a build from before the hash columns were dropped (December 1 or older): not possible** once this one has opened a project: FwHeadless can't open it, and the app shows the words but can't save. That's develop's migration.
 - **Once an app is out that writes something new, never go back to a build without #267.** It would merge and delete in FieldWorks what it can't see.
 
 ## A large project
