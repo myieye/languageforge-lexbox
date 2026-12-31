@@ -280,15 +280,24 @@
   }
 
   let form = $state<HTMLFormElement>();
+  let scroller = $state<HTMLElement>();
   $effect(() => {
     if (!form) return;
-    let inputs = form.querySelectorAll<HTMLElement>('input, .ProseMirror');
+    const fields = form;
     // focusing reads editor state, which would re-run this and pull the caret back from any other field
     untrack(() => {
-      const candidates = [...inputs].filter(input => input.checkVisibility()
-        && (input instanceof HTMLInputElement ? !input.readOnly : input.isContentEditable));
-      const target = candidates.find(input => !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0];
+      // An empty field to record in is only a button
+      const isRecording = !!task.subjectWritingSystemId && !!writingSystemService.getWritingSystem(task.subjectWritingSystemId)?.isAudio;
+      const inputs = fields.querySelectorAll<HTMLElement>(isRecording ? 'input, .ProseMirror, [data-add-audio]' : 'input, .ProseMirror');
+      const isEditable = (input: HTMLElement) => input instanceof HTMLButtonElement
+        || (input instanceof HTMLInputElement ? !input.readOnly : input.isContentEditable);
+      const candidates = [...inputs].filter(input => input.checkVisibility() && isEditable(input));
+      const target = candidates.find(input => input instanceof HTMLButtonElement
+        || !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0];
       target?.focus();
+      // What the field belongs to stays in view with it. The last highlight is the example, inside its meaning
+      if (scroller) scroller.scrollTop = 0;
+      [...scroller?.querySelectorAll('[data-highlighted]') ?? []].at(-1)?.scrollIntoView({block: 'nearest'});
       // WebKit scrolls only a contenteditable's caret line into view, leaving the field's bottom cut off
       target?.scrollIntoView({block: 'nearest'});
     });
@@ -328,9 +337,9 @@
     </Drawer.Header>
     <UnsavedAlert />
     <!-- Without this a tall entry on a short screen pushes the field and buttons off the bottom. -->
-    <div class="min-h-0 overflow-y-auto">
+    <div class="min-h-0 overflow-y-auto" bind:this={scroller}>
       <!-- On a short screen, i.e. above the keyboard of a phone, the word stays while the rest scrolls -->
-      <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4 short:sticky short:top-0 short:z-10 {entry && unwrittenKind(entry, writingSystemService.vernacular) ? 'short:max-h-32' : 'short:max-h-20'} short:overflow-y-auto short:bg-background short:py-1">
+      <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4 short:sticky short:top-0 short:z-10 {entry && unwrittenKind(entry, writingSystemService.vernacular) ? 'short:max-h-32 short:overflow-y-auto' : 'max-h-[35dvh] overflow-y-auto short:max-h-20'} short:bg-background short:py-1">
         {#if entry}
           <!-- A task can need a field the view hides, e.g. the sentence to translate -->
           <RootFields>
