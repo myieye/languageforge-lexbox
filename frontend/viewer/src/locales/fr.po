@@ -6187,6 +6187,10 @@ msgid "Part of"
 msgstr "Une partie de"
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Part of \"{0}\" was cleared somewhere else. Your text is kept."
+msgstr ""
+
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Part of \"{0}\" was removed or moved while you were changing it"
 msgstr ""
 
