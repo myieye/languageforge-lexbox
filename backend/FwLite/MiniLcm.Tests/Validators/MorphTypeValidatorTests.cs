@@ -52,18 +52,27 @@ public class MorphTypeValidatorTests
     }
 
     [Fact]
-    public void Fails_WhenNameIsEmpty()
+    public void Succeeds_WithoutNameAndAbbreviation()
     {
         var morphType = NewCanonicalMorphType();
         morphType.Name = [];
+        morphType.Abbreviation = [];
+        _validator.TestValidate(morphType).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Fails_WhenNameHasAnEmptyValue()
+    {
+        var morphType = NewCanonicalMorphType();
+        morphType.Name = new() { { "en", "" } };
         _validator.TestValidate(morphType).ShouldHaveValidationErrorFor(mt => mt.Name);
     }
 
     [Fact]
-    public void Fails_WhenAbbreviationIsEmpty()
+    public void Fails_WhenAbbreviationHasAnEmptyValue()
     {
         var morphType = NewCanonicalMorphType();
-        morphType.Abbreviation = [];
+        morphType.Abbreviation = new() { { "en", "" } };
         _validator.TestValidate(morphType).ShouldHaveValidationErrorFor(mt => mt.Abbreviation);
     }
 

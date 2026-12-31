@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import {useSemanticDomains, useWritingSystemService} from '$project/data';
+  import {semanticDomainLabel, useSemanticDomains, useWritingSystemService} from '$project/data';
   import type {ISemanticDomain} from '$lib/dotnet-types';
   import {Select} from '$lib/components/field-editors';
   import { t } from 'svelte-i18n-lingui';
@@ -22,7 +22,7 @@
 <Select
   bind:value
   options={semanticDomains.current}
-  labelSelector={(sd) => `${sd.code} ${writingSystemService.pickBestAlternative(sd.name, 'analysis')}`}
+  labelSelector={(sd) => semanticDomainLabel(sd, writingSystemService)}
   placeholder={$t`Any semantic domain`}
   clearable
   idSelector="id" />

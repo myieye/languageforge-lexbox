@@ -351,6 +351,21 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterSemanticDomainsById()
+    {
+        var domains = new[] { new SemanticDomain { Id = Guid.NewGuid() }, new SemanticDomain { Id = Guid.NewGuid() } };
+        foreach (var domain in domains)
+        {
+            await Api.CreateSemanticDomain(domain);
+            await Api.CreateEntry(new Entry { LexemeForm = { { "en", domain.Id.ToString() } }, Senses = [new() { SemanticDomains = [domain] }] });
+        }
+
+        var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = $"Senses.SemanticDomains.Id={domains[0].Id}" })).ToArrayAsync();
+
+        results.Select(e => e.LexemeForm["en"]).Should().Equal(domains[0].Id.ToString());
+    }
+
+    [Fact]
     public async Task CanFilterToMissingSemanticDomains_AndSearch()
     {
         var results = await Api.SearchEntries(Peach, new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=null" })).ToArrayAsync();
