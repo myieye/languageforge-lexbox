@@ -74,7 +74,12 @@ Of 41000 to 41059 only the first twelve count: then the run was stopped, and the
 - What is typed and never left before the tab closes was gone three times (41004, 43301, 43304), each time on the overloaded machine. In 12 tries
   one after the other it was always saved. It is sent while the tab closes, and that can be too late. Known limit, as for a save under way.
 - 45106: text typed in a word that somebody else deleted was gone without a message. Not seen again in 3 tries, nor in a short history made for it, where
-  the app named the text each time. In 45106 the word was also deleted, restored, and deleted again. Not explained.
+  the app named the text each time. In 45106 the word was also deleted, restored, and deleted again. Most likely explained on December 31:
+  whether a missing word was merged or deleted decides what happens to text typed in it, and the app waits for that answer. In the history, one of the two
+  windows never showed "This word was deleted" for the second deletion before the backend was killed, so it was probably still waiting; a call whose
+  connection drops is never answered, and the reload dropped the text. `deleted-while-typing.orders.ts` (copy it to `frontend/viewer/tests/ui/` as a
+  `.test.ts`) forces 240 orders of typing, saving, deleting, restoring, slow answers and leaving. Before the fix 14 of the 72 that were run lost the text,
+  the order of 45106 among them; after it none of the 240. Fixed on #298 (0b0dbaa12, 202879f46).
 - When the backend dies while the page is loading, the page stays empty until it is loaded again (52000). Nothing is lost.
 
 ## False alarms, all repaired
