@@ -1504,7 +1504,7 @@ public class FwDataMiniLcmApi(
 
     public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
     {
-        if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await GetEntry(after.Id));
+        if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
             async () =>
@@ -1793,6 +1793,9 @@ public class FwDataMiniLcmApi(
         ValidateOwnership(entryId, senseId, lcmExampleSentence);
         return Task.FromResult<ExampleSentence?>(FromLexExampleSentence(senseId, lcmExampleSentence));
     }
+
+    private Task<ExampleSentence?> GetExampleSentence(Guid id) => Task.FromResult(
+        ExampleSentenceRepository.TryGetObject(id, out var example) && example.Owner is ILexSense sense ? FromLexExampleSentence(sense.Guid, example) : null);
 
     private void ValidateOwnership(Guid entryId, Guid senseId, ILexExampleSentence exampleSentence)
     {
