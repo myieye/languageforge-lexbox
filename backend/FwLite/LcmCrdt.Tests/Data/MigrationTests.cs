@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SIL.Harmony.Changes;
@@ -117,6 +118,27 @@ public partial class MigrationTests : IAsyncLifetime
         foreignKeys.Should().NotContain(fk => fk.StartsWith("ComplexFormComponents.ComponentSenseId"), "its sense may be one that this version can't read");
         (await Query(dbContext, """SELECT integrity_check AS "Value" FROM pragma_integrity_check""")).Should().Equal("ok");
         (await Query(dbContext, """SELECT "table" AS "Value" FROM pragma_foreign_key_check""")).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A migration that is dated before one of these but released later runs after it on existing projects. If it rebuilds a table, EF takes the keys of its own
+    /// designer file, so the delete actions or the key on ComponentSenseId come back there. The test above can't notice: a new project runs them by their dates.
+    /// </summary>
+    [Fact]
+    public async Task NoMigrationThatRebuildsATable_IsDatedBeforeTheForeignKeyMigrations()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
+        await using var dbContext = await CreateDbContext();
+        var assembly = dbContext.GetService<IMigrationsAssembly>();
+        var ids = assembly.Migrations.Keys.Order(StringComparer.Ordinal).ToArray();
+
+        ids.TakeWhile(id => id != NoActionMigration).Should().HaveCount(30, "all of these were released with it or before. Date a new migration after the newest one");
+        var between = ids.SkipWhile(id => id != NoActionMigration).Skip(1).TakeWhile(id => id != ComponentSenseMigration);
+        foreach (var id in between)
+        {
+            assembly.CreateMigration(assembly.Migrations[id], dbContext.Database.ProviderName!).UpOperations.Should()
+                .OnlyContain(o => o is CreateTableOperation || o is AddColumnOperation || o is CreateIndexOperation || o is SqlOperation, id);
+        }
     }
 
     [Fact]
