@@ -506,6 +506,19 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
     }
 
     [Theory, ClassData(typeof(Kinds))]
+    public async Task WhenTheLastMergeIsUnknown_AFileInUseIsKept(Kind kind)
+    {
+        var (word, uri) = await AddInFieldWorks(kind);
+        await DeleteInFieldWorks(word, kind);
+        foreach (var snapshot in Directory.EnumerateFiles(_fwDataProject.ProjectsPath, "*_snapshot.json")) File.Delete(snapshot);
+
+        await SyncServer(stopBeforeMerge: true);
+
+        (await Rows()).Should().ContainSingle().Which.Id.Should().Be(uri.FileId);
+        (await Get<LcmMediaService>().AllResources()).Should().ContainSingle().Which.Remote.Should().BeFalse();
+    }
+
+    [Theory, ClassData(typeof(Kinds))]
     public async Task AFileThatCameBack_CanBeDeletedAgain(Kind kind)
     {
         var (word, uri) = await AddInFieldWorks(kind);
