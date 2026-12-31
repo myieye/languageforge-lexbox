@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Text.Json;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Merging;
 using LcmCrdt.MiniLcmImp;
@@ -535,6 +536,83 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         if (isOnLexbox) await Sync(_ben, lexbox);
         await Sync(_ann, lexbox);
         (await Note(_ann, words.Into)).Should().Be("chosen");
+    }
+
+    /// <summary>He has sent both, and neither is his: he can't know what she saw</summary>
+    [Fact]
+    public async Task WhatSheLeftOutOfTheMerge_DoesNotComeBackWhenSomebodyElseUploads()
+    {
+        await CreateDevices();
+        var cid = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        foreach (var device in new[] { _ben, _ann }) await device.DataModel.SyncWith(_server.DataModel);
+        await Merge(_ann.Api, words, note: "chosen");
+        foreach (var device in new[] { _ann, cid }) await device.DataModel.SyncWith(_server.DataModel);
+        var lexbox = await AddLexbox();
+        (await Sync(cid, lexbox)).Should().BeEmpty();
+        (await Note(cid, words.Into)).Should().Be("chosen");
+    }
+
+    /// <summary>Then the merge comes back in one sync with what she had seen before it, and those are stored in no particular order</summary>
+    [Theory]
+    [InlineData("an edit after the merge", "the merge")]
+    [InlineData("the merge", "an edit after the merge", "an edit before the merge")]
+    public async Task WhatSheLeftOutOfTheMerge_DoesNotComeBackAfterABackupWasRestored(params string[] storedFirst)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        foreach (var device in new[] { _ben, _ann }) await device.DataModel.SyncWith(_server.DataModel);
+        await SetNote(_ann, words.Third, "before");
+        await Merge(_ann.Api, words, note: "chosen");
+        await SetNote(_ann, words.Third, "after");
+        await _ann.DataModel.SyncWith(_server.DataModel);
+        var restored = MiniLcmApiFixture.Create(seedWs: false);
+        _devices.Add(restored);
+        await restored.InitializeAsync();
+        var annsId = _ann.GetService<CurrentProjectService>().ProjectData.ClientId;
+        await using var db = await restored.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await db.ProjectData.ExecuteUpdateAsync(u => u.SetProperty(p => p.ClientId, annsId));
+        await restored.GetService<CurrentProjectService>().GetProjectData(forceRefresh: true);
+        await restored.DataModel.SyncWith(_server.DataModel);
+
+        var own = (await db.Set<Commit>().Include(c => c.ChangeEntities).Where(c => c.ClientId == annsId).ToArrayAsync()).OrderBy(c => c.CompareKey).ToArray();
+        var merge = Array.FindIndex(own, c => c.ChangeEntities.Any(e => e.Change is MergeChange<Entry>));
+        for (var i = 0; i < storedFirst.Length; i++)
+        {
+            var id = own[merge + storedFirst[i] switch { "an edit after the merge" => 1, "an edit before the merge" => -1, _ => 0 }].Id;
+            await db.Database.ExecuteSqlAsync($"UPDATE Commits SET rowid = {i - 10} WHERE Id = {id}");
+        }
+        await Sync(restored, await AddLexbox());
+        (await Note(restored, words.Into)).Should().Be("chosen");
+    }
+
+    /// <summary>Her merge is on Lexbox already, and then somebody nearby has what an older app wrote</summary>
+    [Fact]
+    public async Task AnEditFromAnOldApp_IsTakenAlongAfterAnInterruptedSyncNearby()
+    {
+        await CreateDevices();
+        var lexbox = await AddLexbox();
+        var words = await CreateSharedWords();
+        await Sync(_ann, lexbox);
+        await WriteWithOldApp(_ben, words.Merged, Late);
+        await _ben.DataModel.SyncWith(_server.DataModel);
+        await Merge(_ann.Api, words);
+        await Sync(_ann, lexbox);
+        // The app is closed after this
+        await _ann.DataModel.SyncWith(_server.DataModel);
+        await Sync(_ben, lexbox, isOldApp: true);
+        await Sync(_ann, lexbox);
+        (await Note(_ann, words.Into)).Should().Be(Late);
+    }
+
+    private async Task<MiniLcmApiFixture> AddLexbox()
+    {
+        var lexbox = MiniLcmApiFixture.Create(seedWs: false);
+        _devices.Add(lexbox);
+        await lexbox.InitializeAsync();
+        return lexbox;
     }
 
     /// <summary>

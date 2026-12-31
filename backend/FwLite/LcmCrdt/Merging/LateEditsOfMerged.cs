@@ -51,26 +51,28 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     {
         if (changeWriter.ProjectData.IsReadonly) return new([], []);
         await using var db = await dbContextFactory.CreateDbContextAsync();
+        var clientId = changeWriter.ProjectData.ClientId;
+        // Also what this sync has sent for somebody nearby
         ILookup<Guid, Commit> receivedBefore = ByEditedId([]);
+        ILookup<Guid, Commit> lastOwn = ByEditedId([]);
+        ArrivalOrder? order = null;
         if (withUndated)
         {
-            // In the order in which they came to this device
-            var undatedIds = await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL ORDER BY rowid").ToArrayAsync();
-            var arrival = undatedIds.Select((id, i) => (id, i)).ToDictionary(c => c.id, c => c.i);
+            var stored = await db.Database.SqlQuery<StoredCommit>($"SELECT Id, ClientId, DateTime, Counter, json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL AS IsUndated FROM Commits ORDER BY rowid").ToArrayAsync();
+            order = new(stored, clientId);
+            var undatedIds = stored.Where(c => c.IsUndated).Select(c => c.Id).ToHashSet();
             // After a first download or upload this sync has had the whole history: reading it again took 20 seconds with 42,000 commits
-            Commit[] synced = [.. sent.Concat(received).DistinctBy(c => c.Id).Where(c => arrival.ContainsKey(c.Id))];
+            Commit[] synced = [.. sent.Concat(received).DistinctBy(c => c.Id).Where(c => undatedIds.Contains(c.Id))];
             Guid[] unreadIds = [.. undatedIds.Except(synced.Select(c => c.Id))];
             Commit[] unread = unreadIds.Length == 0 ? [] : await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => EF.Parameter(unreadIds).Contains(c.Id)).ToArrayAsync();
-            var undated = synced.Concat(unread).ToLookup(c => c.ClientId == changeWriter.ProjectData.ClientId);
+            var undated = synced.Concat(unread).ToLookup(c => c.ClientId == clientId);
             sent = [.. sent.UnionBy(undated[true], c => c.Id)];
-            // Also what this sync has sent for somebody nearby. But whoever edited or merged it here since then has seen that
-            var lastOwn = Edited(undated[true]).GroupBy(c => c.Id, c => arrival[c.Commit.Id]).ToDictionary(g => g.Key, g => g.Max());
-            receivedBefore = Edited(undated[false].ExceptBy(received.Select(c => c.Id), c => c.Id)).Where(c => arrival[c.Commit.Id] > lastOwn.GetValueOrDefault(c.Id, -1)).ToLookup(c => c.Id, c => c.Commit);
+            receivedBefore = ByEditedId(undated[false].ExceptBy(received.Select(c => c.Id), c => c.Id));
+            lastOwn = Edited(undated[true]).GroupBy(c => c.Id).Select(g => (Id: g.Key, Commit: g.Select(c => c.Commit).MaxBy(c => c.CompareKey)!)).ToLookup(c => c.Id, c => c.Commit);
         }
 
         var (sentById, receivedNow, sentIds) = (ByEditedId(sent), ByEditedId(received), sent.Select(c => c.Id).ToHashSet());
-        var receivedById = receivedNow.Concat(receivedBefore).SelectMany(g => g, (g, commit) => (g.Key, commit)).ToLookup(c => c.Key, c => c.commit);
-        var editedIds = sentById.Select(c => c.Key).Union(receivedById.Select(c => c.Key)).ToArray();
+        var editedIds = sentById.Concat(receivedNow).Concat(receivedBefore).Select(c => c.Key).Distinct().ToArray();
         // One parameter: SQLite allows no more than 32,766, and a sync can bring a whole dictionary
         var goneIds = await db.Set<ObjectSnapshot>().Where(s => EF.Parameter(editedIds).Contains(s.EntityId) && s.EntityIsDeleted).Select(s => s.EntityId).Distinct().ToArrayAsync();
         List<LateEdits> late = [];
@@ -79,17 +81,18 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { Merged: { IsDeletedToo: false } merged } obj) continue;
             var merge = await db.Set<Commit>().AsNoTracking().SingleAsync(c => c.Id == merged.CommitId);
             var isMergeSent = sentIds.Contains(merge.Id);
+            var receivedOfIt = WithReceivedBefore(id, merge);
             Commit[] commits =
             [
                 .. sentById[id].Where(c => !isMergeSent || c.CompareKey.CompareTo(merge.CompareKey) > 0),
                 // An older app leaves this to whoever merged the two
-                .. receivedById[id].Where(c => isMergeSent || (merge.ClientId == changeWriter.ProjectData.ClientId && IsFromOldApp(c))),
+                .. receivedOfIt.Where(c => isMergeSent || (merge.ClientId == clientId && IsFromOldApp(c))),
             ];
             // Came with an earlier sync that couldn't send the merge
             if (isMergeSent) commits = [.. commits, .. (await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).ToArrayAsync()).Where(c => !sentIds.Contains(c.Id) && c.SyncDate() > merge.DateTime)];
             commits = [.. commits.Where(c => c.Id != merge.Id).DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
             if (commits.Length == 0) continue;
-            Commit[] exchanged = [.. sentById[id], .. receivedById[id]];
+            Commit[] exchanged = [.. sentById[id], .. receivedOfIt];
             var edits = obj switch
             {
                 Entry entry => await TakeAlong(entry, merge, commits, exchanged),
@@ -99,11 +102,11 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             if (edits is not null) late.Add(edits);
         }
 
+        var receivedById = receivedNow.Concat(receivedBefore).Select(g => g.Key).Distinct().SelectMany(id => WithReceivedBefore(id, lastOwn[id].SingleOrDefault()), (id, commit) => (id, commit)).ToLookup(c => c.id, c => c.commit);
         var changedIds = late.Where(l => l.TakenAlong).Select(l => l.EntryId).ToHashSet();
         if (receivedById.Count == 0) return new([.. late], [.. changedIds]);
         // What both have edited, which is hardly ever anything
         var takenAlongIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.TakenAlong') IS NOT NULL");
-        var clientId = changeWriter.ProjectData.ClientId;
         var ownTakenAlong = ByEditedId(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => c.ClientId == clientId && takenAlongIds.Contains(c.Id)).ToArrayAsync());
         // A team that synced nearby first has edited thousands of words together, and looking at each took 12 seconds
         var mergedInto = receivedBefore.Count == 0 ? null : (await db.Database.SqlQuery<Guid>($"SELECT DISTINCT EntityId AS Value FROM Snapshots WHERE json_type(Entity, '$.Obj.MergedHere') = 'array'").ToArrayAsync()).ToHashSet();
@@ -120,6 +123,45 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             if (changedId is { } entryId) changedIds.Add(entryId);
         }
         return new([.. late], [.. changedIds]);
+
+        // Whoever edited or merged it here has seen what was here by then, and what somebody else had seen isn't known here
+        Commit[] WithReceivedBefore(Guid id, Commit? own) => [.. receivedNow[id], .. receivedBefore[id].Where(c => own is not null && order?.HasArrivedAfter(c, own) is true)];
+    }
+
+    private record StoredCommit(Guid Id, Guid ClientId, DateTimeOffset DateTime, long Counter, bool IsUndated);
+
+    /// <summary>
+    /// SQLite's rowid tells in which order the commits came to this device, but those of one sync are in no particular order.
+    /// That matters when the own ones came with a sync, after somebody went back to a copy of the project.
+    /// </summary>
+    private class ArrivalOrder
+    {
+        private readonly Dictionary<Guid, int> _positions = [];
+        private readonly HashSet<Guid> _writtenHere = [];
+
+        /// <param name="stored">in the order of the rowid</param>
+        public ArrivalOrder(StoredCommit[] stored, Guid clientId)
+        {
+            var keys = stored.Select(c => (c.DateTime, c.Counter, c.Id)).ToArray();
+            var latest = keys.FirstOrDefault();
+            for (var i = 0; i < stored.Length; i++)
+            {
+                _positions[stored[i].Id] = i;
+                // What is written here is later than everything that is here already
+                if (stored[i].ClientId == clientId && keys[i].CompareTo(latest) >= 0) _writtenHere.Add(stored[i].Id);
+                if (keys[i].CompareTo(latest) > 0) latest = keys[i];
+            }
+            (DateTimeOffset, long, Guid)? earliest = null;
+            for (var i = stored.Length - 1; i >= 0; i--)
+            {
+                if (stored[i].ClientId != clientId) continue;
+                if (earliest is { } next && keys[i].CompareTo(next) > 0) _writtenHere.Remove(stored[i].Id);
+                else earliest = keys[i];
+            }
+        }
+
+        /// <returns>false also when nobody can tell</returns>
+        public bool HasArrivedAfter(Commit commit, Commit own) => _writtenHere.Contains(own.Id) && _positions[commit.Id] > _positions[own.Id];
     }
 
     private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion);
