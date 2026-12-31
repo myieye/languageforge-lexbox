@@ -36,13 +36,14 @@ export function demoFieldFilter(clause: string): ((entry: IEntry) => boolean) | 
 }
 
 function comparison(clause: string): ((entry: IEntry) => boolean) | undefined {
-  const [, path, brackets, op, escaped] = /^([\w.]+)\[([^\]]+)\](=|!=|#d?i[*^$])(.*)$/s.exec(clause) ?? [];
+  const [, path, brackets, op, escaped] = /^([\w.]+)\[([^\]]+)\](=|!=|#=|#d?i[*^$])(.*)$/s.exec(clause) ?? [];
   const field = FIELDS[path];
   if (!field) return undefined;
   const value = escaped.replace(/\\(.)/gs, '$1');
   const wsIds = path.endsWith('CustomFields') ? undefined : brackets.split(' ');
   return entry => field(entry, brackets).some((ofObject) => {
     const texts = ofObject.flatMap(text => plainTexts(text, wsIds));
+    if (op === '#=') return texts.includes(value);
     if (op === '=') return value ? texts.includes(value) : !texts.length;
     if (op === '!=') return value ? !texts.includes(value) : !!texts.length;
     return texts.some(text => findTextMatches(text, value, {matchDiacritics: !op.includes('d')})
