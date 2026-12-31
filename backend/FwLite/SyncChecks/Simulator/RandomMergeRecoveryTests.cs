@@ -85,22 +85,28 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
         (await ShouldBeInSync()).Should().Be("A(a1:ea1 a2:ea2 a3:ea3) C(c1:ec1 b1:eb1 b2:eb2)");
     }
 
-    /// <summary>Several at once, each in projects of its own</summary>
+    /// <summary>
+    /// Several at once, each in projects of its own. Every seed runs without repeating FieldWorks' merges in Lite, as FwHeadless does until that is turned on,
+    /// and every second one also with it. Those are other histories, because what somebody does depends on what they see.
+    /// </summary>
     private async Task RunSeeds(bool withDeletes)
     {
         var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "4-7").Split('-').Select(int.Parse).ToArray();
         var failures = new ConcurrentBag<string>();
-        await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (seed, _) =>
+        var runs = Enumerable.Range(range[0], range[^1] - range[0] + 1).SelectMany(seed => seed % 2 == 0 ? new[] { (seed, true) } : [(seed, true), (seed, false)]);
+        await Parallel.ForEachAsync(runs, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (run, _) =>
         {
-            var history = new RandomMergeRecoveryTests(Fixture, template, output);
+            var (seed, isOff) = run;
+            var history = new RandomMergeRecoveryTests(Fixture, template, output) { IsOff = isOff };
+            var name = $"Seed {seed}{(isOff ? "" : ", merges are repeated")}";
             try
             {
                 await history.RunHistory(seed, withKills: true, withDeletes);
-                output.WriteLine($"Seed {seed} passed:\n{history.History}\n");
+                output.WriteLine($"{name} passed:\n{history.History}\n");
             }
             catch (Exception e)
             {
-                failures.Add($"Seed {seed}:\n{history.History}\n{e}\n");
+                failures.Add($"{name}:\n{history.History}\n{e}\n");
             }
             await history.DisposeAsync();
         });
@@ -147,7 +153,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
 
     protected override async Task StartHistory()
     {
-        _simulation = await template.StartSimulation(services => services.Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = RepeatedMerges.ByDefault).AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
+        _simulation = await template.StartSimulation(services => services.Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = !IsOff).AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
             new KillingFactory(sp.GetRequiredService<MiniLcmValidators>(), () => _writesLeft-- <= 0 ? throw _simulation.Kill() : false)));
         _writesLeft = null;
         _changedByUnsentMerge = [];

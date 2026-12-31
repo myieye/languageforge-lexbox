@@ -86,14 +86,15 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     private readonly Dictionary<string, List<(string Who, string Text)>> _edits = [];
     private readonly HashSet<string> _mergedSinceLastRound = [];
 
-    private bool _isOff;
+    /// <summary>Merges made in FieldWorks reach Lite as moves and a delete</summary>
+    protected bool IsOff { get; set; }
     private bool _onlyAddsTexts;
     private readonly List<string> _typed = [];
     private readonly Dictionary<Guid, string> _typedBy = [];
 
     protected async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false, bool isOff = false, bool onlyAddsTexts = false)
     {
-        (_isOff, _onlyAddsTexts) = (isOff, onlyAddsTexts);
+        (IsOff, _onlyAddsTexts) = (isOff, onlyAddsTexts);
         if (isOff) Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
         List<string> failures = [];
         for (var i = 0; i < Histories; i++)
@@ -517,7 +518,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         List<string> lost = [];
         foreach (var name in Names.Values.Where(n => n[0] is not 'W' && !there.Contains(n)))
         {
-            if (name[0] == 't' && (_isOff || name.StartsWith("text"))) continue;
+            if (name[0] == 't' && (IsOff || name.StartsWith("text"))) continue;
             if (name[0] == 't' ? await SubjectOf(name) is { } subject && there.Contains(subject) : name[0] == 's' && await IsPartOfAnother(name)) continue;
             lost.Add(name);
         }
