@@ -1,6 +1,10 @@
+using LcmCrdt.Data;
+using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
+using Microsoft.EntityFrameworkCore;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
+using SIL.Harmony;
 
 namespace LcmCrdt;
 
@@ -20,10 +24,16 @@ public class CrdtMiniLcmApi(
     CrdtMediaApi mediaApi,
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
-    CrdtPluginApi pluginApi) : IMiniLcmApi
+    CrdtPluginApi pluginApi,
+    DataModel dataModel,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
+    MiniLcmRepositoryFactory repoFactory,
+    HarmonyChangeWriter changeWriter) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
+    /// <inheritdoc cref="EntryRestoreService.RestoreEverybodysLateParts"/>
+    public Task<Guid[]> RestoreEverybodysLateParts() => new EntryRestoreService(dataModel, dbContextFactory, repoFactory, this, changeWriter).RestoreEverybodysLateParts();
 
     #region WritingSystemApi
     public Task<WritingSystems> GetWritingSystems()
