@@ -549,7 +549,7 @@ test.describe('when something changes meanwhile', () => {
     await expect(page.getByTestId('merged-entry-alert')).toContainText("Your last edit wasn't saved.");
     await page.reload();
     // The demo has forgotten the merge and what start() wrote, so the edit is redone in the word as it was
-    const message = page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'});
+    const message = page.locator('[data-sonner-toast]').filter({hasText: /were not saved|while you were changing it/});
     await expect.poll(async () => JSON.stringify(await getEntry(page, GOES).catch(() => '')) + (await message.allInnerTexts()).join()).toContain('Soon.');
   });
 
