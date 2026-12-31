@@ -312,6 +312,7 @@ for (const [device, viewport] of Object.entries({'a phone': {width: 390, height:
     test.use({viewport, hasTouch: device === 'a phone'});
 
     test('can each be restored without a history, without opening a pile of notices first', async ({page}, testInfo) => {
+      test.slow(); // six dialogs, and each one takes WebKit on CI about 5 seconds
       const projectPage = new DemoProjectPage(page);
       await projectPage.goto();
       const words = ['qpilea', 'qpileb', 'qpilec', 'qpiled', 'qpilee', 'qpilef'];
