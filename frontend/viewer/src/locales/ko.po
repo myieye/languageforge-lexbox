@@ -346,6 +346,10 @@ msgstr ""
 msgid "{0} was deleted"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{0} was merged into {1} while somebody edited it"
+msgstr ""
+
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was restored"
@@ -659,6 +663,10 @@ msgstr ""
 
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "a recording"
 msgstr ""
 
 #. Relevant view: Classic
@@ -3905,6 +3913,7 @@ msgstr ""
 #. {0} = entry/word name (e.g., "Go to banana")
 #: src/lib/merge/MergeView.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to {0}"
 msgstr "{0}으로 이동"
 
@@ -3996,6 +4005,10 @@ msgstr ""
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "문법 정보."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "grammatical info. \"{0}\""
+msgstr ""
 
 #. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̀
 #: src/lib/special-letters/SpecialLetterRow.svelte
@@ -4512,6 +4525,10 @@ msgstr ""
 msgid "Lexeme form"
 msgstr "Lexeme 양식"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "lexeme form \"{0}\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as"
 #. Name of the task that fills in entries where both fields are empty; filling in either one is enough. Use the same terms as for the two field labels.
@@ -4918,6 +4935,10 @@ msgstr ""
 #: src/lib/merge/MergeResult.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Meanings of {0} were combined while somebody edited them"
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -5700,6 +5721,10 @@ msgstr "동기화되지 않음"
 msgid "Not syncing"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not taken over, because {0} has its own: {1}"
+msgstr ""
+
 #. Field label
 #. General notes/remarks field in entry editor
 #. Unconstrained text for additional metadata/comments
@@ -6112,6 +6137,10 @@ msgstr ""
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "품사"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "part of speech \"{0}\""
+msgstr ""
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -7583,6 +7612,10 @@ msgstr ""
 msgid "Senses"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Senses of {0} were combined while somebody edited them"
+msgstr ""
+
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -8276,6 +8309,10 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "The new name shows on every word that uses it."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in {0} now."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -9611,6 +9648,10 @@ msgstr "단어"
 #: src/project/browse/StartViewCard.svelte
 msgid "Word"
 msgstr "Word"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "word \"{0}\""
+msgstr ""
 
 #. A list of meanings (e.g. water, father, moon) that somebody goes through to add their word for each. Not the list of words in the dictionary
 #. Button on the page for adding words, and title of the dialog for choosing such a list

@@ -23,6 +23,7 @@
   import {useAudioSetupService, usePartsOfSpeech} from '$project/data';
   import {useProjectContext} from '$project/project-context.svelte';
   import {watchOpenNotice} from '$lib/restore/open-notice';
+  import {watchLateEdits} from '$lib/merge/late-edits-notice';
   import DuplicatesView from '$lib/merge/DuplicatesView.svelte';
   import MergeView from '$lib/merge/MergeView.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
@@ -64,6 +65,7 @@
     onloaded(true);
   });
   watchOpenNotice();
+  watchLateEdits();
   const {sidebarOpen} = useAppStorage();
   const {base} = useRouter();
   const location = useLocation();
