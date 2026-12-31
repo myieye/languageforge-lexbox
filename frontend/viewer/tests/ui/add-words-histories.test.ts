@@ -556,11 +556,11 @@ class History {
   }
 
   async #unsaved(page: Page): Promise<string[]> {
-    return (await this.#stored(page)).map(({word, id}) => word ?? id);
+    return (await this.#stored(page)).filter(({waitsForWord}) => !waitsForWord).map(({word, id}) => word ?? id);
   }
 
   /** What the device keeps until it is saved, with what is in the files */
-  #stored(page: Page): Promise<{id: string; word?: string; unchecked?: boolean; removed?: boolean; files: string[]; parts: string[]}[]> {
+  #stored(page: Page): Promise<{id: string; word?: string; unchecked?: boolean; removed?: boolean; waitsForWord: boolean; files: string[]; parts: string[]}[]> {
     return page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('fw-lite-add-words');
@@ -572,9 +572,11 @@ class History {
         request.onsuccess = () => resolve(request.result as StoredWord[]);
       }) : [];
       database.close();
-      return Promise.all(words.map(async ({id, word, unchecked, removed, recording, photo}) => {
+      return Promise.all(words.map(async ({id, word, unchecked, removed, recording, photo, glossLanguage, saved}) => {
         const files = await Promise.all([recording, photo].map(file => new Blob(file?.pieces).text()));
-        return {id, word, unchecked, removed, files, parts: [word ?? '', ...files].filter(Boolean)};
+        // A photo for a line of the list is kept after it is saved, until the line has a word
+        const waitsForWord = !word && !recording && !removed && !!glossLanguage && !!photo?.mediaUri && photo.mediaUri === saved?.photo;
+        return {id, word, unchecked, removed, waitsForWord, files, parts: [word ?? '', ...files].filter(Boolean)};
       }));
     });
   }
