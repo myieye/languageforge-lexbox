@@ -4663,7 +4663,7 @@ msgid "Snapshots rebuilt"
 msgstr ""
 
 #: src/home/HomeView.svelte
-msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first."
 msgstr ""
 
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
