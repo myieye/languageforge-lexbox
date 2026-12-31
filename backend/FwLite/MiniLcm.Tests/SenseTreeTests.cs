@@ -56,6 +56,19 @@ public class SenseTreeTests
         faults.Should().BeEmpty();
     }
 
+    /// <summary>Its subsenses would have to follow, and an order of those that arrives from FW Lite later would be ignored</summary>
+    [Theory]
+    [InlineData("a- ba ca d-", "d- a- ba ca", 'd')]
+    [InlineData("a- b- cb db", "b- cb db a-", 'a')]
+    public async Task OfTwoThatChangedPlaces_TheOneWithoutSubsensesIsMoved(string before, string after, char moved)
+    {
+        var (beforeSenses, afterSenses) = (Entry(before.Split(' ').Select(s => (s[0], s[1]))).Senses, Entry(after.Split(' ').Select(s => (s[0], s[1]))).Senses);
+
+        var places = await SenseTree.FindPlaces(beforeSenses, afterSenses, knowsParentsBefore: true, _ => Task.FromResult(true));
+
+        afterSenses.Where(s => !places!.Stays(s)).Select(s => s.Id).Should().Equal(_ids[moved]);
+    }
+
     [Fact]
     public async Task WithoutSubsenses_TheListsAreComparedAsAnyOther()
     {
