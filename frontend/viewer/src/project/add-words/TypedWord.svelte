@@ -104,7 +104,7 @@
   /** An emptied field starts another word. Otherwise the next text would replace the one that is saved already. */
   function forgetWhenEmptied() {
     if (draft.current.word) return;
-    if (entered?.data.unchecked && !entered.data.saved && words.words.includes(entered)) words.setGloss(entered, ''); // the field doesn't keep it any more
+    if (entered?.data.unchecked && !entered.data.saved && words.words.includes(entered)) words.setGloss(entered, ''); // no meaning comes any more
     entered = resuming = undefined;
     draft.current.added = undefined;
   }
@@ -132,6 +132,7 @@
     if (!draft.current.word.trim()) return wordInput?.focus();
     if (resuming) return void resuming.then(enterGloss);
     enterWord();
+    words.known = undefined;
     words.setGloss(entered!, draft.current.gloss.trim());
     entered = undefined;
     draft.current = {word: '', gloss: ''};
