@@ -30,7 +30,7 @@ public static class SearchIndex
             Check(nameof(EntrySearchRecord.Translation), examples.SelectMany(e => e.Translations).SelectMany(t => Plain(t.Text)));
             Check(nameof(EntrySearchRecord.Note), Plain(entry.Note));
             IEnumerable<IHasCustomFields> objects = [entry, .. entry.Senses, .. examples];
-            Check(nameof(EntrySearchRecord.CustomFields), objects.SelectMany(o => o.CustomFields?.Texts.Values ?? []).SelectMany(Plain));
+            Check(nameof(EntrySearchRecord.CustomFields), objects.SelectMany(o => o.CustomFields?.Texts.Values ?? Enumerable.Empty<RichMultiString>()).SelectMany(Plain));
 
             void Check(string column, IEnumerable<string> texts)
             {
