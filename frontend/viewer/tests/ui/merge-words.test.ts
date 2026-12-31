@@ -425,7 +425,13 @@ test.describe('when something changes meanwhile', () => {
     const alert = page.getByTestId('merged-entry-alert');
     await expect(alert).toContainText('This word was merged into kalumba₁.');
     await expect(alert).toContainText("Your last edit wasn't saved.");
-    await expect(page.getByText('Ask again. Soon.').first()).toBeVisible();
+    await expect(alert.getByText('Ask again. Soon.')).toBeVisible();
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = (text) => Promise.resolve(void Object.assign(window, {copied: text}));
+    });
+    await alert.getByRole('button', {name: 'Copy'}).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as {copied?: string}).copied)).toBe('Ask again. Soon.');
+    await expect(page.locator('[data-field-id="note"]').getByText('Ask again. Soon.')).toBeVisible();
     await expect(page.getByRole('button', {name: 'Restore'})).toBeHidden();
 
     await page.evaluate(() => { delete (window.__PLAYWRIGHT_UTILS__.demoApi as Partial<typeof window.__PLAYWRIGHT_UTILS__.demoApi>).updateEntry; });
@@ -641,6 +647,8 @@ test.describe('when something changes meanwhile', () => {
     const alert = dialog.getByTestId('merged-entry-alert');
     await expect(alert).toContainText('This word was merged into kalumba₁.');
     await expect(alert).toContainText("Your last edit wasn't saved.");
+    await expect(alert.getByText('Ask again. Soon.')).toBeVisible();
+    await expect(alert.getByRole('button', {name: 'Copy'})).toBeVisible();
     const update = dialog.getByRole('button', {name: 'Save'});
     await expect(update).toBeDisabled();
     await expect(dialog).toContainText('Ask again. Soon.');

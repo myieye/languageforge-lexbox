@@ -29,7 +29,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
-    || fact.kind === 'restoreEntry' || fact.kind === 'restorePart' || (fact.kind === 'merge' && fact.entity === 'entry') || fact.kind === 'createObject' || fact.kind === 'editObject'
+    || fact.kind === 'restoreEntry' || (fact.kind === 'restorePart' && fact.entity === 'sense') || (fact.kind === 'merge' && fact.entity === 'entry') || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
 
@@ -211,7 +211,8 @@
 {:else if fact.kind === 'restoreEntry'}
   {$t`Restored ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else}{@render noHeadword()}{/if}
 {:else if fact.kind === 'restorePart'}
-  {$t`Restored ${entityNoun(fact.entity)}`}{@render qualifiedToken(sense)}
+  <!-- An example has no name here, so what it belongs to leads. Neither has a sense in its own history, and alone its entry would look like it. -->
+  {$t`Restored ${entityNoun(fact.entity)}`}{#if fact.entity === 'sense' && (sense || !grouped)}{@render qualifiedToken(sense)}{/if}
 {:else if fact.kind === 'delete'}
   <!-- A deleted sense is named in the target (it has no position left); a deleted example by its parent sense -->
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}

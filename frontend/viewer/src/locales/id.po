@@ -2163,6 +2163,7 @@ msgid "Copied to clipboard"
 msgstr "Disalin ke papan klip"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/merge/MergedEntryAlert.svelte
 msgid "Copy"
 msgstr ""
 

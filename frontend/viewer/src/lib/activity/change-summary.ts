@@ -696,6 +696,8 @@ export function summarizeActivity(activityChanges: readonly IActivityChange[], m
   const restoredId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
   const restored = restoredId && activityChanges.find((c) => c.entity.entityId === restoredId);
   if (restored) return {entries: [{fact: restoreFact(changeType(restored.entity.change)), info: restored.info}], remaining: 0};
+  // It moves what it brings back to where that is already, see EntryRestoreService
+  if (restoredId) activityChanges = activityChanges.filter((c) => !['MoveSenseToEntryChange', 'MoveExampleSentenceToSenseChange'].includes(changeType(c.entity.change)));
   const changes = activityChanges.map((c) => c.entity);
   const changeInfo = activityChanges.map((c) => c.info);
   const changeTypes = [...new Set(changes.map((c) => changeType(c.change)))];

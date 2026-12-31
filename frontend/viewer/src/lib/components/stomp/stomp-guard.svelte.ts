@@ -17,6 +17,9 @@ export class StompGuard<T> {
   #knownTexts: (string | undefined)[];
   #replacedText = $state<string>();
   #replacedSince = 0;
+  /** The own text was saved over it, so getting a known text no longer means that the change elsewhere was undone */
+  #isSavedOver = false;
+  #enteredSince = false;
 
   constructor(
     private readonly parentGetter: Getter<T>,
@@ -61,7 +64,7 @@ export class StompGuard<T> {
     return this._dirty;
   }
 
-  /** A text from elsewhere that the local changes replace. Stays after they are committed, until a change after there was time to read it. */
+  /** A text from elsewhere that the local changes replace. Stays after they are committed, until a change after the user came back to the field. */
   get replacedText(): string | undefined {
     return this.#replacedText;
   }
@@ -74,23 +77,31 @@ export class StompGuard<T> {
     const current = textOf(this.value);
     if (!this._dirty && !same(current, own)) return undefined;
     this.#setReplaced(same(current, text) ? undefined : text);
+    this.#isSavedOver = true;
     return this.#replacedSince;
+  }
+
+  /** The user comes to the field, and so sees what is shown below it */
+  enter(): void {
+    this.#enteredSince = true;
   }
 
   commitAndUnlock(): void {
     this.assertMatchesParent();
     this._dirty = false;
     this.#knownTexts.push(textOf(this._value));
+    this.#isSavedOver = true;
   }
 
   #noteReplaced(incoming: string | undefined): void {
     const isKnown = [textOf(this._value), ...this.#knownTexts].some((text) => same(text, incoming));
-    this.#setReplaced(isKnown ? undefined : (incoming ?? ''));
+    if (!isKnown) this.#setReplaced(incoming ?? '');
+    else if (!this.#isSavedOver) this.#setReplaced(undefined);
   }
 
-  /** Typing can go on in the same moment as the note appears, e.g. after Enter */
+  /** Typing can go on without a look at the note, e.g. after Enter, or when the window was hidden as it appeared */
   #forgetReplaced(typed: string | undefined): void {
-    const isRead = Date.now() - this.#replacedSince >= TIME_TO_SEE_IT;
+    const isRead = this.#enteredSince && Date.now() - this.#replacedSince >= TIME_TO_SEE_IT;
     if (
       isRead ||
       same(
@@ -102,8 +113,11 @@ export class StompGuard<T> {
   }
 
   #setReplaced(text: string | undefined): void {
-    if (text !== this.#replacedText) this.#replacedSince = Date.now();
+    if (text === this.#replacedText) return;
     this.#replacedText = text;
+    this.#replacedSince = Date.now();
+    this.#isSavedOver = false;
+    this.#enteredSince = false;
   }
 
   private assertMatchesParent(): void {
