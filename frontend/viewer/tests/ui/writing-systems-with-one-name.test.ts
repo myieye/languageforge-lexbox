@@ -21,7 +21,7 @@ test('writing systems with the same abbreviation can be told apart', async ({pag
   await page.getByRole('button', {name: 'Toggle filters'}).click();
 
   await page.getByRole('button', {name: 'Dashboard'}).click();
-  const titles = page.locator('section').filter({hasText: 'Vernacular writing systems'}).locator('[data-slot="card-title"]');
+  const titles = page.locator('section').filter({hasText: 'Languages of the words'}).locator('[data-slot="card-title"]');
   await expect(titles).toHaveCount(4);
   await expect(titles.filter({hasText: /Sen/})).toHaveText([/^\s*Sen \(seh\)\s*$/, /^\s*Sen \(ny\)\s*$/]);
   await expect(titles.filter({hasText: /seh/}).filter({hasNotText: 'Sen'})).toHaveText([/^\s*seh\s*$/, /^\s*seh\s*Audio\s*$/]);
