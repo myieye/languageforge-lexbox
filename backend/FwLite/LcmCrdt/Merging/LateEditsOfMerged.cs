@@ -275,7 +275,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         foreach (var (edits, takenAlong) in new[] { (own, others.Where(CommitHelpers.IsTakenAlong).ToArray()), (others.Where(IsFromOldApp).ToArray(), ownTakenAlong) })
         {
             if (takenAlong.Length == 0) continue;
-            foreach (var edit in edits.OrderBy(c => c.CompareKey))
+            // Another device may have seen what this one took along, and it is still in the merged one
+            foreach (var edit in edits.Where(c => !c.IsTakenAlong()).OrderBy(c => c.CompareKey))
             {
                 var before = Texts(await dataModel.GetBeforeCommit<T>(edit.Id, into.Id) ?? New<T>());
                 var written = Texts(await dataModel.GetAtCommit<T>(edit.Id, into.Id)).Where(t => !Equals(t.Value, before.GetValueOrDefault(t.Key)) && !HasPart(now, t)).ToArray();

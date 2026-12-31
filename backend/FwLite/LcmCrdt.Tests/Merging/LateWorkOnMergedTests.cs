@@ -229,6 +229,17 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhatTheMergeLeftOut_DoesNotComeBack_WhenBothAreSentTogether()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "left out");
+        await Merge(_ann.Api, words, "");
+        (await Sync(_ann, _server)).Should().BeEmpty();
+        (await Note(_ann, words.Into)).Should().Be("");
+    }
+
+    [Fact]
     public async Task WhatSomebodyTakesOutAgain_StaysOut()
     {
         await CreateDevices();
@@ -263,17 +274,19 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     }
 
     /// <summary>The undo takes back what was taken along, not what somebody typed</summary>
-    [Fact]
-    public async Task AnUndo_LeavesATextThatOnlyEndsLikeThatOfTheMergedWord()
+    [Theory]
+    [InlineData("big cat", "big cat", "big dog")]
+    [InlineData("cat", "cat; dog", "dog")]
+    public async Task AnUndo_LeavesWhatSomebodyTypedAfterTheMerge(string own, string chosen, string typed)
     {
         await CreateDevices();
         var words = await CreateSharedWords();
-        await SetNote(_ann, words.Into, "big cat");
+        await SetNote(_ann, words.Into, own);
         await SetNote(_ann, words.Merged, "dog");
-        await Merge(_ann.Api, words, "big cat");
-        await SetNote(_ann, words.Into, "big dog");
+        await Merge(_ann.Api, words, chosen);
+        await SetNote(_ann, words.Into, typed);
         await _ann.Api.UndoMergeEntries(words.Merged);
-        (await Note(_ann, words.Into)).Should().Be("big dog");
+        (await Note(_ann, words.Into)).Should().Be(typed);
     }
 
     /// <summary>What is taken along is dated later than what somebody wrote in the same field while offline, and an older app can't put that back itself</summary>
@@ -356,6 +369,21 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         await SyncAll();
         await Sync(cat, _server);
         foreach (var device in new[] { _ann, _ben, cat }) (await Note(device, words.Into)).Split("; ").Should().BeEquivalentTo(written, Late);
+    }
+
+    /// <summary>Of two edits by people the later one wins, as everywhere</summary>
+    [Fact]
+    public async Task ATextThatWhoeverMergedHasChosen_StaysAsItIs()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, "first");
+        await SetNote(_ann, words.Merged, "old");
+        await SyncAll();
+        await SetNote(_ben, words.Into, "own");
+        await Merge(_ann.Api, words, "chosen");
+        await SyncAll();
+        (await Note(_ben, words.Into)).Should().Be("chosen");
     }
 
     /// <summary>Whoever takes a text out that they saw means it</summary>
