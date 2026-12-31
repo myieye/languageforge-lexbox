@@ -1,7 +1,6 @@
-using LcmCrdt.Merging;
 using MiniLcm.Models;
 
-namespace FwLiteProjectSync;
+namespace LcmCrdt.Merging;
 
 /// <summary>
 /// When one side merged two entries or senses, the other one can have changed their texts since the last sync.
@@ -281,6 +280,15 @@ internal static class MergedTexts
         // The same text can have been in both
         if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return new(index, index + old!.Length);
         return isOwn ? null : new(current.Length, current.Length);
+    }
+
+    /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid}, bool)"/> puts it there</summary>
+    public static bool HasInstead(string text, string part, string earlier)
+    {
+        if (IndexOfPart(text, part) is not (>= 0 and var start) || part == "" || IndexOfPart(earlier, part) >= 0) return false;
+        var (before, after) = (text[..start], text[(start + part.Length)..]);
+        return before == earlier + Separator && after == ""
+            || (earlier.Length >= before.Length + after.Length && earlier.StartsWith(before, StringComparison.Ordinal) && earlier.EndsWith(after, StringComparison.Ordinal));
     }
 
     private static IEnumerable<string> Parts(string text) => text.Split(Separator).Select(part => part.Trim()).Where(part => part.Length > 0);

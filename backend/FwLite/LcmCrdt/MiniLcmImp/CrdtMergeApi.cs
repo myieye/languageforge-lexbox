@@ -36,6 +36,13 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
+    /// <summary>Ordinary edits in one commit, for <see cref="LateEditsOfMerged"/></summary>
+    internal async Task AddEdits(IChange[] edits)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        await AddUsersCommit(repo, edits, edits);
+    }
+
     /// <summary>With a <see cref="LexemeFormEdit"/> if it changes one. The sync writes its merges without it</summary>
     /// <param name="edits">those inside the changes</param>
     /// <param name="shown">an entry as the user saw it; the others are read now</param>

@@ -4,6 +4,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
+using LcmCrdt.Merging;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
@@ -25,6 +26,7 @@ public class SyncResultsProcessor(
     LocalCommentReadStatusService commentReadStatusService,
     SyncRepository syncRepository,
     EntryRestoreService entryRestoreService,
+    LateEditsOfMerged lateEditsOfMerged,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -114,6 +116,40 @@ public class SyncResultsProcessor(
             logger.LogError(e, "Failed to bring back late parts of restored entries, continuing");
             return entryIds.Length == 0 ? syncResults : syncResults with { IsSynced = false };
         }
+    }
+
+    /// <summary>
+    /// Writes what somebody typed in a merged word into the word it was merged into, see <see cref="LateEditsOfMerged"/>, and tells the user.
+    /// Syncs again if there was anything, and looks again at what that brought.
+    /// </summary>
+    /// <returns>what all syncs did; not synced if something couldn't be sent</returns>
+    public async Task<SyncResults> TakeLateEditsAlong(ISyncable remote, SyncResults syncResults)
+    {
+        var latest = syncResults;
+        // Every round needs another merge that arrives during the sync before it
+        for (var round = 0; round < 3; round++)
+        {
+            LateEdits[] late = [];
+            try
+            {
+                late = await lateEditsOfMerged.TakeAlong(latest.MissingFromLocal, latest.MissingFromRemote);
+                if (late.Length == 0) return syncResults;
+                logger.LogInformation("Took late edits of {Count} merged entries and senses along", late.Length);
+                changeEventBus.PublishEntriesChanged(currentProjectService.Project, [.. late.Select(l => l.EntryId).Distinct()], []);
+                changeEventBus.PublishEvent(currentProjectService.Project, new LateEditsOfMergedEvent(late));
+                if (!late.Any(l => l.TakenAlong)) return syncResults;
+                latest = await SyncWith(remote);
+                syncResults = new SyncResults([.. syncResults.MissingFromLocal, .. latest.MissingFromLocal],
+                    [.. syncResults.MissingFromRemote, .. latest.MissingFromRemote], latest.IsSynced);
+                if (!latest.IsSynced) return syncResults;
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Failed to take late edits of merged entries along, continuing");
+                return late.Length == 0 ? syncResults : syncResults with { IsSynced = false };
+            }
+        }
+        return syncResults;
     }
 
     /// <summary>
