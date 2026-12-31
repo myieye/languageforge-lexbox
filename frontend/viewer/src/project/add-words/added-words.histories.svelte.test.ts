@@ -354,7 +354,7 @@ class History {
       const others = !card.word ? [] : [...this.#entries.values()].filter(({lexemeForm}) => lexemeForm[WORD] === card.word);
       // Twice only if one of them has something that isn't from here
       if (others.length > 1 && others.every(entry => textsOf(entry).every(text => parts.includes(text)))) problems.push(`${card.word} is there twice`);
-      if (card.word && card.gloss && all.includes(card.gloss) && !others.some(entry => textsOf(entry).includes(card.gloss!))) problems.push(`${card.gloss} is not the meaning of ${card.word}`);
+      if (card.word && !told.includes(card.word) && card.gloss && all.includes(card.gloss) && !others.some(entry => textsOf(entry).includes(card.gloss!))) problems.push(`${card.gloss} is not the meaning of ${card.word}`);
     }
     if ([...this.#stored.values()].some(word => !isOnlyPhoto(word) || !isSaved(word))) problems.push('something still waits on the device');
     return problems;
