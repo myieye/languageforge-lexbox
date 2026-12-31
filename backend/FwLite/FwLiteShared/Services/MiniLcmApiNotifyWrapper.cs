@@ -119,10 +119,10 @@ public partial class MiniLcmApiNotifyWrapper(
         return result;
     }
 
-    async Task<Entry> IMiniLcmWriteApi.UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    async Task<Entry> IMiniLcmWriteApi.UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         await using var _ = BeginTrackingChanges();
-        var result = await SavedTogether(_api.UpdateEntry(before, after, api ?? this, onlyIfUnchanged));
+        var result = await SavedTogether(_api.UpdateEntry(before, after, api ?? this, onlyIfStill));
         NotifyEntriesChanged([result.Id, .. await _api.GetEntriesChangedWith(result.Id)]);
         return result;
     }

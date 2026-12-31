@@ -310,7 +310,7 @@ public partial class MiniLcmApiValidationWrapper(
         await _api.SubmitUpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         await validators.ValidateAndThrow(after);
         await ValidateMorphTypeChange(before, after);
@@ -323,7 +323,7 @@ public partial class MiniLcmApiValidationWrapper(
         await ThrowIfMainSenseNotInEntry(after, newVariants);
         await ThrowIfCreatesLoop(ToLinks(after, newComponents, newVariants), removed: [..ToLinks(before).Except(ToLinks(after))]);
         await ValidateCustomFieldTextChanges(before, after);
-        return await _api.UpdateEntry(before, after, api ?? this, onlyIfUnchanged);
+        return await _api.UpdateEntry(before, after, api ?? this, onlyIfStill);
     }
 
     private static (Guid, Guid, Guid?) ComponentKey(ComplexFormComponent c) =>

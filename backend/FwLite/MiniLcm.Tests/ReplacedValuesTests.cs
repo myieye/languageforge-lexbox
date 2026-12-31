@@ -52,10 +52,10 @@ public class ReplacedValuesTests
     public void NoticesEveryField(Type type, string field)
     {
         var (own, theirs) = (With(type, field, 1), With(type, field, 2));
-        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, own, theirs)).Should().Throw<ChangedMeanwhileException>();
-        ReplacedValues.ThrowIfAny(Base, own, Base);
-        ReplacedValues.ThrowIfAny(Base, own, own);
-        ReplacedValues.ThrowIfAny(Base, Base, theirs);
+        FluentActions.Invoking(() => ThrowIfAny(Base, own, theirs)).Should().Throw<ChangedMeanwhileException>();
+        ThrowIfAny(Base, own, Base);
+        ThrowIfAny(Base, own, own);
+        ThrowIfAny(Base, Base, theirs);
         FluentActions.Invoking(() => ReplacedValues.ThrowIfNotStill(own, theirs)).Should().Throw<ChangedMeanwhileException>();
         ReplacedValues.ThrowIfNotStill(own, own.Copy());
     }
@@ -66,7 +66,7 @@ public class ReplacedValuesTests
         var (own, theirs) = (Base.Copy(), Base.Copy());
         own.Senses[0].PartOfSpeechId = Guid.NewGuid();
         theirs.Senses[0].PartOfSpeechId = Guid.NewGuid();
-        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, own, theirs)).Should().Throw<ChangedMeanwhileException>();
+        FluentActions.Invoking(() => ThrowIfAny(Base, own, theirs)).Should().Throw<ChangedMeanwhileException>();
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class ReplacedValuesTests
     {
         var before = With(typeof(Sense), nameof(Sense.Gloss), 1);
         var own = With(typeof(Sense), nameof(Sense.Gloss), 2);
-        ReplacedValues.ThrowIfAny(before, own, before with { Senses = [] });
-        ReplacedValues.ThrowIfAny(before, own, null);
+        ThrowIfAny(before, own, before with { Senses = [] });
+        ThrowIfAny(before, own, null);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class ReplacedValuesTests
             var current = Base.Copy();
             add(current);
             FluentActions.Invoking(() => ReplacedValues.ThrowIfNotStill(Base, current)).Should().Throw<ChangedMeanwhileException>();
-            ReplacedValues.ThrowIfAny(Base, Base.Copy(), current);
+            ThrowIfAny(Base, Base.Copy(), current);
         });
     }
 
@@ -108,8 +108,8 @@ public class ReplacedValuesTests
         before.Senses[0].Definition["en"] = new RichString("text 1", "en");
         var theirs = Base.Copy();
         theirs.Senses[0].Definition["en"] = new RichString("text 2", "en");
-        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(before, bold, theirs)).Should().Throw<ChangedMeanwhileException>();
-        ReplacedValues.ThrowIfAny(before, bold, before);
+        FluentActions.Invoking(() => ThrowIfAny(before, bold, theirs)).Should().Throw<ChangedMeanwhileException>();
+        ThrowIfAny(before, bold, before);
     }
 
     [Fact]
@@ -121,10 +121,10 @@ public class ReplacedValuesTests
         own.Senses[0].Gloss["en"] = "mine";
         var beside = before.Copy();
         beside.Senses[0].Gloss["fr"] = "theirs";
-        ReplacedValues.ThrowIfAny(before, own, beside);
+        ThrowIfAny(before, own, beside);
         var same = before.Copy();
         same.Senses[0].Gloss["en"] = "theirs";
-        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(before, own, same)).Should().Throw<ChangedMeanwhileException>();
+        FluentActions.Invoking(() => ThrowIfAny(before, own, same)).Should().Throw<ChangedMeanwhileException>();
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class ReplacedValuesTests
         }
         var seen = WithGloss("\u00e9t\u00e9", NormalizationForm.FormD);
         var stored = WithGloss("\u00e9t\u00e9", NormalizationForm.FormC);
-        ReplacedValues.ThrowIfAny(seen, WithGloss("mine", NormalizationForm.FormD), stored);
+        ThrowIfAny(seen, WithGloss("mine", NormalizationForm.FormD), stored);
         ReplacedValues.ThrowIfNotStill(seen, stored);
     }
 
@@ -161,19 +161,19 @@ public class ReplacedValuesTests
         {
             var current = Base.Copy();
             change(current);
-            FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutSense, current)).Should().Throw<ChangedMeanwhileException>();
+            FluentActions.Invoking(() => ThrowIfAny(Base, withoutSense, current)).Should().Throw<ChangedMeanwhileException>();
         }
 
         var translated = Base.Copy();
         translated.Senses[0].ExampleSentences[0].Translations.Add(new() { Id = Guid.NewGuid() });
-        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutExample, translated)).Should().Throw<ChangedMeanwhileException>();
+        FluentActions.Invoking(() => ThrowIfAny(Base, withoutExample, translated)).Should().Throw<ChangedMeanwhileException>();
 
         var besideIt = Base.Copy();
         besideIt.Senses[0].Gloss["en"] = "theirs";
         besideIt.Senses.Add(new() { Id = Guid.NewGuid() });
-        ReplacedValues.ThrowIfAny(Base, withoutExample, besideIt);
-        ReplacedValues.ThrowIfAny(Base, withoutSense, Base.Copy());
-        ReplacedValues.ThrowIfAny(Base, withoutSense, withoutSense);
+        ThrowIfAny(Base, withoutExample, besideIt);
+        ThrowIfAny(Base, withoutSense, Base.Copy());
+        ThrowIfAny(Base, withoutSense, withoutSense);
     }
 
     [Fact]
@@ -186,8 +186,8 @@ public class ReplacedValuesTests
             if (comment is not null) entry.VariantOf[0].Comment["en"] = new RichString(comment, "en");
             return entry;
         }
-        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(WithComment(null), WithComment("mine"), WithComment("theirs"))).Should().Throw<ChangedMeanwhileException>();
-        ReplacedValues.ThrowIfAny(WithComment(null), WithComment("mine"), WithComment(null));
+        FluentActions.Invoking(() => ThrowIfAny(WithComment(null), WithComment("mine"), WithComment("theirs"))).Should().Throw<ChangedMeanwhileException>();
+        ThrowIfAny(WithComment(null), WithComment("mine"), WithComment(null));
     }
 
     private static Entry With(Type type, string field, int value)
@@ -205,4 +205,23 @@ public class ReplacedValuesTests
         });
         return entry;
     }
+
+    [Fact]
+    public void WhatWasSeenMayBeReplaced_ButNothingNewer()
+    {
+        var (own, theirs, newer) = (With(typeof(Sense), nameof(Sense.Gloss), 1), With(typeof(Sense), nameof(Sense.Gloss), 2), With(typeof(Sense), nameof(Sense.Gloss), 3));
+        ReplacedValues.ThrowIfAny(Base, own, theirs, theirs);
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, own, theirs, newer)).Should().Throw<ChangedMeanwhileException>()
+            .Which.Current.Should().BeSameAs(newer);
+
+        var withoutSense = Base.Copy();
+        withoutSense.Senses.Clear();
+        ReplacedValues.ThrowIfAny(Base, withoutSense, theirs, theirs);
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutSense, theirs, newer)).Should().Throw<ChangedMeanwhileException>();
+        newer = theirs.Copy();
+        newer.Senses[0].ExampleSentences.Add(new() { Id = Guid.NewGuid() });
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutSense, theirs, newer)).Should().Throw<ChangedMeanwhileException>();
+    }
+
+    private static void ThrowIfAny(Entry before, Entry after, Entry? current) => ReplacedValues.ThrowIfAny(before, after, seen: before, current);
 }

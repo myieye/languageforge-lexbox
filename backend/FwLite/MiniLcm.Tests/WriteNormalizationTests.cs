@@ -326,22 +326,25 @@ public class WriteNormalizationTests
     }
 
     [Fact]
-    public async Task UpdateEntry_BeforeAfter_NormalizesBothToNfd()
+    public async Task UpdateEntry_BeforeAfter_NormalizesAllToNfd()
     {
         var before = NfcTestData.CreateNfcEntry();
         var after = NfcTestData.CreateNfcEntry();
+        var seen = NfcTestData.CreateNfcEntry();
 
         Entry? capturedBefore = null;
         Entry? capturedAfter = null;
+        Entry? capturedSeen = null;
         Mock.Get(_mockApi)
-            .Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>(), true))
-            .Callback<Entry, Entry, IMiniLcmApi?, bool>((b, a, _, _) => { capturedBefore = b; capturedAfter = a; })
+            .Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>(), It.IsNotNull<Entry>()))
+            .Callback<Entry, Entry, IMiniLcmApi?, Entry?>((b, a, _, s) => { capturedBefore = b; capturedAfter = a; capturedSeen = s; })
             .ReturnsAsync(after);
 
-        await _normalizingApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: true);
+        await _normalizingApi.UpdateEntry(before, after, api: null, onlyIfStill: seen);
 
         AssertNormalizedToNfd(capturedBefore, before);
         AssertNormalizedToNfd(capturedAfter, after);
+        AssertNormalizedToNfd(capturedSeen, seen);
     }
 
     [Fact]

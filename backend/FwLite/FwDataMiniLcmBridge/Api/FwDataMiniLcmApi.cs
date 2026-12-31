@@ -2445,9 +2445,9 @@ public partial class FwDataMiniLcmApi(
         if (current.IsRoot() && lexEntry.ComplexFormEntryRefs.Any()) ChangeRootAllomorphsToStem(lexEntry);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        if (onlyIfUnchanged) ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
+        if (onlyIfStill is not null) ReplacedValues.ThrowIfAny(before, after, onlyIfStill, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
             async () =>

@@ -514,9 +514,9 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.UpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        return await entryApi.UpdateEntry(before, after, api ?? this, onlyIfUnchanged);
+        return await entryApi.UpdateEntry(before, after, api ?? this, onlyIfStill);
     }
 
     public async Task DeleteEntry(Guid id, Entry? onlyIfStill)
