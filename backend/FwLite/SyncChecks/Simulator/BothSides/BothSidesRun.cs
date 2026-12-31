@@ -76,6 +76,7 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         await x.SendReceive();
         Log("words are sent");
         await Merge();
+        findings.Should().BeEmpty("without the first sync there is nothing to edit in FwLite");
         Log("first sync");
         var y = timing == Timing.AfterAnotherFlexUser || OnlyFlex ? await simulation.AddFlexUser("y") : null;
         var l = await simulation.AddFwLiteUser("l");
