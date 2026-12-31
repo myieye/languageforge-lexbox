@@ -220,7 +220,7 @@ public class AutomaticWritesTests(ITestOutputHelper output)
 
     /// <param name="Hidden">only in a merged word</param>
     /// <param name="Gone">not even there</param>
-    /// <param name="GoneByItself">those of the gone that an automatic write took out</param>
+    /// <param name="GoneByItself">those of the gone that an automatic write took out, and that are there without it</param>
     /// <param name="BackByItself">what somebody took out on purpose, and an automatic write put back</param>
     /// <param name="Back">whoever put it back</param>
     /// <param name="Twice">in the same text</param>
@@ -240,9 +240,10 @@ public class AutomaticWritesTests(ITestOutputHelper output)
             var outcome = await history.Run();
             await using var control = new History(seed * 10_000 + i, false, withOldApp, hasOwnLanguages);
             var outcomeWithout = await control.Run();
+            outcome = outcome with { GoneByItself = [.. outcome.GoneByItself.Except(outcomeWithout.Gone)] };
+            var extra = outcome.Gone.Except(outcomeWithout.Gone).ToArray();
             Add(with, outcome);
             Add(without, outcomeWithout);
-            var extra = outcome.Gone.Except(outcomeWithout.Gone).ToArray();
             if (extra.Length + outcome.GoneByItself.Length + outcome.BackByItself.Length + outcome.Hidden.Length + outcome.Twice.Length > 0)
                 output.WriteLine($"HISTORY {i}: more gone {string.Join(",", extra)}; by itself: gone {string.Join(",", outcome.GoneByItself)}, back {string.Join(",", outcome.BackByItself)}; hidden {string.Join(",", outcome.Hidden)}; twice {string.Join(",", outcome.Twice)}\n{string.Join('\n', history.Log)}\n");
         }
