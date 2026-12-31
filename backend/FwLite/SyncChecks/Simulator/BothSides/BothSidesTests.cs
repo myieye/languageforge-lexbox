@@ -84,7 +84,7 @@ public class BothSidesTests(ITestOutputHelper output)
     private static bool CorrectsAnEarlierForm(WordCase word, string finding) => word.CorrectsAnEarlierForm && finding.StartsWith("RULE M.lexeme.");
 
     // Meanings of a word with the same grammatical info share an object. When one person deletes it while another begins to use it, FixFwData clears the reference.
-    // Two FieldWorks users lose it the same way.
+    // Two FieldWorks users lose it the same way. When the first one changed the object in place, as under "Grammatical Info. Details", the other meaning gets that part of speech.
     private static bool BothSetPartsOfSpeech(WordCase word) =>
         new[] { word.InFlex, word.InFwLite, word.ByAnother }.Count(edit => edit?.Name.StartsWith("part-of-speech") == true) > 1;
 
