@@ -126,11 +126,7 @@
       entry.senses = sense ? [sense] : [];
       // Stop once to show what the pause would have (a warning, or the picker in Lite)
       if (await morphType.settle() && !morphType.blocked) return;
-      if (!validateEntry()) {
-        await tick();
-        (dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? focused)?.focus();
-        return;
-      }
+      if (!validateEntry()) return;
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
@@ -140,6 +136,12 @@
       open = false;
     } finally {
       loading = false;
+      if (open) {
+        await tick(); // a button can't have the focus while it is loading
+        const active = document.activeElement;
+        if (!active || active === document.body || active === dialogContent)
+          (dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? focused)?.focus();
+      }
     }
   }
 

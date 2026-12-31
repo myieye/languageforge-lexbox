@@ -76,35 +76,41 @@
   )}
 >
   <Collapsible.Root open={expanded} onOpenChange={onOpenChange}>
-    <Collapsible.Trigger
-      class="flex w-full cursor-pointer items-center gap-2 px-3.5 py-2.5 text-start [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
-    >
-      {#if firstComment}
-        <CommentAuthorAvatar
-          authorName={firstComment.authorName}
-          authorId={firstComment.authorId}
-          size="sm"
-        />
-      {/if}
-      <div class="min-w-0 flex-1">
-        {#if !expanded && firstComment}
-          <p class="m-0 truncate text-xs text-muted-foreground">
-            {firstComment.text}
-          </p>
+    <div class="flex items-center gap-2 pe-3.5">
+      <Collapsible.Trigger
+        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2.5 ps-3.5 text-start [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
+      >
+        {#if firstComment}
+          <CommentAuthorAvatar
+            authorName={firstComment.authorName}
+            authorId={firstComment.authorId}
+            size="sm"
+          />
         {/if}
-      </div>
-      {#if !expanded && replyCount > 0}
-        <span class="shrink-0 text-[11px] text-muted-foreground">
-          {replyCount === 1 ? $t`1 reply` : $t`${replyCount} replies`}
-        </span>
-      {/if}
-      {#if hasUnread}
-        <span
-          class="size-2 shrink-0 rounded-full bg-primary"
-          aria-label={$t`Unread`}
-          title={$t`Unread`}
-        ></span>
-      {/if}
+        <div class="min-w-0 flex-1">
+          {#if !expanded && firstComment}
+            <p class="m-0 truncate text-xs text-muted-foreground">
+              {firstComment.text}
+            </p>
+          {/if}
+        </div>
+        {#if !expanded && replyCount > 0}
+          <span class="shrink-0 text-[11px] text-muted-foreground">
+            {replyCount === 1 ? $t`1 reply` : $t`${replyCount} replies`}
+          </span>
+        {/if}
+        {#if hasUnread}
+          <span
+            class="size-2 shrink-0 rounded-full bg-primary"
+            aria-label={$t`Unread`}
+            title={$t`Unread`}
+          ></span>
+        {/if}
+        <Icon
+          icon="i-mdi-chevron-down"
+          class="size-4 shrink-0 text-muted-foreground transition-transform"
+        />
+      </Collapsible.Trigger>
       <DevContent>
         <Button
           variant="outline"
@@ -115,16 +121,9 @@
           icon="i-mdi-email-mark-as-unread"
           iconProps={{class: 'size-3.5'}}
           disabled={saving}
-          onclick={(e) => {
-            e.stopPropagation();
-            onMarkUnread?.();
-          }}
+          onclick={() => onMarkUnread?.()}
         />
       </DevContent>
-      <Icon
-        icon="i-mdi-chevron-down"
-        class="size-4 shrink-0 text-muted-foreground transition-transform"
-      />
       {#if canResolve}
       <Tooltip.Root>
         <Tooltip.Trigger>
@@ -143,10 +142,7 @@
               iconProps={{class: 'size-3.5'}}
               disabled={saving}
               {...props}
-              onclick={(e) => {
-                e.stopPropagation();
-                onResolve();
-              }}
+              onclick={() => onResolve()}
             />
           {/snippet}
         </Tooltip.Trigger>
@@ -155,7 +151,7 @@
         </Tooltip.Content>
       </Tooltip.Root>
       {/if}
-    </Collapsible.Trigger>
+    </div>
 
     <Collapsible.Content class="overflow-hidden">
       <div class="border-t border-border px-2 pt-2.5 pb-3">

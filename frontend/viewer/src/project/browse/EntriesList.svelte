@@ -28,6 +28,7 @@
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import {pt} from '$lib/views/view-text';
 
   let {
@@ -213,8 +214,9 @@
   }
 </script>
 
-{#snippet newEntryFromSearchRow(className: string = '')}
+{#snippet newEntryFromSearchRow(className: string = '', rowNumber = 1)}
   <ListItem
+    aria-rowindex={rowNumber}
     class={cn('bg-transparent shadow-none hover:shadow-none border-2 border-dashed border-muted-foreground/40', className)}
     onclick={() => handleNewEntry(shownSearch, shownFilters)}>
     {#snippet icon()}
@@ -246,7 +248,9 @@
   {/if}
 </FabContainer>
 
-<div class="flex-1 h-full relative flex flex-col" role="grid" aria-label={pt($t`Entries`, $t`Words`, viewService.currentView)} aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}>
+<!-- The keys come from the rows, which are buttons. Only the rows in sight exist, so the grid says how many there are. -->
+<!-- svelte-ignore a11y_interactive_supports_focus -->
+<div class="flex-1 h-full relative flex flex-col" role="grid" onkeydown={moveBetweenRows} aria-rowcount={results ? rowCount : undefined} aria-label={pt($t`Entries`, $t`Words`, viewService.currentView)} aria-busy={!entryLoader || (entryLoader.loading && !entryLoader.error)} bind:this={tableElem}>
   {#if progressBar.visible}
     <div class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-primary/20" role="progressbar" aria-label={$t`Loading...`}>
       <div class="h-full w-2/5 bg-primary animate-indeterminate-bar motion-reduce:animate-none"></div>
@@ -303,6 +307,7 @@
           {#if entry}
             <EntryMenu {entry} contextMenu>
               <EntryRow {entry}
+                        aria-rowindex={index + 1}
                         class="mb-2"
                         selected={selectedEntryId === entry.id}
                         onclick={() => onSelectEntry(entry)}
@@ -311,7 +316,7 @@
                         {@attach highlightSearchMatches(shownSearch, {matchDiacritics: shownMatchDiacritics})}/>
             </EntryMenu>
           {:else if index === results?.count}
-            {@render newEntryFromSearchRow()}
+            {@render newEntryFromSearchRow('', index + 1)}
           {:else}
             <EntryRow class="mb-2" skeleton={true} {@attach loadIfRowStays(index)}/>
           {/if}

@@ -27,6 +27,7 @@
   import type {DialogTriggerProps} from 'bits-ui';
   import {Badge} from '$lib/components/ui/badge';
   import {pt} from '$lib/views/view-text';
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
@@ -171,7 +172,7 @@
     </Dialog.Header>
 
     <div class="space-y-2">
-      <div class="space-y-2" role={displayedEntries.length || addedEntries.length ? 'grid' : undefined} aria-label={$t`Results`}>
+      <div class="space-y-2" role={displayedEntries.length || addedEntries.length ? 'grid' : undefined} aria-label={$t`Results`} onkeydown={moveBetweenRows}>
       {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry === entry} onclick={() => select(entry)}>
@@ -233,7 +234,7 @@
               </span>
               <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
             </Collapsible.Trigger>
-            <Collapsible.Content class="space-y-2 py-2.5" role="grid" aria-label={pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}>
+            <Collapsible.Content class="space-y-2 py-2.5" role="grid" onkeydown={moveBetweenRows} aria-label={pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}>
               <ListItem
                 class="flex-row justify-between"
                 disabled={!!disableEntry?.(selectedEntry)}
