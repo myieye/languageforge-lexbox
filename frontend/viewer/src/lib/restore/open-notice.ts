@@ -2,43 +2,50 @@ import {onDestroy} from 'svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 
-/** The one notice about something deleted that a project can have on the screen */
+type Notice = {id: string, entryId: string, isOnlyWay: boolean, dismiss: () => void};
+
+/**
+ * The notices about something deleted that a project has on the screen. A newer one replaces the one before it,
+ * except one that is the only way to get its entry back.
+ */
 class OpenNotice {
-  #current?: {id: string, entryId: string, dismiss: () => void};
+  #open: Notice[] = [];
   #projectClosed = false;
 
   constructor(private projectContext: ProjectContext) {}
 
-  /**
-   * Replaces the notice about an earlier deletion
-   * @param partId what was deleted from the entry, if not the entry itself
-   */
-  show(entryId: string, display: () => () => void, partId?: string) {
+  /** @param options.partId what was deleted from the entry, if not the entry itself */
+  show(entryId: string, display: () => () => void, {partId, isOnlyWay = false}: {partId?: string, isOnlyWay?: boolean} = {}) {
     if (this.#projectClosed) return;
-    this.#current?.dismiss();
-    this.#current = {id: partId ?? entryId, entryId, dismiss: display()};
+    const id = partId ?? entryId;
+    this.#dismiss(notice => notice.id === id || !notice.isOnlyWay);
+    this.#open.push({id, entryId, isOnlyWay, dismiss: display()});
   }
 
   dismiss(id: string) {
-    if (this.#current?.id !== id) return;
-    this.#current.dismiss();
-    this.#current = undefined;
+    this.#dismiss(notice => notice.id === id);
+  }
+
+  #dismiss(isOver: (notice: Notice) => boolean) {
+    const over = this.#open.filter(isOver);
+    this.#open = this.#open.filter(notice => !over.includes(notice));
+    over.forEach(notice => notice.dismiss());
   }
 
   async dismissIfBack() {
-    const checked = this.#current;
-    if (!checked) return;
-    const entry = await this.projectContext.api.getEntry(checked.entryId);
-    // Meanwhile it can have been deleted again, with a new notice
-    const {id, entryId} = checked;
-    const isBack = entry && !entry.deletedAt
-      && (id === entryId || entry.senses.some(s => s.id === id || s.exampleSentences.some(e => e.id === id)));
-    if (isBack && checked === this.#current) this.dismiss(id);
+    await Promise.all(this.#open.map(async checked => {
+      const {id, entryId} = checked;
+      const entry = await this.projectContext.api.getEntry(entryId);
+      const isBack = entry && !entry.deletedAt
+        && (id === entryId || entry.senses.some(s => s.id === id || s.exampleSentences.some(e => e.id === id)));
+      // Meanwhile it can have been deleted again, with a new notice
+      if (isBack) this.#dismiss(notice => notice === checked);
+    }));
   }
 
   closeProject() {
     this.#projectClosed = true;
-    this.#current?.dismiss();
+    this.#dismiss(() => true);
   }
 }
 

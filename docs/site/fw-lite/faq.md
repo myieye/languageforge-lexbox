@@ -77,8 +77,8 @@ you only after the word was restored, it is back in the word. Remove or move it 
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
-deleted it from the word list. That message goes when you delete
-another word or close the project. **Restore** adds the word again with
+deleted it from the word list. Each deleted word has its own message, which stays until you close it
+or the project. **Restore** adds the word again with
 what FieldWorks Lite shows. A meaning, example sentence or picture that was moved to another word before
 the deletion stays there, and a message lists it. Everything that only FieldWorks Classic knows is lost, such as
 pronunciations, grammar notes, the creation date and links from texts. To get
