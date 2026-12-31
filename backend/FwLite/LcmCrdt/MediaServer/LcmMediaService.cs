@@ -3,6 +3,7 @@ using SIL.Harmony.Config;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Mime;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm.Project;
@@ -18,7 +19,7 @@ using MiniLcm.Media;
 
 namespace LcmCrdt.MediaServer;
 
-public class LcmMediaService(
+public partial class LcmMediaService(
     ResourceService<LcmFileMetadata> resourceService,
     CurrentProjectService currentProjectService,
     DataModel dataModel,
@@ -77,6 +78,38 @@ public class LcmMediaService(
             .Where(s => s.EntityIsDeleted && s.TypeName == RemoteResource<LcmFileMetadata>.TypeName && !resources.Contains(s.EntityId))
             .Select(s => s.EntityId).Distinct().ToArrayAsync();
     }
+
+    /// <summary>
+    /// The ids of all files that anything in the project refers to now, perhaps with a few others.
+    /// Finds them in the stored JSON, which is a lot faster than loading all words.
+    /// </summary>
+    public async Task<HashSet<Guid>> FilesInUse()
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        // the row of each object that isn't deleted has the id of its newest snapshot
+        var newestSnapshots = dbContext.Model.GetEntityTypes()
+            .Where(type => type.FindProperty(ObjectSnapshot.ShadowRefName) is not null)
+            .Select(type => $"SELECT \"{ObjectSnapshot.ShadowRefName}\" FROM \"{type.GetTableName()}\"");
+        var objects = dbContext.Database.SqlQueryRaw<string>(
+            $"""
+             SELECT "Entity" AS "Value" FROM "Snapshots"
+             WHERE instr("Entity", '{MediaUri.Scheme}://') > 0 AND "Id" IN ({string.Join(" UNION ALL ", newestSnapshots)})
+             """);
+        var files = new HashSet<Guid>();
+        await foreach (var json in objects.AsAsyncEnumerable())
+        {
+            foreach (var uri in MediaUriInJson.EnumerateMatches(json))
+            foreach (var id in GuidInUri.EnumerateMatches(json.AsSpan(uri.Index, uri.Length)))
+                files.Add(Guid.Parse(json.AsSpan(uri.Index + id.Index, id.Length)));
+        }
+        return files;
+    }
+
+    [GeneratedRegex(MediaUri.Scheme + "://[^\"]*")]
+    private static partial Regex MediaUriInJson { get; }
+
+    [GeneratedRegex("[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex GuidInUri { get; }
 
     /// <summary>
     /// For a file that the server no longer has, although the project uses it. Its resource waits for an upload again,

@@ -49,6 +49,11 @@ If FieldWorks Lite stops before the recording is saved, it tells you the next ti
 Choose the microphone in the same field again, and the recording is still there. It is kept for 30
 days, only on this device and only for the person who recorded it.
 
+## Remove a recording
+
+Choose the three dots beside the play button, then **Remove audio**. FieldWorks Lite asks you first.
+If someone else changes that recording before you answer, theirs stays.
+
 ## I don't see a microphone
 
 - **You can't edit the project.** Viewers and commenters can listen, but not record.

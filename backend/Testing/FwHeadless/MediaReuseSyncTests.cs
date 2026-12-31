@@ -378,6 +378,22 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         (await Get<LcmMediaService>().AllResources()).Should().BeEmpty();
     }
 
+    /// <summary>In a large project that takes seconds, and nearly every project has deleted files</summary>
+    [Theory, ClassData(typeof(Kinds))]
+    public async Task WhenNothingUsesTheDeletedFiles_ASyncDoesNotGoThroughAllWords(Kind kind)
+    {
+        var (word, _) = await AddInFieldWorks(kind);
+        await _serverCrdt.CreateEntry(Word("another file", kind, new MediaUri(Guid.NewGuid(), "localhost")));
+        await DeleteInFieldWorks(word, kind);
+        await SyncServer();
+        var words = new Mock<IMiniLcmReadApi>(MockBehavior.Strict);
+
+        await Get<MediaFileService>().SyncMediaFiles(_projectId, Get<LcmMediaService>(), new MediaInUse(words.Object, _fwData, () => throw new InvalidOperationException()));
+
+        (await Get<LcmMediaService>().DeletedResources()).Should().NotBeEmpty();
+        words.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task ThePictureOfADeletedWordThatIsRestoredLater_ComesBack()
     {
@@ -504,6 +520,39 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         await device.Sync();
 
         await ShouldHaveTheFileEverywhere(other, Kind.Recording, uri);
+    }
+
+    /// <summary>Components and variants from FieldWorks have no id, and reading it fails an assertion</summary>
+    [Fact]
+    public async Task AFileThatAComplexFormInFieldWorksStillUses_ComesBack()
+    {
+        var (word, uri) = await AddInFieldWorks(Kind.Recording);
+        var device = await NewDevice();
+        (await device.Load(uri)).Should().NotBeNull();
+        var component = await _fwData.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "component" } });
+        var complexForm = Word("complex form", Kind.Recording, uri);
+        await _fwData.CreateEntry(complexForm.Copy());
+        await _fwData.CreateComplexFormComponent(new ComplexFormComponent { ComplexFormEntryId = complexForm.Id, ComponentEntryId = component.Id });
+        await _fwData.CreateVariant(new Variant { VariantEntryId = complexForm.Id, MainEntryId = component.Id });
+        var inFieldWorks = (await _fwData.GetEntry(complexForm.Id))!;
+        var link = inFieldWorks.Components.Should().ContainSingle().Subject;
+        var variant = inFieldWorks.VariantOf.Should().ContainSingle().Subject;
+        link.MaybeId.Should().BeNull();
+        variant.MaybeId.Should().BeNull();
+#if DEBUG
+        FluentActions.Invoking(() => link.Id).Should().Throw<Exception>("otherwise this test shows nothing");
+        FluentActions.Invoking(() => variant.Id).Should().Throw<Exception>("otherwise this test shows nothing");
+#endif
+
+        await DeleteInFieldWorks(word, Kind.Recording);
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+
+        await ShouldHaveTheFileEverywhere(complexForm, Kind.Recording, uri);
+        var onServer = (await _serverCrdt.GetEntry(complexForm.Id))!;
+        onServer.Components.Should().ContainSingle();
+        onServer.VariantOf.Should().ContainSingle();
     }
 
     [Theory, ClassData(typeof(Kinds))]
