@@ -14,7 +14,8 @@ internal static class MergedTexts
     /// <summary>The same entry or sense at the last sync, and as it is on the other side</summary>
     /// <param name="IsMergedToo">Whether that side merged the two as well, in either direction</param>
     /// <param name="HasJoinedText">Whether that side merged the other one into this one, so that its texts can be joined ones</param>
-    public record struct Edit<T>(T Before, T Now, bool IsMergedToo = false, bool HasJoinedText = false);
+    /// <param name="IsOnlyInLite">Then the texts were joined with a separator. "house" isn't a part of "guest house", which FieldWorks could have made of two</param>
+    public record struct Edit<T>(T Before, T Now, bool IsMergedToo = false, bool HasJoinedText = false, bool IsOnlyInLite = false);
 
     /// <summary>The entry or sense that stays: at the last sync, on the side that merged, and as the first diff gets it, which is changed here</summary>
     /// <param name="Edited">as it is on the side that didn't merge, the one of <see cref="Edit{T}"/></param>
@@ -24,17 +25,17 @@ internal static class MergedTexts
     /// <returns>whether anything was carried over</returns>
     public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, bool withCitationForms = false)
     {
-        return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText)
-            | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText)
-            | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: true)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: !withCitationForms);
+        return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
+            | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
+            | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite, onlyRecordings: true)
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite, onlyRecordings: !withCitationForms);
     }
 
     /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry})"/>
     public static bool CarryOver(Edit<Sense> edit, Target<Sense> into)
     {
-        return CarryOver(edit.Before.Gloss, edit.Now.Gloss, into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss, edit.IsMergedToo, edit.HasJoinedText)
-            | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo, edit.HasJoinedText);
+        return CarryOver(edit.Before.Gloss, edit.Now.Gloss, into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
+            | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite);
     }
 
     /// <summary>
@@ -98,7 +99,7 @@ internal static class MergedTexts
         return missing.SequenceEqual(Parts(current)) ? [current] : missing;
     }
 
-    private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool hasJoinedText, bool onlyRecordings = false)
+    private static bool CarryOver(MultiString editBefore, MultiString editNow, MultiString before, MultiString merged, MultiString fwData, MultiString edited, bool isMergedToo, bool hasJoinedText, bool isOnlyInLite, bool onlyRecordings = false)
     {
         var isOwn = ReferenceEquals(editBefore, before);
         var isChanged = false;
@@ -112,7 +113,7 @@ internal static class MergedTexts
             // Otherwise this text would replace the first one that the same side gave the one that stays
             if (!isOwn && string.IsNullOrEmpty(current) && Text(edited) != Text(before)) current = Text(edited);
             var isApart = !isOwn && !isMergedToo && Text(edited) != Text(before) && current != Text(merged) && StartsWith(current, Text(edited));
-            if (FindPlace(current, Text(editBefore), text, Text(before), isOwn, hasJoinedText, ws.IsAudio, isApart) is not { } place) continue;
+            if (FindPlace(current, Text(editBefore), text, Text(before), isOwn, hasJoinedText, isOnlyInLite, ws.IsAudio, isApart) is not { } place) continue;
             fwData[ws] = current?[..place.Start] + (place.IsAfterTheRest ? Separator : "") + text + current?[place.End..];
             isChanged = true;
 
@@ -121,7 +122,7 @@ internal static class MergedTexts
         return isChanged;
     }
 
-    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isMergedToo, bool hasJoinedText)
+    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isMergedToo, bool hasJoinedText, bool isOnlyInLite)
     {
         var isOwn = ReferenceEquals(editBefore, before);
         var isChanged = false;
@@ -133,7 +134,7 @@ internal static class MergedTexts
             var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(merged) : Value(fwData);
             if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);
             var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText(), Text(edited));
-            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, hasJoinedText, ws.IsAudio, isApart) is not { } place) continue;
+            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, hasJoinedText, isOnlyInLite, ws.IsAudio, isApart) is not { } place) continue;
             fwData[ws] = current is null ? text : Joined(current, text, place);
             isChanged = true;
 
@@ -190,29 +191,29 @@ internal static class MergedTexts
     /// <param name="isRecording">The text is the name of a file, so two of them can't be joined. The one that is there stays</param>
     /// <param name="isApart">The current text is what the side of the edit wrote for the one that stays, so nothing in it comes from a merge</param>
     /// <returns>null if nothing has to change</returns>
-    private static Place? FindPlace(string? current, string? old, string edited, string? before, bool isOwn, bool hasJoinedText, bool isRecording, bool isApart)
+    private static Place? FindPlace(string? current, string? old, string edited, string? before, bool isOwn, bool hasJoinedText, bool isOnlyInLite, bool isRecording, bool isApart)
     {
         if (string.IsNullOrEmpty(current)) return isOwn ? null : new(0, 0);
         if (isRecording && current != old) return null;
         if (isApart) return IsJoinedPart(current, edited) ? null : new(current.Length, current.Length);
         // Also after a sync that was killed. While the old text is still there, "dog" in "dog food" isn't the edited one
-        if (IndexOfPart(current, edited) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
+        if (IndexOfPart(current, edited, isOnlyInLite) >= 0 && (IsJoinedPart(current, edited) || !IsJoinedPart(current, old))) return null;
         if (isOwn && current == before) return null;
-        var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old);
+        var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old, isOnlyInLite);
         // Each side joined the texts in its own way. Without that, "dog food" doesn't stand for "dog"
         if (hasJoinedText && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => HasWords(edited, part))) return new(0, current.Length);
         // The same text can have been in both
-        if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!) < 0)) return new(index, index + old!.Length);
+        if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!, isOnlyInLite) < 0)) return new(index, index + old!.Length);
         return isOwn ? null : new(current.Length, current.Length);
     }
 
-    /// <summary>However they were joined</summary>
-    public static bool HasPart(string text, string part) => part != "" && IndexOfPart(text, part) >= 0;
+    /// <summary>As Lite joins them, not only with a space</summary>
+    public static bool HasPart(string text, string part) => IsJoinedPart(text, part);
 
     /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, bool)"/> puts it there</summary>
     public static bool HasInstead(string text, string part, string earlier)
     {
-        if (part == "" || IndexOfPart(text, part) is not (>= 0 and var start) || HasPart(earlier, part)) return false;
+        if (part == "" || IndexOfPart(text, part, isOnlyInLite: true) is not (>= 0 and var start) || HasPart(earlier, part)) return false;
         var (before, after) = (text[..start], text[(start + part.Length)..]);
         return before == earlier + Separator && after == ""
             || (earlier.Length >= before.Length + after.Length && earlier.StartsWith(before, StringComparison.Ordinal) && earlier.EndsWith(after, StringComparison.Ordinal));
@@ -292,10 +293,10 @@ internal static class MergedTexts
     private static bool IsJoinedPart(string? text, string? part) =>
         !string.IsNullOrEmpty(part) && (Separator + text + Separator).Contains(Separator + part + Separator, StringComparison.Ordinal);
 
-    private static int IndexOfPart(string text, string part)
+    private static int IndexOfPart(string text, string part, bool isOnlyInLite = false)
     {
         var index = (Separator + text + Separator).IndexOf(Separator + part + Separator, StringComparison.Ordinal);
-        if (index >= 0) return index;
+        if (index >= 0 || isOnlyInLite) return index;
         // FieldWorks joins some texts with only a space, the one that stays first
         if (text.StartsWith(part + " ", StringComparison.Ordinal)) return 0;
         return text.EndsWith(" " + part, StringComparison.Ordinal) ? text.Length - part.Length : -1;
