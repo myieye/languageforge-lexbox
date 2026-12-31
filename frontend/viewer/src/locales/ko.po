@@ -4662,6 +4662,10 @@ msgstr ""
 msgid "Snapshots rebuilt"
 msgstr ""
 
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+msgstr ""
+
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Some people may work on this project in FieldWorks Classic. Changes only move between FieldWorks Lite and FieldWorks Classic when someone with permission syncs them."
