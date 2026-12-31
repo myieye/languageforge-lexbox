@@ -43,7 +43,7 @@
   }
 </script>
 
-<div class={cn('flex gap-4 items-stretch md:justify-end flex-nowrap w-full self-stretch', className)}>
+<div class={cn('flex gap-4 items-stretch md:justify-end flex-wrap w-full self-stretch', className)}>
   <Button
     variant="secondary"
     class={cn('transition-all min-w-fit max-md:basis-0', canSubmit || wasSubmittable ? 'max-md:grow' : 'max-md:grow-3')}

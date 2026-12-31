@@ -9,7 +9,7 @@
 
 <div class="flex flex-wrap justify-start gap-2 overflow-hidden">
   {#each items as item (item.id)}
-    <Badge>
+    <Badge class="max-w-full shrink text-start whitespace-normal wrap-anywhere">
       {item.label || $t`Untitled`}
     </Badge>
   {:else}
