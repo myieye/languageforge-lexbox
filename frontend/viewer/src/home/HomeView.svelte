@@ -190,7 +190,7 @@
             icon: projectIcon,
             title: project.name,
             code: project.code,
-            subtitle: project.server ? $t`Syncs with ${project.server.displayName}` : $t`Local only`,
+            subtitle: project.server ? $t`Syncs with ${project.server.displayName}` : $t`Only on this device`,
           }}
           {#if deleting.has(project.code)}
             <HomeRow {...row} busy={$t`Deleting...`}/>

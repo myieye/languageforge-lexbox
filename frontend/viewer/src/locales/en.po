@@ -1226,10 +1226,10 @@ msgstr "audio recording"
 msgid "Audio saved and uploaded to Lexbox"
 msgstr "Audio saved and uploaded to Lexbox"
 
-#. Status message for local audio save
+#. Success message: the recording is kept, but isn't on Lexbox yet.
 #: src/lib/components/audio/AudioDialog.svelte
-msgid "Audio saved locally"
-msgstr "Audio saved locally"
+msgid "Audio saved on this device"
+msgstr "Audio saved on this device"
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
@@ -3981,12 +3981,6 @@ msgstr "Local"
 msgid "Local and remote"
 msgstr "Local and remote"
 
-#. Subtitle shown on a project card when the project has no server configured (no sync partner).
-#: src/home/HomeView.svelte
-#: src/lib/media-manager/media-file-utils.ts
-msgid "Local only"
-msgstr "Local only"
-
 #. Button, a verb: starts logging in to Lexbox
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
@@ -5064,6 +5058,12 @@ msgstr "Only if editing was turned on for it, and only with your approval"
 #: src/lib/views/custom/CustomViewCustomFields.svelte
 msgid "Only in FieldWorks: {0}"
 msgstr "Only in FieldWorks: {0}"
+
+#. Beside a project that is on no server, and beside a file that isn't uploaded.
+#: src/home/HomeView.svelte
+#: src/lib/media-manager/media-file-utils.ts
+msgid "Only on this device"
+msgstr "Only on this device"
 
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
 msgid "Only possible in FieldWorks Classic"
