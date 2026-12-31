@@ -36,6 +36,7 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -693,10 +694,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
   }
 
-  async getEntry(guid: string) {
+  async getEntry(guid: string): Promise<IEntry | undefined> {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    // like the backends: a deleted entry is no error
+    if (!entry) return undefined;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 
@@ -712,6 +714,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
     const index = this._entries.findIndex(e => e.id === after.id);
+    if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
     this.#rememberParts(this._entries[index]);
     this._entries.splice(index, 1, after);
     this.#projectEventBus.notifyEntryUpdated(after);
@@ -734,6 +737,20 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     sense.exampleSentences.push(exampleSentence);
     this.#projectEventBus.notifyEntryUpdated(entry);
     return Promise.resolve(exampleSentence);
+  }
+
+  updateEntryIfUnchanged(before: IEntry, after: IEntry): Promise<IEntry | undefined> {
+    const current = this._entries.find(e => e.id === after.id);
+    if (!current) return this.updateEntry(before, after);
+    const {merged, conflicts} = mergeEdit(before, after, current);
+    return conflicts.some(({deleted}) => !deleted) ? Promise.resolve(undefined) : this.updateEntry(current, merged);
+  }
+
+  async deleteEntryIfUnchanged(seen: IEntry): Promise<boolean> {
+    const current = this._entries.find(e => e.id === seen.id);
+    if (current && !same(seen, current)) return false;
+    await this.deleteEntry(seen.id);
+    return true;
   }
 
   deleteEntry(guid: string): Promise<void> {

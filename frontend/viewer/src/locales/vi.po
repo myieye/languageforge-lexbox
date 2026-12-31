@@ -1701,6 +1701,7 @@ msgid "Download page"
 msgstr "Tải xuống trang"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download Picture"
 msgstr "Tải ảnh xuống"
 
@@ -4647,6 +4648,10 @@ msgstr ""
 msgid "Snapshots rebuilt"
 msgstr ""
 
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+msgstr ""
+
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Some of your last changes to \"{0}\" were not saved"
 msgstr ""
@@ -4891,6 +4896,10 @@ msgstr ""
 msgid "The base form of the word"
 msgstr ""
 
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "The change may not have been saved. Try again when the connection is back."
+msgstr ""
+
 #: src/project/sync/folder-sync-messages.ts
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
@@ -4955,6 +4964,10 @@ msgstr ""
 
 #: src/project/sync/wifi-sync-messages.ts
 msgid "The other device's copy of this project shares no writing system with yours."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/picture-actions.ts
+msgid "The picture was not saved, because its meaning was deleted"
 msgstr ""
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
@@ -5091,6 +5104,10 @@ msgstr "Hình ảnh này quá lớn để tải lên. Hãy thử giảm độ ph
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 msgstr "Ảnh này quá lớn để tải lên. Hãy thử lưu ảnh với chất lượng JPEG thấp hơn rồi tải lên lại."
+
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "This picture was deleted"
+msgstr ""
 
 #: src/lib/plugins/PluginRunView.svelte
 msgid "This plugin can make changes without asking. Click to make it ask again."

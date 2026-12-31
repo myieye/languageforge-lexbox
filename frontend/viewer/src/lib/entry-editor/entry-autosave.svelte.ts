@@ -21,7 +21,9 @@ export function initEntryAutosave(): void {
     // The type too: a FieldWorks project and its copy share their code and ids.
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
     load: (id) => project.api.getEntry(id),
-    save: (before, after) => project.api.updateEntry(before as IEntry, after as IEntry),
+    save: async (before, after, onlyIfUnchanged) => onlyIfUnchanged
+      ? await project.api.updateEntryIfUnchanged(before as IEntry, after as IEntry) ?? undefined
+      : project.api.updateEntry(before as IEntry, after as IEntry),
     onNotSaved: notifyNotSaved,
   });
   setEntryAutosave(autosave);
@@ -46,12 +48,12 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
   };
 }
 
-export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => void {
+export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => () => void {
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts) => {
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
     const text = typedTexts.join('\n');
-    AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
+    return AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
   };
 }

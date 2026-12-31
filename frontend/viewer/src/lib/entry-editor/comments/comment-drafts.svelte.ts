@@ -1,5 +1,4 @@
 import {randomId} from '$lib/utils';
-import {useProjectContext} from '$project/project-context.svelte';
 import {useDrafts, type Drafts} from '../drafts.svelte';
 import type {CommentSubject} from './comment-subjects';
 
@@ -60,7 +59,5 @@ class CommentDrafts {
 }
 
 export function useCommentDrafts(): CommentDrafts {
-  // By user, so that nobody sends what the previous user of this computer wrote
-  const userId = useProjectContext().projectData?.lastUserId;
-  return new CommentDrafts(useDrafts<CommentDraft>('comment', userId));
+  return new CommentDrafts(useDrafts<CommentDraft>('comment'));
 }

@@ -178,8 +178,11 @@
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
     if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
-    sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
-    ondelete?.({entry, sense, example});
+    // While the dialog was open, a refresh may have replaced every object of the entry
+    const currentSense = entry.senses.find(s => s.id === sense.id);
+    if (!currentSense) return;
+    currentSense.exampleSentences = currentSense.exampleSentences.filter(e => e.id !== example.id);
+    ondelete?.({entry, sense: currentSense, example});
     entry = entry; // examples are not updated without this
   }
   function moveExample(sense: ISense, example: IExampleSentence, i: number) {

@@ -1,6 +1,7 @@
 import {AppNotification} from '$lib/notifications/notifications';
 import type {IJsInvokableLogger} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IJsInvokableLogger';
 import {delay} from '$lib/utils/time';
+import {isConnectionLost} from '$lib/services/backend-connection';
 import {useJsInvokableLogger} from '$lib/services/js-invokable-logger';
 
 type UnifiedErrorEvent = {
@@ -25,6 +26,8 @@ export function unifyErrorEvent(event: ErrorEvent | PromiseRejectionEvent | Erro
   }
 }
 
+const NOT_CONNECTED = `Cannot send data if the connection is not in the 'Connected' State`;
+
 function shouldIgnoreError(message: string): boolean {
   if (message.includes('Perhaps the DotNetObjectReference instance was already disposed')) return true;
   // Blazor WebView completing a JS->.NET call whose JS-side registry was already torn down (e.g. page refresh).
@@ -35,6 +38,8 @@ function shouldIgnoreError(message: string): boolean {
   // Harmless error that seems to be caused by animate-out css inside a portal that is removed from the DOM.
   // Tried hard to make a repro for bits-ui, but failed. Occurs whenever a dropdown (e.g.) is open during navigation or similar.
   if (message.includes('this.opts.onOpenChangeComplete.current')) return true;
+  // Blazor rejects one of its own promises for every call made meanwhile, and the page already says that the connection is lost.
+  if (isConnectionLost() && message.includes(NOT_CONNECTED)) return true;
   return false;
 }
 
@@ -110,7 +115,7 @@ function safeToLogErrorToDotNet(details: string): boolean {
   if (details.includes('JsInvokableLogger')) return false;
   if (details.includes('tryLogErrorToDotNet')) return false;
   // dotnet is not available (can also be cyclical)
-  if (details.includes('Cannot send data if the connection is not in the \'Connected\' State')) return false;
+  if (details.includes(NOT_CONNECTED)) return false;
   return true;
 }
 

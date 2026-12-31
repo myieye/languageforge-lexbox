@@ -21,8 +21,9 @@ internal static class SingleInstance
 {
     private const string MainWindowClass = "WinUIDesktopWin32WindowClass";
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(5);
-    /// <summary>Long enough for a closing app to stop its services.</summary>
     private static readonly TimeSpan ClaimTimeout = TimeSpan.FromSeconds(15);
+    /// <summary>For an app that says it is closing: starting beside it crashes, and it may still be saving.</summary>
+    private static readonly TimeSpan ClosingTimeout = TimeSpan.FromMinutes(ProjectSaveQueue.QuitTimeoutMinutes + 1);
     private static readonly TaskCompletionSource Loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static volatile bool _closing;
 
@@ -47,14 +48,20 @@ internal static class SingleInstance
     {
         var name = PipeName(dataDir);
         var waiting = Stopwatch.StartNew();
+        var isClosing = false;
         while (!TryClaim(name))
         {
-            if (TryHandOff(name, args)) return true;
+            var accepted = TryHandOff(name, args);
+            if (accepted == true) return true;
+            var saidSo = isClosing;
+            isClosing |= accepted == false;
             //better a start that may fail than an app that can't be opened
-            if (waiting.Elapsed > ClaimTimeout) return false;
+            if (waiting.Elapsed > (isClosing ? ClosingTimeout : ClaimTimeout)) return false;
             StartupSplash.Show(args);
+            if (isClosing && !saidSo) StartupSplash.SetStatus("Still saving. This can take a few minutes.");
             Thread.Sleep(100);
         }
+        if (isClosing) StartupSplash.SetStatus("");
         return false;
     }
 
@@ -82,7 +89,8 @@ internal static class SingleInstance
         return true;
     }
 
-    private static bool TryHandOff(string name, string[] args)
+    /// <summary>False when the running app is closing, null when it didn't answer.</summary>
+    private static bool? TryHandOff(string name, string[] args)
     {
         try
         {
@@ -92,11 +100,11 @@ internal static class SingleInstance
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException or OperationCanceledException)
         {
-            return false;
+            return null;
         }
     }
 
-    private static async Task<bool> HandOff(string name, string[] args)
+    private static async Task<bool?> HandOff(string name, string[] args)
     {
         using var timeout = new CancellationTokenSource(ReplyTimeout);
         await using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut,
@@ -106,7 +114,7 @@ internal static class SingleInstance
         if (GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var runningProcessId)) AllowSetForegroundWindow(runningProcessId);
         await pipe.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(args) + "\n"), timeout.Token);
         var reply = new byte[1];
-        return await pipe.ReadAsync(reply, timeout.Token) == 1 && reply[0] == 1;
+        return await pipe.ReadAsync(reply, timeout.Token) == 1 ? reply[0] == 1 : null;
     }
 
     internal static async Task ListenForLaunches(NamedPipeServerStream pipe)

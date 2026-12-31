@@ -1696,6 +1696,7 @@ msgid "Download page"
 msgstr "Download page"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Download Picture"
 msgstr "Download Picture"
 
@@ -4642,6 +4643,10 @@ msgstr "Small custom apps that work with this project's dictionary — shared wi
 msgid "Snapshots rebuilt"
 msgstr "Snapshots rebuilt"
 
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+msgstr "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. Open the project first to save it."
+
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Some of your last changes to \"{0}\" were not saved"
 msgstr "Some of your last changes to \"{0}\" were not saved"
@@ -4886,6 +4891,10 @@ msgstr "The base form of the entry"
 msgid "The base form of the word"
 msgstr "The base form of the word"
 
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "The change may not have been saved. Try again when the connection is back."
+msgstr "The change may not have been saved. Try again when the connection is back."
+
 #: src/project/sync/folder-sync-messages.ts
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
@@ -4951,6 +4960,10 @@ msgstr "The other device stopped sharing."
 #: src/project/sync/wifi-sync-messages.ts
 msgid "The other device's copy of this project shares no writing system with yours."
 msgstr "The other device's copy of this project shares no writing system with yours."
+
+#: src/lib/entry-editor/field-editors/picture-actions.ts
+msgid "The picture was not saved, because its meaning was deleted"
+msgstr "The picture was not saved, because its meaning was deleted"
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "The plugin “{0}” is asking to make this change to your dictionary:"
@@ -5086,6 +5099,10 @@ msgstr "This picture is too large to upload. Try reducing the resolution and upl
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
 msgstr "This picture is too large to upload. Try saving it at a lower JPEG quality and uploading again."
+
+#: src/lib/entry-editor/field-editors/PicturesEditor.svelte
+msgid "This picture was deleted"
+msgstr "This picture was deleted"
 
 #: src/lib/plugins/PluginRunView.svelte
 msgid "This plugin can make changes without asking. Click to make it ask again."
