@@ -1,3 +1,4 @@
+using System.Reflection;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Changes.CustomJsonPatches;
@@ -17,6 +18,7 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
 {
     private static readonly WritingSystemId[] WsIds = ["en", "fr", "de", "en-Zxxx-x-audio"];
     private readonly FailingSave _failingSave = new();
+    private readonly HashSet<string> _filledColumns = [];
     private MiniLcmApiFixture _first = null!;
     private MiniLcmApiFixture _second = null!;
 
@@ -103,6 +105,7 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         await IndexShouldEqualARebuiltOne(_first, "last sync");
         await IndexShouldEqualARebuiltOne(_second, "last sync");
         failed.Should().BePositive();
+        _filledColumns.Should().BeEquivalentTo(Columns.Select(c => c.Name), "a column that no edit fills isn't tested");
         output.WriteLine($"{await _first.DbContext.Entries.CountAsync()} entries, {await _first.DbContext.Senses.CountAsync()} senses, {await _first.DbContext.ExampleSentences.CountAsync()} examples at the end");
     }
 
@@ -191,7 +194,7 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
     private Task<EntrySearchRecord> Record(Guid entryId) =>
         _first.DbContext.Set<EntrySearchRecord>().AsNoTracking().SingleAsync(r => r.Id == entryId);
 
-    private static async Task IndexShouldEqualARebuiltOne(MiniLcmApiFixture device, string because)
+    private async Task IndexShouldEqualARebuiltOne(MiniLcmApiFixture device, string because)
     {
         var records = await Records();
         await EntrySearchService.RegenerateEntrySearchTable(device.DbContext);
@@ -199,18 +202,22 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
         records.Except(rebuilt).Should().BeEmpty($"these are stale after {because}");
         records.Should().BeEquivalentTo(rebuilt, because);
 
-        async Task<string[]> Records() =>
-        [
-            ..(await device.DbContext.Set<EntrySearchRecord>().AsNoTracking().ToArrayAsync()).Select(Text)
-        ];
+        async Task<string[]> Records()
+        {
+            var records = await device.DbContext.Set<EntrySearchRecord>().AsNoTracking().ToArrayAsync();
+            _filledColumns.UnionWith(Columns.Where(c => records.Any(r => (string)c.GetValue(r)! != "")).Select(c => c.Name));
+            return [.. records.Select(Text)];
+        }
     }
 
     // the order of the texts in a column is not defined, and doesn't matter to a search
     private static string Text(EntrySearchRecord r)
     {
-        string[] columns = [r.Headword, r.LexemeForm, r.CitationForm, r.Gloss, r.Definition, r.Example, r.Translation, r.FoldedCore, r.FoldedExtra];
-        return $"{r.Id} {string.Join(" | ", columns.Select(c => string.Join(' ', c.Split([' ', '\n']).Order(StringComparer.Ordinal))))}";
+        return $"{r.Id} {string.Join(" | ", Columns.Select(c => $"{c.Name}: {string.Join(' ', ((string)c.GetValue(r)!).Split([' ', '\n']).Order(StringComparer.Ordinal))}"))}";
     }
+
+    // read from the record, so that a column that is added later is compared too
+    private static readonly PropertyInfo[] Columns = [.. typeof(EntrySearchRecord).GetProperties().Where(p => p.PropertyType == typeof(string))];
 
     private static RichMultiString Rich(WritingSystemId ws, string text) => new() { [ws] = new RichString(text, ws) };
 
