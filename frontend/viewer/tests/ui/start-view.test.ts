@@ -113,7 +113,7 @@ test.describe('Choosing the view to start with', () => {
     await expect(card(page)).toBeVisible();
     // What a small phone has left above its keyboard
     await page.setViewportSize({width: 320, height: 330});
-    const search = page.getByRole('textbox', {name: /filter/i});
+    const search = project.entriesList.searchInput;
     await search.fill('nyumba');
     await expect(card(page)).toBeHidden();
     await expect(search).toBeFocused();
