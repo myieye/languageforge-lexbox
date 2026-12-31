@@ -61,7 +61,7 @@ export class AddedWord {
   photoUrl = $state<string>();
   /** Changes that arrive while it is saved are saved in another round */
   dirty = false;
-  /** Typed completely, so the device has to keep it although it is unchecked. Until then the field does. */
+  /** No meaning comes any more, so it can be told when the dictionary has it. Until then the field shows it. */
   complete = false;
   /** Settles when that is known */
   answer: Promise<void> = Promise.resolve();
@@ -405,7 +405,7 @@ export class AddedWords {
     if (!word.data.unchecked) return this.#save(word);
     word.removalFailed = false;
     word.show();
-    if (word.complete) void this.#store({...word.data});
+    void this.#store({...word.data});
   }
 
   addPhoto(file: File): AddedWord {
@@ -431,7 +431,7 @@ export class AddedWords {
       },
       end: (milliseconds) => {
         if (milliseconds < MIN_RECORDING_MS || !recording.pieces.length) {
-          if (!this.words.includes(word) || word.data.unchecked && !word.complete) void this.#forget(word);
+          if (!this.words.includes(word)) void this.#forget(word);
           else this.#changed(word);
           return undefined;
         }
@@ -522,7 +522,7 @@ export class AddedWords {
     this.current = word;
     this.words = [word, ...this.words];
     word.data.removed = undefined;
-    if (word.status === 'saved' || word.data.unchecked && !word.complete) void this.#forget(word);
+    if (word.status === 'saved') void this.#forget(word);
     else this.#changed(word);
     if (word.data.unchecked) this.retry(word);
   }
