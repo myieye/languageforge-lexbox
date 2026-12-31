@@ -41,6 +41,7 @@ public static class LabServer
         static string Mime(string n) => Path.GetExtension(n).ToLower() switch { ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".wav" => "audio/wav", ".flac" => "audio/flac", ".mp3" => "audio/mpeg", ".webm" => "audio/webm", ".m4a" => "audio/mp4", ".ogg" => "audio/ogg", _ => "application/octet-stream" };
         app.MapPost("/api/media", async (HttpRequest q) =>
         {
+            if (File.Exists($"{fw}/../fail-uploads")) return Results.StatusCode(503);
             var f = await q.ReadFormAsync(); var file = f.Files[0]; var id = Guid.Parse(f.TryGetValue("fileId", out var v) ? (string)v : q.Query["fileId"]); var name = f.TryGetValue("filename", out var n) && n.Count > 0 ? (string)n : file.FileName;
             var m = Mime(name); var path = $"LinkedFiles/{(m.StartsWith("image") ? "Pictures" : m.StartsWith("audio") ? "AudioVisual" : "Others")}/{id}/{name}";
             Directory.CreateDirectory(Path.GetDirectoryName($"{fw}/{path}")); await using (var o = File.Create($"{fw}/{path}")) await file.CopyToAsync(o);

@@ -136,7 +136,7 @@
     const answer = await send(async () => ({
       saved: await saveOwnPart(call, (entry, result) => ({
         ...entry,
-        senses: entry.senses.map((s) => (s.id === senseId ? {...s, pictures: after(s.pictures as IPicture[], result)} : s)),
+        senses: entry.senses.map((s) => (s.id === senseId ? {...s, pictures: after((s.pictures ?? []) as IPicture[], result)} : s)),
       })),
     }));
     if (!answer) return false;
