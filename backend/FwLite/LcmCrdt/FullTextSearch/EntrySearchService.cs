@@ -64,11 +64,9 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             .ThenByDescending(t => t.HeadwordExactMatches)
             .ThenBy(t => t.Headword.Length)
             .ThenBy(t => t.Headword.CollateUnicode(wsId))
-            .ThenBy(t => t.HeadwordMatches
-                ? morphTypeTable.Where(mt => mt.Kind == t.Entry.MorphType || mt.Kind == MorphTypeKind.Stem)
-                    .OrderBy(mt => mt.Kind == MorphTypeKind.Stem ? 1 : 0) // stem is the fallback, so it should come last
-                    .Select(mt => mt.SecondaryOrder).FirstOrDefault()
-                : int.MaxValue)
+            .ThenBy(t => morphTypeTable.Where(mt => mt.Kind == t.Entry.MorphType || mt.Kind == MorphTypeKind.Stem)
+                .OrderBy(mt => mt.Kind == MorphTypeKind.Stem ? 1 : 0) // stem is the fallback, so it should come last
+                .Select(mt => mt.SecondaryOrder).FirstOrDefault())
             .ThenBy(t => t.Entry.HomographNumber)
             .ThenBy(t => t.Entry.Id);
 
