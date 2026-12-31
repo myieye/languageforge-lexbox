@@ -11,6 +11,9 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
     //used to allow comparing null to an empty list, eg Senses=null should be true when there are no senses
     private static object? EmptyToNull<T>(IList<T> list) => list.Count == 0 ? null : list;
     private static object? EmptyToNull<T>(IEnumerable<T> list) => !list.Any() ? null : list;
+    private static bool IsBlank(string text) => text.All(c => char.IsWhiteSpace(c) || c == TranslationSeparator[0]);
+    private static string TrimBlank(string text) => IsBlank(text) ? "" : text.Trim();
+
     private static string PlainText(ICmObject obj, ITsMultiString text, string writingSystems)
     {
         // a list only when needed: this runs for every object
@@ -33,7 +36,7 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
         entry.AllSenses.SelectMany(s => s.ExamplesOS).Select(example => PlainText(example, example.Example, ws));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesExistingSentence => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
-            .Select(example => PlainText(example, example.Example, ws).Trim());
+            .Select(example => TrimBlank(PlainText(example, example.Example, ws)));
     public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentencesTranslations =>
         e => e.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
             .Select(example => EmptyToNull(example.TranslationsOC.Where(t => LcmHelpers.HasText(t.Translation))));
@@ -41,7 +44,7 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesSentenceTranslation => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
             .Select(example => string.Join(TranslationSeparator,
-                example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrWhiteSpace(text))));
+                example.TranslationsOC.Select(t => PlainText(example, t.Translation, ws)).Where(text => !IsBlank(text))));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesTranslationsText => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS)
             .Select(example => string.Join(TranslationSeparator,

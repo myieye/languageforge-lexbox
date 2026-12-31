@@ -396,7 +396,11 @@
     if (!gloss || !isContentWord(entry, gloss.text)) return null;
     var answer = graphemes(lower(head));
     if (answer.length < 3 || answer.length > 12) return null;
-    var richness = (entry.senses || []).some(function (s) { return s.exampleSentences && s.exampleSentences.length; }) ? 1 : 0;
+    var richness = (entry.senses || []).some(function (s) {
+      return (s.exampleSentences || []).some(function (example) {
+        return Object.values(example.sentence || {}).some(function (text) { return fwlite.asText(text).trim(); });
+      });
+    }) ? 1 : 0;
     return {
       answer: answer, entry: entry, headword: head,
       score: richness + (answer.length >= 4 && answer.length <= 8 ? 2 : 0) + (gloss.text.length <= 40 ? 1 : 0)
