@@ -4348,7 +4348,15 @@ msgid "Restore"
 msgstr "복원"
 
 #: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more."
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
 msgid "Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more."
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more."
 msgstr ""
 
 #. Explains the checkbox "Also search definitions, examples, notes and custom fields"

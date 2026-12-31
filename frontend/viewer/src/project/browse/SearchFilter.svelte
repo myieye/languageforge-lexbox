@@ -167,9 +167,11 @@
               {#if moreFieldsMode === 'auto'}
                 {$t`On for this search, from "more results". Turns off when you clear the search.`}
               {:else if searchesCustomFields}
-                {$t`Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more.`}
+                {pt($t`Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more.`,
+                  $t`Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more.`, viewService.currentView)}
               {:else}
-                {$t`Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more.`}
+                {pt($t`Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more.`,
+                  $t`Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more.`, viewService.currentView)}
               {/if}
             </p>
           </div>
