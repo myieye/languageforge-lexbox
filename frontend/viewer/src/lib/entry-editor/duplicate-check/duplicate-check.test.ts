@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import type {IEntry, IWritingSystem} from '$lib/dotnet-types';
+import type {IAllomorph, IEntry, IWritingSystem} from '$lib/dotnet-types';
 import {MorphTypeKind} from '$lib/dotnet-types';
 import {
   classifyDuplicateCheckResults,
@@ -177,6 +177,18 @@ describe('isSimilarWord', () => {
 });
 
 describe('classifyQueryResults', () => {
+  it('takes an identical allomorph for the same word, but not a similar one', () => {
+    const [go, wend] = [makeEntry({lexemeForm: {seh: 'go'}}), makeEntry({lexemeForm: {seh: 'wend'}})];
+    const allomorphs = new Map([
+      [go.id, [{form: {seh: 'wént'}} as unknown as IAllomorph]],
+      [wend.id, [{form: {seh: 'wents'}} as unknown as IAllomorph]],
+    ]);
+
+    expect(classifyDuplicateCheckResults([go, wend], vernQueries('wént'), writingSystems, allomorphs))
+      .toEqual([{entry: go, kind: 'same-word', field: 'allomorph'}]);
+    expect(classifyDuplicateCheckResults([go, wend], vernQueries('wént'), writingSystems)).toEqual([]);
+  });
+
 
   it('classifies exact headword matches as same-word, even via lexeme form or in other ws', () => {
     const byLexeme = makeEntry({lexemeForm: {seh: 'nyumba'}});

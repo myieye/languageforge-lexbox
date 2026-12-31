@@ -1,6 +1,7 @@
 using System.Net.Mime;
 using System.Security.Cryptography;
 using System.Text;
+using FwDataMiniLcmBridge.Api;
 using FwHeadless.Controllers;
 using FwHeadless.Services;
 using LcmCrdt.MediaServer;
@@ -9,6 +10,7 @@ using LexCore.Exceptions;
 using LexData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MiniLcm;
 using MiniLcm.Media;
 using SIL.LCModel;
 using FileMetadata = LexCore.Entities.FileMetadata;
@@ -28,7 +30,16 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         var existingFwFiles = FilesRelativeToHgRepo(cache).ToHashSet();
         await foreach (var mediaFile in existingDbFiles)
         {
-            if (existingFwFiles.Remove(MediaFilePath.Normalize(mediaFile.Filename)))
+            var path = MediaFilePath.Normalize(mediaFile.Filename);
+            if (mediaFile.Revision == 0 && existingFwFiles.Contains(path))
+            {
+                //a file that we waited for can also come back by Send/Receive
+                if (MediaFilePath.IsInOwnFolder(path, mediaFile.Id)) mediaFile.Revision = 1;
+                //elsewhere it may be another one with the same name, so it gets an id of its own
+                else path = mediaFile.Filename = MediaFilePath.InOwnFolder(path, mediaFile.Id);
+            }
+
+            if (existingFwFiles.Remove(path))
             {
                 //nothing to do, the file exists in the db and in the hg repo
                 continue;
@@ -38,8 +49,9 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
             //path for a binary that hasn't been uploaded), so don't mistake it for a hg-side deletion and remove it.
             if (mediaFile.Revision == 0) continue;
 
-            //file has been deleted from hg, so remove it from the db
-            dbContext.Files.Remove(mediaFile);
+            //file has been deleted from hg. Something may still use it, only SyncMediaFiles(projectId, ...) can tell:
+            //it either deletes the row, or keeps it for the next upload
+            mediaFile.Revision = 0;
             result.Removed.Add(mediaFile);
         }
         //files not removed are newly created, and we need to record them in the db
@@ -127,8 +139,12 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         return Path.Join(config.Value.GetFwDataFolder(mediaFile.ProjectId), mediaFile.Filename);
     }
 
-    public virtual async Task SyncMediaFiles(Guid projectId, LcmMediaService lcmMediaService)
+    public virtual async Task SyncMediaFiles(Guid projectId, LcmMediaService lcmMediaService, MediaInUse mediaInUse)
     {
+        //an upload may have finished since the first half of the sync read the rows
+        dbContext.ChangeTracker.Clear();
+        await AskForMissingFilesInUse(projectId, lcmMediaService, mediaInUse);
+
         var lcmResources = (await lcmMediaService.AllResources()).ToDictionary(r => r.Id);
         var existingDbFiles = dbContext.Files.Where(p => p.ProjectId == projectId).AsAsyncEnumerable();
         var dbChanged = false;
@@ -139,7 +155,17 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
                 //the file was already tracked in harmony, but the metadata is missing, so add it
                 if (lcmResource.Metadata is null)
                     await lcmMediaService.AddMissingMetadata(lcmResource, ToLcmFileMetadata(existingDbFile));
-                //nothing to do, the file was already tracked in harmony
+                if (existingDbFile.Revision == 0 && lcmResource.Remote)
+                {
+                    // deleted from hg, and AskForMissingFilesInUse found no use of it
+                    dbContext.Files.Remove(existingDbFile);
+                    dbChanged = true;
+                    await lcmMediaService.DeleteResource(lcmResource.Id);
+                }
+                else if (existingDbFile.Revision > 0 && lcmResource is { Remote: false, Metadata: not null })
+                {
+                    await lcmMediaService.MarkAsUploaded(lcmResource.Id);
+                }
                 continue;
             }
 
@@ -192,6 +218,41 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         if (dbChanged) await dbContext.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// When FieldWorks deletes the last picture of a file, and the file, a device may have used that file again without having synced.
+    /// Then the file must not stay deleted. The server hasn't got it anymore, but that device has.
+    /// </summary>
+    private async Task AskForMissingFilesInUse(Guid projectId, LcmMediaService lcmMediaService, MediaInUse mediaInUse)
+    {
+        var rows = await dbContext.Files.Where(f => f.ProjectId == projectId).ToDictionaryAsync(f => f.Id);
+        var uploadedOrDeleted = (await lcmMediaService.AllResources()).Where(r => r.Remote).Select(r => r.Id).Concat(await lcmMediaService.DeletedResources());
+        var missingFiles = uploadedOrDeleted.Where(id => rows.GetValueOrDefault(id) is null or { Revision: 0 }).ToHashSet();
+        if (missingFiles.Count == 0) return;
+        var (inUse, inFieldWorks) = await mediaInUse.Find(missingFiles);
+        foreach (var fileId in inUse)
+        {
+            var row = rows.GetValueOrDefault(fileId);
+            await lcmMediaService.AskForUploadAgain(fileId, row is null ? null : ToLcmFileMetadata(row), config.Value.MaxUploadFileSizeBytes);
+            //FieldWorks only finds it at the old path
+            if (row is not null && !inFieldWorks.Contains(fileId)) row.Filename = MediaFilePath.InOwnFolder(row.Filename, fileId);
+        }
+        await dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// When FieldWorks deletes the last picture it knows of a file, it deletes the file's object too. If Send/Receive then brings
+    /// another picture of that file, that one is left without a file, although nobody took it away.
+    /// The merge would take it away in the CRDT too. Without it in the snapshot, the merge gives it back to FieldWorks.
+    /// </summary>
+    public virtual void ForgetFilesThatPicturesLost(ProjectSnapshot snapshot, FwDataMiniLcmApi fwdataApi)
+    {
+        foreach (var picture in snapshot.Entries.SelectMany(e => e.Senses).SelectMany(s => s.Pictures))
+        {
+            if (picture.MediaUri != MediaUri.NotFound && fwdataApi.IsPictureWithoutFile(picture.Id) && FindMediaFile(picture.MediaUri.FileId) is not null)
+                picture.MediaUri = MediaUri.NotFound;
+        }
+    }
+
     private static FileMetadata FromLcmFileMetadata(LcmFileMetadata metadata)
     {
         return new FileMetadata
@@ -226,6 +287,8 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         var entry = dbContext.Entry(mediaFile);
         if (entry.State == EntityState.Detached) entry.State = EntityState.Added;
 
+        //while we waited for this file, FieldWorks may have got another one with its name
+        if (mediaFile.Revision == 0 && File.Exists(FilePath(mediaFile))) mediaFile.Filename = MediaFilePath.InOwnFolder(mediaFile.Filename, mediaFile.Id);
         var filePath = FilePath(mediaFile);
         var dirName = Path.GetDirectoryName(filePath);
         if (dirName is not null) Directory.CreateDirectory(dirName);

@@ -55,14 +55,21 @@ internal static class LcmHelpers
         return false;
     }
 
-    internal static bool SearchValue(this ITsMultiString multiString, LcmCache cache, string value, bool matchDiacritics)
+    /// <summary>With the marker of their type, because the list of allomorphs shows "im-", not "im".</summary>
+    internal static bool SearchAllomorphs(this ILexEntry entry, string value, bool matchDiacritics)
+    {
+        return entry.AlternateFormsOS.Any(form => form.Form.SearchValue(entry.Cache, value, matchDiacritics, form.MorphTypeRA));
+    }
+
+    internal static bool SearchValue(this ITsMultiString multiString, LcmCache cache, string value, bool matchDiacritics, IMoMorphType? morphType = null)
     {
         for (var i = 0; i < multiString.StringCount; i++)
         {
             var tsString = multiString.GetStringFromIndex(i, out var ws);
             if (cache.GetWritingSystemId(ws).IsAudio) continue;
             if (string.IsNullOrEmpty(tsString.Text)) continue;
-            if (tsString.Text.ContainsDiacriticMatch(value, matchDiacritics))
+            var text = morphType is null ? tsString.Text : morphType.Prefix + tsString.Text + morphType.Postfix;
+            if (text.ContainsDiacriticMatch(value, matchDiacritics))
             {
                 return true;
             }

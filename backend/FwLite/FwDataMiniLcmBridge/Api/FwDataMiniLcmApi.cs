@@ -1578,13 +1578,15 @@ public partial class FwDataMiniLcmApi(
     {
         return entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
                entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
+               entry.SearchAllomorphs(query, matchDiacritics) ||
                senses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 
     // null if neither the word nor a gloss matches, see EntryQueryHelpers.FormOrGlossMatchRank in LcmCrdt
     private static int? FormOrGlossMatchRank(ILexEntry entry, string query, bool matchDiacritics)
     {
-        if (entry.SearchHeadWord(query, matchDiacritics) || entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true) return 0;
+        if (entry.SearchHeadWord(query, matchDiacritics) || entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true
+            || entry.SearchAllomorphs(query, matchDiacritics)) return 0;
         return entry.AllSenses.Min(s => s.Gloss.GlossMatchRank(entry.Cache, query, matchDiacritics));
     }
 
@@ -3220,6 +3222,9 @@ public partial class FwDataMiniLcmApi(
         if (lcmPicture is not null) ValidateOwnership(lcmPicture, entryId, senseId);
         return Task.FromResult(lcmPicture is null ? null : FromLcmPicture(senseId, lcmPicture));
     }
+
+    public bool IsPictureWithoutFile(Guid id) =>
+        PictureRepository.TryGetObject(id, out var lcmPicture) && lcmPicture.PictureFileRA is null;
 
     internal void CreatePicture(ILexSense lexSense, Picture picture, BetweenPosition? between = null)
     {
