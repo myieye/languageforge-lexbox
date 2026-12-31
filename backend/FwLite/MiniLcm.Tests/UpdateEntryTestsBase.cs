@@ -449,8 +449,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var own = before.Copy();
         own.Senses[0].Gloss["en"] = "mine";
         own.CitationForm["en"] = "mine";
-        // FwData refuses every edit of a sense that is in another entry
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
 
         (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("theirs");
         (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
