@@ -1,4 +1,4 @@
-import type {IEntry, ISense} from '$lib/dotnet-types';
+import type {IAllomorph, IEntry, ISense} from '$lib/dotnet-types';
 import type {WritingSystemService} from '$project/data';
 import {foldText} from '$lib/utils/text-match';
 
@@ -13,10 +13,10 @@ export type DuplicateCheckMatchKind = 'same-word' | 'similar-word' | 'similar-me
 /**
  * Which field an exact match hit: 'headword' when the value matched the displayed headword
  * (citation form, or a morph-token-decorated lexeme), 'lexeme' when it matched only the bare
- * lexeme form while the headword differs. Same severity either way; it only exists so the badge
- * doesn't claim "Same headword" for a lexeme-only match.
+ * lexeme form while the headword differs, 'allomorph' when it is only another form of the word.
+ * Same severity either way; it only exists so the badge doesn't claim "Same headword" for the others.
  */
-export type SameWordField = 'headword' | 'lexeme';
+export type SameWordField = 'headword' | 'lexeme' | 'allomorph';
 
 /** The slice of WritingSystemService the duplicate check reads (kept small so tests can fake it). */
 export type DuplicateCheckWritingSystems = Pick<WritingSystemService, 'vernacularNoAudio' | 'analysisNoAudio' | 'headword'>;
@@ -116,6 +116,8 @@ export function classifyDuplicateCheckResults(
   candidates: IEntry[],
   queries: DuplicateCheckQueries,
   writingSystems: DuplicateCheckWritingSystems,
+  /** By entry id. Only FieldWorks projects have them */
+  allomorphs: ReadonlyMap<string, IAllomorph[]> = new Map(),
 ): DuplicateCheckMatch[] {
   const vernacularWsIds = writingSystems.vernacularNoAudio.map(ws => ws.wsId);
   const analysisWsIds = writingSystems.analysisNoAudio.map(ws => ws.wsId);
@@ -153,7 +155,10 @@ export function classifyDuplicateCheckResults(
     const lexemeForms = vernacularWsIds.map((wsId => entry.lexemeForm?.[wsId]))
       .filter((form): form is string => !!form);
 
-    const field = sameWordField(headwordForms, lexemeForms);
+    const allomorphForms = (allomorphs.get(entry.id) ?? []).flatMap(allomorph => vernacularWsIds.map(wsId => allomorph.form[wsId]))
+      .filter((form): form is string => !!form);
+
+    const field = sameWordField(headwordForms, lexemeForms) ?? (matchesExactly(allomorphForms) ? 'allomorph' : undefined);
     if (field) return {kind: 'same-word', field};
 
     if (hasSimilarForm([...headwordForms, ...lexemeForms]))
