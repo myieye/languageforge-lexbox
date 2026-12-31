@@ -117,6 +117,7 @@ const message = (page: Page) => page.getByRole('listitem').filter({hasText: 'Mea
 
 test('right after deleting a meaning, a message offers to restore it', async ({page}) => {
   const id = await openWordWithDeletedMeaning(page);
+  await expect(message(page)).toContainText('You can also restore it later in Activity.');
   await page.evaluate(async (id) => {
     const {demoApi, setHistoryService} = window.__PLAYWRIGHT_UTILS__;
     const {senses} = structuredClone((await demoApi.getEntry(id))!);

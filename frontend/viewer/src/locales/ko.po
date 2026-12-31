@@ -5854,6 +5854,10 @@ msgstr "현재 오프라인 상태인 것 같습니다. {0} 에 접속할 수 �
 msgid "You are running the latest version."
 msgstr "최신 버전을 실행 중입니다."
 
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
+msgstr ""
+
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
 msgstr ""

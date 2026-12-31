@@ -5854,6 +5854,10 @@ msgstr "Sepertinya Anda sedang offline. Bisakah Anda mengakses {0}?"
 msgid "You are running the latest version."
 msgstr "Anda menjalankan versi terbaru."
 
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
+msgstr ""
+
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
 msgstr ""

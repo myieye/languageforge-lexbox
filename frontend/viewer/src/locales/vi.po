@@ -5854,6 +5854,10 @@ msgstr "Có vẻ như bạn đang ở chế độ ngoại tuyến. Bạn có th�
 msgid "You are running the latest version."
 msgstr "Bạn đang sử dụng phiên bản mới nhất."
 
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
+msgstr ""
+
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
 msgstr ""
