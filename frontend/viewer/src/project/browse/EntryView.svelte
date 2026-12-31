@@ -517,18 +517,19 @@
 <div class="h-full flex flex-col relative">
   {#if entry}
     <header>
-      <div class={cn('max-md:p-2 flex justify-between', !entry.variantOf.length && 'md:mb-4')}>
+      <div class={cn('max-md:p-2 flex flex-wrap justify-between', !entry.variantOf.length && 'md:mb-4')}>
         {#if showClose && onClose}
           <XButton onclick={onClose} size="icon" />
         {/if}
-        <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen. -->
+        <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen.
+             The actions wrap when large text leaves no room for 6 letters. ch, because em ignores the text size of the phone. -->
         <h2
-          class="ml-4 text-2xl font-semibold mb-2 min-w-0 flex-1 truncate text-left max-md:text-center"
+          class="ml-4 text-2xl font-semibold mb-2 min-w-[6ch] flex-1 truncate text-left max-md:text-center"
           dir={directionFor(bestHeadword?.ws)} data-ws={bestHeadword?.ws.wsId}
           title={headwordTitle}>
           {#if bestHeadword}{bestHeadword.value}<HomographNumber homographNumber={entry.homographNumber} />{:else}{headwordTitle}{/if}
         </h2>
-        <div class="flex shrink-0">
+        <div class="flex shrink-0 ms-auto">
           <NoAccessChip />
           <ReadonlyChip />
           {#if step}
