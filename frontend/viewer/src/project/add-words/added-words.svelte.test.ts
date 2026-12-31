@@ -251,6 +251,20 @@ describe('nothing is lost', () => {
     expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
   });
 
+  it('what was said so far stays on the device when its word is saved meanwhile', async () => {
+    const words = open();
+    const word = words.addText('kali');
+    const recording = words.beginRecording('audio/webm');
+    recording.add(new Blob(['sound']));
+    await settled(words);
+    expect(word.status).toBe('saved');
+    expect(stored.get(word.id)?.recording?.pieces).toHaveLength(1);
+    recording.end(2000);
+    await settled(words);
+    expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+    expect(stored.size).toBe(0);
+  });
+
   it('what is added while a word is being saved is on the device at once', async () => {
     const words = open();
     const word = record(words)!;
