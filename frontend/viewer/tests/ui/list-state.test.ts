@@ -284,7 +284,7 @@ test.describe('Words hidden by a filter', () => {
       new MutationObserver(() => changes.lineTexts.push(line.textContent ?? '')).observe(line, {childList: true, subtree: true, characterData: true});
     });
     await page.getByTestId('sort-menu-trigger').click();
-    await page.getByText('Headword Z-A').click();
+    await page.getByText('Word Z-A').click();
     await expect(headwords()).toHaveText(['qsort2', 'qsort1']);
     await page.waitForTimeout(500);
     expect(await page.evaluate(() => (window as unknown as {lineTexts: string[]}).lineTexts)).toEqual([]);
@@ -303,7 +303,7 @@ test.describe('The list is as it was left', () => {
     await listSearch().fill('qkept');
     await filterMissing('Meanings');
     await page.getByTestId('sort-menu-trigger').click();
-    await page.getByText('Headword Z-A').click(); // a menu on desktop, a drawer on a phone
+    await page.getByText('Word Z-A').click(); // a menu on desktop, a drawer on a phone
     await expect(headwords()).toHaveText(['qkept3', 'qkept2', 'qkept1']);
     await headwords().nth(1).click();
     await expect(openHeadword('qkept2')).toBeVisible();
@@ -311,7 +311,7 @@ test.describe('The list is as it was left', () => {
 
   async function expectKept(): Promise<void> {
     await expect(listSearch()).toHaveValue('qkept');
-    await expect(page.getByTestId('sort-menu-trigger')).toHaveAccessibleName('Headword Z-A');
+    await expect(page.getByTestId('sort-menu-trigger')).toHaveAccessibleName('Word Z-A');
     await expect(page.getByRole('button', {name: 'Toggle filters'}).locator('.i-mdi-filter')).toBeVisible();
   }
 

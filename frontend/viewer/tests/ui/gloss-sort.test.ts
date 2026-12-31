@@ -104,7 +104,7 @@ test('a word selected in another order is found at its first gloss, and stays se
 
   await row('_b home', 'nyumbax').click();
   await page.getByTestId('sort-menu-trigger').click();
-  await page.getByRole('menuitem', {name: 'Headword A-Z', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Word A-Z', exact: true}).click();
   await expect(selected()).toHaveCount(1);
   await expect(selected()).toContainText('nyumbax');
   await expect(selected()).toBeInViewport();

@@ -321,7 +321,7 @@ test.describe('Adding an allomorph', () => {
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
     await page.getByRole('textbox', {name: 'Search'}).fill(''); // a reload would keep it
-    await expect(page.getByRole('button', {name: 'Headword'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Word A-Z'})).toBeVisible();
     await addButton(page).click();
     await expect(formInput(page)).toHaveValue('unfinished');
     await expect(dialog(page).getByRole('status')).toHaveText('Continuing your unfinished allomorph.');

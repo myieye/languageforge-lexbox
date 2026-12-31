@@ -193,7 +193,7 @@ list is sorted that way. Chinese words go by sound or by strokes, whichever the 
 Where a script still has very many characters, you see some of them, evenly
 spaced: select the one before the character you want, then scroll.
 
-The button shows when the list has 30 words or more and is sorted by headword or gloss. A search sorts by
+The button shows when the list has 30 words or more and is sorted by word or gloss. A search sorts by
 best match unless you choose another order.
 
 To see the words by their meaning, for example to find two words for the same thing, choose

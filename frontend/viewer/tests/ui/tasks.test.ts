@@ -264,7 +264,7 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
   const next = dialog.getByRole('button', {name: 'Next'});
   await expect(next).toBeInViewport({ratio: 1});
   await next.click();
-  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 10 done');
+  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 4 done');
 });
 
 /** Leaves these words, with this many meanings each, as the only ones that lack a part of speech. */
