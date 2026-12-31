@@ -3,6 +3,10 @@ using LcmCrdt.LocalSync;
 using System.Linq.Expressions;
 using System.Text.Json;
 using MiniLcm.Media;
+using MiniLcm.Models.Lcm;
+using CustomFieldType = MiniLcm.Models.CustomFieldType;
+using ReversalIndex = MiniLcm.Models.Lcm.ReversalIndex;
+using Allomorph = MiniLcm.Models.Lcm.Allomorph;
 using SIL.Harmony;
 using SIL.Harmony.Config;
 using SIL.Harmony.Linq2db;
@@ -62,6 +66,7 @@ public static class LcmCrdtKernel
     public const int SubsensesModelVersion = 8;
     public const int ViewAssignmentsModelVersion = 9;
     public const int ReadOnlyViewFieldsModelVersion = 10;
+    public const int LcmLayerModelVersion = 11;
 
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
@@ -473,7 +478,19 @@ public static class LcmCrdtKernel
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
             })
-            .Add<CustomFieldDefinition>();
+            .Add<CustomFieldDefinition>()
+            .Add<EntryReference>(ConfigureLcmEntity<EntryReference, EntryReferenceDetails>)
+            .Add<ReversalIndex>(ConfigureLcmEntity<ReversalIndex, ReversalIndexDetails>)
+            .Add<Allomorph>(ConfigureLcmEntity<Allomorph, AllomorphDetails>);
+
+        static void ConfigureLcmEntity<T, TDetails>(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<T> builder)
+            where T : LcmEntity<T, TDetails>, new() where TDetails : LcmDetails, new()
+        {
+            builder.HasIndex(e => e.OwnerId);
+            builder.Property(e => e.Details).HasColumnType("jsonb").HasConversion(
+                details => JsonSerializer.Serialize(details, (JsonSerializerOptions?)null),
+                json => JsonSerializer.Deserialize<TDetails>(json, (JsonSerializerOptions?)null) ?? new());
+        }
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
         // (see model versions below); the default Throw would stop every older client from syncing.
@@ -613,7 +630,20 @@ public static class LcmCrdtKernel
             // no new types: these got the read-only fields, which an older app keeps but doesn't apply
             .Add(ReadOnlyViewFieldsModelVersion, "Read-only fields in views", v => v
                 .Change<CreateCustomViewChange>()
-                .Change<EditCustomViewChange>());
+                .Change<EditCustomViewChange>())
+            .Add(LcmLayerModelVersion, "Typed entities for liblcm", v => v
+                .Change<CreateLcmEntityChange<EntryReference>>()
+                .Change<EditFieldsChange<EntryReference>>()
+                .Change<DeleteChange<EntryReference>>()
+                .Change<CreateLcmEntityChange<ReversalIndex>>()
+                .Change<EditFieldsChange<ReversalIndex>>()
+                .Change<DeleteChange<ReversalIndex>>()
+                .Change<CreateLcmEntityChange<Allomorph>>()
+                .Change<EditFieldsChange<Allomorph>>()
+                .Change<DeleteChange<Allomorph>>()
+                .Change<EditFieldsChange<Entry>>()
+                .Change<SetCustomFieldNumberChange<Sense>>()
+                .Change<SetCustomFieldItemChange<Sense>>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

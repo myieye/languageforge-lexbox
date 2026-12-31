@@ -79,6 +79,9 @@ public class LcmCrdtDbContext(
         ConfigureCustomFields<Entry>();
         ConfigureCustomFields<Sense>();
         ConfigureCustomFields<ExampleSentence>();
+        modelBuilder.Entity<Entry>().Property(e => e.Details).HasColumnType("jsonb").HasConversion(
+            details => details == null ? null : JsonSerializer.Serialize(details, (JsonSerializerOptions?)null),
+            json => json == null ? null : JsonSerializer.Deserialize<MiniLcm.Models.Lcm.EntryDetails>(json, (JsonSerializerOptions?)null));
 
         void ConfigureCustomFields<T>() where T : class, IHasCustomFields
         {

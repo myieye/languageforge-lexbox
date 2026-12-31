@@ -50,6 +50,8 @@ export type ChangeType =
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
   | 'SetCommentThreadStatusChange'
+  | 'SetCustomFieldItem:Sense'
+  | 'SetCustomFieldNumber:Sense'
   | 'SetCustomFieldText:Entry'
   | 'SetCustomFieldText:ExampleSentence'
   | 'SetCustomFieldText:Sense'
@@ -71,24 +73,34 @@ export type ChangeType =
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
   | 'create:remote-resource'
+  | 'createLcm:Allomorph'
+  | 'createLcm:EntryReference'
+  | 'createLcm:ReversalIndex'
+  | 'delete:Allomorph'
   | 'delete:CommentThread'
   | 'delete:ComplexFormComponent'
   | 'delete:ComplexFormType'
   | 'delete:CustomFieldDefinition'
   | 'delete:CustomView'
   | 'delete:Entry'
+  | 'delete:EntryReference'
   | 'delete:ExampleSentence'
   | 'delete:PartOfSpeech'
   | 'delete:Plugin'
   | 'delete:Publication'
   | 'delete:RemoteResource'
   | 'delete:ReversalEntry'
+  | 'delete:ReversalIndex'
   | 'delete:SemanticDomain'
   | 'delete:Sense'
   | 'delete:UserComment'
   | 'delete:Variant'
   | 'delete:VariantType'
   | 'delete:WritingSystem'
+  | 'editFields:Allomorph'
+  | 'editFields:Entry'
+  | 'editFields:EntryReference'
+  | 'editFields:ReversalIndex'
   | 'jsonPatch:ComplexFormType'
   | 'jsonPatch:Entry'
   | 'jsonPatch:ExampleSentence'
@@ -151,6 +163,8 @@ export const knownChangeTypes = [
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
   'SetCommentThreadStatusChange',
+  'SetCustomFieldItem:Sense',
+  'SetCustomFieldNumber:Sense',
   'SetCustomFieldText:Entry',
   'SetCustomFieldText:ExampleSentence',
   'SetCustomFieldText:Sense',
@@ -172,24 +186,34 @@ export const knownChangeTypes = [
   'UpdateTranslationChange',
   'create:pendingUpload',
   'create:remote-resource',
+  'createLcm:Allomorph',
+  'createLcm:EntryReference',
+  'createLcm:ReversalIndex',
+  'delete:Allomorph',
   'delete:CommentThread',
   'delete:ComplexFormComponent',
   'delete:ComplexFormType',
   'delete:CustomFieldDefinition',
   'delete:CustomView',
   'delete:Entry',
+  'delete:EntryReference',
   'delete:ExampleSentence',
   'delete:PartOfSpeech',
   'delete:Plugin',
   'delete:Publication',
   'delete:RemoteResource',
   'delete:ReversalEntry',
+  'delete:ReversalIndex',
   'delete:SemanticDomain',
   'delete:Sense',
   'delete:UserComment',
   'delete:Variant',
   'delete:VariantType',
   'delete:WritingSystem',
+  'editFields:Allomorph',
+  'editFields:Entry',
+  'editFields:EntryReference',
+  'editFields:ReversalIndex',
   'jsonPatch:ComplexFormType',
   'jsonPatch:Entry',
   'jsonPatch:ExampleSentence',

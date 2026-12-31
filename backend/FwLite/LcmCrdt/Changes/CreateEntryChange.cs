@@ -56,6 +56,8 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
             MorphType = MorphType ?? MiniLcm.Models.MorphTypeKind.Stem,
             HomographNumber = HomographNumber,
             CustomFields = await context.CustomFieldsBeforeDelete<Entry>(EntityId),
+            // An older app that restores a word sends nothing of this
+            Details = (MiniLcm.Models.Lcm.EntryDetails?)((await context.GetSnapshot(EntityId))?.Entity.DbObject as Entry)?.Details?.DeepCopy(),
         };
     }
 }

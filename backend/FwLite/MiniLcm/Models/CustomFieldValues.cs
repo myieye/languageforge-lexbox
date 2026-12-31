@@ -23,11 +23,29 @@ public class CustomFieldValues
         set => _texts = value?.Where(t => t.Value is not null).ToDictionary() ?? [];
     }
 
-    public CustomFieldValues Copy() => new() { Texts = Texts.ToDictionary(t => t.Key, t => t.Value.Copy()) };
+    /// <summary>Null in what an older app stored: not known</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, decimal>? Numbers { get; set; }
 
-    public Guid[] GetReferences() => [.. Texts.Keys.Order()];
+    /// <summary>The ids of the items, by field</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, List<Guid>>? Items { get; set; }
 
-    public void RemoveReference(Guid id) => Texts.Remove(id);
+    public CustomFieldValues Copy() => new()
+    {
+        Texts = Texts.ToDictionary(t => t.Key, t => t.Value.Copy()),
+        Numbers = Numbers?.ToDictionary(),
+        Items = Items?.ToDictionary(i => i.Key, i => new List<Guid>(i.Value)),
+    };
+
+    public Guid[] GetReferences() => [.. Texts.Keys.Concat(Numbers?.Keys ?? Enumerable.Empty<Guid>()).Concat(Items?.Keys ?? Enumerable.Empty<Guid>()).Distinct().Order()];
+
+    public void RemoveReference(Guid id)
+    {
+        Texts.Remove(id);
+        Numbers?.Remove(id);
+        Items?.Remove(id);
+    }
 
     /// <summary>Changes that are stored for good are applied with this, so what it does can never change</summary>
     public void SetText(CustomFieldDefinition field, WritingSystemId ws, RichString? text)

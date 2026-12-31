@@ -63,6 +63,9 @@ public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
 
     public virtual CustomFieldValues? CustomFields { get; set; }
 
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public virtual Lcm.EntryDetails? Details { get; set; }
+
     public const string UnknownHeadword = "(Unknown)";
 
     public string Headword()
@@ -139,7 +142,8 @@ public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
             VariantOf = [..VariantOf.Select(v => v.Copy())],
             Variants = [..Variants.Select(v => v.Copy())],
             PublishIn = [ ..PublishIn.Select(p => p.Copy())],
-            CustomFields = CustomFields?.Copy()
+            CustomFields = CustomFields?.Copy(),
+            Details = (Lcm.EntryDetails?)Details?.DeepCopy()
         };
     }
 

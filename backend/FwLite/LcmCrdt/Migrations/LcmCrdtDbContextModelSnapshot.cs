@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230074358_AddViewAssignment";
+    public override string LastMigrationId => "20261231010032_LabLcmLayer";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -389,6 +389,9 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("DeletedAt")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("Details")
+                    .HasColumnType("jsonb");
+
                 b.Property<int>("HomographNumber")
                     .HasColumnType("INTEGER");
 
@@ -465,6 +468,129 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ExampleSentence");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Lcm.Allomorph", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ClassName")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Details")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("OwnerField")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("OwnerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("OwnerKind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double>("OwnerOrder")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("Allomorph");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Lcm.EntryReference", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ClassName")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Details")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("OwnerField")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("OwnerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("OwnerKind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double>("OwnerOrder")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("EntryReference");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Lcm.ReversalIndex", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ClassName")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Details")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("OwnerField")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("OwnerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("OwnerKind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double>("OwnerOrder")
+                    .HasColumnType("REAL");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OwnerId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("ReversalIndex");
             });
 
         modelBuilder.Entity("MiniLcm.Models.MorphType", b =>
@@ -1237,6 +1363,30 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.ExampleSentence", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Lcm.Allomorph", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.Lcm.Allomorph", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Lcm.EntryReference", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.Lcm.EntryReference", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Lcm.ReversalIndex", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.Lcm.ReversalIndex", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 

@@ -28,7 +28,7 @@ public static class EntryOwnership
             SubjectType.ExampleSentence => [(typeof(ExampleSentence), thread.SubjectId)],
             _ => [],
         },
-        WritingSystem or PartOfSpeech or Publication or SemanticDomain or ComplexFormType or VariantType or CustomFieldDefinition or ReversalEntry or MorphType or CustomView or ViewAssignment or Plugin => [],
+        WritingSystem or PartOfSpeech or Publication or SemanticDomain or ComplexFormType or VariantType or CustomFieldDefinition or ReversalEntry or MorphType or CustomView or ViewAssignment or Plugin or MiniLcm.Models.Lcm.ILcmEntity => [],
         _ => throw new ArgumentException($"{obj.GetType().Name} has no answer to which entries it belongs to", nameof(obj)),
     };
 
