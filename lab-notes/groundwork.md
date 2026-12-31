@@ -5,7 +5,7 @@ State of December 31, 2026. Nothing here is merged. `claude/lab-groundwork-more`
 **What it is for:** it prepares every project, once, for new kinds of changes. It also closes several ways to lose data in the sync with FieldWorks. It has no new kind of change itself.
 
 ## What is in it, and the order to merge
-First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 14 (d5ff1be), 15 (a2748b9), 4 (7c5c3b0), 16 (f2320eb). Then:
+First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 14 (d5ff1be), 15 (a2748b9), 4 (7c5c3b0), 16 (f2320eb), 2 (a249534), 9 (804c86c), and of 7 only the commit 2b8541e, because its branch builds on 3, which isn't in this release. Then:
 
 | | Pull request, commit | What it does | Conflicts |
 | --- | --- | --- | --- |
@@ -24,6 +24,19 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 | 13 | #138 95c58c70c, after #118 | A sync no longer hangs when a meaning was moved among its own submeanings. That also held up all other projects, because the server syncs one at a time | none |
 | 14 | #158 319ac1661 | A list item or writing system without a name no longer stops the import or every sync | none |
 | 15 | #258 ae1290397, after #180, and 913212918 for both together | When FwHeadless is stopped in the middle of a Send/Receive, for example by a deployment, the next sync no longer undoes what FieldWorks users have sent | 4 files; #258 says how |
+
+**Added on `claude/lab-groundwork-faults`, older faults that can stop a project's sync for good.** Today's version has them too. None changes what is stored.
+
+| Fault | Now |
+| --- | --- |
+| Somebody hides a writing system in FieldWorks | It stays hidden there, and its texts are still synced |
+| FW Lite links a meaning as a component while FieldWorks moves it to another word | The link is kept |
+| FW Lite turns a component link around, for example from a→b→c to c→a→b | Links are removed before others are added |
+| Both sides move the same meaning in FieldWorks | Send/Receive writes its conflict note and goes on |
+| Mercurial can't be reached | The sync fails and says so. Before, it reported success with old FieldWorks data |
+| A clock that was ahead is corrected | Commits that share a time are sent too (Harmony 2 and 9). Updating Lexbox alone helps devices that sync with it, except apps that report only their newest time |
+| A clock finer than Lexbox's database keeps | Commits get whole microseconds (Harmony 7), so everyone orders them alike |
+| A reset | Leaves a sign that the next version can see. This version doesn't act on it |
 
 **Release all of it at once.** #267 needs #123 and #180, and #269 and #275 need #267. #324 and #164 don't need each other to be safe, and their order doesn't matter, but both belong in this release: with #324 alone, projects that load at once still fail as today. Rows 12 to 15 store nothing new, and everything else works without them.
 
