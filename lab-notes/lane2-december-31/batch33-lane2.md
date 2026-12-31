@@ -28,3 +28,13 @@
 - What's new link colour: on #327, 46adb2629.
 - Do NOT apply cleanly, still lab only (patches in /tmp/run/b33/p): badge-list placeholder (#351 or #412), focus after Resolve (CommentPanel, #354), focus after a reply (CommentReplyInput, #354), focus of the row after closing a word on a phone (BrowseView, #343), merge picker: number of results (#298), link picker: number of results and "Copy" in error toasts (develop's code, so #412), sync that stops is said once (ProjectSidebar, #156 is not open in the list I got).
 - Not tried, they need #412 or several branches: focus after Restore and level 1 heading (EntryView, #406), PartHistories (#380), home screen h1/main/language button (new home screen's branch).
+
+## FINAL 13:05 UTC, head 8966b5c2e
+
+- Everything of step 5 on this tree: svelte-check 0, eslint 0, vitest all, 241 Chromium tests (merge, activity, restore, review, home, screen reader, tasks, what's new, comments), FwLiteShared 118, LcmCrdt 474 + 334, FwLiteProjectSync 1112, EF no pending changes (LcmCrdt), generated types unchanged by the build. (.NET ran at 003c48cf8; after it no C# changed.)
+- Small histories: 7,036 of 7,036, 0 texts gone only with it, devices equal, no second write. Tables small-*.md, sum.py
+- #144 also merged up into #302 99202cf2f, #380 39fc9c7da, #406 2eba8adb5. NOT into #298: it doesn't contain #144 at all, merging would bring the whole restore feature (30 conflicts). Whoever merges both takes open-notice.ts + notifications from the lab.
+- From lab-mixed-builds-32 only the product changes (8aa79e8cb without .bak files); its whole-project check has two tests that are red on purpose.
+- Not run: LexBox backend checks, e2e/kind, WebKit, storybook, whole suites, real screen reader.
+- CI of the pull requests: #302, #406, #327, #413 green. #380 39fc9c7da: run 52964242993 red, WebKit only, both twice: restore-entry:282 "several deleted words on a desktop" (#144's new test: an unexpected value and a click time-out) and restore-version:151 "slow history". The same code is green on #302 and #406. Failed job started again at 13:06, result not seen. #407 773e2ac01: only "platforms" (skipped) ran; Fork FwLite not started.
+- PR bodies updated: #327, #302, #380, #406, #407, #413.
