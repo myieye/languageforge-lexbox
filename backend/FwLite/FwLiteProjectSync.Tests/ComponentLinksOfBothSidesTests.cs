@@ -38,6 +38,28 @@ public class ComponentLinksOfBothSidesTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ALinkTurnedAroundInFwLite_IsTurnedAroundInFieldWorks_AndNotTurnedBack()
+    {
+        var a = await CreateInFieldWorks("a");
+        var b = await CreateInFieldWorks("b");
+        var c = await CreateInFieldWorks("c");
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(a, b));
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, c));
+        await Import();
+        // a→b→c becomes b→a, and b→c is only deleted
+        foreach (var link in (await _fixture.CrdtApi.GetEntry(a.Id))!.Components.Concat((await _fixture.CrdtApi.GetEntry(b.Id))!.Components).ToArray())
+            await _fixture.CrdtApi.DeleteComplexFormComponent(link);
+        await _fixture.CrdtApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, a));
+
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        foreach (var entry in await OnBothSides(a)) entry.Components.Should().BeEmpty();
+        foreach (var entry in await OnBothSides(b)) entry.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(a.Id);
+        foreach (var entry in await OnBothSides(c)) entry.ComplexForms.Should().BeEmpty();
+    }
+
     private async Task<Entry> CreateInFieldWorks(string headword, params Sense[] senses) =>
         await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", headword } }, Senses = [.. senses] });
 
