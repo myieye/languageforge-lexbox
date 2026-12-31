@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
@@ -371,6 +372,37 @@ public class ParallelEditsTests : IDisposable
         if (waiting == "merge") await waited.Should().NotThrowAsync();
         else await waited.Should().ThrowAsync<ChangedMeanwhileException>();
         (await window.GetEntry(target.Id))!.Note["en"].GetPlainText().Should().Be("meanwhile");
+    }
+
+    [Theory]
+    [InlineData("entry")]
+    [InlineData("sense")]
+    [InlineData("example")]
+    public async Task OneOfTwoCreatesWithTheSameIdAtTheSameTimeIsRefused(string kind)
+    {
+        using var window = Open();
+        using var request = Open();
+        var word = await window.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, Senses = [new Sense { Gloss = { ["en"] = "one" } }] });
+        var (id, sense) = (Guid.NewGuid(), word.Senses[0].Id);
+        using var release = new ManualResetEventSlim();
+        var slow = EditSlowly(window, release);
+        // Like a request that is sent again before it is answered
+        var creates = new[] { window, request }.Select(api => Task.Factory.StartNew(() => (kind switch
+        {
+            "entry" => (Task)api.CreateEntry(new Entry { Id = id, LexemeForm = { ["en"] = "twice" } }),
+            "sense" => api.CreateSense(word.Id, new Sense { Id = id, Gloss = { ["en"] = "twice" } }),
+            _ => api.CreateExampleSentence(word.Id, sense, new ExampleSentence { Id = id, Sentence = { ["en"] = new RichString("twice", "en") } }),
+        }).GetAwaiter().GetResult(), TaskCreationOptions.LongRunning)).ToArray();
+        foreach (var create in creates) await ShouldWait(create);
+        release.Set();
+        await slow.WaitAsync(Timeout);
+
+        await Task.WhenAll(creates).Awaiting(c => c.WaitAsync(Timeout)).Should().ThrowAsync<DuplicateObjectException>();
+        creates.Count(c => c.IsCompletedSuccessfully).Should().Be(1);
+        window.Save();
+        await _factory.CloseProjectAsync(_project);
+        // Once as itself, and once in the list of its owner or, for an entry, as the owner of its form
+        Regex.Count(await File.ReadAllTextAsync(_project.FilePath), $"guid=\"{id}\"").Should().Be(2);
     }
 
     [Theory]
