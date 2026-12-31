@@ -1,6 +1,7 @@
 import {Context} from 'runed';
 
 import type {ReplacedText} from '$lib/entry-editor/replaced-texts';
+import {TIME_TO_SEE_IT} from './stomp-guard.svelte';
 
 type Field = {
   isFor: (replaced: ReplacedText) => boolean;
@@ -9,9 +10,6 @@ type Field = {
   isShown: (replaced: ReplacedText) => boolean;
 };
 type Tell = (texts: ReplacedText[]) => void;
-
-/** Whoever leaves a field by opening another word would hardly see what is shown below it */
-const TIME_TO_SEE_IT = 5_000;
 
 /** The text fields on the screen, so that each can show what a save replaced in it */
 export class ReplacedTextFields {

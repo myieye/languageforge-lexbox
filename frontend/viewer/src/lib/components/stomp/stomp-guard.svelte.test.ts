@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
 import {StompGuard} from './stomp-guard.svelte';
@@ -132,6 +132,7 @@ describe('StompGuard', () => {
     let stop: () => void;
 
     beforeEach(() => {
+      vi.useFakeTimers({toFake: ['Date']});
       text = 'old';
       stop = $effect.root(() => {
         guard = new StompGuard(
@@ -140,7 +141,10 @@ describe('StompGuard', () => {
         );
       });
     });
-    afterEach(() => stop());
+    afterEach(() => {
+      stop();
+      vi.useRealTimers();
+    });
 
     async function arrives(incoming: typeof text) {
       text = incoming;
@@ -159,7 +163,17 @@ describe('StompGuard', () => {
       await arrives('mine!');
       expect(guard.replacedText).toBe('theirs');
 
+      // Typing goes on at once, e.g. after Enter: nobody could read it yet
+      guard.value = 'mine!!';
+      expect(guard.replacedText).toBe('theirs');
+      guard.commitAndUnlock();
+      vi.setSystemTime(Date.now() + 6000);
       guard.value = 'mine again';
+      expect(guard.replacedText).toBeUndefined();
+
+      await arrives('theirs again');
+      guard.commitAndUnlock();
+      guard.value = 'theirs again'; // so nothing is replaced any more
       expect(guard.replacedText).toBeUndefined();
     });
 

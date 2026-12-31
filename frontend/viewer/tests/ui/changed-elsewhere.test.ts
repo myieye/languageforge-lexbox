@@ -128,6 +128,17 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await expect(notes(page)).toHaveCount(0);
   });
 
+  test('typing on after Enter does not take away what the save found', async ({page}) => {
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await changeJustBeforeTheSave(page, {gloss: 'theirs'});
+    await gloss.fill('mine');
+    await gloss.press('Enter');
+    await expect(notes(page)).toContainText('theirs');
+    await page.keyboard.type('!');
+    await expect(gloss).toHaveValue('mine!');
+    await expect(notes(page)).toContainText('theirs');
+  });
+
   test('what only the save found is shown for formatted text', async ({page}) => {
     await changeJustBeforeTheSave(page, {definition: 'their definition'});
     await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
