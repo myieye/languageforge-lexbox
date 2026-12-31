@@ -9,11 +9,39 @@ import {useProjectContext} from '$project/project-context.svelte';
  * closing the tab or app.
  */
 export class Drafts<T> {
-  readonly #drafts: SvelteMap<string, T>;
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only a cache
+  readonly #byKey = new Map<string, SvelteMap<string, T>>();
 
-  constructor(private readonly storageKey: string) {
-    const stored = tryStorage((storage) => JSON.parse(storage.getItem(storageKey) ?? '[]') as [string, T][]);
-    this.#drafts = new SvelteMap(stored);
+  /** `user` can be known later than this is created. Each has drafts of their own, and gets those from before anybody was signed in. */
+  constructor(private readonly storageKey: string, private readonly user: () => string | undefined = () => undefined) {}
+
+  get #drafts(): SvelteMap<string, T> {
+    let drafts = this.#byKey.get(this.#key);
+    if (!drafts) {
+      const nobodys = this.user() ? this.#read(this.#keyOf('')) : [];
+      drafts = new SvelteMap([...nobodys, ...this.#read(this.#key)]);
+      this.#byKey.set(this.#key, drafts);
+      if (nobodys.length) {
+        this.#byKey.delete(this.#keyOf(''));
+        tryStorage((storage) => storage.removeItem(this.#keyOf('')));
+        this.#store();
+      }
+    }
+    return drafts;
+  }
+
+  get #key(): string {
+    return this.#keyOf(this.user() ?? '');
+  }
+
+  #keyOf(user: string): string {
+    return `${this.storageKey}:${user}`;
+  }
+
+  #read(key: string): [string, T][] {
+    const open = this.#byKey.get(key);
+    if (open) return [...open];
+    return tryStorage((storage) => JSON.parse(storage.getItem(key) ?? '[]') as [string, T][]) ?? [];
   }
 
   get(id: string): T | undefined {
@@ -36,15 +64,15 @@ export class Drafts<T> {
 
   #store(): void {
     const drafts = untrack(() => JSON.stringify([...this.#drafts]));
-    tryStorage((storage) => storage.setItem(this.storageKey, drafts));
+    tryStorage((storage) => storage.setItem(this.#key, drafts));
   }
 }
 
-export function useDrafts<T>(kind: 'task' | 'new-entry' | 'new-object' | 'picture' | 'sent-picture' | 'comment', userId = ''): Drafts<T> {
+export function useDrafts<T>(kind: 'task' | 'new-entry' | 'new-object' | 'picture' | 'sent-picture' | 'comment'): Drafts<T> {
   const project = useProjectContext();
   return project.getOrAdd(
-    Symbol.for(`fw-lite-drafts-${kind}:${userId}`),
+    Symbol.for(`fw-lite-drafts-${kind}`),
     // The type too: a FieldWorks project and its copy share their code and ids.
-    () => new Drafts<T>(`draft-${kind}:${project.projectType}:${project.projectCode}:${userId}`),
+    () => new Drafts<T>(`draft-${kind}:${project.projectType}:${project.projectCode}`, () => project.projectData?.lastUserId),
   );
 }
