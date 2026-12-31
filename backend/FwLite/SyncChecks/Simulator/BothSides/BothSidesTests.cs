@@ -35,6 +35,22 @@ public class BothSidesTests(ITestOutputHelper output)
         findings.Where(finding => IsAlwaysWrong(finding.Case, finding.Text)).Select(finding => $"{finding.Case}: {finding.Text}").Should().BeEmpty();
     }
 
+    /// <summary>The same with what somebody merged in FieldWorks, when the server repeats that merge in FwLite</summary>
+    [Theory]
+    [InlineData(Timing.BeforeTheSync)]
+    [FullRunData(Timing.DuringTheSync)]
+    [FullRunData(Timing.AfterTheSync)]
+    [FullRunData(Timing.AfterAnotherFlexUser)]
+    [FullRunData(Timing.FwLiteDuringTheSync)]
+    [FullRunData(Timing.AfterARestart)]
+    public async Task PairsWithRepeatedMerges(Timing timing)
+    {
+        var merges = AllCases(timing).Where(word => word.InFlex?.Name.Contains("merged") == true).ToArray();
+        merges.Should().NotBeEmpty();
+        var findings = await Run(timing, Environment.GetEnvironmentVariable(FullRun.Variable) == "1" ? merges : [.. merges.Where((_, index) => index % 4 == 0)], repeatsMerges: true);
+        findings.Where(finding => IsAlwaysWrong(finding.Case, finding.Text)).Select(finding => $"{finding.Case}: {finding.Text}").Should().BeEmpty();
+    }
+
     /// <summary>Prints everything that isn't as if nobody had been in the way, for people to judge. The two timings without FwLite show what FieldWorks does by itself.</summary>
     [FullRunTheory]
     [InlineData(Timing.BeforeTheSync)]
@@ -58,14 +74,14 @@ public class BothSidesTests(ITestOutputHelper output)
         await Run(timing, cases);
     }
 
-    private async Task<List<(WordCase? Case, string Text)>> Run(Timing timing, WordCase[] cases)
+    private async Task<List<(WordCase? Case, string Text)>> Run(Timing timing, WordCase[] cases, bool? repeatsMerges = null)
     {
         var folder = Environment.GetEnvironmentVariable(OutputVariable);
         var findings = await new BothSidesRun(timing, cases, line =>
         {
             output.WriteLine(line);
             if (folder is not null) File.AppendAllText(Path.Combine(folder, "progress.log"), line + "\n");
-        }).Run();
+        }, repeatsMerges).Run();
         var lines = findings.Select(finding => $"{timing}\t{finding.Case?.ToString() ?? "(all)"}\t{finding.Finding}").ToArray();
         foreach (var line in lines) output.WriteLine(line);
         if (folder is not null) await File.WriteAllLinesAsync(Path.Combine(folder, $"findings-{timing}.tsv"), lines);

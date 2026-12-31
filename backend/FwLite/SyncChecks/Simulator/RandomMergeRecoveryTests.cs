@@ -13,6 +13,7 @@ using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Validators;
 using SIL.LCModel.Core.Cellar;
+using SyncChecks.Projects;
 using Testing.FwHeadless.Services;
 using Xunit.Abstractions;
 
@@ -146,7 +147,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
 
     protected override async Task StartHistory()
     {
-        _simulation = await template.StartSimulation(services => services.Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true).AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
+        _simulation = await template.StartSimulation(services => services.Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = RepeatedMerges.ByDefault).AddScoped<MiniLcmApiValidationWrapperFactory>(sp =>
             new KillingFactory(sp.GetRequiredService<MiniLcmValidators>(), () => _writesLeft-- <= 0 ? throw _simulation.Kill() : false)));
         _writesLeft = null;
         _changedByUnsentMerge = [];

@@ -18,9 +18,9 @@ public record ReplayResult(
 /// </summary>
 public static class ReplayScenario
 {
-    public static async Task<ReplayResult> Run(ProjectHistory history, RevisionPair pair)
+    public static async Task<ReplayResult> Run(ProjectHistory history, RevisionPair pair, bool? repeatsMerges = null)
     {
-        await using var workspace = new Workspace();
+        await using var workspace = new Workspace(repeatsMerges);
         var before = await workspace.AddFlexProject("before", project => history.CheckOut(pair.Before, project));
         var after = await workspace.AddFlexProject("after", project => history.CheckOut(pair.After, project));
         var findings = new List<Finding>();
