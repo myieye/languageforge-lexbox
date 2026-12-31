@@ -33,9 +33,10 @@ namespace LcmCrdt;
 /// </summary>
 internal static class ActivityChangeInfoResolver
 {
-    public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems)
+    public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems,
+        IReadOnlyDictionary<(Guid CommitId, Guid EntityId), Guid>? keptFrom = null)
     {
-        var entryIds = new HashSet<Guid>();
+        var entryIds = keptFrom?.Values.ToHashSet() ?? [];
         var senseIds = new HashSet<Guid>();
         var exampleIds = new HashSet<Guid>();
         var componentIds = new HashSet<Guid>();
@@ -174,7 +175,11 @@ internal static class ActivityChangeInfoResolver
 
         ActivityChangeInfo Build(ChangeEntity<IChange> change)
         {
-            return ResolveReorder(change) ?? ResolveSubject(change) with { Target = ResolveTarget(change) };
+            return ResolveReorder(change) ?? ResolveSubject(change) with
+            {
+                Target = ResolveTarget(change),
+                KeptFrom = keptFrom?.TryGetValue((change.CommitId, change.EntityId), out var mergedId) is true ? EntryName(mergedId) : null,
+            };
         }
 
         // A reorder reads best as "<container> · Reordered <item> <name>": the subject is the parent whose list changed, the target is the moved item.

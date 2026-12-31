@@ -14,6 +14,8 @@ export const RESTORED_ENTRY_KEY = 'RestoredEntry';
 export const RESTORED_VERSION_KEY = 'RestoredVersion';
 // Mirrors UndoneChangeProp in backend/FwLite/LcmCrdt/Utils/CommitHelpers.cs
 export const UNDONE_CHANGE_KEY = 'UndoneChange';
+// On what the app wrote by itself after a merge. Mirrors TakenAlongProp in backend/FwLite/LcmCrdt/Utils/CommitHelpers.cs
+export const TAKEN_ALONG_KEY = 'TakenAlong';
 export const MIN_VISIBLE_FILTERED = 20;
 
 export type ActivityLoad = {

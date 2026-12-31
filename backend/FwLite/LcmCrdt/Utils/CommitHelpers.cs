@@ -15,6 +15,7 @@ public static class CommitHelpers
     public const string RestoredVersionProp = "RestoredVersion";
     // On a commit that takes back what one change did to an object: the commit that was chosen. Mirrored by UNDONE_CHANGE_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string UndoneChangeProp = "UndoneChange";
+    // On what LateEditsOfMerged wrote. Mirrored by TAKEN_ALONG_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string TakenAlongProp = "TakenAlong";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";

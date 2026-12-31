@@ -67,7 +67,7 @@ public class HistoryServiceActivityLabelPolicyTests : HistoryServiceActivityTest
 
         // What a restore had to leave out
         var writingSystems = await Fixture.Api.GetWritingSystems();
-        ActivityChangeInfoResolver.PlainName(new Publication { Name = Both("Bukhu", "Livre") }, writingSystems).Should().Be("Livre");
+        ActivityChangeInfoResolver.PlainName(new Publication { Id = Guid.NewGuid(), Name = Both("Bukhu", "Livre") }, writingSystems).Should().Be("Livre");
         ActivityChangeInfoResolver.PlainName(new Entry { LexemeForm = Both("nyumba", "maison") }, writingSystems).Should().Be("nyumba");
     }
 }

@@ -14,6 +14,7 @@
   import {changeTypeLabel} from '$lib/activity/change-labels';
   import {pt, tvt} from '$lib/views/view-text';
   import AuthorLabel from '$lib/activity/AuthorLabel.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import {RESTORED_VERSION_KEY, UNDONE_CHANGE_KEY} from '$lib/activity/utils';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
@@ -217,6 +218,7 @@
                   {:else if row.metadata.extraMetadata[UNDONE_CHANGE_KEY]}
                     <span class="flex items-center gap-1 text-sm"><Icon icon="i-mdi-undo" class="size-4 shrink-0" />{$t`Change undone`}</span>
                   {/if}
+                  <KeptAfterMergeNote metadata={row.metadata} keptFrom={row.info.keptFrom} />
                   <div class="text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between">
                     <span>
                       <FormatRelativeDate date={row.timestamp}
@@ -231,7 +233,7 @@
         </div>
         <div class="w-full min-h-0">
           {#if record}
-            <ActivityItem activity={{...record, changes: [{entity: record.change, info: {}}]}} {hideEntryActions}/>
+            <ActivityItem activity={{...record, changes: [{entity: record.change, info: {keptFrom: record.info.keptFrom}}]}} {hideEntryActions}/>
           {/if}
         </div>
       </div>

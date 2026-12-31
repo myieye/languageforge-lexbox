@@ -12,6 +12,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {ReviewState} from '$lib/dotnet-types';
   import AuthorLabel from '$lib/activity/AuthorLabel.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import ChangeSummary from '$lib/activity/ChangeSummary.svelte';
   import {summarizeActivity} from '$lib/activity/change-summary';
   import {useHistoryService} from '$lib/services/history-service';
@@ -140,6 +141,7 @@
               {#each entries as {fact, info}, index (index)}
                 <p><ChangeSummary {fact} {info} grouped /></p>
               {/each}
+              <KeptAfterMergeNote metadata={commit.metadata} keptFrom={commit.changes.find(c => c.info.keptFrom)?.info.keptFrom} />
               {#if remaining > 0}<p class="text-muted-foreground">{$plural(remaining, {one: '(+# more change)', other: '(+# more changes)'})}</p>{/if}
             </li>
           {/each}

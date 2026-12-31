@@ -8,6 +8,7 @@ using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 using LcmCrdt.Utils;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Merging;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
 using System.Text.Json.Serialization;
@@ -51,14 +52,16 @@ public static class ActivityFilterKeys
 /// <paramref name="Sense"/> is set only when the subject is a sense or an example (its parent sense);
 /// <paramref name="ObjectName"/> names a subject that isn't an entry (part of speech, semantic domain, publication, etc.);
 /// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech), or what this was merged into;
-/// <paramref name="HadNoEffect"/> is true for a merge or its undo that left everything as it was, because of what somebody else did meanwhile.
+/// <paramref name="HadNoEffect"/> is true for a merge or its undo that left everything as it was, because of what somebody else did meanwhile;
+/// <paramref name="KeptFrom"/> is the merged entry because of which <see cref="LateEditsOfMerged"/> made this change by itself, if it is known which one.
 /// </summary>
 public record ActivityChangeInfo(
     ActivityEntryName? Entry,
     ActivitySenseName? Sense = null,
     string? ObjectName = null,
     ActivityTarget? Target = null,
-    bool? HadNoEffect = null);
+    bool? HadNoEffect = null,
+    ActivityEntryName? KeptFrom = null);
 
 /// <param name="Headword">Without the homograph subscript. Null when unresolvable (then <paramref name="HomographNumber"/> is 0).</param>
 public record ActivityEntryName(Guid Id, string? Headword, int HomographNumber);
@@ -211,7 +214,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         var activities = await queryable.ToLinqToDB().ToArrayAsyncLinqToDB();
         var writingSystems = await miniLcmApi.GetWritingSystems();
-        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems);
+        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems, await KeptFrom(activities));
         return await WithOutcomes(resolved);
     }
 
@@ -235,9 +238,26 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var activities = await ((ICrdtDbContext)dbContext).Commits.Where(c => commitIds.Contains(c.Id)).DefaultOrderDescending()
             .Select(c => new UnresolvedActivity(c.Id, c.HybridDateTime.DateTime, c.ChangeEntities.ToList(), c.Metadata))
             .ToLinqToDB().ToArrayAsyncLinqToDB();
-        return await ActivityChangeInfoResolver.ResolveAsync(dbContext,
-            [.. activities.Select(a => a with { Changes = [.. a.Changes.Where(c => unseen[a.CommitId].Contains(c.Index))] })],
-            await miniLcmApi.GetWritingSystems());
+        activities = [.. activities.Select(a => a with { Changes = [.. a.Changes.Where(c => unseen[a.CommitId].Contains(c.Index))] })];
+        return await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, await miniLcmApi.GetWritingSystems(), await KeptFrom(activities));
+    }
+
+    /// <summary>
+    /// By commit and what it edited: the entry whose merge was the reason for a commit of <see cref="LateEditsOfMerged"/>.
+    /// Nothing where several had been merged, because the commit doesn't say which one it was.
+    /// </summary>
+    private async Task<Dictionary<(Guid CommitId, Guid EntityId), Guid>> KeptFrom(IEnumerable<UnresolvedActivity> activities)
+    {
+        Dictionary<(Guid, Guid), Guid> keptFrom = [];
+        foreach (var activity in activities.Where(a => a.Metadata[CommitHelpers.TakenAlongProp] is not null))
+        foreach (var entityId in activity.Changes.Select(c => c.EntityId).Distinct())
+        {
+            if (await dataModel.GetAtCommit<object>(activity.CommitId, entityId) is not IMergeable { MergedHere: [var mergedId] } into) continue;
+            if (into is Entry) keptFrom[(activity.CommitId, entityId)] = mergedId;
+            // A sense can also be combined with another one of the same entry
+            else if (into is Sense sense && (await dataModel.GetLatest<Sense>(mergedId))?.EntryId is { } entryId && entryId != sense.EntryId) keptFrom[(activity.CommitId, entityId)] = entryId;
+        }
+        return keptFrom;
     }
 
     private static IQueryable<Commit> ApplyActivityFilters(IQueryable<Commit> commits, ActivityQuery query)
@@ -387,7 +407,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             .Select(h => new UnresolvedActivity(h.CommitId, h.Timestamp, [h.change], h.Metadata))
             .ToArray();
         var writingSystems = await miniLcmApi.GetWritingSystems();
-        var resolved = await WithOutcomes(await ActivityChangeInfoResolver.ResolveAsync(dbContext, asActivity, writingSystems));
+        var resolved = await WithOutcomes(await ActivityChangeInfoResolver.ResolveAsync(dbContext, asActivity, writingSystems, await KeptFrom(asActivity)));
         return [.. history.Zip(resolved, (h, activity) => h with { Info = activity.Changes[0].Info })];
     }
 
