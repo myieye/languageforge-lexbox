@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -227,6 +228,41 @@ public class ParallelEditsTests : IDisposable
         catch (Exception e) { refused = e; }
         var stored = (await File.ReadAllTextAsync(_project.FilePath)).Contains(">waited<");
         stored.Should().Be(refused is null, $"the edit ended with {refused?.Message ?? "success"}");
+    }
+
+    private sealed class SlowLoader(IOptions<FwDataBridgeConfig> config) : ProjectLoader(config)
+    {
+        public readonly ManualResetEventSlim Started = new(), Release = new();
+        public LcmCache? Loaded { get; private set; }
+
+        public override LcmCache LoadCache(FwDataProject project)
+        {
+            Started.Set();
+            Release.Wait(Timeout);
+            return Loaded = base.LoadCache(project);
+        }
+    }
+
+    [Fact]
+    public async Task AProjectThatIsStillLoadingWhenTheAppQuitsIsClosedAndTakesNoEdits()
+    {
+        var loader = new SlowLoader(_services.GetRequiredService<IOptions<FwDataBridgeConfig>>());
+        await using var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false)
+            .AddSingleton<IProjectLoader>(loader).BuildServiceProvider();
+        var factory = services.GetRequiredService<FwDataFactory>();
+        using var window = factory.GetFwDataMiniLcmApi(_project, saveOnDispose: false);
+        var edit = Task.Run(async () =>
+        {
+            await window.CreateEntry(NewEntry("late"));
+            window.Save();
+        });
+        loader.Started.Wait(Timeout).Should().BeTrue();
+        await factory.StopAsync(CancellationToken.None).WaitAsync(Timeout);
+        loader.Release.Set();
+
+        // Nobody would close it any more, so the process could end before the edit is in the file
+        await edit.Awaiting(e => e.WaitAsync(Timeout)).Should().ThrowAsync<ObjectDisposedException>();
+        loader.Loaded!.IsDisposed.Should().BeTrue();
     }
 
     [Theory]
