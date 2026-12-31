@@ -126,6 +126,13 @@ public partial class AllSmallHistoriesTests(ITestOutputHelper output)
             await db.Set<ChangeEntity<IChange>>().Where(c => ids.Contains(c.CommitId)).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
         }
 
+        /// <summary>Here the commits that the server has get the date, and after a sync that ended it has all of them</summary>
+        private static async Task Dated(MiniLcmApiFixture device)
+        {
+            await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow, await db.Set<Commit>().AsNoTracking().Select(c => c.Id).ToArrayAsync());
+        }
+
         public async Task<End> Run(History history, int number)
         {
             var count = 0;
@@ -151,7 +158,7 @@ public partial class AllSmallHistoriesTests(ITestOutputHelper output)
             }
             if (history.TwoFields) typed.UnionWith(typed.Select(t => t.Replace("t", "g")).ToArray());
             foreach (var device in _devices.Skip(1)) await device.DataModel.SyncWith(Server.DataModel);
-            foreach (var device in _devices.Skip(1)) await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+            foreach (var device in _devices.Skip(1)) await Dated(device);
 
             foreach (var step in history.Written) await Do(step);
             var kill = history.Kill;
@@ -204,7 +211,7 @@ public partial class AllSmallHistoriesTests(ITestOutputHelper output)
                     if (killed == Kill.AfterTheWrite) return;
                     latest = await device.DataModel.SyncWith(Server.DataModel);
                 }
-                await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+                await Dated(device);
             }
 
             async Task Do(Step step)
