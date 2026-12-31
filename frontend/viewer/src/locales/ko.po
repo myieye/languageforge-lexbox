@@ -3193,6 +3193,10 @@ msgstr "항목을 찾을 수 없습니다."
 msgid "No file to upload"
 msgstr "업로드할 파일이 없습니다."
 
+#: src/lib/history/PartHistories.svelte
+msgid "No gloss"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "기록을 찾을 수 없습니다."
@@ -5442,6 +5446,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/lib/restore/left-out.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte

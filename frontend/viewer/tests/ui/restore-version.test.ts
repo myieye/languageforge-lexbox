@@ -121,6 +121,7 @@ test('the history of a word leads to the histories of its meanings and examples'
     const {senses} = (await demoApi.getEntry(id))!;
     const second = {...structuredClone(senses[0]), id: crypto.randomUUID(), gloss: {en: 'second gloss'}, definition: {}, exampleSentences: [], pictures: []};
     await demoApi.createSense(id, second);
+    await demoApi.createSense(id, {...structuredClone(second), id: crypto.randomUUID(), gloss: {}});
     return (await demoApi.getEntry(id))!.senses.map(({id, exampleSentences}) => ({id, examples: exampleSentences.length}));
   }, id);
   await openHistory(page);
@@ -130,6 +131,7 @@ test('the history of a word leads to the histories of its meanings and examples'
   await expect(dialog.getByRole('heading', {name: 'History of meanings and examples'})).toBeFocused();
   const rows = dialog.getByRole('row');
   await expect(rows).toHaveCount(senses.length + senses.reduce((sum, {examples}) => sum + examples, 0));
+  await expect(rows.filter({hasText: 'Meaning 3'})).toHaveText('Meaning 3 No gloss');
   await rows.filter({hasText: 'second gloss'}).click();
 
   // Only its own changes: issue 1369 is unsure about mixing them
