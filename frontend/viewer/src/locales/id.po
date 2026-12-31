@@ -1975,6 +1975,10 @@ msgstr "Contoh"
 msgid "Example {0}"
 msgstr ""
 
+#: src/lib/restore/deleted-notice.ts
+msgid "Example deleted"
+msgstr ""
+
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Example fields"
@@ -2902,6 +2906,10 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Meaning deleted"
 msgstr ""
 
 #. Relevant view: Lite
@@ -4188,6 +4196,7 @@ msgstr "Mulai Ulang"
 #: src/lib/restore/RestorePartButton.svelte
 #: src/lib/restore/RestoreVersion.svelte
 #: src/lib/restore/deleted-notice.ts
+#: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "Mengembalikan"
 
@@ -4468,6 +4477,10 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Sense deleted"
 msgstr ""
 
 #. Field label in the activity change-preview diff for a custom view: which sense-level fields it shows.

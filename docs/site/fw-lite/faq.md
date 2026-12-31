@@ -83,7 +83,8 @@ that back, use a FieldWorks backup from before the deletion.
 
 ## I deleted a meaning or an example sentence. Can I get it back?
 
-Yes, if you can edit the project:
+Yes, if you can edit the project. Right after you delete one, a message says so for half a minute. Choose **Restore** in it.
+Later, or if someone else deleted it:
 
 1. Open the word, open its menu and choose **History**.
 2. Choose **See history of meanings and examples**. It says how many were deleted, and the list ends with them.
@@ -102,7 +103,8 @@ sentence can't be restored.
 
 ## Some text is gone or was changed. Can I get the old text back?
 
-Yes, if you can edit the project:
+Yes, if you can edit the project. Right after you delete one, a message says so for half a minute. Choose **Restore** in it.
+Later, or if someone else deleted it:
 
 1. Open the word, open its menu and choose **History**. For a text of a meaning or example sentence, select
    **See history of meanings and examples** there.

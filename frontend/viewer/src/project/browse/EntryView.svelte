@@ -31,6 +31,7 @@
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
   import DeletedEntryAlert from '$lib/restore/DeletedEntryAlert.svelte';
+  import {useDeletedPartNotice} from '$lib/restore/deleted-notice';
   import {useRestoreEntry} from '$lib/restore/use-restore-entry';
   import {useHistoryService} from '$lib/services/history-service';
 
@@ -144,7 +145,7 @@
   }
 
   let latestPersistedSnapshot = $state<ReadonlyDeep<IEntry>>();
-  const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot);
+  const entryPersistence = new EntryPersistence(() => latestPersistedSnapshot, undefined, useDeletedPartNotice());
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>

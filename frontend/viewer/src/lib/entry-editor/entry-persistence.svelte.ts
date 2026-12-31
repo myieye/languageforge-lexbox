@@ -13,7 +13,8 @@ export class EntryPersistence {
   api = useMiniLcmApi();
   saveHandler = useSaveHandler();
   initialEntry: ReadonlyDeep<IEntry> | undefined = undefined;
-  constructor(private entryGetter: Getter<ReadonlyDeep<IEntry> | undefined | null>, private onUpdated: () => void = () => { }) {
+  constructor(private entryGetter: Getter<ReadonlyDeep<IEntry> | undefined | null>, private onUpdated: () => void = () => { },
+    private onPartDeleted: (deleted: { entry: IEntry, example?: IExampleSentence, sense?: ISense }) => void = () => { }) {
     watch(entryGetter, (entry) => {
       this.updateInitialEntry(entry);
     });
@@ -36,6 +37,7 @@ export class EntryPersistence {
         }
         //it's ok to use entry getter here because it's probably already been updated before this was called
         this.updateInitialEntry(this.entryGetter());
+        this.onPartDeleted(e);
       }
     };
   }

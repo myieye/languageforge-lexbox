@@ -1970,6 +1970,10 @@ msgstr "Example"
 msgid "Example {0}"
 msgstr "Example {0}"
 
+#: src/lib/restore/deleted-notice.ts
+msgid "Example deleted"
+msgstr "Example deleted"
+
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Example fields"
@@ -2898,6 +2902,10 @@ msgstr "Meaning {0}"
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
 msgstr "Meaning {0}: {1}"
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Meaning deleted"
+msgstr "Meaning deleted"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "senses"
@@ -4183,6 +4191,7 @@ msgstr "Restart"
 #: src/lib/restore/RestorePartButton.svelte
 #: src/lib/restore/RestoreVersion.svelte
 #: src/lib/restore/deleted-notice.ts
+#: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "Restore"
 
@@ -4464,6 +4473,10 @@ msgstr "Sense {0}"
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
 msgstr "Sense {0}: {1}"
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Sense deleted"
+msgstr "Sense deleted"
 
 #. Field label in the activity change-preview diff for a custom view: which sense-level fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
