@@ -44,25 +44,33 @@ public static class ReplayScenario
             step = "Forward";
             var forward = await SyncStep.Run(fwLite, after);
             findings.AddRange(forward.Findings);
-            findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, await freshImport.Read(), await fwLite.Read()));
-            if (forward.ChangedFlex) findings.Add(new(FindingKind.Echo, "Forward, FLEx files"));
-            findings.AddRange(RawComparison.FindDamage(forward.FlexBefore, forward.FlexAfter, details));
+            var differences = SnapshotComparison.Compare(FindingKind.DiffersFromImport, await freshImport.Read(), await fwLite.Read());
+            var damage = RawComparison.FindDamage(forward.FlexBefore, forward.FlexAfter, details, out var onlyCorrectsHomographNumbers);
+            // FLEx can leave wrong homograph numbers. FwLite has the right ones then, and corrects them in FLEx.
+            var corrected = onlyCorrectsHomographNumbers ? damage.Single(f => f.Subject == RawComparison.CorrectedHomographNumber) : null;
+            findings.AddRange(corrected is null ? [.. differences, .. damage] : [.. differences.Except([new(FindingKind.DiffersFromImport, "Entries.HomographNumber", corrected.Count)]), .. damage.Except([corrected])]);
+            if (forward.ChangedFlex && corrected is null) findings.Add(new(FindingKind.Echo, "Forward, FLEx files"));
 
             step = "Forward again";
             await SyncAgain(fwLite, after);
 
-            if (onlyForward) return new(Finding.Sum(findings), new Dictionary<string, int>(), new Dictionary<string, int>(), details);
+            var applied = new Dictionary<string, int>();
+            if (corrected is not null) applied.Add($"FLEx, {corrected.Subject}", corrected.Count);
+            if (onlyForward) return new(Finding.Sum(findings), applied, new Dictionary<string, int>(), details);
 
             step = "Backward";
             var backward = await SyncStep.Run(fwLite, before);
             findings.AddRange(backward.Findings);
-            findings.AddRange(backward.StoredChanges.Select(c => new Finding(FindingKind.Echo, $"Backward, {c.Key}", c.Value)));
+            findings.AddRange(backward.StoredChanges.Where(c => c.Key != FwLiteProject.SortingRulesChange).Select(c => new Finding(FindingKind.Echo, $"Backward, {c.Key}", c.Value)));
+            findings.AddRange(SortingRules.Judge(forward.FwLiteRead, backward, out var rulesTakenBack));
             var comparison = RawComparison.Compare(backward.FlexBefore, after.ReadFiles(), backward.FlexAfter);
             findings.AddRange(comparison.Findings);
 
             step = "Backward again";
             await SyncAgain(fwLite, before);
-            return new(Finding.Sum(findings), comparison.Applied, comparison.LeftBehind, [.. details, .. comparison.Details]);
+            var leftBehind = new Dictionary<string, int>(comparison.LeftBehind);
+            if (rulesTakenBack > 0) leftBehind.Add("(writing system file).sorting rules, taken back in FwLite", rulesTakenBack);
+            return new(Finding.Sum(findings), new Dictionary<string, int>(comparison.Applied.Concat(applied)), leftBehind, [.. details, .. comparison.Details]);
         }
         catch (Exception e)
         {

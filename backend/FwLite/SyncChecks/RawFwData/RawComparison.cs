@@ -24,8 +24,14 @@ public class RawComparison
     private readonly IReadOnlyDictionary<string, RawObject> _resultObjects;
     public const string Created = "(created)";
     public const string Deleted = "(deleted)";
+    /// <summary>Deleted by FLEx, but the sync only took out what was in it.</summary>
+    public const string Emptied = "(deleted, but only emptied)";
     public const string Owner = "(owner)";
     private const string DateModified = "DateModified";
+    private const string HomographNumber = "LexEntry.HomographNumber";
+
+    /// <summary>FLEx itself had left a wrong number, and the sync put it right.</summary>
+    public const string CorrectedHomographNumber = $"{HomographNumber} (corrected)";
 
     private readonly Dictionary<string, int> _applied = [];
     private readonly Dictionary<string, int> _leftBehind = [];
@@ -33,10 +39,13 @@ public class RawComparison
     private readonly HashSet<string> _changedObjects = [];
     private readonly HashSet<string> _onlyDateModifiedChanged = [];
     private readonly Lazy<HashSet<string>> _usedGrammaticalInfo;
+    private readonly HashSet<string> _corrected = [];
+    private readonly Lazy<(HomographNumbers Before, HomographNumbers Result)> _homographs;
 
     private RawComparison(RawProject before, RawProject target, IReadOnlyDictionary<string, RawObject> resultObjects)
     {
         (_before, _target, _resultObjects) = (before, target, resultObjects);
+        _homographs = new(() => (new(before.Objects), new(resultObjects)));
         _usedGrammaticalInfo = new(() => resultObjects.Values.Where(o => o.Class == "LexSense")
             .SelectMany(o => o.Parts.GetValueOrDefault(new("MorphoSyntaxAnalysis"))?.Elements("objsur") ?? [])
             .Select(reference => reference.Attribute("guid")!.Value).ToHashSet());
@@ -50,6 +59,10 @@ public class RawComparison
 
     public IReadOnlyList<Finding> Findings => [.. _findings.Select(f => new Finding(f.Key.Kind, f.Key.Subject, f.Value))];
 
+    /// <summary>Whether the result has nothing else that is new than corrected homograph numbers.</summary>
+    public bool OnlyCorrectsHomographNumbers => _corrected.Count > 0 && _corrected.SetEquals(_changedObjects)
+        && _onlyDateModifiedChanged.All(id => _corrected.Contains(id) || _resultObjects[id].Class == "LangProject");
+
     private readonly List<string> _details = [];
 
     /// <summary>For each finding the object it is about, and the ids or the number in the property before, in the target and in the result. No text.</summary>
@@ -60,11 +73,16 @@ public class RawComparison
         Compare(before, target, target).Applied.Keys.Any(subject => FwLiteSupport.Of(subject) == Support.Supported);
 
     /// <summary>Everything that differs between two versions of a project that should be the same.</summary>
-    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, List<string>? details = null)
+    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, List<string>? details = null) =>
+        FindDamage(before, result, details, out _);
+
+    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, List<string>? details, out bool onlyCorrectsHomographNumbers)
     {
+        onlyCorrectsHomographNumbers = false;
         if (ReferenceEquals(before, result)) return [];
         var comparison = Compare(before, before, result);
         details?.AddRange(comparison.Details);
+        onlyCorrectsHomographNumbers = comparison.OnlyCorrectsHomographNumbers;
         return comparison.Findings;
     }
 
@@ -103,14 +121,29 @@ public class RawComparison
             && _before.Objects.ContainsKey(id) && !_target.Objects.ContainsKey(id) && !_resultObjects.ContainsKey(id);
     }
 
+    /// <summary>
+    /// A complex form without a type, components or a comment, or a variant without a main entry.
+    /// FwLite makes a link of each main entry or component, and shows a complex form without components by its type.
+    /// </summary>
+    private static bool LinksNothing(RawObject obj) => obj.Class switch
+    {
+        RawObject.VariantClass => obj.References("ComponentLexemes").Length == 0,
+        "LexEntryRef" => obj.References("ComponentLexemes").Length == 0 && obj.References("ComplexEntryTypes").Length == 0 && !obj.Has("Summary"),
+        _ => false,
+    };
+
     private void CompareObject(RawObject? before, RawObject? target, RawObject? result)
     {
         var (id, className) = (result ?? target ?? before)! switch { var o => (o.Id, o.Class) };
         var isHidden = className == RawProject.SharedSettingsClass && (before is null || _before.IsOfHiddenWritingSystem(before)) && (target is null || _target.IsOfHiddenWritingSystem(target));
+        // Neither can it know of a reference that links nothing. FLEx has such ones, and sync has to leave them as they are.
+        isHidden |= before is null != target is null && LinksNothing((target ?? before)!);
         // FwLite can't know of a change to these files, so the only right result is that they stay the same
         if (className == RawProject.OtherFileClass) target = before;
 
-        Judge(before is null ? Created : Deleted, Text(before?.Class), Text(target?.Class), Text(result?.Class));
+        // The reference of a complex form without components is gone in FwLite when its type is, and stays in FLEx without the type
+        var isEmptied = className == "LexEntryRef" && before is not null && target is null && result is not null && !LinksNothing(before) && LinksNothing(result);
+        Judge(before is null ? Created : isEmptied ? Emptied : Deleted, Text(before?.Class), Text(target?.Class), Text(result?.Class));
         // When the object itself is missing or extra, a list of its properties would only repeat that
         if (result is null || target is null) return;
 
@@ -159,7 +192,12 @@ public class RawComparison
                 else AddFindingHere(target is null ? FindingKind.Damaged : FindingKind.WrongValue, Describe(subject, fromTarget));
                 return;
             }
-            if (PropertyValue.Compare(b, t) == Difference.None) AddFindingHere(FindingKind.Damaged, Describe(subject, fromTarget));
+            if (PropertyValue.Compare(b, t) == Difference.None)
+            {
+                var isCorrected = subject == HomographNumber && HomographNumbers.IsCorrected(_homographs.Value.Before, _homographs.Value.Result, id);
+                if (isCorrected) _corrected.Add(id);
+                AddFindingHere(FindingKind.Damaged, isCorrected ? CorrectedHomographNumber : Describe(subject, fromTarget));
+            }
             else if (fromTarget != Difference.None && fromBefore != Difference.None) AddFindingHere(FindingKind.WrongValue, Describe(subject, fromTarget));
             else if (support == Support.Unlisted) AddFindingHere(FindingKind.UnlistedProperty, subject);
             else if (fromTarget == Difference.None) Add(_applied, subject);

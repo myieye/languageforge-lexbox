@@ -104,7 +104,10 @@ public class RawProject(IReadOnlyDictionary<string, RawObject> objects)
     private static RawObject ReadWritingSystem(string name, string path)
     {
         var parts = new Dictionary<PropertyPart, XElement>();
-        foreach (var section in XElement.Load(path).Elements().GroupBy(e => e.Name.LocalName))
+        var file = XElement.Load(path);
+        // The only font is the default, marked or not. FieldWorks doesn't mark it when it converts an old file.
+        if (file.Descendants().Where(e => e.Name.LocalName == "font").ToArray() is [var font] && font.Attribute("types") is null) font.SetAttributeValue("types", "default");
+        foreach (var section in file.Elements().GroupBy(e => e.Name.LocalName))
         {
             foreach (var elements in section.SelectMany(e => e.Elements()).GroupBy(e => $"{section.Key}/{e.Name.LocalName}"))
                 parts.Add(new(elements.Key), new XElement("Values", elements));

@@ -35,7 +35,13 @@ What sync reports is never the evidence. The checks look at the files, at the ch
 
 Each object and its owner must also still agree on who owns what, and the grammatical info of a sense must be in its own entry. New objects that sync creates under another id are matched by owner, property and content. What FW Lite doesn't support may be missing from a new object, but it may not be wrong, and sync may not create objects that FLEx didn't.
 
-A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first.
+A normal run replays 25 of the commits in `Replay/elawa-dev-flex.tsv`. `ReplayPairs` picks them so that together they cover as many kinds of change as possible, rarest first. All 521 had run by December 31, 2026. `lab-notes/replays.md` says on which commit, and what they found.
+
+Sometimes FLEx and the sync rightly differ. Then the replay demands what has to happen instead:
+
+- A wrong homograph number that FLEx left has to become right, and the homographs keep their order.
+- FwLite can't edit sorting rules, so on the way back it has to take over those of the older FLEx project.
+- A complex form reference without a type, components or a comment, and a variant reference without a main entry, aren't in FwLite. They have to stay as they were.
 
 ## Footprint
 
@@ -115,6 +121,5 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above i
 - Texts that both the import and sync read from FLEx in the same wrong way, in a property that replay doesn't see change
 - Fonts of writing systems: a change that stays behind counts as backlog
 - Whether results change without a network connection. liblcm looks up new writing systems online.
-- Commits that nobody has replayed yet, about 250 of 520, so a full run will report bugs that are known under other commits. `lab-notes/replays.md` lists the ones that have been.
 - Full isolation from the user's shared writing systems on Windows. Each workspace has its own, but liblcm still looks at the user's while it opens a project, and only on Linux and macOS can a process choose that folder.
 - FLEx's screens, its parser and its dictionary export, which need Windows. What a finding means for them comes from reading their code.

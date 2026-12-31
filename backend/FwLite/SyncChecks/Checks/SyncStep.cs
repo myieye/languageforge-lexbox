@@ -9,12 +9,14 @@ namespace SyncChecks.Checks;
 /// <param name="FlexBefore">The FLEx project's files before the sync</param>
 /// <param name="FlexAfter">The same files after it. The same object if no file changed.</param>
 /// <param name="FlexRead">The FLEx project after the sync, as the MiniLcm API reads it</param>
+/// <param name="FwLiteRead">The FwLite project after the sync</param>
 /// <param name="StoredChanges">The changes added to the FwLite project's history, by type</param>
 /// <param name="Findings">Problems that are wrong in any sync</param>
 public record SyncStepResult(
     RawProject FlexBefore,
     RawProject FlexAfter,
     ProjectSnapshot FlexRead,
+    ProjectSnapshot FwLiteRead,
     IReadOnlyDictionary<string, int> StoredChanges,
     IReadOnlyList<Finding> Findings)
 {
@@ -40,13 +42,15 @@ public static class SyncStep
         SyncResult reported;
         IReadOnlyDictionary<string, int> storedAfter;
         ProjectSnapshot flexInMemory;
+        ProjectSnapshot fwLiteRead;
         using (var flexApi = flex.Open())
         {
             reported = await fwLite.Sync(flexApi);
             storedAfter = await fwLite.CountStoredChanges();
             if (beforeSavingState is not null) await beforeSavingState();
             await fwLite.SaveSyncedState(flex);
-            findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, await fwLite.Read(), await fwLite.ReadSyncedState(flex)));
+            fwLiteRead = await fwLite.Read();
+            findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, fwLiteRead, await fwLite.ReadSyncedState(flex)));
             flexInMemory = await flexApi.TakeProjectSnapshot();
         }
         // FwHeadless doesn't wait: its Send/Receive can start while liblcm is still writing. The simulator has to cover that.
@@ -70,7 +74,7 @@ public static class SyncStep
         AddCountMismatch("FwLite", reported.CrdtChanges, stored.Count > 0);
         AddCountMismatch("FLEx", reported.FwdataChanges, changedFlex);
         findings.AddRange(fwLite.TakeLoggedErrors());
-        return new(flexBefore, flexAfter, flexInMemory, stored, findings);
+        return new(flexBefore, flexAfter, flexInMemory, fwLiteRead, stored, findings);
 
         void AddCountMismatch(string side, int reportedCount, bool changed)
         {
