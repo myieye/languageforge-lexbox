@@ -52,8 +52,8 @@ export async function openPage(page: Page, hasKeyboard = false, canRecord = true
     stop: page.getByRole('button', {name: 'Stop recording'}),
     card: page.getByTestId('word-card'),
     list: page.getByTestId('added-words').getByRole('listitem'),
-    word: page.getByLabel(/^Word /),
-    gloss: page.getByLabel(/^Meaning /),
+    word: page.getByRole('textbox', {name: /^Word /}),
+    gloss: page.getByRole('textbox', {name: /^Meaning /}),
   };
 }
 

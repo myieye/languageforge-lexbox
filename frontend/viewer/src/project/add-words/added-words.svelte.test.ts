@@ -310,6 +310,20 @@ describe('nothing is lost', () => {
     vi.unstubAllGlobals();
   });
 
+  it('a word that two windows wait for goes to one of them', async () => {
+    vi.stubGlobal('navigator', {locks: fakeLocks()});
+    stored.set('waits', {id: 'waits', senseId: 'sense', pictureId: 'picture', project: 'crdt:demo', session: 'before', addedAt: 1, word: 'kali', unchecked: true});
+    searches.set('kali', () => new Promise(() => {}));
+    let close!: (value?: unknown) => void;
+    void navigator.locks.request('add-words:before', () => new Promise(resolve => (close = resolve)));
+    const windows = [open(), open()];
+    await Promise.all(windows.map(words => words.start()));
+    close();
+    await vi.waitFor(() => expect(windows.flatMap(({words}) => words)).not.toEqual([]));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(windows.flatMap(({words}) => words).map(({text}) => text)).toEqual(['kali']);
+  });
+
   it('a word that another window works on is taken over when that window closes', async () => {
     vi.stubGlobal('navigator', {locks: fakeLocks()});
     const {words, close} = openAndClose();
