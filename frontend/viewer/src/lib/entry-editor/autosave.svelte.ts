@@ -2,6 +2,7 @@ import {useEventListener} from 'runed';
 import {onDestroy} from 'svelte';
 
 import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+import {delay} from '$lib/utils/time';
 import {tryStorage} from '$lib/utils/try-storage';
 import {logError} from '$lib/errors/global-errors';
 import {changedTexts, mergeEdit, mergeEdits, same, type Conflict, type Edit} from './merge-edit';
@@ -19,8 +20,8 @@ export type Removed = 'all' | 'part' | {mergedInto: string};
 
 /** To notice a message and what it says */
 const READING_TIME_MS = 3000;
-/** The message about a text can't wait longer than this for the name of the other object */
-const MERGED_INTO_MS = 1500;
+/** The message about a text that isn't saved can't wait long for the reason: until it comes, nothing says that the text is lost. */
+const REASON_WAIT_MS = 1000;
 
 type Options<T> = {
   /** Unique for the project and the type of object. */
@@ -153,7 +154,7 @@ export class Autosave<T extends {id: string}> {
 
   async #recover(id: string, refused?: UnsavedEdit<T>): Promise<void> {
     let current: T | undefined;
-    let mergedInto: string | undefined;
+    let mergedInto: string | null | undefined;
     try {
       current = await unlessConnectionLost(() => this.options.load(id));
       if (!current) mergedInto = await this.#mergedInto(id);
@@ -244,12 +245,10 @@ export class Autosave<T extends {id: string}> {
     }
   }
 
-  async #mergedInto(id: string): Promise<string | undefined> {
+  /** Null if nobody knows it in time. */
+  async #mergedInto(id: string): Promise<string | null | undefined> {
     try {
-      return await Promise.race([
-        unlessConnectionLost(async () => this.options.mergedInto?.(id)),
-        new Promise<undefined>((resolve) => setTimeout(resolve, MERGED_INTO_MS)),
-      ]);
+      return await unlessConnectionLost(() => Promise.race([this.options.mergedInto?.(id), delay(REASON_WAIT_MS).then(() => null)]));
     } catch (error) {
       if (error instanceof ConnectionLostError) throw error;
       logError(error); // the text is shown anyway
@@ -328,8 +327,9 @@ function isInterrupted<T>(edits: UnsavedEdit<T>[]): boolean {
   return edits.length > 0 && edits[0].status !== 'sent';
 }
 
-function whatIsRemoved(current: unknown, conflicts: Conflict[], mergedInto?: string): Removed | undefined {
-  if (!current) return mergedInto === undefined ? 'all' : {mergedInto};
+function whatIsRemoved(current: unknown, conflicts: Conflict[], mergedInto?: string | null): Removed | undefined {
+  if (!current && mergedInto === null) return undefined;
+  if (!current) return typeof mergedInto !== 'string' ? 'all' : {mergedInto};
   const typed = conflicts.filter((c) => c.texts.length);
   return typed.length && typed.every((c) => c.deleted) ? 'part' : undefined;
 }
