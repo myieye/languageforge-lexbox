@@ -104,7 +104,9 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         var takenAlongIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.TakenAlong') IS NOT NULL");
         var clientId = changeWriter.ProjectData.ClientId;
         var ownTakenAlong = ByEditedId(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => c.ClientId == clientId && takenAlongIds.Contains(c.Id)).ToArrayAsync());
-        foreach (var id in receivedById.Select(c => c.Key).Where(id => sentById[id].Except(receivedById[id]).Any() || ownTakenAlong.Contains(id)).Order())
+        // A team that synced nearby first has edited thousands of words together, and looking at each took 12 seconds
+        var mergedInto = receivedBefore.Count == 0 ? null : (await db.Database.SqlQuery<Guid>($"SELECT DISTINCT EntityId AS Value FROM Snapshots WHERE json_type(Entity, '$.Obj.MergedHere') = 'array'").ToArrayAsync()).ToHashSet();
+        foreach (var id in receivedById.Select(c => c.Key).Where(id => ownTakenAlong.Contains(id) || (sentById[id].Except(receivedById[id]).Any() && (mergedInto?.Contains(id) is not false || receivedById[id].Any(CommitHelpers.IsTakenAlong)))).Order())
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
             var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
