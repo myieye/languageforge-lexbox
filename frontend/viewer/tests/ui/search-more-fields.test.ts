@@ -111,6 +111,26 @@ test.describe('Results from definitions and examples', () => {
     });
   });
 
+  test('the first word is not cut off after showing more results that fit on the screen', async ({page}) => {
+    const {list, button, moreRows} = parts(page);
+    await page.setViewportSize({width: 1280, height: 900});
+    for (const word of ['qzfitone', 'qzfittwo', 'qzfitthree']) await createEntry(page, word, 'a thing');
+    await createEntry(page, 'qzother', 'like qzfit');
+    await list.searchInput.fill('qzfit');
+    await button.click();
+    await expect(moreRows).toHaveCount(1);
+    await expect(moreRows.first()).toBeInViewport({ratio: 1});
+
+    await page.waitForTimeout(500); // for the list to give up on a scroll that it has no room for
+    for (const search of ['', 'nyumba']) {
+      await list.filterByText(search);
+      const top = (await list.table.boundingBox())!.y;
+      // the rows above were measured, which must not leave the list shifted
+      await expect(list.entryRows.first()).toBeVisible();
+      expect((await list.entryRows.first().boundingBox())!.y, `after “${search}”`).toBeGreaterThanOrEqual(top);
+    }
+  });
+
   test('three letters are enough', async ({page}) => {
     const {list, button} = parts(page);
     await createEntry(page, 'word', 'a qzy thing');
