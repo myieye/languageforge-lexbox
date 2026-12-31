@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {ISense} from '$lib/dotnet-types';
   import {Badge} from '$lib/components/ui/badge';
+  import {hasSentence} from '$lib/utils/example-sentence';
   import {asString, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import {plural, t} from 'svelte-i18n-lingui';
 
@@ -13,7 +14,7 @@
   const texts = $derived(writingSystemService.analysisNoAudio
     .map(ws => ({ws, gloss: sense.gloss[ws.wsId], definition: asString(sense.definition[ws.wsId])}))
     .filter(({gloss, definition}) => gloss || definition));
-  const exampleCount = $derived(sense.exampleSentences.length);
+  const exampleCount = $derived(sense.exampleSentences.filter(hasSentence).length);
   const pictureCount = $derived(sense.pictures?.length ?? 0);
 </script>
 
