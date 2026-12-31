@@ -106,7 +106,7 @@ test.describe('Text typed in a task', () => {
       const examples = () => page.evaluate(async (id) =>
         (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses[0].exampleSentences.map((e) => e.sentence.seh), ids[0]);
       await expect.poll(examples).toEqual([{spans: [expect.objectContaining({text: 'half a sent', ws: 'seh'})]}]);
-      await expect(page.getByRole('table')).toBeVisible();
+      await expect(page.getByRole('grid')).toBeVisible();
       expect(errors).toEqual([]);
     });
   }

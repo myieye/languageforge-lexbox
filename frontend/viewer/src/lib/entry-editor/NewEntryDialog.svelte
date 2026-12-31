@@ -169,19 +169,18 @@
     if (!requester) throw new Error('No requester');
     const {resolve} = requester;
 
+    const focused = document.activeElement as HTMLElement | null;
+    let refused = false;
     loading = true;
     try {
-      await editor?.commit();
+      await editor?.commit(); // takes the focus
       await addMainPublicationPromise; // make sure the main publication landed before we snapshot the entry
       if (!morphTypes.current.length) await morphTypes.refetch(); // markers can't be checked without them
       entry.senses = sense ? [sense] : [];
       // Stop once to show what the pause would have (a warning, or the picker in Lite)
       if (await morphType.settle() && !morphType.blocked) return;
-      if (!validateEntry()) {
-        await tick();
-        dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-        return;
-      }
+      refused = !validateEntry();
+      if (refused) return;
 
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
@@ -203,6 +202,13 @@
       showConnectionLost(error);
     } finally {
       loading = false;
+      if (open) {
+        await tick(); // a button can't have the focus while it is loading
+        const invalid = refused && dialogContent?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        const active = document.activeElement;
+        if (invalid) invalid.focus();
+        else if (!active || active === document.body || active === dialogContent) focused?.focus();
+      }
     }
   }
 

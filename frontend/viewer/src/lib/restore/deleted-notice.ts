@@ -42,16 +42,18 @@ export function useDeletedNotice() {
       }
     }
 
+    const isOnlyWay = !historyService.loaded;
     openNotice.show(entryId, () => AppNotification.displayAction(gt`${name} was deleted`, {
       label: gt`Restore`,
       callback: () => void restore(),
     }, {
-      // The same text as in RestoreNote
-      description: projectContext.projectType === 'fwdata'
+      // The same text as in RestoreNote. Once is enough: several notices have to fit on a phone
+      description: projectContext.projectType === 'fwdata' && AppNotification.spreadCount === 0
         ? gt`Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`
-        : known ? undefined : gt`You can also restore it later in Activity.`,
-      timeout: known ? 'infinite' : 'long',
-    }), {isOnlyWay: !!known});
+        : isOnlyWay ? undefined : gt`You can also restore it later in Activity.`,
+      timeout: isOnlyWay ? 'infinite' : 'long',
+      spread: isOnlyWay,
+    }), {isOnlyWay});
   }
 }
 

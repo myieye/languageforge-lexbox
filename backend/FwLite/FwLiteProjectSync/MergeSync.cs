@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
+using LcmCrdt.Merging;
 using Microsoft.Extensions.Logging;
 using MiniLcm;
 using MiniLcm.Models;

@@ -350,6 +350,10 @@ msgstr ""
 msgid "{0} was deleted"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{0} was merged into {1}"
+msgstr ""
+
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
 #: src/lib/restore/deleted-notice.ts
 msgid "{0} was restored"
@@ -410,6 +414,10 @@ msgstr ""
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# sisa entri} other {# sisa entri}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
+msgstr ""
 
 #. How many entries the entry list shows, in the FieldWorks Classic view. The FieldWorks Lite view says "# words"
 #: src/project/browse/EntriesList.svelte
@@ -490,6 +498,8 @@ msgstr ""
 msgid "{num, plural, one {# publication} other {# publications}}"
 msgstr ""
 
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/reversal/ReversalList.svelte
 msgid "{num, plural, one {# result} other {# results}}"
@@ -526,6 +536,10 @@ msgstr ""
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# sisa kata} other {# sisa kata}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# word was merged into another} other {# words were merged into others}}"
+msgstr ""
 
 #. How many words the word list shows, in the FieldWorks Lite view. The FieldWorks Classic view says "# entries"
 #: src/project/browse/EntriesList.svelte
@@ -669,6 +683,10 @@ msgstr ""
 msgid "A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again."
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "a recording"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "A sentence that uses the word"
 #. Short description under the field name in the Tasks list.
@@ -761,6 +779,7 @@ msgid "Account"
 msgstr "Akun"
 
 #. Sidebar menu item
+#: src/lib/activity/ActivityView.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Activity"
 msgstr "Aktivitas"
@@ -2164,6 +2183,7 @@ msgstr "Disalin ke papan klip"
 
 #: src/lib/components/stomp/replaced-text-note.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
+#: src/lib/notifications/notifications.ts
 msgid "Copy"
 msgstr ""
 
@@ -2639,6 +2659,7 @@ msgstr ""
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "Dihapus"
@@ -3213,6 +3234,8 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Entries"
 msgstr ""
 
@@ -3298,6 +3321,7 @@ msgstr "Hanya Entri"
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
 #. Label for picker when creating relationships: select a specific sense (not just the entry itself)
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry or sense:"
 msgstr "Entri atau pengertian:"
@@ -3928,6 +3952,10 @@ msgstr "Buka {0}"
 msgid "Go to a letter in the word list, or sort the words by meaning"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Go to activity"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
 msgstr ""
@@ -3942,6 +3970,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to entry"
 msgstr "Buka entri"
 
@@ -3994,6 +4023,7 @@ msgstr ""
 #: src/lib/activity/EntryActionsButton.svelte
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to word"
 msgstr "Buka kata"
 
@@ -4012,6 +4042,10 @@ msgstr ""
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Grammatical info."
 msgstr "Info tata bahasa."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "grammatical info. \"{0}\""
+msgstr ""
 
 #. Name of a diacritical mark, read out by screen readers for the button that types it. Use the name that linguists use. Shown as ◌̀
 #: src/lib/special-letters/SpecialLetterRow.svelte
@@ -4103,6 +4137,8 @@ msgstr ""
 
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/history/HistoryView.svelte
+#: src/lib/history/HistoryView.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
 msgstr "Sejarah"
@@ -4537,6 +4573,10 @@ msgstr ""
 msgid "Lexeme form"
 msgstr "Bentuk leksem"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "lexeme form \"{0}\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as"
 #. Name of the task that fills in entries where both fields are empty; filling in either one is enough. Use the same terms as for the two field labels.
@@ -4901,6 +4941,7 @@ msgstr "Arti"
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Meaning"
 msgstr "Arti"
 
@@ -4948,6 +4989,10 @@ msgstr ""
 #: src/lib/merge/MergeResult.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Meanings"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Meanings of {0} were combined"
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -5354,6 +5399,10 @@ msgid "Next entry"
 msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
+msgid "Next milestone"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
 msgid "Next milestone: {0}. {1} to go."
 msgstr "Tonggak berikutnya: {0}.  Masih tersisa {1}."
 
@@ -5646,6 +5695,14 @@ msgstr "Tidak ada kata yang ditemukan"
 #: src/lib/components/field-editors/select.svelte
 msgid "None"
 msgstr "Tidak ada"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because {0} has its own: {1}"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because the other word has its own: {0}"
+msgstr ""
 
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Not allowed to use the internet"
@@ -6149,6 +6206,10 @@ msgstr ""
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Part of speech"
 msgstr "Bagian dari pidato"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "part of speech \"{0}\""
+msgstr ""
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -7134,6 +7195,8 @@ msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
 #. Name of the list of found words, for screen readers
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/merge/MergePicker.svelte
 #: src/lib/merge/MergePicker.svelte
 msgid "Results"
 msgstr ""
@@ -7602,6 +7665,7 @@ msgstr "Pengertian"
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/StartViewCard.svelte
+#: src/project/tasks/SubjectPopup.svelte
 msgid "Sense"
 msgstr "Pengertian"
 
@@ -7647,6 +7711,10 @@ msgstr ""
 #: src/lib/merge/MergeResult.svelte
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Senses"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Senses of {0} were combined"
 msgstr ""
 
 #. Field label for example text
@@ -7943,6 +8011,18 @@ msgstr ""
 msgid "Some pictures or audio files are damaged or couldn't be copied. FieldWorks Lite tries again each time you sync. If it keeps happening, sync the folder with the device they come from first."
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same as other words, while they were still being edited."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same word, while {0} was still being edited."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same, while they were still being edited."
+msgstr ""
+
 #: src/lib/layout/ViewErrorBoundary.svelte
 msgid "Something went wrong"
 msgstr "Ada yang tidak beres"
@@ -8230,6 +8310,16 @@ msgstr "Beritahu kami tentang bug atau masalah yang Anda temui."
 msgid "Tell us how you work and what would help most. Your ideas guide what we build."
 msgstr "Ceritakan kepada kami bagaimana cara Anda bekerja dan apa yang paling membantu. Ide-ide Anda menjadi panduan bagi apa yang kami kembangkan."
 
+#. Line under a change in Activity and History. Two words were merged into one, and somebody was still typing in the one that went away. The app put that text into the word that stayed. "Kept": not lost
+#: src/lib/merge/KeptAfterMergeNote.svelte
+msgid "Text kept automatically after a merge"
+msgstr ""
+
+#. The same as "Text kept automatically after a merge", with the word that went away
+#: src/lib/merge/KeptAfterMergeNote.svelte
+msgid "Text kept automatically after merging “{0}”"
+msgstr ""
+
 #. View description
 #: src/project/browse/ViewPicker.svelte
 msgid "The *FieldWorks Classic* view, on the other hand, is designed for users who are familiar with *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."
@@ -8352,6 +8442,14 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "The new name shows on every word that uses it."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in {0} now. Please check them."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in those words now. Please check them."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -9703,6 +9801,10 @@ msgstr "kata"
 msgid "Word"
 msgstr "Kata"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "word \"{0}\""
+msgstr ""
+
 #. A list of meanings (e.g. water, father, moon) that somebody goes through to add their word for each. Not the list of words in the dictionary
 #. Button on the page for adding words, and title of the dialog for choosing such a list
 #: src/project/add-words/AddWordsView.svelte
@@ -9743,6 +9845,7 @@ msgstr "Kata atau Tampilan sesuai kebutuhan"
 #. Classic view equivalent: "Entry or sense:"
 #. Label for picker: allows selecting word-level or meaning-level link
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "Kata atau makna:"
 
@@ -9756,6 +9859,8 @@ msgstr ""
 #. Group in the activity filter
 #: src/lib/activity/ChangeTypeFilter.svelte
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Words"
 msgstr ""
 

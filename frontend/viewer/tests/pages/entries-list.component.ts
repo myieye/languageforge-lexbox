@@ -14,7 +14,7 @@ export class EntriesListComponent {
   readonly showSelectedButton: Locator;
 
   constructor(readonly page: Page) {
-    const table = this.table = page.locator('[role="table"]');
+    const table = this.table = page.locator('[role="grid"]');
     this.vlist = table.locator('> div:not([role="progressbar"]) > div');
     this.entryRows = table.locator('[role="row"]');
     this.skeletons = table.locator('[data-skeleton]');

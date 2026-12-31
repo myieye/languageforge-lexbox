@@ -3,7 +3,7 @@ import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types
 import type {ActivitySort} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
-type Commit = {id: string; changes: {$type: string; entityId: string; info?: object; context?: object}[]};
+type Commit = {id: string; extraMetadata?: Record<string, string>; changes: {$type: string; entityId: string; info?: object; context?: object}[]};
 
 const nyumba = {id: 'stays', headword: 'nyumba', homographNumber: 0};
 const numba = {id: 'goes', headword: 'numba', homographNumber: 0};
@@ -27,8 +27,8 @@ async function openActivity(page: Page, merge: Commit) {
     let merged = true;
     demoApi.getMergeCommit = () => Promise.resolve(merged ? 'merge' : undefined);
     demoApi.undoMergeEntries = () => { merged = false; return Promise.resolve([]); };
-    const commit = ({id, changes}: Commit) => ({
-      commitId: id, changeName: id, timestamp: new Date().toISOString(), metadata: {extraMetadata: {}},
+    const commit = ({id, changes, extraMetadata = {}}: Commit) => ({
+      commitId: id, changeName: id, timestamp: new Date().toISOString(), metadata: {authorId: 'ben', authorName: 'Ben', extraMetadata},
       changes: changes.map(({$type, entityId, info = {}}, index) => ({info, entity: {index, commitId: id, entityId, authoredModelVersion: 1, change: {$type, entityId}}})),
     });
     const older = Array.from({length: 45}, (_, i) => commit({id: `older-${i}`, changes: []}));
@@ -115,6 +115,26 @@ test('a merge that did nothing says so, in the list and beside the change', asyn
   await expect(page.getByText('Merged', {exact: true})).toBeHidden();
   await expect(page.getByRole('button', {name: 'Undo merge'})).toBeHidden();
 });
+
+for (const {of, info, note} of [
+  {of: 'one word', info: {entry: nyumba, keptFrom: numba}, note: 'Text kept automatically after merging “numba”'},
+  {of: 'one of several words', info: {entry: nyumba}, note: 'Text kept automatically after a merge'},
+]) {
+  test(`a text that the app kept from ${of} says so, in the list and beside the change`, async ({page}) => {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- as it is stored
+    await openActivity(page, {id: 'kept', extraMetadata: {TakenAlong: 'true'}, changes: [{
+      $type: 'jsonPatch:Entry', entityId: 'stays', info, context: {previousSnapshot: entry('stays', 'nyumba'), snapshot: entry('stays', 'nyumba')},
+    }]});
+    const row = await openRow(page, 'nyumba');
+
+    await expect(row).toContainText('Ben');
+    await expect(row).toContainText(note);
+    await expect(page.getByTestId('kept-after-merge')).toHaveText([note, note]);
+    await expect(page.getByRole('row', {name: note})).toBeVisible();
+    // The arrow only repeats it
+    await expect(page.getByTestId('kept-after-merge').getByRole('img')).toHaveCount(0);
+  });
+}
 
 test('a delete shows the word that it brought back', async ({page}) => {
   await openActivity(page, {id: 'delete', changes: [{

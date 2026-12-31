@@ -3,7 +3,7 @@ import {expect, test, type Frame, type Page} from '@playwright/test';
 async function openEntryMenu(app: Page | Frame) {
   await app.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
   await app.evaluate(() => window.__PLAYWRIGHT_UTILS__.setOpenWithFlex(true));
-  await app.getByRole('table').getByRole('row').filter({hasText: /\w/}).first().click({button: 'right'});
+  await app.getByRole('grid').getByRole('row').filter({hasText: /\w/}).first().click({button: 'right'});
   await expect(app.getByRole('menuitem', {name: /^Delete/})).toBeVisible();
 }
 

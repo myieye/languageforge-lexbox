@@ -133,7 +133,7 @@
   {#snippet title()}
     <div class="text-lg flex gap-2 items-center min-w-0">
       <FwLiteLogo {@attach devModeToggle} size={32}/>
-      <h3 class="truncate">{$t`Dictionaries`}</h3>
+      <h1 class="truncate">{$t`Dictionaries`}</h1>
     </div>
   {/snippet}
 
@@ -190,7 +190,7 @@
     </div>
     {/snippet}
 </AppBar>
-<div class="mx-auto md:w-full md:py-4 max-w-2xl">
+<main class="mx-auto md:w-full md:py-4 max-w-2xl">
   <div class="grow hidden md:block"></div>
   <div class="space-y-4 md:space-y-8">
     {#if localProjects.value}
@@ -304,4 +304,4 @@
       {$t`Learn more`}
     </button>
   </p>
-</div>
+</main>

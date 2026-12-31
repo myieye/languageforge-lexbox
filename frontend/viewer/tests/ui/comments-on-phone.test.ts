@@ -13,7 +13,7 @@ test('the bar for the height of the comments covers nothing and can be dragged',
     });
     await utils.setWrite(true);
   });
-  await page.locator('[role="table"] [role="row"]').first().tap();
+  await page.locator('[role="grid"] [role="row"]').first().tap();
   await page.getByRole('button', {name: /^Comments/}).first().tap();
 
   await expect(page.getByText('No open conversations')).toBeVisible();

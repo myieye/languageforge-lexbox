@@ -269,6 +269,7 @@
     return SENSE_INDENTS[Math.min(senseDepth(number), SENSE_INDENTS.length - 1)];
   }
 
+  const uid = $props.id();
   let editorElem: HTMLDivElement | null = $state(null);
   let highlighted = $state<{ entity: IExampleSentence | ISense }>();
   let highlightTimeout: ReturnType<typeof setTimeout>;
@@ -363,10 +364,10 @@
         {@const siblings = senseSiblings(entry.senses, sense)}
         {@const senseNumber = numbers[i]}
         {@const senseSubject = pt($t`Sense ${senseNumber}`, $t`Meaning ${senseNumber}`, viewService.currentView)}
-        <Editor.SubGrid class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
+        <Editor.SubGrid role="group" aria-labelledby="{uid}-{sense.id}" class={cn(senseIndent(numbers[i]), sense.id === highlighted?.entity.id && 'highlight')}>
           <div id="sense{i + 1}"></div> <!-- shouldn't be in the sticky header -->
 
-          <ObjectHeader type="sense" index={numbers[i]} class={cn(modalMode || 'sticky',
+          <ObjectHeader type="sense" index={numbers[i]} headingId="{uid}-{sense.id}" class={cn(modalMode || 'sticky',
             'top-0 bg-background z-1 w-[calc(100%+2px)] pr-0.5 animate-fade-out animation-scroll')}>
             <EntityListItemActions i={siblings.indexOf(sense)}
                 subject={senseSubject}
@@ -388,9 +389,9 @@
             <Editor.SubGrid class="border-l border-dashed pl-4 mt-4 space-y-4 rounded-lg">
               {#each sense.exampleSentences as example, j (example.id)}
                 {@const exampleNumber = j + 1}
-                <Editor.SubGrid class={cn('scroll-mt-16', example.id === highlighted?.entity.id && 'highlight')}>
+                <Editor.SubGrid role="group" aria-labelledby="{uid}-{example.id}" class={cn('scroll-mt-16', example.id === highlighted?.entity.id && 'highlight')}>
                   <div id="example{i + 1}-{j + 1}"></div> <!-- shouldn't be in the sticky header -->
-                  <ObjectHeader type="example" index={j + 1}>
+                  <ObjectHeader type="example" index={j + 1} headingId="{uid}-{example.id}">
                     <EntityListItemActions i={j} readonly={examplesReadonly}
                                            subject={`${$t`Example ${exampleNumber}`}, ${senseSubject}`}
                                            items={sense.exampleSentences}

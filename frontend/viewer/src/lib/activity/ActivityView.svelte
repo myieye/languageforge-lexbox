@@ -4,6 +4,7 @@
   import {Debounced, resource} from 'runed';
   import ListItem from '$lib/components/ListItem.svelte';
   import {VList} from 'virtua/svelte';
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import {FormatRelativeDate} from '$lib/components/ui/format';
   import ActivityItem from './ActivityItem.svelte';
   import ActivityFilter from './ActivityFilter.svelte';
@@ -28,6 +29,7 @@
     type ActivityLoad,
   } from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import {changeTypeLabel} from './change-labels';
   import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -42,7 +44,7 @@
   const historyService = useHistoryService();
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
-  const wsIds = $derived(writingSystemService.allWritingSystems().map(ws => ws.wsId));
+  const wsIds = $derived(writingSystemService.wsIds);
 
   function glyphFor(fact: ChangeFact) {
     return FACT_GLYPH[factCategory(fact)];
@@ -259,16 +261,18 @@
               <Loading class="size-8 text-muted-foreground" aria-label={$t`Loading activity`} />
             </div>
           {:else if visibleActivity && visibleActivity.length}
-            <VList bind:this={vlist} data={visibleActivity}
+            <VList bind:this={vlist} data={visibleActivity} role="grid" aria-label={$t`Activity`} onkeydown={moveBetweenRows}
+                   aria-rowcount={hasMorePages ? -1 : visibleActivity.length}
                    class="h-full p-0.5 md:pr-3 after:h-12 after:block"
                    onscroll={onListScroll}
                    getKey={row => row.commitId} bufferSize={400}>
-              {#snippet children(row)}
+              {#snippet children(row, index)}
                 {@const summary = summarizeActivity(row.changes, row.metadata, wsIds)}
                 <!-- The badge replaces the inline glyph on single-fact rows (it IS that fact's glyph,
                      relocated). Multi-fact commits get no badge — see commitBadge — and keep per-fact glyphs. -->
                 {@const badge = commitBadge(summary)}
                 <ListItem
+                  aria-rowindex={index + 1}
                   onclick={() => select(row.commitId)}
                   selected={selectedRow?.commitId === row.commitId}
                   class="mb-2 relative overflow-hidden">
@@ -319,6 +323,7 @@
                       <Icon icon={BADGE_ICON[badge.category]} class="size-3.5 {badgeColor(badge)}" />
                     </span>
                   {/if}
+                  <KeptAfterMergeNote metadata={row.metadata} keptFrom={row.changes.find(c => c.info.keptFrom)?.info.keptFrom} />
                   <div class="mt-2 text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between items-center">
                     <AuthorLabel class="min-w-0" authorId={row.metadata.authorId} authorName={row.metadata.authorName} />
                     <span class="flex items-center gap-1">

@@ -399,6 +399,12 @@
     });
   }
 
+  // The button that brought the word back goes with the alert
+  watch(() => deleted, (_, before) => {
+    // Others can bring it back too, while a new word is being typed in a dialog
+    if (before && !deleted) void tick().then(() => { if (document.activeElement === document.body) focusArea(editorRef, headwordTitle); });
+  }, {lazy: true});
+
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry && writingSystemService.viewBestHeadwordIn(entry, viewService.currentView));
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
@@ -559,7 +565,9 @@
         {/if}
         <!-- flex-1 truncates a long unbreakable headword so it can't push the actions off screen.
              The actions wrap when large text leaves no room for 6 letters. ch, because em ignores the text size of the phone. -->
+        <!-- Level 1, so that a screen reader finds it among the words of the list -->
         <h2
+          aria-level="1"
           class="ml-4 text-2xl font-semibold mb-2 min-w-[6ch] flex-1 truncate text-left max-md:text-center"
           dir={directionFor(bestHeadword?.ws)} data-ws={bestHeadword?.ws.wsId}
           title={headwordTitle}>

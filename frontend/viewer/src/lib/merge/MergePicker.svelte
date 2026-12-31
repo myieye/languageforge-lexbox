@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {ALL_VERNACULAR, LETTERS_ATTRIBUTE} from '$lib/special-letters/special-letters-service.svelte';
   import Loading from '$lib/components/Loading.svelte';
@@ -15,8 +16,8 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {useWritingSystemService} from '$project/data';
-  import {resource} from 'runed';
-  import {t} from 'svelte-i18n-lingui';
+  import {Debounced, resource} from 'runed';
+  import {plural, t} from 'svelte-i18n-lingui';
   import {getMergeQueries, rankMergeCandidates, type MergeCandidateKind} from './merge-candidates';
   import {useMergeLabels} from './merge-labels';
   import {planMerge} from './merge-plan';
@@ -68,6 +69,10 @@
     ].filter(({entries}) => entries.length);
   });
   const loading = $derived(search.trim() ? found.loading : suggestions.loading);
+  // Once they stay: between the last key and the search, the old ones are still there
+  const resultsAnnouncement = new Debounced(() => loading || !search.trim() ? ''
+    : $plural(groups.reduce((sum, {entries}) => sum + entries.length, 0), {one: '# result', other: '# results'}), DEFAULT_DEBOUNCE_TIME * 2);
+
 
   function refusal(other: IEntry): string | undefined {
     const {problem} = planMerge(entry, other);
@@ -91,10 +96,12 @@
       </ComposableInput>
     </Dialog.Header>
     <div class="flex min-w-0 flex-col gap-4" aria-busy={loading} data-testid="merge-candidates">
+      <p class="sr-only" role="status">{resultsAnnouncement.current}</p>
       {#each groups as {label, entries} (label)}
         <section aria-label={label || $t`Results`}>
           {#if label}<h3 class="mb-1.5 text-sm font-medium text-muted-foreground">{label}</h3>{/if}
-          <div class="space-y-2">
+          <!-- svelte-ignore a11y_interactive_supports_focus -->
+          <div class="space-y-2" role="grid" onkeydown={moveBetweenRows} aria-label={label || $t`Results`}>
             {#each entries as other (other.id)}
               {@const reason = refusal(other)}
               <ListItem disabled={!!reason} data-testid="merge-candidate" onclick={() => { open = false; onpick(other); }}>

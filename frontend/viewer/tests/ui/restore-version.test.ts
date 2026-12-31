@@ -55,7 +55,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
         }
         return versions.map((_, i) => ({
           commitId: `${i}`, entityId: objectId, changeIndex: 0, changeName: `Version ${i + 1}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
-          metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}},
+          metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}}, info: {},
         } as unknown as IHistoryLineItem));
       },
       loadChangeContext: (commitId: string) => Promise.resolve({

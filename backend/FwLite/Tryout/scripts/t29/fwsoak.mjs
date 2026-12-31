@@ -6,7 +6,7 @@ const kind=base.includes('fwdata')?'FwData':'Harmony',code=base.split('/').pop()
 let n=0;const log=[],tok=[];const L=x=>{log.push(x);fs.appendFileSync(S+`/logs/soak-${seed}.txt`,x+'\n')};fs.writeFileSync(S+`/logs/soak-${seed}.txt`,'');
 let shared=null;const names=['desk','phone'];
 const openW=async(p,id)=>{if(p.cur===id&&await p.locator('[data-field-id="lexemeForm"]').first().isVisible().catch(()=>false))return;
-  if(r()<.5&&p===pages[0]&&p.cur){const row=p.locator('[role=table] [role=row]');const c=await row.count();if(c>2){const i=ri(Math.min(c,8));await row.nth(i).click();await wait(500);p.cur=new URL(p.url()).searchParams.get('entryId');return}}
+  if(r()<.5&&p===pages[0]&&p.cur){const row=p.locator('[role=grid] [role=row]');const c=await row.count();if(c>2){const i=ri(Math.min(c,8));await row.nth(i).click();await wait(500);p.cur=new URL(p.url()).searchParams.get('entryId');return}}
   await p.goto(`http://localhost:${port}${base}/browse?entryId=${id}&entryOpen=true`);p.cur=id;await p.locator('[data-field-id="lexemeForm"]').first().waitFor({timeout:30000});await wait(400)};
 const act={
  async type(p,w){const f=p.locator('[data-field-id]:visible').locator('input:not([type=checkbox]):not([type=file]):visible,[contenteditable=true]:visible');const c=await f.count();if(!c)return;const l=f.nth(ri(c));

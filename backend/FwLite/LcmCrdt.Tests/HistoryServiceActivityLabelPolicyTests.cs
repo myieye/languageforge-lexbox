@@ -47,4 +47,27 @@ public class HistoryServiceActivityLabelPolicyTests : HistoryServiceActivityTest
         activities.Should().Contain(a => a.Changes.Any(c => c.Entity.Change is EditUserCommentChange)
             && a.Changes[0].Info.TargetText() == "third words");
     }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_NamesInTheFirstWritingSystem_AsTheRestOfTheApp()
+    {
+        await Fixture.Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = "seh", Type = WritingSystemType.Vernacular, Name = "Sena", Abbreviation = "Seh", Font = "Arial" });
+        await Fixture.Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), WsId = "fr", Type = WritingSystemType.Analysis, Name = "French", Abbreviation = "Fr", Font = "Arial" });
+        // A FieldWorks project can have the names of its lists in a vernacular writing system too
+        static MultiString Both(string vernacular, string analysis) => new() { ["seh"] = vernacular, ["fr"] = analysis };
+
+        await DataModel.AddChange(ClientId, new CreatePublicationChange(Guid.NewGuid(), Both("Bukhu", "Livre")), Meta());
+        await DataModel.AddChange(ClientId, new CreateSemanticDomainChange(new SemanticDomain { Id = Guid.NewGuid(), Code = "5.2", Name = Both("Cakudya", "Nourriture") }), Meta());
+        var entryId = Guid.NewGuid();
+        await DataModel.AddChange(ClientId, new CreateEntryChange(new Entry { Id = entryId, LexemeForm = Both("nyumba", "maison") }), Meta());
+        await DataModel.AddChange(ClientId, new CreateSenseChange(new Sense { Id = Guid.NewGuid(), Gloss = Both("nyumba", "maison") }, entryId), Meta());
+
+        var infos = (await Service.ProjectActivity(0, 4)).Select(a => a.Changes[0].Info).ToArray();
+        infos.Select(i => i.ObjectName ?? $"{i.EntryHeadword()}/{i.TargetText()}").Should().Equal("nyumba/maison", "nyumba/", "5.2 Nourriture", "Livre");
+
+        // What a restore had to leave out
+        var writingSystems = await Fixture.Api.GetWritingSystems();
+        ActivityChangeInfoResolver.PlainName(new Publication { Id = Guid.NewGuid(), Name = Both("Bukhu", "Livre") }, writingSystems).Should().Be("Livre");
+        ActivityChangeInfoResolver.PlainName(new Entry { LexemeForm = Both("nyumba", "maison") }, writingSystems).Should().Be("nyumba");
+    }
 }

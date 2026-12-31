@@ -7,7 +7,7 @@ test.use({viewport: {width: 390, height: 600}});
 
 test('add words on a phone', async ({page}) => {
   await page.goto('/testing/project-view');
-  await expect(page.locator('[role="table"]')).toBeVisible({timeout: 10_000});
+  await expect(page.locator('[role="grid"]')).toBeVisible({timeout: 10_000});
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHasHardwareKeyboard(false));
   await page.getByRole('button', {name: 'Toggle sidebar'}).click();
   await page.getByRole('button', {name: 'Add words'}).click();

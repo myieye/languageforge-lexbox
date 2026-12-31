@@ -13,7 +13,7 @@
   import {Select} from '$lib/components/field-editors';
   import { t } from 'svelte-i18n-lingui';
 
-  let {value = $bindable()}: { value?: ISemanticDomain } = $props();
+  let {value = $bindable(), labelledBy}: { value?: ISemanticDomain, labelledBy?: string } = $props();
 
   const semanticDomains = useSemanticDomains();
   const domainSearch = useSemanticDomainSearch();
@@ -27,4 +27,5 @@
   tree={domainSearch.tree}
   placeholder={$t`Any semantic domain`}
   clearable
+  {labelledBy}
   idSelector="id" />

@@ -13,7 +13,7 @@ export const shot=(p,n)=>p.screenshot({path:S+'/sh/'+n+'.png'});
 export const step=async(p,n,f)=>{try{const r=await f();console.log('ok  ',n,r===undefined?'':JSON.stringify(r))}catch(e){console.log('FAIL',n,e.message.split('\n').filter(x=>!x.includes('locator resolved')).slice(0,14).join(' | '));}await wait(400);await shot(p,n.replace(/\W+/g,'_')).catch(()=>{})};
 export const api=async(port,kind,code,path,init)=>{const r=await fetch('http://localhost:'+port+'/api/mini-lcm/'+kind+'/'+code+'/'+path,init);const t=await r.text();try{return JSON.parse(t)}catch{return r.status+' '+t.slice(0,300)}};
 export const toasts=async p=>(await p.locator('[data-sonner-toast]').allInnerTexts()).map(x=>x.replace(/\s+/g,' ').slice(0,140));
-export async function find(p,text){const f=p.locator('input.real-input').first();await f.fill(text);await wait(1200);await p.locator('[role="table"] [role="row"]').filter({hasText:text}).first().click();await p.locator('[data-field-id="lexemeForm"]').first().waitFor();await wait(500)}
+export async function find(p,text){const f=p.locator('input.real-input').first();await f.fill(text);await wait(1200);await p.locator('[role="grid"] [role="row"]').filter({hasText:text}).first().click();await p.locator('[data-field-id="lexemeForm"]').first().waitFor();await wait(500)}
 export const field=(p,id,n=0)=>p.locator('[data-field-id="'+id+'"]').nth(n);
 export const sq=(db,q)=>null;
 async function name(p){const n=p.getByRole('dialog').filter({has:p.getByRole('textbox')}).filter({hasNotText:'Folder path'});await wait(1200);if(await p.getByLabel('Folder path').count()===0&&await n.count()){await shot(p,'askname');await n.getByRole('textbox').first().fill(p.me??'Tester');await p.keyboard.press('Enter');await wait(1200)}}

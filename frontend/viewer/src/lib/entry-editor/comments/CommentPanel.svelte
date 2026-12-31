@@ -146,6 +146,16 @@
     panelRef?.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(threadId)}"] button`)?.focus();
   }
 
+  /** The conversation goes to the resolved ones, or back, and its button with it */
+  async function resolve(threadView: ThreadView): Promise<void> {
+    await onResolve(threadView);
+    await tick();
+    if (document.activeElement !== document.body) return;
+    const thread = panelRef?.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(threadView.thread.id)}"] button`);
+    // The list of the resolved ones is closed at first
+    (thread?.checkVisibility() ? thread : panelRef?.querySelector<HTMLElement>('[data-resolved-toggle]'))?.focus();
+  }
+
   /** Brings the conversations about something into view: the open ones, or else those that were resolved. Unread ones are shown either way. */
   export async function showSubject(subjectId: string): Promise<void> {
     if (!groups.some(({subject}) => subject.id === subjectId) || unreadResolvedThreads.some((tv) => tv.thread.subjectId === subjectId)) {
@@ -179,7 +189,7 @@
     hasUnread={unreadThreadIds.has(threadView.thread.id)}
     expanded={!useThreadDetail && expandedThreadIds.has(threadView.thread.id)}
     onToggle={() => toggleExpanded(threadView.thread.id)}
-    onResolve={() => onResolve(threadView)}
+    onResolve={() => void resolve(threadView)}
     onMarkUnread={() => void onMarkUnread?.(threadView.thread.id)}
     onReply={(text) => onReply(threadView, text)}
     {onStartEdit}
@@ -362,6 +372,7 @@
             {#if resolvedThreads.length > 0}
               <Collapsible.Root bind:open={resolvedOpen} class={cn(openThreads.length > 0 && 'mt-1')}>
                 <Collapsible.Trigger
+                  data-resolved-toggle
                   class="flex cursor-pointer items-center gap-1 text-[0.6875rem] text-muted-foreground [&[data-state=open]>.i-mdi-chevron-down]:rotate-180"
                 >
                   <Icon

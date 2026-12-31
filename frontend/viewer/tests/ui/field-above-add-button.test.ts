@@ -10,7 +10,7 @@ test.describe('The add button on a phone', () => {
   test('does not cover the field that someone types in', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
-    await page.locator('[role="table"] [role="row"]').first().tap();
+    await page.locator('[role="grid"] [role="row"]').first().tap();
 
     for (const fieldId of ['gloss', 'definition']) {
       const field = page.locator(`[data-field-id="${fieldId}"]`).first().locator('input, [contenteditable="true"]').last();

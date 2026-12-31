@@ -13,7 +13,8 @@
       <bdi>{item.label || $t`Untitled`}</bdi>
     </Badge>
   {:else}
-    <span class="text-muted-foreground x-ellipsis">
+    <!-- The tint of an open picker under the mouse is too dark for the muted colour -->
+    <span class="text-muted-foreground x-ellipsis [[aria-expanded=true]:hover_&]:text-foreground">
       {placeholder ?? $t`None`}
       <!-- ensures that:
         1) baseline alignment works for consumers of this component

@@ -1,6 +1,6 @@
 <script lang="ts">
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
-  import {onDestroy, type Snippet} from 'svelte';
+  import {onDestroy, tick, type Snippet} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -59,6 +59,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (!open || submitting) return;
+    const focused = document.activeElement as HTMLElement | null;
     submitting = true;
     try {
       // flush blur-only change handlers (stomp guards, rich-string WS) before reading the draft
@@ -69,6 +70,10 @@
       open = false;
     } finally {
       submitting = false;
+      if (open) {
+        await tick();
+        focused?.focus(); // the commit took it
+      }
     }
   }
 
