@@ -153,6 +153,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         foreach (var (key, text) in late) Set(edited, key, text);
         var intoBefore = await dataModel.GetBeforeCommit<T>(merge.Id, intoId) ?? New<T>();
         List<LeftOutEdit> leftOut = [];
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var writingSystems = await db.WritingSystemsOrdered.ToArrayAsync();
         var entryId = await Write<T>(intoId, (into, result) =>
         {
             CarryOver(old, edited, intoBefore, into, result);
@@ -166,12 +168,19 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             {
                 // The same rule as for a text: in place of the one that came with the merge
                 if (intoSense.PartOfSpeechId is null || (intoSense.PartOfSpeechId == partOfSpeech.Old && senseBefore.PartOfSpeechId is null)) intoSense.PartOfSpeechId = newId;
-                else leftOut.Add(new(LeftOutEditKind.PartOfSpeech, sense.PartOfSpeech?.Name.Values.Values.FirstOrDefault(name => !string.IsNullOrEmpty(name))));
+                else leftOut.Add(new(LeftOutEditKind.PartOfSpeech, FirstText(WritingSystemType.Analysis, sense.PartOfSpeech?.Name)));
             }
         });
         if (entryId.InEntry is not { } inEntry || (!entryId.IsChanged && leftOut.Count == 0)) return null;
         var mergedEntryId = merged is Sense s ? s.EntryId : merged.Id;
-        return new(mergedEntryId, inEntry, (await dataModel.GetLatest<Entry>(mergedEntryId))?.Headword() ?? Entry.UnknownHeadword, entryId.IsChanged, [.. leftOut]);
+        return new(mergedEntryId, inEntry, HeadwordOf(await dataModel.GetLatest<Entry>(mergedEntryId)), entryId.IsChanged, [.. leftOut]);
+
+        // In the writing system that the project shows first, or the user doesn't recognize the word
+        string HeadwordOf(Entry? entry) => FirstText(WritingSystemType.Vernacular, entry?.CitationForm, entry?.LexemeForm) ?? entry?.Headword() ?? Entry.UnknownHeadword;
+
+        string? FirstText(WritingSystemType type, params MultiString?[] texts) => writingSystems.Where(ws => ws.Type == type && !ws.WsId.IsAudio)
+            .SelectMany(ws => texts.Select(text => text?[ws.WsId])).Concat(texts.SelectMany(text => text?.Values.Where(t => !t.Key.IsAudio).Select(t => t.Value) ?? []))
+            .FirstOrDefault(text => !string.IsNullOrEmpty(text));
     }
 
     /// <summary>

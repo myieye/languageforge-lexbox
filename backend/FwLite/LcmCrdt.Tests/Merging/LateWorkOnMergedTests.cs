@@ -188,6 +188,28 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task TheMessageNamesWordsAndTypesInTheFirstWritingSystemOfTheProject()
+    {
+        await CreateDevices();
+        foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
+            await _server.Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = type, WsId = "ar", Name = "Arabic", Abbreviation = "ar", Font = "Arial" });
+        var (noun, verb) = (Guid.NewGuid(), Guid.NewGuid());
+        await _server.Api.CreatePartOfSpeech(new() { Id = noun, Name = { ["ar"] = "ar noun", ["en"] = "noun" } });
+        await _server.Api.CreatePartOfSpeech(new() { Id = verb, Name = { ["ar"] = "ar verb", ["en"] = "verb" } });
+        var words = await CreateSharedWords(false);
+        await Edit(_ann.Api, words.Merged, u => u.Set(e => e.LexemeForm["ar"], "ar merged"));
+        await _ann.Api.SetSensePartOfSpeech(words.IntoSense, noun);
+        await SyncAll();
+
+        await Merge(_ann.Api, words);
+        await _ben.Api.SetSensePartOfSpeech(words.Combined, verb);
+        await Sync(_ann, _server);
+        var told = await Sync(_ben, _server);
+
+        told.Should().ContainSingle().Which.Should().BeEquivalentTo(new LateEdits(words.Merged, words.Into, "merged", false, [new(LeftOutEditKind.PartOfSpeech, "verb")]));
+    }
+
     [Theory]
     [InlineData("own", "old", "LATE", "own; old", "own; LATE")] // in place of what the merge took over
     [InlineData("own", "old", "LATE", "own", "own; LATE")]
