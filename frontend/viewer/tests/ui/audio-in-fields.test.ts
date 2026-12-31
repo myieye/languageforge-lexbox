@@ -444,11 +444,12 @@ test.describe('while someone adds audio', () => {
     await chooseFile(page);
     await page.evaluate(async (id) => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const entry = structuredClone((await api.getEntry(id))!);
+      const before = (await api.getEntry(id))!;
+      const entry = structuredClone(before);
       const [sense] = entry.senses;
       entry.lexemeForm = {seh: 'changed elsewhere'};
       entry.senses = [{...structuredClone(sense), id: crypto.randomUUID(), gloss: {en: 'new first'}, exampleSentences: []}, {...sense, gloss: {en: 'changed gloss'}}];
-      await api.updateEntry(entry, entry);
+      await api.updateEntry(before, entry);
     }, id);
     await expect(page.getByText('changed elsewhere').first()).toBeAttached();
     await save(page);
@@ -564,9 +565,10 @@ test.describe('while the question about removing a recording is open', () => {
   /** As a sync does */
   const change = (page: Page, id: string, audioId: string) => page.evaluate(async ({id, definition}) => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-    const entry = structuredClone((await api.getEntry(id))!);
+    const before = (await api.getEntry(id))!;
+    const entry = structuredClone(before);
     entry.senses[0].definition = definition;
-    await api.updateEntry(entry, entry);
+    await api.updateEntry(before, entry);
   }, {id, definition: audioId ? inDefinition(audioId) : {}});
 
   test('and somebody else replaces it, the new one stays', async ({page}) => {
@@ -683,9 +685,10 @@ test('a recording that is replaced while it loads is not played as the new one',
   await button(word, 'Play audio (Word: Sen)').click();
   await page.evaluate(async ({id, wsId}) => {
     const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-    const entry = structuredClone((await api.getEntry(id))!);
+    const before = (await api.getEntry(id))!;
+    const entry = structuredClone(before);
     entry.lexemeForm = {[wsId]: 'new', seh: 'synced'};
-    await api.updateEntry(entry, entry);
+    await api.updateEntry(before, entry);
   }, {id, wsId: recording.wsId});
   await expect(word.getByRole('textbox')).toHaveValue('synced');
 
