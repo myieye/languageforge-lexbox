@@ -61,6 +61,13 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     [InlineData(13, true)]
     [InlineData(14, true)]
     public Task WhenMergesAreNotRepeated_NoTextIsLost(int seed, bool withKills) => Run(seed, withKills, withDeletes: false, isOff: true, onlyAddsTexts: true);
+
+    /// <summary>The same, and Lite moves meanings and examples too, also into and out of the words that FieldWorks merges</summary>
+    [Theory]
+    [InlineData(15, true)]
+    [InlineData(16, true)]
+    [InlineData(17, false)]
+    public Task WhenLiteMovesPartsToo_NothingIsLost(int seed, bool isOff) => Run(seed, withKills: false, withDeletes: false, isOff: isOff, onlyAddsTexts: true, liteMoves: true);
 }
 
 /// <summary>
@@ -88,12 +95,13 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
 
     private bool _isOff;
     private bool _onlyAddsTexts;
+    private bool _liteMoves;
     private readonly List<string> _typed = [];
     private readonly Dictionary<Guid, string> _typedBy = [];
 
-    protected async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false, bool isOff = false, bool onlyAddsTexts = false)
+    protected async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false, bool isOff = false, bool onlyAddsTexts = false, bool liteMoves = false)
     {
-        (_isOff, _onlyAddsTexts) = (isOff, onlyAddsTexts);
+        (_isOff, _onlyAddsTexts, _liteMoves) = (isOff, onlyAddsTexts, liteMoves);
         if (isOff) Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
         List<string> failures = [];
         for (var i = 0; i < Histories; i++)
@@ -239,7 +247,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     protected async Task LiteDoesSomething(bool withDeletes)
     {
         var action = Random.Next(withDeletes ? 12 : 10);
-        if (_onlyAddsTexts && action < 5) await Edit(Crdt, LiteApp, "Lite", delete: false);
+        if (_liteMoves && action < 3) await MoveAnyInLite();
+        else if (_onlyAddsTexts && action < 5) await Edit(Crdt, LiteApp, "Lite", delete: false);
         else if (action < 4)
         {
             await MergeAnyInLite();
@@ -256,6 +265,26 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
             Log($"Lite comments {name} on {subject}");
         }
         else await Edit(Crdt, LiteApp, "Lite", withDeletes && action > 9);
+    }
+
+    private async Task MoveAnyInLite()
+    {
+        var entries = await Entries(Crdt);
+        if (entries.Length < 2) return;
+        var (from, to) = (Pick(entries), Pick(entries));
+        if (from == to || from.Senses.Count == 0) return;
+        var sense = Pick(from.Senses);
+        if (Random.Next(2) == 0)
+        {
+            await Crdt.MoveSense(to.Id, sense.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+            Log($"Lite moves {Names[sense.Id]} to {Names[to.Id]}");
+        }
+        else if (sense.ExampleSentences.Count > 0 && to.Senses.Count > 0)
+        {
+            var (example, toSense) = (Pick(sense.ExampleSentences), Pick(to.Senses));
+            await Crdt.MoveExampleSentence(to.Id, toSense.Id, example.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+            Log($"Lite moves {Names[example.Id]} to {Names[toSense.Id]}");
+        }
     }
 
     protected async Task UndoMerge(string name)
