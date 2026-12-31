@@ -43,7 +43,7 @@ test('nothing is cut off on a small phone with the largest text', async ({page})
   await enlargeText(page);
   const project = new DemoProjectPage(page);
   await project.goto();
-  const text = await page.getByRole('button', {name: 'Headword'}).evaluate(button => getComputedStyle(button).fontSize);
+  const text = await page.getByRole('button', {name: 'Word A-Z'}).evaluate(button => getComputedStyle(button).fontSize);
   expect(text).toBe('24px');
   expect(await cutOffTexts(page)).toEqual([]);
 

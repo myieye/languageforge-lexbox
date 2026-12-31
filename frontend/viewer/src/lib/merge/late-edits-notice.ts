@@ -2,6 +2,7 @@ import {LeftOutEditKind} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging
 import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
 import {AppNotification} from '$lib/notifications/notifications';
 import {useProjectEventBus} from '$lib/services/event-bus';
+import {confirmLeave} from '$lib/utils/leave-guard';
 import {entryBrowseParams} from '$lib/utils/search-params';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {pt} from '$lib/views/view-text';
@@ -82,12 +83,13 @@ export function watchLateEdits() {
   }
 
   function display(message: string, label: string, path: string, isWarning: boolean, ...description: (string | false | 0)[]) {
-    AppNotification.displayAction(message, {
+    const dismiss = AppNotification.displayAction(message, {
       label,
-      callback: () => {
+      callback: () => void confirmLeave().then(leaves => {
+        if (!leaves) return;
+        dismiss();
         navigate(`${get(base).uri}/${path}`);
-        return {dismiss: true};
-      },
+      }),
     }, {type: isWarning ? 'warning' : 'info', description: description.filter(Boolean).join(' ')});
   }
 }

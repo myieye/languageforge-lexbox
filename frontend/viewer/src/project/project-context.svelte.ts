@@ -96,6 +96,10 @@ export class ProjectContext {
   public get server(): ILexboxServer | undefined {
     return this.#server;
   }
+  /** The project isn't on a server, so nothing waits for a sync */
+  public get isLocalOnly(): boolean {
+    return !!this.#projectData && !this.#projectData.serverId;
+  }
   public get projectData(): IProjectData | undefined {
     return this.#latestProjectData;
   }

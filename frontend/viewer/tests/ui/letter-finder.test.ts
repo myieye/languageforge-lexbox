@@ -182,7 +182,7 @@ test('goes with the headword sort and covers only the words listed', async () =>
   await expect(finder()).toHaveCount(0);
 
   await page.getByRole('button', {name: /Best match/}).click();
-  await page.getByRole('menuitem', {name: 'Headword Z-A'}).click();
+  await page.getByRole('menuitem', {name: 'Word Z-A'}).click();
   await expect(finder()).toBeVisible();
   await openGrid();
   const names = await grid().getByRole('button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')!));

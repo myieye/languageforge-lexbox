@@ -238,6 +238,20 @@ test.describe('Results from definitions and examples', () => {
     });
   });
 
+  test('the filters say in the words of the view where the other results are', async ({page}) => {
+    const {filtersToggle, checkbox} = parts(page);
+    const description = /are listed after the (entries|words)/;
+    await filtersToggle.click();
+    await expect(checkbox).toBeVisible();
+    await expect(page.getByText(description)).toContainText('after the words');
+    await page.keyboard.press('Escape');
+    await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
+    await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+    await page.keyboard.press('Escape');
+    await filtersToggle.click();
+    await expect(page.getByText(description)).toContainText('after the entries');
+  });
+
   test('a word result that matched in a gloss the row does not show gets a line that does', async ({page}) => {
     const {list} = parts(page);
     // the row shows the definition, so the gloss "thing" that found it is hidden
@@ -354,7 +368,7 @@ test.describe('Results from definitions and examples', () => {
     await test.step('Another sort order', async () => {
       await page.getByTestId('sort-menu-trigger').click();
       // Headword is listed ascending then descending
-      await page.getByRole('menuitem', {name: 'Headword'}).last().click();
+      await page.getByRole('menuitem', {name: 'Word'}).last().click();
       await expect.poll(() => list.getScrollTop()).toBeGreaterThan(scrollTop + 2000);
       await expect(target).toBeInViewport();
       await expect(list.showSelectedButton).toHaveCount(0);
@@ -372,7 +386,7 @@ test.describe('Results from definitions and examples', () => {
       await page.mouse.wheel(0, 3000);
       await expect(list.showSelectedButton).toBeVisible();
       await page.getByTestId('sort-menu-trigger').click();
-      await page.getByRole('menuitem', {name: 'Headword'}).first().click();
+      await page.getByRole('menuitem', {name: 'Word'}).first().click();
       await expect(moreRows.first()).toContainText('qzmany00');
       await expect(list.showSelectedButton).toBeVisible();
     });

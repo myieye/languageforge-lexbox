@@ -426,7 +426,7 @@ test.describe('while someone adds audio', () => {
     await chooseFile(page);
     await holdUploads(page);
     await button(page, 'Save audio').click();
-    const discard = button(page, 'Discard');
+    const discard = button(page, 'Select another file');
     test.skip(await discard.isDisabled(), 'Saving cannot be discarded');
     await discard.click();
     await chooseFile(page);

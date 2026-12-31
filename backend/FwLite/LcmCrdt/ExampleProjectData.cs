@@ -20,7 +20,9 @@ internal static class ExampleProjectData
 
     private static async Task CreateWritingSystems(IMiniLcmApi api)
     {
-        // The template path already provides vernacular "de" and analysis "en".
+        // The template path already provides vernacular "de" and analysis "en", which are called like their code.
+        await api.UpdateWritingSystem("de", WritingSystemType.Vernacular, new UpdateObjectInput<WritingSystem>().Set(ws => ws.Name, "German"));
+        await api.UpdateWritingSystem("en", WritingSystemType.Analysis, new UpdateObjectInput<WritingSystem>().Set(ws => ws.Name, "English"));
         // Add the remaining demo writing systems. They're appended after the template's, preserving the
         // order users see (de, de-audio, de-ipa / en, fr).
         await api.CreateWritingSystem(new()
@@ -49,7 +51,7 @@ internal static class ExampleProjectData
             Type = WritingSystemType.Analysis,
             WsId = "fr",
             Name = "French",
-            Abbreviation = "fr",
+            Abbreviation = "Fra",
             Font = "Arial",
             Exemplars = WritingSystem.LatinExemplars
         });

@@ -37,6 +37,7 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import HistoryView from '$lib/history/HistoryView.svelte';
   import {Icon} from '$lib/components/ui/icon';
+  import {useProjectContext} from '$project/project-context.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
   import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
@@ -47,6 +48,7 @@
   import {pt, tvt} from '$lib/views/view-text';
   import {changeType} from './change-summary';
 
+  const projectContext = useProjectContext();
   const viewService = useViewService();
 
   type Props = HTMLAttributes<HTMLDivElement> & {
@@ -126,7 +128,7 @@
                 </Popover.Content>
               </Popover.Root>
             </span>
-          {:else}
+          {:else if !projectContext.isLocalOnly}
             <span class="inline-flex gap-2 items-center font-semibold" title={$t`These changes have not been uploaded yet. Ensure you're online and logged in to share your changes.`}>
               <Icon icon="i-mdi-cloud-off-outline" class="size-4 shrink-0 text-muted-foreground" />
               {$t`Not synced`}

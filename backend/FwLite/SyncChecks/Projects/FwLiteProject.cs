@@ -28,6 +28,21 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
     /// <summary>What the app edits a FieldWorks project through that isn't synced</summary>
     public IMiniLcmApi UserApiOf(FwDataMiniLcmApi flexApi) => services.GetRequiredService<MiniLcmApiUserFacingWrappers>().Apply(flexApi, flexApi.Project);
 
+    /// <summary>Brings back a deleted or merged entry, like the button in the app.</summary>
+    public Task RestoreEntry(Guid id) => services.GetRequiredService<EntryRestoreService>().RestoreEntry(id);
+
+    /// <summary>Comments need an author.</summary>
+    public Task SetUser(string name) => services.GetRequiredService<CurrentProjectService>().UpdateLastUser(name, name);
+
+    /// <summary>Gives an entry, sense or example the values of its first version again, like the button in the history.</summary>
+    public async Task RestoreFirstVersion(Guid id)
+    {
+        var first = (await services.GetRequiredService<HistoryService>().GetHistory(id))[0].CommitId;
+        var service = services.GetRequiredService<VersionRestoreService>();
+        var restore = (await service.GetVersionRestores(first, id)).Restore ?? throw new InvalidOperationException("It has the values of its first version");
+        if (!await service.RestoreVersion(first, id, undo: false, restore.CurrentSnapshotId)) throw new InvalidOperationException("It wasn't restored");
+    }
+
     public Task<ProjectSnapshot> Read() => api.TakeProjectSnapshot();
 
     /// <summary>Saves the current state to the file that the next sync with <paramref name="flex"/> compares FLEx with.</summary>

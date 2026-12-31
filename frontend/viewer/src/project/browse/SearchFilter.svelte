@@ -133,19 +133,19 @@
   {#if !viewService.ready}
     <!-- says "words" or "entries", depending on the view -->
   {:else if stats.current?.totalEntryCount !== undefined}
-    <ViewT view={viewService.currentView} classic={$t`Filter # entries`} lite={$t`Filter # words`}>
+    <ViewT view={viewService.currentView} classic={$t`Search # entries`} lite={$t`Search # words`}>
       <span class="font-bold">
         {formatNumber(stats.current.totalEntryCount)}
       </span>
     </ViewT>
   {:else}
-    {pt($t`Filter entries`, $t`Filter words`, viewService.currentView)}
+    {pt($t`Search entries`, $t`Search words`, viewService.currentView)}
   {/if}
 {/snippet}
 
 <div class="flex items-center gap-0.5">
   <Sidebar.Trigger icon="i-mdi-menu" class="aspect-square p-0" />
-  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Filter`, [LETTERS_ATTRIBUTE]: ALL_VERNACULAR, onkeydown: onSearchKeydown }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
+  <ComposableInput bind:value={query.search} bind:inputRef inputProps={{ 'aria-label': $t`Search`, [LETTERS_ATTRIBUTE]: ALL_VERNACULAR, onkeydown: onSearchKeydown }} {placeholder} autofocus class="px-1 items-center overflow-x-hidden h-12 md:h-10">
     {#snippet after()}
       {#if query.search}
         <XButton onclick={() => query.search = ''} class="bg-transparent"/>
@@ -188,9 +188,11 @@
               {#if moreFieldsMode === 'auto'}
                 {$t`On for this search, from "more results". Turns off when you clear the search.`}
               {:else if searchesCustomFields}
-                {$t`Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more.`}
+                {pt($t`Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more.`,
+                  $t`Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more.`, viewService.currentView)}
               {:else}
-                {$t`Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more.`}
+                {pt($t`Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more.`,
+                  $t`Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more.`, viewService.currentView)}
               {/if}
             </p>
           </div>

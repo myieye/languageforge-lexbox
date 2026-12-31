@@ -1,6 +1,8 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import {DemoProjectPage} from './demo-project.page';
 
 const entry = {id: 'blackbird', headword: 'blackbird', homographNumber: 0};
@@ -10,10 +12,10 @@ const link = {
 };
 
 // The demo has no history, so this answers for the backend. Pages hold what the query asks for, in order.
-async function openDemoWithHistory(page: Page) {
+async function openDemoWithHistory(page: Page, projectData?: IProjectData) {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
-  await page.evaluate(async ({entry, link}) => {
+  await page.evaluate(async ({entry, link, projectData}) => {
     const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
     const features = demoApi.supportedFeatures.bind(demoApi);
     demoApi.supportedFeatures = async () => ({...await features(), history: true});
@@ -47,14 +49,14 @@ async function openDemoWithHistory(page: Page) {
         {...commits[0], entityId, changeIndex: 0, info: {entry: {...entry, id: entityId}}},
         {...commits[2], entityId: 'link', changeIndex: 0},
       ]),
-    } as unknown as IHistoryServiceJsInvokable);
+    } as unknown as IHistoryServiceJsInvokable, projectData);
     await setWrite(true); // refetches the features
-  }, {entry, link});
+  }, {entry, link, projectData});
   return projectPage;
 }
 
-async function openActivity(page: Page) {
-  await openDemoWithHistory(page);
+async function openActivity(page: Page, projectData?: IProjectData) {
+  await openDemoWithHistory(page, projectData);
   await page.getByRole('button', {name: 'Activity', exact: true}).click();
   await expect(rows(page).first()).toBeVisible();
 }
@@ -79,6 +81,45 @@ test('changes have plain names, also ones from a newer version', async ({page}) 
   await rows(page).nth(2).click();
   await expect(page.getByText('Add component', {exact: true})).toBeVisible();
   await expect(page.getByText(/backend|FromTheFuture/)).toHaveCount(0);
+});
+
+for (const serverId of ['lexbox', undefined]) {
+  test(`a project that is ${serverId ? '' : 'not '}on a server ${serverId ? 'says' : 'does not say'} that a change isn't synced`, async ({page}) => {
+    await openActivity(page, {name: 'demo', code: 'demo', id: 'demo', clientId: 'demo', role: UserProjectRole.Editor, serverId});
+    await rows(page).first().click();
+    await expect(page.getByText('Add word', {exact: true}).or(page.getByText('Create word')).first()).toBeVisible();
+    await expect(page.getByText('Not synced')).toHaveCount(serverId ? 1 : 0);
+    await expect(rows(page).first().locator('.i-mdi-cloud-off-outline')).toHaveCount(serverId ? 1 : 0);
+  });
+}
+
+test('a meaning without a text is called as in the word list', async ({page}) => {
+  await openDemoWithHistory(page);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHistoryService({
+    listActivityAuthors: () => Promise.resolve([]),
+    listActivityChangeTypes: () => Promise.resolve([]),
+    projectActivity: (skip: number) => Promise.resolve(skip ? [] : [{
+      commitId: 'c', timestamp: '2026-01-01T00:00:00Z', metadata: {extraMetadata: {}},
+      changes: [{entity: {index: 0, commitId: 'c', entityId: 's', authoredModelVersion: 1, change: {$type: 'CreateSenseChange', entityId: 's'}}, info: {}}],
+    }]),
+    loadChangeContext: () => Promise.resolve({
+      commitId: 'c', changeIndex: 0, changeName: '', entityType: 'Sense', affectedEntries: [],
+      snapshot: {id: 's', entryId: 'e', gloss: {}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []},
+    }),
+  } as unknown as IHistoryServiceJsInvokable));
+  await page.getByRole('button', {name: 'Activity', exact: true}).click();
+  await rows(page).first().click();
+  await expect(page.getByTestId('diff-anchor').first()).toHaveText('No gloss');
+});
+
+test('a word that nobody has written yet is described in the words of the view', async ({page}) => {
+  await openDemoWithHistory(page);
+  await page.evaluate(() => (window as unknown as {activityCommits: {info: object}[]}).activityCommits[0].info = {});
+  await page.getByRole('button', {name: 'Activity', exact: true}).click();
+  await expect(rows(page).first()).toContainText(/Created word\s*\(no text\)/);
+  await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
+  await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+  await expect(rows(page).first()).toContainText(/Created entry\s*\(no headword\)/);
 });
 
 test('the filter narrows the list by group or type, and pages within it', async ({page}) => {

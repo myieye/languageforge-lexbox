@@ -233,6 +233,15 @@ test('read-only projects send /tasks to Browse and hide Tasks in the sidebar', a
   await expect(page.getByRole('button', {name: 'Tasks', exact: true})).toHaveCount(0);
 });
 
+test('task drawer: the edge around the field is not cut off above the buttons', async ({page}) => {
+  await page.goto(`${tasksUrl}?taskId=missing-part-of-speech`);
+  await page.getByRole('row').first().click();
+  const field = page.getByRole('dialog').getByRole('combobox').first();
+  await expect(field).toBeVisible();
+  const room = await field.evaluate(el => el.closest('.overflow-y-auto')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+  expect(room).toBeGreaterThanOrEqual(3);
+});
+
 test('task drawer: a tall entry on a short screen keeps Next on screen', async ({page}) => {
   await page.setViewportSize({width: 375, height: 420});
   await page.goto(`${tasksUrl}?taskId=sense-no-gloss-en`);
@@ -258,13 +267,13 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
   // fill() scrolls the field into view itself, so check it opened on screen first
   await expect(gloss).toBeFocused();
   // The total comes a moment later and must not push the field off the screen
-  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '0 of 10 done');
+  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '0 of 4 done');
   await expect(gloss).toBeInViewport({ratio: 1});
   await gloss.fill('gloss');
   const next = dialog.getByRole('button', {name: 'Next'});
   await expect(next).toBeInViewport({ratio: 1});
   await next.click();
-  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 10 done');
+  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '1 of 4 done');
 });
 
 /** Leaves these words, with this many meanings each, as the only ones that lack a part of speech. */

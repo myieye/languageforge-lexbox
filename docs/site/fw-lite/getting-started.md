@@ -128,6 +128,9 @@ Type in the box above the word list. FieldWorks Lite looks in the word itself an
 glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
 an extra line with it.
 
+The best matches come first: first the words that have the text in the word itself, then those with exactly this gloss,
+then those with a longer gloss. A search for *house* lists the gloss *house* before *greenhouse*.
+
 When your search has 3 letters or more, it can also look in definitions, example sentences,
 their translations and the notes of words. If it finds any there, a button after the words says how many, for
 example **3 more results**, **In definitions, examples and notes**. Select it to list them. On a project you opened from FieldWorks Classic on this
@@ -190,7 +193,7 @@ list is sorted that way. Chinese words go by sound or by strokes, whichever the 
 Where a script still has very many characters, you see some of them, evenly
 spaced: select the one before the character you want, then scroll.
 
-The button shows when the list has 30 words or more and is sorted by headword or gloss. A search sorts by
+The button shows when the list has 30 words or more and is sorted by word or gloss. A search sorts by
 best match unless you choose another order.
 
 To see the words by their meaning, for example to find two words for the same thing, choose

@@ -96,6 +96,7 @@ public class GlossRowComparisonTests : IAsyncLifetime
     {
         var noun = _partsOfSpeech[0].Id;
         static string Plain(RichMultiString text, string ws) => text.TryGetValue(ws, out var value) ? value.GetPlainText() : "";
+        static bool HasText(RichMultiString text) => text.Values.Any(t => !string.IsNullOrWhiteSpace(t.GetPlainText()));
         FilterCase[] simple =
         [
             new("Senses.SemanticDomains=null", (_, s) => s is { SemanticDomains.Count: 0 }),
@@ -103,8 +104,9 @@ public class GlossRowComparisonTests : IAsyncLifetime
             new("PublishIn=null", (e, _) => e.PublishIn.Count == 0),
             new("Senses=null", (_, s) => s is null),
             new("Senses!=null", (_, s) => s is not null),
-            new("Senses.ExampleSentences=null", (_, s) => s is { ExampleSentences.Count: 0 }),
-            new("Senses.ExampleSentences.Translations=null", (_, s) => s?.ExampleSentences.Any(x => x.Translations.Count == 0) is true),
+            new("Senses.ExampleSentences=null", (_, s) => s is not null && !s.ExampleSentences.Any(x => HasText(x.Sentence))),
+            new("Senses.ExampleSentences.Translations=null", (_, s) => s?.ExampleSentences.Any(x => HasText(x.Sentence) && !x.Translations.Any(t => HasText(t.Text))) is true),
+            new("Senses.ExampleSentences.ExistingSentence[sw]=", (_, s) => s?.ExampleSentences.Any(x => HasText(x.Sentence) && Plain(x.Sentence, "sw") == "") is true),
             new("Senses.Pictures=null", (_, s) => s is not null),
             new("Senses.SemanticDomains.Code=9.1", (_, s) => s?.SemanticDomains.Any(d => d.Code == "9.1") is true),
             new("Senses.SemanticDomains.Code^9.1", (_, s) => s?.SemanticDomains.Any(d => d.Code.StartsWith("9.1")) is true),

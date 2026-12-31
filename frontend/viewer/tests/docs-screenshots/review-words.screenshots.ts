@@ -8,7 +8,7 @@ test.use({viewport: {width: 1000, height: 520}});
 test('a word that changed since it was reviewed', async ({page}) => {
   await page.goto('/testing/project-view');
   await expect(page.locator('[role="grid"]')).toBeVisible({timeout: 10_000});
-  await page.getByRole('textbox', {name: 'Filter'}).fill('ambuk');
+  await page.getByRole('textbox', {name: 'Search'}).fill('ambuk');
   const rows = page.getByRole('row').filter({hasText: 'ambuk'});
   await expect(rows.first()).toBeVisible();
   await page.evaluate(async () => {

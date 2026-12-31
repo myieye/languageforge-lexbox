@@ -37,10 +37,12 @@ public static class SnapshotComparison
     /// <summary>
     /// FLEx stores the publications an entry is not in, as a collection without an order.
     /// It keeps an order of a variant link's types, but FwLite takes them as a set.
+    /// The semantic domains of a sense are a collection too: liblcm sorts it by id when it saves it, so they can have another order until the project is read again.
     /// </summary>
     private static readonly string[] UnorderedLists =
     [
         $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.PublishIn)}",
+        $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.Senses)}.{nameof(Sense.SemanticDomains)}",
         $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.VariantOf)}.{nameof(Variant.Types)}",
         $"{nameof(ProjectSnapshot.Entries)}.{nameof(Entry.Variants)}.{nameof(Variant.Types)}",
     ];

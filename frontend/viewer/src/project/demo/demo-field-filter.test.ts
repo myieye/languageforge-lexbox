@@ -34,6 +34,16 @@ describe('demoFieldFilter', () => {
     expect(demoFieldFilter(clause)?.(entry)).toBe(matches);
   });
 
+  it('answers the filter of a task, and counts only examples with a sentence', () => {
+    const missing = {'Senses.ExampleSentences=null': (e: IEntry) => e.senses.length > 1};
+    const written = {...entry, senses: [{exampleSentences: [{sentence: rich({seh: 'nyumba'}), translations: []}, {sentence: rich({seh: ' '}), translations: []}, {sentence: {}, translations: []}]}]} as unknown as IEntry;
+    const task = 'Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[seh]=';
+    expect(demoFieldFilter(task, missing)?.(entry)).toBe(true);
+    expect(demoFieldFilter(task, missing)?.(written)).toBe(false);
+    expect(demoFieldFilter('Senses.ExampleSentences.ExistingSentence[pt]=')?.(written)).toBe(true);
+    expect(demoFieldFilter('Senses.ExampleSentences.SentenceTranslation[en]=')?.(written)).toBe(true);
+  });
+
   it('knows no other clause', () => {
     expect(demoFieldFilter('Senses.PartOfSpeechId=noun')).toBeUndefined();
     expect(demoFieldFilter('(MorphType=Stem|MorphType=Root)')).toBeUndefined();

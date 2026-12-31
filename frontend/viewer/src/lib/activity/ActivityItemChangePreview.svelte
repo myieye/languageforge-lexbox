@@ -176,7 +176,7 @@
 
 {#snippet anchorIdentity()}
   <!-- The sense's current number, which can differ from its place when the change was made -->
-  {#if kind === 'sense' && info?.sense?.number}{info.sense.number}&nbsp;·&nbsp;{/if}<DiffAnchor {...anchor} />
+  {#if kind === 'sense' && info?.sense?.number}{info.sense.number}&nbsp;·&nbsp;{/if}<DiffAnchor {...anchor} isSense={kind === 'sense'} />
 {/snippet}
 
 {#snippet commentIdentity()}

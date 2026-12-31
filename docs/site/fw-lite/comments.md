@@ -8,7 +8,8 @@ the project in FieldWorks Lite can read them. They don't go to FieldWorks Classi
 
 ## Write a comment
 
-Open a word, choose **Comments** (the speech bubble) above it, then **Start a conversation**. Others can reply.
+Open a word, choose **Comments** (the speech bubble) above it, then **Start a conversation**. Write your comment and
+choose **Comment**. Others can reply.
 An Editor or Manager can choose **Resolve** when the question is settled.
 
 If you are only a **Viewer** on the project, you can read comments but not write them.

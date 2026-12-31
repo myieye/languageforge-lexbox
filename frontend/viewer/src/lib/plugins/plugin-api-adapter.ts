@@ -684,7 +684,7 @@ export function toGridifyFilter(filter: PluginEntryFilter | undefined): {gridify
     parts.push(`(Senses=null|Senses.Gloss[${asWsId(filter.missingGlossWs)}]=)`);
   }
   if (filter.missingExampleWs !== undefined) {
-    parts.push(`(Senses.ExampleSentences=null|Senses.ExampleSentences.Sentence[${asWsId(filter.missingExampleWs)}]=)`);
+    parts.push(`(Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[${asWsId(filter.missingExampleWs)}]=)`);
   }
   if (filter.missingPartOfSpeech) {
     parts.push('Senses.PartOfSpeechId=');

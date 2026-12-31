@@ -147,6 +147,10 @@ msgstr ""
 msgid "(no headword)"
 msgstr ""
 
+#: src/lib/activity/ChangeSummary.svelte
+msgid "(no text)"
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "(unavailable view)"
 msgstr ""
@@ -355,7 +359,7 @@ msgid "{0} was merged into {1}"
 msgstr ""
 
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
-#: src/lib/restore/deleted-notice.ts
+#: src/lib/restore/report-left-out.ts
 msgid "{0} was restored"
 msgstr ""
 
@@ -1484,10 +1488,10 @@ msgstr ""
 msgid "Audio saved and uploaded to Lexbox"
 msgstr "렉스박스에 오디오 저장 및 업로드"
 
-#. Status message for local audio save
+#. Success message: the recording is kept, but isn't on Lexbox yet.
 #: src/lib/components/audio/AudioDialog.svelte
-msgid "Audio saved locally"
-msgstr "로컬에 저장된 오디오"
+msgid "Audio saved on this device"
+msgstr ""
 
 #: src/lib/components/audio/FieldAudioDialog.svelte
 msgid "Audio was not saved: {0}"
@@ -2815,7 +2819,6 @@ msgstr ""
 
 #. Button to discard audio changes
 #: src/lib/components/audio/AudioDialog.svelte
-#: src/lib/components/audio/audio-editor.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3695,36 +3698,10 @@ msgstr "'단어' 또는 '표시 방식'을 입력하세요"
 msgid "Filled in from the plugin's title. Change it if you like."
 msgstr ""
 
-#. Accessible label for the browse search input that filters entries or words
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter"
-msgstr "필터"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Filter # words"
-#. Placeholder text showing filtered count (# = number)
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter # entries"
-msgstr "필터링 항목 수"
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Filter # entries"
-#. Placeholder text showing filtered count (# = number)
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter # words"
-msgstr "필터 # 단어"
-
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
 msgid "Filter by"
 msgstr "필터 기준"
-
-#. Relevant view: Classic
-#. Lite view equivalent: "Filter words"
-#. Toggle button to show/hide search filter panel
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter entries"
-msgstr "항목 필터링"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Filter examples"
@@ -3734,13 +3711,6 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Filter for..."
 msgstr "필터링 대상..."
-
-#. Relevant view: Lite
-#. Classic view equivalent: "Filter entries"
-#. Toggle button to show/hide search filter panel
-#: src/project/browse/SearchFilter.svelte
-msgid "Filter words"
-msgstr "단어 필터링"
 
 #. Search field placeholder in dropdown
 #: src/lib/components/field-editors/multi-select.svelte
@@ -4496,6 +4466,14 @@ msgstr ""
 msgid "Language: {0}"
 msgstr "언어: {0}"
 
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the meanings"
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "Languages of the words"
+msgstr ""
+
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4761,12 +4739,6 @@ msgstr "로컬"
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local and remote"
 msgstr "로컬 및 원격"
-
-#. Subtitle shown on a project card when the project has no server configured (no sync partner).
-#: src/home/HomeView.svelte
-#: src/lib/media-manager/media-file-utils.ts
-msgid "Local only"
-msgstr "로컬 전용"
 
 #. Button, a verb: starts logging in to Lexbox
 #: src/lib/open-project/OpenProjectDialog.svelte
@@ -5502,6 +5474,7 @@ msgstr "업로드할 파일이 없습니다."
 msgid "No form"
 msgstr ""
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/project/browse/EntryRow.svelte
 msgid "No gloss"
 msgstr ""
@@ -5527,6 +5500,14 @@ msgstr ""
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
 msgstr "항목을 찾을 수 없습니다."
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the meanings."
+msgstr ""
+
+#: src/project/dashboard/DashboardView.svelte
+msgid "No language set up for the words."
+msgstr ""
 
 #: src/home/new-dictionary/LanguagePicker.svelte
 msgid "No languages found. Try another spelling, or another name for the language."
@@ -6038,6 +6019,8 @@ msgstr ""
 msgid "Only in FieldWorks: {0}"
 msgstr ""
 
+#: src/home/HomeView.svelte
+#: src/lib/media-manager/media-file-utils.ts
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Only on this device"
@@ -6717,6 +6700,10 @@ msgstr ""
 msgid "Record a Word"
 msgstr "단어 기록하기"
 
+#: src/lib/components/audio/audio-editor.svelte
+msgid "Record again"
+msgstr ""
+
 #. Task instruction for an audio writing system: record the sentence with the microphone.
 #: src/project/tasks/tasks-service.ts
 msgid "Record an Example sentence"
@@ -7211,7 +7198,15 @@ msgid "Results"
 msgstr ""
 
 #: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more."
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
 msgid "Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more."
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more."
 msgstr ""
 
 #. Explains the checkbox "Also search definitions, examples, notes and custom fields"
@@ -7406,13 +7401,22 @@ msgid "Scan with a phone camera to join this device's Wi-Fi, or join it in Wi-Fi
 msgstr ""
 
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
+#: src/project/browse/SearchFilter.svelte
 msgid "Search"
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search # entries"
 msgstr ""
 
 #. Search placeholder
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Search # or #"
 msgstr "검색 # 또는 #"
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search # words"
+msgstr ""
 
 #: src/lib/activity/ChangeTypeFilter.svelte
 msgid "Search activity types"
@@ -7441,6 +7445,10 @@ msgstr ""
 msgid "Search Dictionaries"
 msgstr "사전 검색"
 
+#: src/project/browse/SearchFilter.svelte
+msgid "Search entries"
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Search index rebuilt"
 msgstr ""
@@ -7451,6 +7459,10 @@ msgstr ""
 
 #: src/project/reversal/ReversalView.svelte
 msgid "Search reversal entries"
+msgstr ""
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Search words"
 msgstr ""
 
 #: src/home/new-dictionary/LanguagePicker.svelte
@@ -7525,6 +7537,10 @@ msgstr ""
 #. Button in the plugin preview, while no entry is selected yet
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Select an entry"
+msgstr ""
+
+#: src/lib/components/audio/audio-editor.svelte
+msgid "Select another file"
 msgstr ""
 
 #. Validation error when no analysis writing systems are selected in custom view form.
@@ -9812,11 +9828,16 @@ msgstr "단어"
 #: src/lib/views/entity-config.ts
 #: src/project/add-words/TypedWord.svelte
 #: src/project/browse/StartViewCard.svelte
+#: src/project/browse/sort/SortMenu.svelte
 msgid "Word"
 msgstr "Word"
 
 #: src/lib/merge/late-edits-notice.ts
 msgid "word \"{0}\""
+msgstr ""
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word A-Z"
 msgstr ""
 
 #. A list of meanings (e.g. water, father, moon) that somebody goes through to add their word for each. Not the list of words in the dictionary
@@ -9862,6 +9883,10 @@ msgstr "단어 또는 표시 이름은 필수 입력 사항입니다."
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
 msgstr "단어 또는 의미:"
+
+#: src/project/browse/sort/SortMenu.svelte
+msgid "Word Z-A"
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "entries"
@@ -9991,6 +10016,7 @@ msgstr "최신 버전을 실행 중입니다."
 msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
 msgstr ""
 
+#: src/lib/restore/deleted-notice.ts
 #: src/lib/restore/deleted-notice.ts
 msgid "You can also restore it later in Activity."
 msgstr ""

@@ -23,7 +23,7 @@ test.describe('Sort by writing system', () => {
 
     // The sort menu no longer lists writing systems (that moved to its own pill).
     await sortTrigger().click();
-    await expect(page.getByRole('menuitem', {name: 'Headword'}).first()).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Word'}).first()).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Chichewa'})).toHaveCount(0);
     await page.keyboard.press('Escape');
 

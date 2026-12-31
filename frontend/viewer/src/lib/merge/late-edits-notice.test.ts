@@ -1,12 +1,14 @@
 import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
 import {LeftOutEditKind} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/LeftOutEditKind';
 import {AppNotification} from '$lib/notifications/notifications';
+import {setLeaveGuard} from '$lib/utils/leave-guard';
 import {readable} from 'svelte/store';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {watchLateEdits} from './late-edits-notice';
 
 const bus = vi.hoisted(() => ({send: (_: {edits: ILateEdits[]}) => {}}));
-const displayAction = vi.spyOn(AppNotification, 'displayAction').mockReturnValue(() => {});
+const displayAction = vi.spyOn(AppNotification, 'displayAction');
+const dismiss = vi.fn();
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('$lib/services/event-bus', () => ({useProjectEventBus: () => ({onLateEditsOfMerged: (callback: typeof bus.send) => bus.send = callback})}));
 vi.mock('$lib/views/view-service.svelte', () => ({useViewService: () => ({currentView: {base: 'FwLite'}})}));
@@ -25,6 +27,7 @@ describe('late edits of a merged word', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    displayAction.mockReturnValue(dismiss);
     watchLateEdits();
   });
 
@@ -34,7 +37,25 @@ describe('late edits of a merged word', () => {
     expect(action.label).toBe('Go to word');
     expect(options).toEqual({type: 'info', description: 'Somebody decided that they are the same word, while hause was still being edited. The new texts are in house now. Please check them.'});
     action.callback();
+    await new Promise(resolve => setTimeout(resolve));
     expect(navigate).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/project\/browse\?.*into/));
+  });
+
+  it('stays when the user goes on with unsaved work on the page', async () => {
+    let leave = false;
+    const removeGuard = setLeaveGuard(() => Promise.resolve(leave));
+    const [[, action]] = await shown(late);
+    action.callback();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+
+    leave = true;
+    action.callback();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(dismiss).toHaveBeenCalledOnce();
+    removeGuard();
   });
 
   it('gives what has no place there, in one message for the word and its meanings', async () => {
@@ -67,6 +88,7 @@ describe('late edits of a merged word', () => {
     expect(options.type).toBe('warning');
     expect(options.description).toContain('Please check them. Not added, because the other word has its own: w0 (a recording), w1 (a recording), w2 (a recording), w3 (a recording), w4 (a recording), ...');
     action.callback();
+    await new Promise(resolve => setTimeout(resolve));
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/project/activity');
   });
 });

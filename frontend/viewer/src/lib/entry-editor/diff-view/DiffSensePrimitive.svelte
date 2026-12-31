@@ -50,7 +50,7 @@
 </script>
 
 {#if anchor}
-  <DiffAnchorRow {...senseAnchor(writingSystemService, viewService.currentView, before, after)} />
+  <DiffAnchorRow {...senseAnchor(writingSystemService, viewService.currentView, before, after)} isSense />
 {/if}
 {#if noVisibleChangesNote && mode === 'changes' && before && after && !changed.size}
   <DiffNoVisibleChanges />

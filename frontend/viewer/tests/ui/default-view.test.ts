@@ -94,7 +94,7 @@ test('no other view flashes, and no word can be added, until the default is know
   const [entry] = await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.demoApi.getEntries({offset: 0, count: 1} as never));
   await page.evaluate(() => sessionStorage.setItem('demo-default-view-held', 'true'));
   await page.goto(`/testing/project-view/browse?entryId=${entry.id}&entryOpen=true`);
-  await expect(page.getByRole('textbox', {name: 'Filter'})).toBeVisible();
+  await expect(page.getByRole('textbox', {name: 'Search'})).toBeVisible();
   await expect(projectPage.entriesList.skeletons.first()).toBeVisible();
   await page.waitForTimeout(1000); // everything but the default has arrived
   await expect(newWord(page).or(newEntry(page))).toHaveCount(0);

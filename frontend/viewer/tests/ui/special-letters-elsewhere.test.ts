@@ -107,7 +107,7 @@ test('the button for audio beside the text gets the click although the row goes 
 test('on a phone the letter finder and the button for a new word stay above the row', async ({page}) => {
   await page.setViewportSize({width: 390, height: 600});
   await start(page);
-  await page.getByRole('textbox', {name: 'Filter'}).click();
+  await page.getByRole('textbox', {name: 'Search'}).click();
   await expect(row(page)).toBeVisible();
   const top = (await row(page).boundingBox())!.y;
   for (const name of [/^Go to letter/, /^New/]) {

@@ -58,6 +58,14 @@ An edit in FLEx uses liblcm, never our own code. FW Lite edits go through the sa
 
 `FullEntryInFwLiteTests` and `FullEntryInFlexTests` make the same kind of edit in every text or list of an entry that has everything in it. A property that is new in FwLite fails there until `FullEntry` fills it in. An edit that FwLite saves differently from what was entered is a finding too, `EditNotSaved`.
 
+### Whole projects
+
+`WholeProject…Tests` edit words of Sena 3 that have everything FwLite doesn't show, such as word analyses, relations and grammatical info (`HiddenData`). `About` names the objects that the edit is about. The sync may change nothing outside them, and in them only what FwLite supports. The same edit is made with liblcm alone (`ControlInFlex`), and whatever the sync does otherwise has to be in `Differences`, with its exact value and the reason. One that isn't there fails the test too. Work it out from the project's files, not from the result.
+
+`WholeProjectReversalLinkTests` compare every link of every reversal entry before a meaning goes and after it is back. A scenario only sees that there is a new meaning.
+
+`RandomEditTests` make several edits before each sync, on both sides, and look for anything that is gone afterwards. `SYNC_CHECKS_SEEDS=5,6` and `SYNC_CHECKS_ROUNDS=4` run others.
+
 ### Add a scenario
 
 Add a test to one of the `Footprint/*Tests.cs` classes. xunit runs classes in parallel, so keep them about equally long. Use `SyncedProject.Untidy` or `FilledIn` if they have the data: a scenario on sena-3 takes several times as long. A new object with a random id is called `new <class>`.
@@ -112,6 +120,7 @@ Undo its fix, save the diff as `Exam/<issue>.patch`, and put these lines above i
 
 ## Not covered
 
+- Links from Scripture to words, because Sena 3 has none. Links from the notebook are only text for liblcm.
 - Media files, and Send/Receive and syncing with Lexbox, which the simulator covers.
 - Hiding a writing system in FW Lite, and text in hidden ones, which need #3204
 - Whether the product waits for liblcm to finish writing before Send/Receive. The checks do wait.

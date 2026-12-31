@@ -105,6 +105,26 @@ public class OpenProjectTests
     }
 
     [Fact]
+    public async Task TheExampleProjectNamesItsLanguages()
+    {
+        if (File.Exists("namedlanguages.sqlite")) File.Delete("namedlanguages.sqlite");
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddTestLcmCrdtClient();
+        using var host = builder.Build();
+        await using var asyncScope = host.Services.CreateAsyncScope();
+        var crdtProject = await asyncScope.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateExampleProject("NamedLanguages");
+        var api = await asyncScope.ServiceProvider.OpenCrdtProject(crdtProject);
+
+        // Tasks and the page for adding words show the name, not only the abbreviation
+        var writingSystems = await api.GetWritingSystems();
+        writingSystems.Vernacular.Select(ws => ws.Name).Should().Equal("German", "German (A)", "German (IPA)");
+        writingSystems.Analysis.Select(ws => (ws.Name, ws.Abbreviation)).Should().Equal(("English", "Eng"), ("French", "Fra"));
+
+        await using var dbContext = await asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await dbContext.Database.EnsureDeletedAsync();
+    }
+
+    [Fact]
     public async Task ProjectDbIsDeletedIfCreateFails()
     {
         var sqliteConnectionString = "cleaning-up-a-failed-create-works.sqlite";

@@ -27,16 +27,21 @@ public class LexEntryFilterMapProvider : EntryFilterMapProvider<ILexEntry>
     public override Expression<Func<ILexEntry, object?>> EntrySensesSemanticDomainsId =>
         e => e.AllSenses.SelectMany(s => s.SemanticDomainsRC).Select(domain => domain.Guid);
     public override Func<string, object>? EntrySensesSemanticDomainsConverter => EntryFilter.NormalizeEmptyToNull<ICmSemanticDomain>;
-    public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentences => e => e.AllSenses.Select(s => EmptyToNull(s.ExamplesOS));
+    public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentences =>
+        e => e.AllSenses.Select(s => EmptyToNull(s.ExamplesOS.Where(example => LcmHelpers.HasText(example.Example))));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesSentence => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS).Select(example => PlainText(example, example.Example, ws));
+    public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesExistingSentence => (entry, ws) =>
+        entry.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
+            .Select(example => PlainText(example, example.Example, ws).Trim());
     public override Expression<Func<ILexEntry, object?>> EntrySensesExampleSentencesTranslations =>
-        e => e.AllSenses.SelectMany(s => s.ExamplesOS).Select(example => EmptyToNull(example.TranslationsOC));
+        e => e.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
+            .Select(example => EmptyToNull(example.TranslationsOC.Where(t => LcmHelpers.HasText(t.Translation))));
     public override Func<string, object>? EntrySensesExampleSentencesTranslationsConverter => EntryFilter.NormalizeEmptyToNull<ICmTranslation>;
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesSentenceTranslation => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS).Where(example => LcmHelpers.HasText(example.Example))
             .Select(example => string.Join(TranslationSeparator,
-                example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrEmpty(text))));
+                example.TranslationsOC.Select(t => example.PickText(t.Translation, ws)).Where(text => !string.IsNullOrWhiteSpace(text))));
     public override Expression<Func<ILexEntry, string, object>> EntrySensesExampleSentencesTranslationsText => (entry, ws) =>
         entry.AllSenses.SelectMany(s => s.ExamplesOS)
             .Select(example => string.Join(TranslationSeparator,

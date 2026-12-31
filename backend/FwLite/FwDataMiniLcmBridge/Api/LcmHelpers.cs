@@ -256,7 +256,7 @@ internal static class LcmHelpers
     internal static bool HasText(ITsMultiString multiString)
     {
         return Enumerable.Range(0, multiString.StringCount)
-            .Any(i => !string.IsNullOrEmpty(multiString.GetStringFromIndex(i, out _)?.Text));
+            .Any(i => !string.IsNullOrWhiteSpace(multiString.GetStringFromIndex(i, out _)?.Text));
     }
 
     internal static IMoForm CreateLexemeForm(this LcmCache cache, MorphTypeKind morphType)

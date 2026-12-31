@@ -21,6 +21,8 @@ The app has this list too: press **Ctrl+/**, or choose **Help & more** and then
 The next word opens at the same field. So to fill in one field of many words, such as the
 gloss, go to it in the first word, and then press **Alt+Page Down** after each.
 
+**↑**, **↓** and **Enter** also work in the other lists, such as **Activity** and the words of a task.
+
 ## Add many words in a row
 
 1. Press **Ctrl+E** and type the word.
@@ -47,3 +49,11 @@ This works for parts of speech, semantic domains and all other lists to choose f
 | **Alt+↓** (**Option+↓** on a Mac) | go to the [special letters](/fw-lite/special-letters) |
 | **Esc** | close a list or dialog |
 | **Ctrl+B** | show or hide the sidebar |
+
+## With a screen reader
+
+Buttons, fields and lists have names that a screen reader can read. A field says which meaning it belongs to and which
+language it is for. The word list is one stop for **Tab**; go through it with **↑** and **↓**.
+
+We haven't tried every screen reader. If something isn't read out, please
+[tell us](/fw-lite/faq#how-do-i-report-a-problem-or-ask-for-help) which screen reader you use and where it happened.
