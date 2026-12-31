@@ -7,7 +7,8 @@ import path from 'node:path';
 export const repo = path.resolve(import.meta.dirname, '../..');
 export const {chromium, devices} = createRequire(repo + '/frontend/viewer/package.json')('@playwright/test');
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const bin = repo + '/backend/FwLite/FwLiteWeb/bin/Debug/net11.0/linux-x64';
+// Another build of the backend, e.g. one with a fault in it
+const bin = process.env.ROBOT_BIN ?? repo + '/backend/FwLite/FwLiteWeb/bin/Debug/net11.0/linux-x64';
 
 export class App {
   constructor(port, dir, kind = 'Harmony') {

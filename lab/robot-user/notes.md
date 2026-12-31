@@ -142,3 +142,49 @@ All 27 are noticed: the 14 oldest, the 8 of the last night and 5 new ones (blind
 made for it. At first three weren't. `link`: the histories never linked a meaning from the side that it breaks. `hiddenAddWord`: the page has got a second way to a half-typed
 word since, so the plant had become harmless. `blindAddWords`: the other change has to come exactly between reading and saving, and the word has to be corrected there.
 In a FieldWorks project late, picture, recording, move, blindSave, silentNote and draft were run, and noticed.
+
+# Runs of December 31, 2026, morning: a FieldWorks project and the local web API
+
+On claude/lab-batch31-lane3. New: `--crowd` (`crowd.mjs`), three programs that use the HTTP API the whole time. Two change which dictionaries a word is in, one
+reads all words. What was answered as OK has to be there at the end. In a FieldWorks project the second person also uses the HTTP API for two of three calls.
+`ROBOT_BIN` starts another build of the backend.
+
+| Profile | Seeds | Histories | Built at |
+| --- | --- | --- | --- |
+| fw | 82000 to 82039, without those that were cut off | 22 | before reading waited for edits (#409) |
+| same | 83000 to 83019, the same | 10 | the same |
+| fw | 84000 to 84031 | 32 | ca316e051 |
+| same | 85000 to 85015 | 16 | ca316e051 |
+| fw, only moving | 86000 to 86002, 86100 to 86105 | 9 | ca316e051 |
+
+In the first four rows about 26,000 edits and 19,000 readings went through the API. None that was answered as OK was gone, and no project broke.
+With the lock taken out of the same build, 80001 to 80004 broke and the run got stuck.
+
+## The fault of 72001, and its fix
+
+It was on develop too. Fixed by #408 (one edit at a time, inside FwDataMiniLcmBridge, so for windows, the API, saving and closing), #409 (reading waits for an edit)
+and #410 (the API saves before it answers). They replace claude/local-api-in-save-order.
+
+## Found in the app
+
+1. Reading the words while another one is deleted broke off in the middle with an error (82023). Nothing was lost. #409.
+2. "Overwritten after leaving", also with two windows: as in the last night, nothing new.
+3. **Open: an example that was moved was back in its old place** (84028), without a message. Not again in a replay nor in 9 histories with only moving and opening words.
+   A guess from reading the code, not proven: `moveExample` in `EntryEditor.svelte` uses the object from before a refresh, unlike `deleteExample`, which looks it up again.
+4. Open: 85014 found a meaning it didn't expect, after "Add words" and somebody else's merge, in a FW Lite project. Nothing was lost. Probably the robot; not looked into.
+
+An edit of a word that somebody just deleted is answered with 500 instead of 404 (82023).
+
+## How long an answered edit isn't in the file yet
+
+liblcm writes the whole file on a thread of its own, right after every edit. Measured on a local SSD, made-up projects, while nobody else edits:
+
+| Words | File | Until it is written, median and longest | Edits every 0.2 s for 6 s |
+| --- | --- | --- | --- |
+| 200 | 5 MB | 0.1 s, 0.2 s | 30 writes, 2.1 s of processor time |
+| 5,000 | 11 MB | 0.1 s, 0.2 s | 30 writes, 3.1 s |
+| 30,000 | 40 MB | 0.3 s, 0.5 s | about 20 writes, 5.4 to 6 s; the last edit was in the file up to 0.9 s later |
+
+A slow disk or a virus scanner takes longer; not measured. Quitting and closing the project wait for the file, only a crash or a killed app loses that much.
+Writing after two idle seconds or when the window loses focus wouldn't help, because it is already written sooner. The only gain would be to say "saved" when
+the file is written, which makes each save up to half a second slower with 30,000 words. Not built.

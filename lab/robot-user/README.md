@@ -18,7 +18,7 @@ node plants-there.mjs; node plants-check.mjs                       # which fault
 node summary.mjs /tmp/robot-user 71000-76999                       # what they found
 ```
 
-Options: `--actions 25`, `--profile basic` (no faults, nobody else), `rough` (mostly a slow or dead backend), `media` (mostly pictures, recordings, lists and links), `moves` (mostly moving, links to variants, another project, and typing on while a dialog closes), `same` (mostly somebody else at the same text), `fw` (a FieldWorks project opened directly) or `wide`, `--only openWord,link` (just these actions, good with `--plant`), `--port 5931`, `--dir /tmp/robot-user`.
+Options: `--actions 25`, `--profile basic` (no faults, nobody else), `rough` (mostly a slow or dead backend), `media` (mostly pictures, recordings, lists and links), `moves` (mostly moving, links to variants, another project, and typing on while a dialog closes), `same` (mostly somebody else at the same text), `fw` (a FieldWorks project opened directly) or `wide`, `--only openWord,link` (just these actions, good with `--plant`), `--crowd`, `--port 5931`, `--dir /tmp/robot-user`.
 Analytics are off. `CHROMIUM` is the path of the browser.
 
 - `robot.mjs`: the actions. A seed gives a list of actions with random numbers; which field or word they mean is decided by what is on the screen then.
@@ -29,7 +29,8 @@ Analytics are off. `CHROMIUM` is the path of the browser.
 - `same.mjs`: a second person changes, clears, deletes or merges what is being typed, at a chosen moment: before the page hears of it, while typing, exactly
   between what the page last read and its save (the save is held back), right after it, or with a frozen backend. In words, examples, tasks and "Add words",
   also from a second window. The rules for what a person may expect are at the top of the file; they are checked at once, not only at the end.
-- `colleague.mjs`: that person in a FieldWorks project, in a window of their own. The HTTP API can't be used there: it doesn't wait for the edits of the windows.
+- `colleague.mjs`: that person in a FieldWorks project, in a window of their own. With `--crowd` two of three calls go through the HTTP API instead.
+- `crowd.mjs`: with `--crowd`, three programs that use the HTTP API all the time while people type.
 - `drafts.mjs`: at the end, opens everything again that is only kept as a draft, also what was typed before Skip in a task and half-typed words
   of "Add words", and looks for its text on the screen.
 - `model.mjs`: what a person would expect. Every typed text has a mark of its own, like `z12z`. Texts of the project are compared one by one, so damage elsewhere shows too.

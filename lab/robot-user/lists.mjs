@@ -235,10 +235,13 @@ export const lists = {
     let sense;
     for (let i = 0; i < 100 && !sense; i++) { sense = await find(); if (!sense) await wait(100); }
     if (!sense) { this.p.robot.deaf = this.p.robot.deafAfter = undefined; return 'the meaning did not arrive'; }
+    await this.crowd?.pause();
+    if (this.app.kind === 'FwData') await this.fileIsWritten();
     await this.app.kill();
     await wait(300);
     this.p.robot.deaf = this.p.robot.deafAfter = undefined;
     await this.app.start();
+    this.crowd?.go();
     // somebody else
     const e = await this.app.api(this.code, 'GET', 'entry/' + target), after = structuredClone(e), s = after.senses.find((x) => x.id === sense.id), theirs = this.token();
     const field = whose < 0.5 ? 'gloss' : 'definition';

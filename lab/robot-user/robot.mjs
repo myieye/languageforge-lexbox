@@ -6,6 +6,7 @@ import {media} from './media.mjs';
 import {moves} from './moves.mjs';
 import {same} from './same.mjs';
 import {Colleague} from './colleague.mjs';
+import {Crowd} from './crowd.mjs';
 import {shownDrafts} from './drafts.mjs';
 import {flatten, Model, tidy, tokens} from './model.mjs';
 import {plants} from './plants.mjs';
@@ -83,6 +84,7 @@ export class Robot {
     this.model = new Model(stored);
     this.initialMedia = new Set([...stored.values()].filter((v) => /^sil-media:/.test(v)));
     await this.newPage();
+    if (this.options.crowd) await (this.crowd = new Crowd(this)).start();
   }
   async newContext() {
     this.context = await this.browser.newContext({viewport: {width: 1280, height: 800}});
@@ -542,6 +544,7 @@ export async function history(app, template, actions, options = {}) {
     await robot.start();
     for (const action of actions) { await robot.do(action); done++; }
     await robot.recover();
+    if (robot.crowd) await robot.crowd.stop();
     robot.left();
     await robot.sync().catch(() => {});
     for (const p of robot.pages) { robot.p = p; await robot.leave([0.9]); robot.left(p); }
@@ -557,6 +560,7 @@ export async function history(app, template, actions, options = {}) {
     if (!findings.length) { const files = robot.files(await robot.stored()); findings.push(...files, ...await shownDrafts(robot)); }
     if (!findings.length) findings.push(...await robot.judgeSecond());
     findings.push(...robot.problems);
+    if (robot.crowd) { findings.push(...await robot.crowd.judge()); robot.note(`the API: ${robot.crowd.edits} edits, ${robot.crowd.reads} reads, ${robot.crowd.refused} without an answer`); }
   } catch (e) {
     robot.note('BROKE', e.stack);
     findings = [{kind: 'robot broke', expected: '', found: e.message.slice(0, 300)}];
@@ -564,9 +568,10 @@ export async function history(app, template, actions, options = {}) {
   findings.forEach((f) => robot.note('FINDING', f));
   notes.forEach((f) => robot.note('explained:', f));
   if (options.shot && findings.length) for (const [i, p] of (robot.pages ?? []).entries()) await p.screenshot({path: options.shot.replace('.png', `${i || ''}.png`)}).catch(() => {});
+  await robot.crowd?.stop();
   await robot.browser?.close().catch(() => {});
   await robot.recover();
-  return {findings, notes, log: robot.log, done, planted: robot.planted, met: robot.met};
+  return {findings, notes, log: robot.log, done, planted: robot.planted, met: robot.met, crowd: robot.crowd && {edits: robot.crowd.edits, reads: robot.crowd.reads, refused: robot.crowd.refused}};
 }
 
 async function settle(robot, when) {

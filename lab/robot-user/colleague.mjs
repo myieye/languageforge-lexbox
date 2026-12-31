@@ -1,8 +1,9 @@
 // The second person in a FieldWorks project: a window of its own that uses the app's own calls, so that its edits wait in the same queue as
-// everybody else's. The HTTP API doesn't: there even reading saves the project, at the same moment as an edit from a window.
+// everybody else's. With --crowd two of three calls go through the HTTP API, at the same moment as an edit from a window (needs #408).
 import {wait} from './app.mjs';
 
 export class Colleague {
+  n = 0;
   constructor(robot) { this.robot = robot; }
   async start() {
     this.page = await this.robot.context.newPage();
@@ -29,6 +30,8 @@ export class Colleague {
     throw new Error(`${method}: ${last}`);
   }
   async api(method, where, body) {
+    // two of three through the HTTP API, like another program, at the same moment as the windows
+    if (this.robot.options.crowd && !where.startsWith('lab/') && this.n++ % 3) return this.robot.app.request(method, `/api/mini-lcm/FwData/${this.robot.code}/${where}`, body);
     const id = where.split('/')[1];
     if (where.startsWith('entries')) return this.call('GetEntries', {count: 100000, offset: 0});
     if (where === 'parts-of-speech') return this.call('GetPartsOfSpeech');

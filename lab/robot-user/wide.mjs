@@ -344,8 +344,10 @@ export const wide = {
   async killApp([much]) {
     await this.recover();
     // liblcm writes the file after the answer, on another thread: what was saved less than a second ago can be gone. Seen in 72060.
+    await this.crowd?.pause();
     if (this.app.kind === 'FwData') await this.fileIsWritten();
     await this.app.kill();
+    this.crowd?.go();
     return this.fault('killed', 0.2 + much * 4, () => this.app.start());
   },
 };
