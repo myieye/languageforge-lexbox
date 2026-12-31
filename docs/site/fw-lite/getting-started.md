@@ -84,6 +84,9 @@ Type in the box above the word list. FieldWorks Lite looks in the word itself an
 glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
 an extra line with it.
 
+The best matches come first: first the words that have the text in the word itself, then those with exactly this gloss,
+then those with a longer gloss. A search for *house* lists the gloss *house* before *greenhouse*.
+
 When your search has 3 letters or more, it can also look in definitions, example sentences
 and their translations. If it finds any there, a button after the words says how many, for
 example **3 more results**, **In definitions and examples**. Select it to list them. On a project you opened from FieldWorks Classic on this
