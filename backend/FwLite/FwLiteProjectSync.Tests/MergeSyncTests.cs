@@ -930,6 +930,25 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         Guid[] Components() => [.. LexEntry("C").ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS).Select(c => c.Guid)];
     }
 
+    /// <summary>The order of the components is part of the word: "sun flower" isn't "flower sun"</summary>
+    [Theory]
+    [InlineData("A", "D", "B")]
+    [InlineData("B", "D", "A")]
+    [InlineData("A", "B", "D")]
+    [InlineData("D", "A", "B")]
+    public async Task AComplexFormOfBothWords_HasTheOtherComponentsInTheSameOrderInBoth(params string[] order)
+    {
+        await FwData.CreateEntry(new Entry { Id = New("D"), LexemeForm = { ["en"] = "D" } });
+        foreach (var name in order) await Component(FwData, "C", name);
+        await SyncTwice();
+        await MergeInLite("A", "B");
+        await SyncTwice();
+
+        var inFieldWorks = LexEntry("C").ComplexFormEntryRefs.SelectMany(r => r.ComponentLexemesRS).Select(c => c.Guid).ToArray();
+        inFieldWorks.Should().BeEquivalentTo([Id("B"), Id("D")]);
+        (await Entry(Crdt, "C")).Components.Select(c => c.ComponentEntryId).Should().Equal(inFieldWorks);
+    }
+
     [Fact]
     public async Task AChainInFieldWorks()
     {
