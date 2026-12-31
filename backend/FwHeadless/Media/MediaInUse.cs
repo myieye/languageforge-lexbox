@@ -15,12 +15,12 @@ public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Fun
     private static readonly byte[] MediaUriStart = System.Text.Encoding.UTF8.GetBytes($"{MediaUri.Scheme}://");
 
     /// <param name="Owner">the id of the innermost object, e.g. a picture</param>
-    /// <param name="Field">the path of the value in it</param>
-    private readonly record struct Use(Guid Owner, string Field, Guid FileId);
+    /// <param name="Path">of the value, with the ids of all objects it is in: when a word is deleted, its senses may have been moved to another one</param>
+    private readonly record struct Use(Guid Owner, string Path, Guid FileId);
 
     /// <summary>
-    /// A use counts if it is new since the last merge, or if FieldWorks has it too. Otherwise it was deleted in FieldWorks,
-    /// and the next merge deletes it in the CRDT.
+    /// A use counts if it is new since the last merge, or if FieldWorks still uses the file, there or elsewhere. Otherwise it was
+    /// deleted in FieldWorks, and the next merge deletes it in the CRDT.
     /// </summary>
     /// <returns>InUse: those of the missing files that are still used. InFieldWorks: those that FieldWorks still has the path of</returns>
     public virtual async Task<(HashSet<Guid> InUse, HashSet<Guid> InFieldWorks)> Find(HashSet<Guid> missingFiles)
@@ -33,16 +33,16 @@ public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Fun
 
         var snapshot = await getSnapshot();
         var oldUses = await UsesOf((snapshot?.Entries ?? []).ToAsyncEnumerable()).ToHashSetAsync();
-        var fwdataUses = await UsesOf(fwdataApi.GetAllEntries()).ToHashSetAsync();
+        var inFieldWorks = await UsesOf(fwdataApi.GetAllEntries()).Select(use => use.FileId).ToHashSetAsync();
         foreach (var use in uses)
         {
-            if (!oldUses.Contains(use) || fwdataUses.Contains(use) || IsPictureThatLostItsFile(use)) inUse.Add(use.FileId);
+            if (!oldUses.Contains(use) || inFieldWorks.Contains(use.FileId) || IsPictureThatLostItsFile(use)) inUse.Add(use.FileId);
         }
-        return (inUse, fwdataUses.Select(use => use.FileId).ToHashSet());
+        return (inUse, inFieldWorks);
     }
 
     /// <summary>See <see cref="MediaFileService.ForgetFilesThatPicturesLost"/></summary>
-    private bool IsPictureThatLostItsFile(Use use) => use.Field == $"/{nameof(Picture.MediaUri)}" && fwdataApi.IsPictureWithoutFile(use.Owner);
+    private bool IsPictureThatLostItsFile(Use use) => use.Path.EndsWith($"/{nameof(Picture.MediaUri)}") && fwdataApi.IsPictureWithoutFile(use.Owner);
 
     private static async IAsyncEnumerable<Use> UsesOf(IAsyncEnumerable<Entry> entries)
     {
@@ -57,20 +57,20 @@ public class MediaInUse(IMiniLcmReadApi crdtApi, FwDataMiniLcmApi fwdataApi, Fun
     }
 
     // Goes through the JSON, so that no field is forgotten that can have a recording
-    private static IEnumerable<Use> UsesOf(JsonElement element, Guid owner, string field)
+    private static IEnumerable<Use> UsesOf(JsonElement element, Guid owner, string path)
     {
         switch (element.ValueKind)
         {
             case JsonValueKind.Object:
-                if (element.TryGetProperty(nameof(IObjectWithId.Id), out var id) && id.TryGetGuid(out var objectId)) (owner, field) = (objectId, "");
-                return element.EnumerateObject().SelectMany(property => UsesOf(property.Value, owner, $"{field}/{property.Name}"));
+                if (element.TryGetProperty(nameof(IObjectWithId.Id), out var id) && id.TryGetGuid(out var objectId)) (owner, path) = (objectId, $"{path}/{objectId}");
+                return element.EnumerateObject().SelectMany(property => UsesOf(property.Value, owner, $"{path}/{property.Name}"));
             case JsonValueKind.Array:
-                return element.EnumerateArray().SelectMany(item => UsesOf(item, owner, field));
+                return element.EnumerateArray().SelectMany(item => UsesOf(item, owner, path));
             case JsonValueKind.String when element.GetString()!.StartsWith($"{MediaUri.Scheme}://", StringComparison.Ordinal)
                                            && Uri.TryCreate(element.GetString(), UriKind.Absolute, out var uri)
                                            && Guid.TryParse(uri.Segments[^1], out var fileId)
                                            && fileId != MediaUri.NotFound.FileId:
-                return [new Use(owner, field, fileId)];
+                return [new Use(owner, path, fileId)];
             default:
                 return [];
         }

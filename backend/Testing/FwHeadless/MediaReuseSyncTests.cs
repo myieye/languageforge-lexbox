@@ -25,6 +25,7 @@ using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Project;
+using MiniLcm.SyncHelpers;
 using Moq;
 using SIL.Harmony;
 using SIL.LCModel;
@@ -463,6 +464,86 @@ public class MediaReuseSyncTests(TestingServicesFixture testing) : IAsyncLifetim
         replaced.Should().NotBe(uri);
         (await MediaOf(_fwData, word, Kind.Picture)).Should().Be(replaced);
         (await device.Load(replaced)).Should().Equal([7, 8]);
+    }
+
+    /// <summary>The picture or caption is the same as at the last merge, only its word isn't</summary>
+    [Theory, InlineData(Kind.Picture), InlineData(Kind.CaptionRecording)]
+    public async Task AFileOfASenseThatWasMovedOutOfADeletedWord_ComesBack(Kind kind)
+    {
+        var (word, uri) = await AddInFieldWorks(kind);
+        var target = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "target" } };
+        await _fwData.CreateEntry(target.Copy());
+        await SyncServer();
+        var device = await NewDevice();
+        (await device.Load(uri)).Should().NotBeNull();
+        await device.Api.MoveSense(target.Id, word.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await device.Sync();
+
+        await DeleteInFieldWorks(word, kind);
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+
+        (await _serverCrdt.GetEntry(target.Id))!.Senses.Should().ContainSingle();
+        await ShouldHaveTheFileEverywhere(target, kind, uri);
+    }
+
+    /// <summary>E.g. words are merged there</summary>
+    [Fact]
+    public async Task AFileWhoseOnlyUseIsMovedInFieldWorks_ComesBack()
+    {
+        var (word, uri) = await AddInFieldWorks(Kind.Recording);
+        var device = await NewDevice();
+        (await device.Load(uri)).Should().NotBeNull();
+        var other = Word("other", Kind.Recording, uri);
+        await _fwData.CreateEntry(other.Copy());
+
+        await DeleteInFieldWorks(word, Kind.Recording);
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+
+        await ShouldHaveTheFileEverywhere(other, Kind.Recording, uri);
+    }
+
+    [Theory, ClassData(typeof(Kinds))]
+    public async Task WhenTheLastMergeIsUnknown_AFileInUseIsKept(Kind kind)
+    {
+        var (word, uri) = await AddInFieldWorks(kind);
+        await DeleteInFieldWorks(word, kind);
+        foreach (var snapshot in Directory.EnumerateFiles(_fwDataProject.ProjectsPath, "*_snapshot.json")) File.Delete(snapshot);
+
+        await SyncServer(stopBeforeMerge: true);
+
+        (await Rows()).Should().ContainSingle().Which.Id.Should().Be(uri.FileId);
+        (await Get<LcmMediaService>().AllResources()).Should().ContainSingle().Which.Remote.Should().BeFalse();
+    }
+
+    [Theory, ClassData(typeof(Kinds))]
+    public async Task AFileThatCameBack_CanBeDeletedAgain(Kind kind)
+    {
+        var (word, uri) = await AddInFieldWorks(kind);
+        var device = await NewDevice();
+        var reusing = await ReuseOn(device, kind, uri);
+        await device.Sync();
+        await DeleteInFieldWorks(word, kind);
+        await SyncServer();
+        await device.Sync();
+        await device.Sync();
+        await SyncServer();
+        await ShouldHaveTheFileEverywhere(reusing, kind, uri);
+
+        await _fwData.DeleteEntry(reusing.Id);
+        File.Delete(Get<IMediaAdapter>().PathFromMediaUri(uri, _fwData.Cache)!);
+        for (var i = 0; i < 2; i++)
+        {
+            await SyncServer();
+            await device.Sync();
+        }
+
+        (await Rows()).Should().BeEmpty();
+        (await Get<LcmMediaService>().AllResources()).Should().BeEmpty();
+        Directory.EnumerateFiles(_fwData.Cache.LangProject.LinkedFilesRootDir, "*", SearchOption.AllDirectories).Should().BeEmpty();
     }
 
     /// <summary>While no device that has the file syncs, FieldWorks knows where it will be, as with any file that isn't uploaded yet</summary>
