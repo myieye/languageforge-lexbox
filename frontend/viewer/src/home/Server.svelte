@@ -6,7 +6,7 @@
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
-  import {AppNotification} from '$lib/notifications/notifications';
+  import {downloadProject, projectDownloads} from '$lib/open-project/project-downloads.svelte';
   import GetProjectByCodeDialog from '$lib/admin-dialogs/GetProjectByCodeDialog.svelte';
   import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
   import ProjectListItem from './ProjectListItem.svelte';
@@ -42,32 +42,12 @@
 
   const undownloadedProjects = $derived((projects ?? []).filter(project => !matchesProject(localProjects, project)?.crdt));
 
-  let downloading = $state('');
-
   async function downloadCrdtProject(project: IProjectModel) {
     // rows stay visible while reloading, but may be stale (e.g. just logged out)
-    if (loading || downloading === project.code) return;
+    if (loading || projectDownloads.isDownloading(project.code)) return;
 
-    downloading = project.code;
-    try {
-      const downloadPromise = projectsService.downloadProject(project);
-      AppNotification.promise(downloadPromise, {
-        loading: $t`Downloading ${project.name}...`,
-        success: () => $t`Downloaded ${project.name}`,
-        error: () => $t`Failed to download ${project.name}`,
-        timeout: 'short',
-        action: {
-          label: $t`Open`,
-          onClick: () => {
-            navigate('/project/' + project.code);
-          },
-        }
-      });
-      await downloadPromise;
-      await refreshAll();
-    } finally {
-      downloading = '';
-    }
+    await downloadProject(projectsService, project, () => navigate('/project/' + project.code));
+    await refreshAll();
   }
 
   async function downloadCrdtProjectByCode(projectCode: string, userRole: UserProjectRole): Promise<string | undefined> {
@@ -154,7 +134,7 @@
   {:else}
     <div>
       {#each undownloadedProjects as project (project.id)}
-        {@const loading = downloading === project.code}
+        {@const loading = projectDownloads.isDownloading(project.code)}
         <!-- global: also crossfade when the section swaps to or from its empty state -->
         <div out:send|global={{key: 'project-' + project.code}} in:receive|global={{key: 'project-' + project.code}}>
           <ProjectListItem onclick={() => downloadCrdtProject(project)} icon="i-mdi-cloud" {project} {loading}>

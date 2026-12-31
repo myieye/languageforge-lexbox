@@ -424,13 +424,22 @@ so we can get this fixed!",
     "declined": "A manager didn't approve your request to join. If you think that is a mistake, please ask one of them.",
     "joined": "You joined this project:",
     "already_member": "You are already a member of this project:",
-    "next_step": "To work on it, open FieldWorks Lite, log in with this account and download the project.",
     "open_project": "Open the project page",
     "removed": "Only a manager can add you to this project again. Please ask one of them.",
     "dead_link": "This invite link doesn't work any more.",
     "full": "As many people have joined as it allows.",
     "expired": "It has expired.",
     "ask_for_new_link": "Ask the person who sent it for a new one."
+  },
+  "open_in_fw_lite": {
+    "title": "Open a project",
+    "members_only": "This link opens a Lexbox project in FieldWorks Lite. It only works for people who are members of the project.",
+    "open_button": "Open in FieldWorks Lite",
+    "no_app_yet": "Don't have the app yet?",
+    "google_play": "Get it from Google Play",
+    "no_ios_app": "There is no FieldWorks Lite for iPhone or iPad yet. To work on the project, use an Android device or a computer: install FieldWorks Lite there, log in with your Lexbox account and download the project.",
+    "on_a_computer": "To work on the project, open FieldWorks Lite, log in with your Lexbox account and download the project.",
+    "download_button": "Get FieldWorks Lite"
   },
   "project_page": {
     "project": "Project",

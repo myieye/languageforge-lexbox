@@ -41,6 +41,22 @@ msgstr ""
 msgid "“{0}” changed an entry"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is already being downloaded."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is not yet set up for FieldWorks Lite."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" is on this device."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "\"{0}\" isn't on this device yet."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” kept asking to change your dictionary after you said no. Reload it to try again."
 msgstr ""
@@ -137,6 +153,10 @@ msgstr "{0} 저자"
 
 #: src/home/OpenFromFolderItem.svelte
 msgid "{0} can't be added: this device already has a different project with the same code, {1}."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "{0} can't open this project on {1}. You may need a different account, or a manager may still need to add you."
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -325,6 +345,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "A project manager can add plugins for the team."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again."
 msgstr ""
 
 #. Relevant view: Classic
@@ -674,6 +698,10 @@ msgstr "분석 기능이 비활성화되어 있습니다."
 msgid "Another FieldWorks Lite window is already sharing a project. Stop sharing it there first."
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Another project on this device uses the same code, so \"{0}\" can't be downloaded."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Any part of speech"
 #. Filter option: clear grammatical info filter
@@ -917,6 +945,7 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentReplyInput.svelte
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 #: src/lib/entry-editor/object-editors/AddObjectDialog.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 #: src/lib/views/custom/CustomViewForm.svelte
@@ -1050,6 +1079,7 @@ msgstr ""
 #: src/lib/components/ui/button/x-button.svelte
 #: src/lib/entry-editor/EditEntryDialog.svelte
 #: src/lib/entry-editor/duplicate-check/DuplicateSummaryPill.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
 #: src/project/tasks/SubjectPopup.svelte
 msgid "Close"
@@ -1565,6 +1595,10 @@ msgstr ""
 msgid "Discard"
 msgstr "폐기"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Discard and open"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "Citation Form"
 #. Lexicography term: choose which form of the entry to display
@@ -1600,6 +1634,7 @@ msgstr "완료"
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "Download"
 msgstr "다운로드"
@@ -1617,6 +1652,10 @@ msgstr "다운로드 페이지"
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Download Picture"
 msgstr "사진 다운로드"
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Download project"
+msgstr ""
 
 #. Dialog description
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
@@ -1644,12 +1683,12 @@ msgid "Download Update"
 msgstr "업데이트 다운로드"
 
 #. Success notification with project name
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Downloaded {0}"
 msgstr "다운로드 {0}"
 
 #. Progress message
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Downloading {0}..."
 msgstr "다운로드 {0}..."
 
@@ -2000,7 +2039,7 @@ msgid "Failed to copy to clipboard"
 msgstr "클립보드에 복사하지 못했습니다."
 
 #. Error notification
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 msgid "Failed to download {0}"
 msgstr "다운로드에 실패했습니다 {0}"
 
@@ -2486,6 +2525,10 @@ msgstr ""
 msgid "If you add it"
 msgstr ""
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "If you change the account, the projects on this device will sync with the new one."
+msgstr ""
+
 #. Button that turns off the "Match diacritics exactly" search setting, so searching "a" also finds á, à, ã.
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "Ignore diacritics"
@@ -2552,6 +2595,7 @@ msgstr ""
 msgid "just now"
 msgstr "방금"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Keep editing"
 msgstr ""
@@ -2721,6 +2765,18 @@ msgstr "로컬 및 원격"
 msgid "Local only"
 msgstr "로컬 전용"
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Log in"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Log in to {0} to see this project."
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Logged in as {0}"
+msgstr ""
+
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
@@ -2729,6 +2785,7 @@ msgstr "로그인"
 
 #. Toast shown when the user closes or cancels the login dialog before signing in.
 #: src/lib/auth/LoginButton.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 msgid "Login cancelled."
 msgstr "로그인이 취소되었습니다."
 
@@ -2744,6 +2801,10 @@ msgstr "로그아웃"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Logs and settings"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Looking for the project…"
 msgstr ""
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -3389,7 +3450,7 @@ msgid "Only project managers can add or change plugins."
 msgstr ""
 
 #. Button to open downloaded project
-#: src/home/Server.svelte
+#: src/lib/open-project/project-downloads.svelte.ts
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open"
 msgstr "열기"
@@ -3426,6 +3487,11 @@ msgstr "새 창에서 열기"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Open log file"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Open project"
 msgstr ""
 
 #: src/home/OpenFromFolderItem.svelte
@@ -3742,6 +3808,10 @@ msgstr "프로젝트 {0} {1}에서 찾을 수 없음"
 #: src/home/Server.svelte
 msgid "Project {0} on {1} is not yet set up for FieldWorks Lite"
 msgstr "{1} 의 프로젝트 {0} 는 아직 FieldWorks Lite용으로 설정되지 않았습니다."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Project not available"
+msgstr ""
 
 #: src/DotnetProjectView.svelte
 msgid "Project not found"
@@ -4541,6 +4611,10 @@ msgstr ""
 msgid "Something went wrong"
 msgstr "문제가 발생했습니다."
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Something went wrong on {0}. Please try again later."
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Sort language"
 msgstr ""
@@ -4985,6 +5059,10 @@ msgstr ""
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
 msgstr "이제 이 프로젝트가 FieldWorks에서 열렸습니다. FieldWorks Lite에서 계속 작업하려면 FieldWorks에서 프로젝트를 닫고 다시 열기를 클릭합니다."
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "This project isn't on this device. Connect to the internet to download it."
+msgstr ""
+
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
 msgstr ""
@@ -5098,6 +5176,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/lib/open-project/OpenProjectDialog.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5359,6 +5438,10 @@ msgstr ""
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Use {0}"
+msgstr ""
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "Use a different account"
 msgstr ""
 
 #. List item under the heading "A plugin can't"; it completes that sentence.
@@ -5631,6 +5714,10 @@ msgstr "현재 오프라인 상태인 것 같습니다. {0} 에 접속할 수 �
 msgid "You are running the latest version."
 msgstr "최신 버전을 실행 중입니다."
 
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
+msgstr ""
+
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."
 msgstr ""
@@ -5649,6 +5736,10 @@ msgstr "{1}에서 {0} 프로젝트를 다운로드할 수 있는 권한이 없�
 #: src/home/Server.svelte
 msgid "You have already downloaded the {0} project"
 msgstr "이미 {0} 프로젝트를 다운로드하셨습니다."
+
+#: src/lib/open-project/OpenProjectDialog.svelte
+msgid "You have something open that may have unsaved text. If you open \"{0}\" now, that text is lost."
+msgstr ""
 
 #. Small note under the list item "Open entries and show you short messages": the entry opens in the normal FieldWorks Lite entry view or editor, so the user does the editing, not the plugin.
 #: src/lib/plugins/PluginsView.svelte

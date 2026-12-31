@@ -1,6 +1,8 @@
 <script lang="ts">
   import type {ILexboxServer, IProjectModel, IServerProjects} from '$lib/dotnet-types';
   import {useAuthService, useProjectsService} from '$lib/services/service-provider';
+  import {projectDownloads} from '$lib/open-project/project-downloads.svelte';
+  import {watch} from 'runed';
   import Server from './Server.svelte';
 
   interface Props {
@@ -55,6 +57,8 @@
 
 
   let serversPromise = $state(authService.servers());
+
+  watch(() => projectDownloads.homeVersion, () => void refreshProjectsAndServers(), {lazy: true});
 
 </script>
 

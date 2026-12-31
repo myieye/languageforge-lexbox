@@ -2,6 +2,7 @@
   import {replaceState} from '$app/navigation';
   import {resolve} from '$app/paths';
   import {page} from '$app/state';
+  import OpenInFwLite from '$lib/components/OpenInFwLite.svelte';
   import {Button} from '$lib/forms';
   import {ProjectRole} from '$lib/gql/types';
   import t from '$lib/i18n';
@@ -118,8 +119,10 @@
         {view.answer === 'JOINED' ? $t('join_project.joined') : $t('join_project.already_member')}
         <strong>{project}</strong>
       </p>
-      <p>{$t('join_project.next_step')}</p>
-      <a class="btn btn-primary" href={resolve(`/project/${code}`)}>{$t('join_project.open_project')}</a>
+      {#if view.projectId}
+        <OpenInFwLite projectId={view.projectId} />
+      {/if}
+      <a class="btn" href={resolve(`/project/${code}`)}>{$t('join_project.open_project')}</a>
     {:else if view.answer === 'WAITING'}
       {@render invitation()}
       <p>{$t('join_project.waiting')}</p>

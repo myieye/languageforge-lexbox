@@ -73,6 +73,7 @@
   const authService: IAuthService = {
     servers: () => respond(() => statuses.map(s => ({...s}))),
     signInWebView: () => Promise.resolve(LoginResult.Success),
+    signInWithAnotherAccount: () => Promise.resolve(LoginResult.Success),
     useSystemWebView: () => Promise.resolve(true),
     logout: () => Promise.resolve(),
   };

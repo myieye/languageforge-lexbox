@@ -27,6 +27,9 @@ import type {
 import type {
   IAnalyticsService
 } from '$lib/dotnet-types/generated-types/FwLiteShared/Analytics/IAnalyticsService';
+import type {
+  IOpenProjectService
+} from '$lib/dotnet-types/generated-types/FwLiteShared/Projects/IOpenProjectService';
 
 export type ServiceKey = keyof LexboxServiceRegistry;
 export type LexboxServiceRegistry = {
@@ -49,6 +52,7 @@ export type LexboxServiceRegistry = {
   [DotnetService.PreferencesService]: IPreferencesService,
   [DotnetService.PlatformFeaturesService]: IPlatformFeaturesService,
   [DotnetService.AnalyticsService]: IAnalyticsService,
+  [DotnetService.OpenProjectService]: IOpenProjectService,
 };
 
 export const SERVICE_KEYS = Object.values(DotnetService);

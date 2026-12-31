@@ -12,4 +12,6 @@ public enum PreferenceKey
     AnalyticsOptOut,
     LocalAuthorId,
     LocalAuthorName,
+    PendingOpenProject,
+    InstallReferrerReadFor,
 }

@@ -40,13 +40,28 @@ public class AuthService(
     public Task<LoginResult> SignInWebView(LexboxServer server) => SignInWebView(server, CancellationToken.None);
 
     // Not [JSInvokable]: a CancellationToken can't be marshaled from JS.
-    public async Task<LoginResult> SignInWebView(LexboxServer server, CancellationToken cancellation)
+    public Task<LoginResult> SignInWebView(LexboxServer server, CancellationToken cancellation)
+    {
+        return SignInWebView(server, async () =>
+        {
+            var result = await clientFactory.GetClient(server).SignIn(string.Empty, cancellation);//returnUrl does nothing here
+            if (!result.HandledBySystemWebView) throw new InvalidOperationException("Sign in not handled by system web view");
+        });
+    }
+
+    /// <summary>Stays logged in with the current account when the new login is cancelled or fails.</summary>
+    [JSInvokable]
+    public Task<LoginResult> SignInWithAnotherAccount(LexboxServer server)
+    {
+        return SignInWebView(server, () => clientFactory.GetClient(server).SignInWithAnotherAccount());
+    }
+
+    private async Task<LoginResult> SignInWebView(LexboxServer server, Func<Task> signIn)
     {
         var started = Stopwatch.GetTimestamp();
         try
         {
-            var result = await clientFactory.GetClient(server).SignIn(string.Empty, cancellation);//returnUrl does nothing here
-            if (!result.HandledBySystemWebView) throw new InvalidOperationException("Sign in not handled by system web view");
+            await signIn();
             options.Value.AfterLoginWebView?.Invoke();
             logger.LogInformation("Web view sign in to {Server} succeeded after {Elapsed}",
                 server.Authority, Stopwatch.GetElapsedTime(started));
