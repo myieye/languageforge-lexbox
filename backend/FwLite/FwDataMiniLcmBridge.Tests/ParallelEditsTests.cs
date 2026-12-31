@@ -230,6 +230,19 @@ public class ParallelEditsTests : IDisposable
         stored.Should().Be(refused is null, $"the edit ended with {refused?.Message ?? "success"}");
     }
 
+    [Fact]
+    public async Task AfterAFailedSaveAndClosingTheNextSaveIsAnError()
+    {
+        using var window = Open();
+        await window.CreateEntry(NewEntry("lost"));
+        window.Cache.ServiceLocator.GetInstance<IUndoStackManager>().OnSave += (_, _) => throw new IOException("The disk is full");
+        window.Invoking(api => api.Save()).Should().Throw<IOException>();
+        await _factory.CloseProjectAsync(_project);
+
+        window.Invoking(api => api.Save()).Should().Throw<ObjectDisposedException>();
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().NotContain(">lost<");
+    }
+
     private sealed class SlowLoader(IOptions<FwDataBridgeConfig> config) : ProjectLoader(config)
     {
         public readonly ManualResetEventSlim Started = new(), Release = new();
