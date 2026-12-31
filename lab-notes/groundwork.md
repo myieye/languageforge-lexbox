@@ -21,7 +21,7 @@ First release Harmony with its fork pull requests, in this order: 13 (c9671ea), 
 | 10 | #324 0894786f8 | A sync stops and names the record when FieldWorks' library could read a dictionary record only in part. Before, the rest looked deleted and was deleted on both sides | 4 files, keep both |
 | 11 | #164 149e53139 | Projects that load or close at the same moment no longer break each other | none |
 | 12 | #118 5b35d0006 | Deleting a meaning in FW Lite no longer deletes its submeanings, and a link to one of them no longer stops every sync. The same for domains and complex form types | `SyncTests.cs` |
-| 13 | #138 95c58c70c, after #118 | A sync no longer hangs when a meaning was moved among its own submeanings | none |
+| 13 | #138 95c58c70c, after #118 | A sync no longer hangs when a meaning was moved among its own submeanings. That also held up all other projects, because the server syncs one at a time | none |
 | 14 | #158 319ac1661 | A list item or writing system without a name no longer stops the import or every sync | none |
 | 15 | #258 ae1290397, after #180 | When FwHeadless is stopped in the middle of a Send/Receive, for example by a deployment, the next sync no longer undoes what FieldWorks users have sent | 4 files; #258 says how |
 
