@@ -8,6 +8,7 @@
   import {UserNotificationDuration} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/UserNotificationDuration';
   import {UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate/UpdateResult';
   import {t} from 'svelte-i18n-lingui';
+  import {getOpenDialogCount} from '$lib/components/ui/dialog-shared/dialog-shared-root.svelte';
   import {Toaster} from '$lib/components/ui/sonner';
   import {openReleaseUrl} from '$lib/updates/utils';
   import {useUpdateService} from '$lib/services/service-provider';
@@ -28,6 +29,8 @@
   } as const;
 
   const eventBus = useEventBus();
+  // A pile only opens under a mouse, and shows three. Spread out, they would lie over the buttons of a dialog.
+  const isSpread = $derived(AppNotification.spreadCount > 1 && getOpenDialogCount() === 0);
 
   // Only a background download we announced needs a failure toast; the update dialog reports its own
   let backgroundDownloadStarted = false;
@@ -82,5 +85,7 @@ and prevent those clicks from dismissing the dialog.
 -->
 <Toaster
   class="pointer-events-auto"
+  expand={isSpread}
+  visibleToasts={isSpread ? 6 : 3}
   onpointerdown={e => {e.stopPropagation();}}
 />
