@@ -1,6 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 
-import type {IEntry} from '$lib/dotnet-types';
+import type {ICreateEntryOptions, IEntry} from '$lib/dotnet-types';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import {DemoProjectPage} from './demo-project.page';
 
 test.describe('An entry changed elsewhere while typing in it', () => {
@@ -185,6 +186,47 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await page.locator('button:has(.i-mdi-trash-can)').first().click();
     await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
     await expect(toasts(page)).toContainText('their example');
+  });
+
+  const named = (page: Page) => notes(page).or(toasts(page).filter({hasText: 'somewhere else'})).first();
+
+  test('what "Restore" replaces with the typed text is named', async ({page}) => {
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.fill('mine');
+    // Somebody else changed the text and deleted the word before this page heard of either
+    await page.evaluate(async (id) => {
+      const {demoApi, setHistoryService} = window.__PLAYWRIGHT_UTILS__;
+      const theirs: IEntry = structuredClone((await demoApi.getEntry(id))!);
+      theirs.senses[0].gloss.en = 'theirs';
+      setHistoryService({
+        getDeletedEntry: () => Promise.resolve({entry: theirs, deletionSynced: true}),
+        restoreEntry: async () => ({entry: await demoApi.createEntry(theirs, {} as ICreateEntryOptions), leftOut: []}),
+      } as unknown as IHistoryServiceJsInvokable);
+      await demoApi.deleteEntry(id);
+    }, entryId);
+    await expect(page.getByText('This word was deleted')).toBeVisible();
+    await page.getByRole('button', {name: 'Restore'}).click();
+    await expect(page.getByText('This word was deleted')).toBeHidden();
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('mine');
+    await expect(named(page)).toContainText('theirs');
+  });
+
+  test('what "Undo merge" replaces with the typed text is named', async ({page}) => {
+    const gloss = await projectPage.entryView.getGlossInput(0, 'Eng');
+    await gloss.fill('mine');
+    await page.evaluate(async (id) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const source = (await api.getEntry(id))!;
+      const target = (await api.getEntries()).find((e) => e.id !== id)!;
+      await api.mergeEntries(source, target, target, {});
+    }, entryId);
+    const alert = page.getByTestId('merged-entry-alert');
+    await expect(alert).toBeVisible();
+    await changeJustBeforeTheSave(page, {gloss: 'theirs'});
+    await alert.getByRole('button', {name: 'Undo merge'}).click();
+    await expect(alert).toBeHidden();
+    await expect.poll(() => projectPage.api.getEntryGloss(entryId, 'en')).toBe('mine');
+    await expect(named(page)).toContainText('theirs');
   });
 
   test('the note is there for formatted text too', async ({page}) => {
