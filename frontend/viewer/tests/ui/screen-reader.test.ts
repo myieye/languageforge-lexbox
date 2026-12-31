@@ -232,7 +232,7 @@ test('a word that somebody else brings back takes no focus from a dialog', async
   await page.getByText('Add to dictionary').click();
   const word = page.getByRole('dialog', {name: 'New word'}).locator('[data-field-id="lexemeForm"] input').first();
   await word.click();
-  await page.evaluate(entry => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry, {} as ICreateEntryOptions), entry);
+  await page.evaluate(entry => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry!, {} as ICreateEntryOptions), entry);
   await expect(deleted).toBeHidden();
   await page.waitForTimeout(300); // nothing should happen
   await expect(word).toBeFocused();
