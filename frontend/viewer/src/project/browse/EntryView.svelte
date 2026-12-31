@@ -661,7 +661,8 @@
             {@render preview(entry)}
           </div>
         {/if}
-        <ScrollArea bind:viewportRef={entryScrollViewportRef} class={cn('min-w-0 grow md:pr-2')}>
+        <!-- scroll-pb: the browser scrolls only the typed line into view, which would leave the edge of the field cut off -->
+        <ScrollArea bind:viewportRef={entryScrollViewportRef} viewportClass="scroll-pb-4" class={cn('min-w-0 grow md:pr-2')}>
           {#if dictionaryPreview === 'show'}
             <div class="md:pl-2">
               {@render preview(entry)}

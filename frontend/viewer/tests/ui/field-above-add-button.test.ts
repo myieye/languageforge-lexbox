@@ -27,4 +27,24 @@ test.describe('The add button on a phone', () => {
       expect(bottomOfField).toBeLessThanOrEqual((await addButton.boundingBox())!.y);
     }
   });
+
+  // Where the end of the space above the keyboard comes in the middle of the field, or above it
+  for (const top of [428, 470]) test(`the keyboard leaves no field cut off that was ${top} px from the top`, async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    await page.locator('[role="grid"] [role="row"]').first().tap();
+    for (const fieldId of ['gloss', 'definition']) {
+      const field = page.locator(`[data-field-id="${fieldId}"]`).first().locator('input, [contenteditable="true"]').last();
+      await page.setViewportSize(phone);
+      await field.evaluate((element, top) => {
+        const scroller = element.closest('[data-slot="scroll-area-viewport"]')!;
+        scroller.scrollTop += element.getBoundingClientRect().top - top;
+      }, top);
+      await field.tap();
+      await expect(field).toBeFocused();
+      await page.setViewportSize(phoneWithKeyboard);
+      await page.keyboard.type('abc');
+      await expect(field).toBeInViewport({ratio: 1});
+    }
+  });
 });
