@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
 function collectPageErrors(page: Page): string[] {
@@ -53,15 +54,31 @@ async function typeUnsaved(page: Page, fieldId: string, text: string) {
   return field.elementHandle();
 }
 
-// The demo's updateEntry puts the saved object back, which can remount the field before a locator sees it
-// gone, so watch the node itself.
+// A field can be mounted anew before a locator sees it gone, so watch the node itself.
 async function expectRemoved(field: Awaited<ReturnType<typeof typeUnsaved>>) {
   await expect.poll(() => field.evaluate((el) => el.isConnected)).toBe(false);
 }
 
-async function expectSavedWithoutErrors(page: Page, projectPage: DemoProjectPage, entryId: string, pageErrors: string[], text: string) {
-  await expect.poll(async () => JSON.stringify(await projectPage.api.getEntry(entryId))).toContain(`${text}-unsaved`);
+async function recordEdits(page: Page) {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const updateEntry = api.updateEntry.bind(api);
+    const edits: IEntry[] = [];
+    Object.assign(window, {edits});
+    api.updateEntry = (before, after) => {
+      edits.push(after);
+      return updateEntry(before, after);
+    };
+  });
+}
+
+/** Sent as an edit of what is deleted, which the backend drops. It must not be written into what takes its place. */
+async function expectSentWithoutErrors(page: Page, projectPage: DemoProjectPage, entryId: string, pageErrors: string[], text: string, other: string) {
+  await expect.poll(() => page.evaluate(() => JSON.stringify((window as unknown as {edits: IEntry[]}).edits))).toContain(`${text}-unsaved`);
   expect(pageErrors).toEqual([]);
+  const saved = JSON.stringify(await projectPage.api.getEntry(entryId));
+  expect(saved).not.toContain('-unsaved');
+  expect(saved).toContain(`${other}"`);
 }
 
 // A sense or example deleted by a sync takes its editor with it. A field with unsaved text then committed
@@ -72,6 +89,7 @@ test.describe('Removed from outside while one of its rich-text fields has unsave
     test(`the ${name} sense saves its edit to itself without an error`, async ({page}) => {
       const pageErrors = collectPageErrors(page);
       const {projectPage, entryId} = await openEntryWithTwoSenses(page);
+      await recordEdits(page);
       const definition = await typeUnsaved(page, 'definition', `definition-${index + 1}`);
 
       await page.evaluate(async ({entryId, index}) => {
@@ -81,14 +99,14 @@ test.describe('Removed from outside while one of its rich-text fields has unsave
       }, {entryId, index});
       await expectRemoved(definition);
 
-      await expectSavedWithoutErrors(page, projectPage, entryId, pageErrors, `definition-${index + 1}`);
-      expect(JSON.stringify(await projectPage.api.getEntry(entryId))).toContain(`definition-${2 - index}"`);
+      await expectSentWithoutErrors(page, projectPage, entryId, pageErrors, `definition-${index + 1}`, `definition-${2 - index}`);
     });
   }
 
   test('an example saves its edit to itself without an error', async ({page}) => {
     const pageErrors = collectPageErrors(page);
     const {projectPage, entryId} = await openEntryWithTwoSenses(page);
+    await recordEdits(page);
     const sentence = await typeUnsaved(page, 'sentence', 'sentence-1');
 
     await page.evaluate(async (entryId) => {
@@ -98,8 +116,7 @@ test.describe('Removed from outside while one of its rich-text fields has unsave
     }, entryId);
     await expectRemoved(sentence);
 
-    await expectSavedWithoutErrors(page, projectPage, entryId, pageErrors, 'sentence-1');
-    expect(JSON.stringify(await projectPage.api.getEntry(entryId))).toContain('sentence-2"');
+    await expectSentWithoutErrors(page, projectPage, entryId, pageErrors, 'sentence-1', 'sentence-2');
   });
 });
 
