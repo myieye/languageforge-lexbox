@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import type {IEntry, ISense} from '$lib/dotnet-types';
+  import type {IAllomorph, IEntry, ISense} from '$lib/dotnet-types';
   import {SortField} from '$lib/dotnet-types';
   import {resource, watch} from 'runed';
   import {SvelteMap} from 'svelte/reactivity';
@@ -32,6 +32,7 @@
   import {homographSubscript} from '$lib/components/dictionary/HomographNumber.svelte';
   import Loading from '$lib/components/Loading.svelte';
   import {onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {useFeatures} from '$lib/services/feature-service';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useWritingSystemService} from '$project/data';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -65,6 +66,7 @@
   let {entry, sense, onNavigateToEntry, onAddMeaning, busy = false, summary = $bindable()}: Props = $props();
 
   const api = useMiniLcmApi();
+  const features = useFeatures();
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   const {base} = useRouter();
@@ -98,13 +100,27 @@
     return result;
   }
 
+  /** Search finds a word by its allomorphs too, but they aren't part of the entry */
+  async function loadAllomorphs(entries: IEntry[]): Promise<ReadonlyMap<string, IAllomorph[]>> {
+    if (!features.allomorphs) return new Map();
+    return new Map(await Promise.all(entries.map(async ({id}): Promise<[string, IAllomorph[]]> => {
+      try {
+        return [id, await api.getAllomorphs(id)];
+      } catch (error) {
+        // the other forms can still match
+        console.error('Failed to load allomorphs', error);
+        return [id, []];
+      }
+    })));
+  }
+
   const duplicatesResource = resource(
     () => queries,
     async (
       queries,
       _prev,
       {signal},
-    ): Promise<{candidates: IEntry[]; queries: DuplicateCheckQueries; capped: boolean} | undefined> => {
+    ): Promise<{candidates: IEntry[]; allomorphs: ReadonlyMap<string, IAllomorph[]>; queries: DuplicateCheckQueries; capped: boolean} | undefined> => {
       // These searches leave matchDiacritics unset, so the backend ignores diacritics and accent
       // variants come back for the client to classify. The text keeps its diacritics so an
       // identical headword ranks above accent variants and stays within FETCH_COUNT. Each query is searched
@@ -115,9 +131,11 @@
       ];
       if (!searches.length) return undefined;
       const results = await Promise.all(searches.map((s) => search(s.text, s.writingSystem)));
+      const allomorphs = await loadAllomorphs(mergeSearchResults(results.slice(0, queries.vernacular.length)));
       signal.throwIfAborted();
       return {
         candidates: mergeSearchResults(results),
+        allomorphs,
         // remember what queries these candidates correspond to
         queries,
         capped: results.some((result) => result.length >= FETCH_COUNT),
@@ -142,7 +160,7 @@
   const matches = $derived.by(() => {
     const result = duplicatesResource.current;
     if (!result) return undefined;
-    return classifyDuplicateCheckResults(result.candidates, result.queries, writingSystemService);
+    return classifyDuplicateCheckResults(result.candidates, result.queries, writingSystemService, result.allomorphs);
   });
   const hasExactWordMatch = $derived(!!matches?.some((match) => match.kind === 'same-word'));
   const previewHeadwords = $derived(
@@ -205,6 +223,7 @@
       case 'same-word':
         // a lexeme-only match on an entry whose citation form differs must not claim "Same
         // headword" — the row displays that (different) citation form as the headword
+        if (match.field === 'allomorph') return pt($t`Same allomorph`, $t`Other form of this word`, viewService.currentView);
         return match.field === 'lexeme'
           ? pt($t`Same lexeme form`, $t`Same word`, viewService.currentView)
           : pt($t`Same headword`, $t`Same word`, viewService.currentView);

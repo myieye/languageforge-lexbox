@@ -6083,6 +6083,13 @@ msgstr "Other devices on this network can join at"
 msgid "Other FieldWorks Lite users"
 msgstr "Other FieldWorks Lite users"
 
+#. Relevant view: Lite
+#. Classic view equivalent: "Same allomorph"
+#. Badge on a possible-duplicate result: the typed word is another form (allomorph) of this one
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Other form of this word"
+msgstr "Other form of this word"
+
 #: src/project/browse/EntriesList.svelte
 msgid "Over {0} more results"
 msgstr "Over {0} more results"
@@ -7169,6 +7176,13 @@ msgstr "Runs from an entry's menu"
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Runs in a sandbox, separate from the app"
 msgstr "Runs in a sandbox, separate from the app"
+
+#. Relevant view: Classic
+#. Lite view equivalent: "Other form of this word"
+#. Badge on a possible-duplicate result: one of its allomorphs is identical to the word being typed in the New Entry dialog
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Same allomorph"
+msgstr "Same allomorph"
 
 #. Hint after a disabled custom view checkbox (e.g. "Part of" in the Meaning panel) that is always ticked the same as a checkbox in another panel. {0} is that panel (e.g. "Word" or "Entry"), {1} is the checkbox (e.g. "Part of" or "Complex forms")
 #: src/lib/views/custom/CustomViewEntityFields.svelte
