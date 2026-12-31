@@ -98,12 +98,24 @@ test.describe('An entry changed elsewhere while typing in it', () => {
         const [sense] = theirs.senses;
         const rich = (text: string, ws = 'en') => ({spans: [{text, ws}]});
         if (change.gloss !== undefined) sense.gloss.en = change.gloss;
-        if (change.definition) sense.definition.en = rich(change.definition);
+        if (change.definition !== undefined) sense.definition.en = rich(change.definition);
         if (change.example) sense.exampleSentences.push({...sense.exampleSentences[0], id: crypto.randomUUID(), sentence: {seh: rich(change.example, 'seh')}});
         await api.updateEntry(current, theirs);
         return save(before, after);
       };
     }, {id: entryId, change});
+  }
+  /** The save is answered on the event "answer" */
+  function holdTheAnswer(page: Page) {
+    return page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const save = api.updateEntryOverNewer;
+      api.updateEntryOverNewer = async (before, after) => {
+        const result = await save(before, after);
+        await new Promise((resolve) => window.addEventListener('answer', resolve, {once: true}));
+        return result;
+      };
+    });
   }
   const notes = (page: Page) => page.getByRole('status').filter({hasText: 'somewhere else'});
   const toasts = (page: Page) => page.locator('[data-sonner-toast]');
@@ -206,15 +218,7 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     const other = await projectPage.api.createEntryWithHeadword('another-word');
     await changeJustBeforeTheSave(page, {gloss: 'theirs'});
     await (await projectPage.entryView.getGlossInput(0, 'Eng')).fill('mine');
-    await page.evaluate(() => {
-      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
-      const save = api.updateEntryOverNewer;
-      api.updateEntryOverNewer = async (before, after) => {
-        const result = await save(before, after);
-        await new Promise((resolve) => window.addEventListener('answer', resolve, {once: true}));
-        return result;
-      };
-    });
+    await holdTheAnswer(page);
     await projectPage.selectEntryByFilter(other.headword);
     await expect(await projectPage.entryView.getLexemeInput()).toHaveValue(other.headword);
     await page.evaluate(() => window.dispatchEvent(new Event('answer')));
@@ -232,6 +236,39 @@ test.describe('An entry changed elsewhere while typing in it', () => {
     await page.getByRole('button', {name: 'Dashboard'}).click();
     await expect(toasts(page)).toContainText('theirs');
   });
+
+  for (const {field, change, type} of [
+    {field: 'plain', change: {gloss: ''}, type: async () => (await projectPage.entryView.getGlossInput(0, 'Eng')).fill('mine')},
+    {field: 'formatted', change: {definition: ''}, type: async (page: Page) => {
+      await page.locator('[data-field-id="definition"] [contenteditable="true"]').first().click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('mine');
+    }},
+  ]) {
+    test(`a message says that a ${field} text was cleared when another word is open before the save is answered`, async ({page}) => {
+      const other = await projectPage.api.createEntryWithHeadword('another-word');
+      await changeJustBeforeTheSave(page, change);
+      await type(page);
+      await holdTheAnswer(page);
+      await projectPage.selectEntryByFilter(other.headword);
+      await expect(await projectPage.entryView.getLexemeInput()).toHaveValue(other.headword);
+      await page.evaluate(() => window.dispatchEvent(new Event('answer')));
+      await expect(toasts(page)).toContainText('was cleared somewhere else. Your text is kept.');
+      await expect(toasts(page)).toContainText('mine');
+      await expect(toasts(page)).toHaveCount(1);
+    });
+
+    test(`a message says that a ${field} text was cleared when the word is left before anybody could read the note`, async ({page}) => {
+      await changeJustBeforeTheSave(page, change);
+      await type(page);
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await expect(notes(page)).toContainText('This was cleared somewhere else');
+      await expect(toasts(page)).toHaveCount(0);
+      await page.getByRole('button', {name: 'Dashboard'}).click();
+      await expect(toasts(page)).toContainText('was cleared somewhere else. Your text is kept.');
+      await expect(toasts(page)).toContainText('mine');
+    });
+  }
 
   test('a message has the text that was deleted with a meaning', async ({page}) => {
     await changeJustBeforeTheSave(page, {example: 'their example'});
