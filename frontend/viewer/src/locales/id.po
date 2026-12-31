@@ -2643,6 +2643,7 @@ msgstr ""
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
 #: src/lib/history/PartHistories.svelte
+#: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "Dihapus"
 
@@ -4110,6 +4111,7 @@ msgstr ""
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/history/HistoryView.svelte
 #: src/lib/history/HistoryView.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
 msgstr "Sejarah"

@@ -23,7 +23,7 @@
 </script>
 
 {#snippet row(part: HistoryPart, className?: string)}
-  <ListItem role={undefined} class={className} onclick={() => onselect(part)}>
+  <ListItem class={className} onclick={() => onselect(part)}>
     <span class="wrap-break-word">
       <span class="text-muted-foreground">{part.label}</span>
       <bdi class="ms-1 font-medium">{part.text || $t`Untitled`}</bdi>
@@ -37,14 +37,18 @@
   </Dialog.DialogTitle>
 </Dialog.DialogHeader>
 <div class="grow overflow-auto space-y-2 p-0.5">
-  {#each parts.filter(p => !p.isDeleted) as part (part.id)}
-    {@render row(part, part.isExample ? 'ms-6 w-[calc(100%-1.5rem)] max-w-none' : undefined)}
-  {/each}
+  <div class="space-y-2" role="grid" aria-label={$t`History`}>
+    {#each parts.filter(p => !p.isDeleted) as part (part.id)}
+      {@render row(part, part.isExample ? 'ms-6 w-[calc(100%-1.5rem)] max-w-none' : undefined)}
+    {/each}
+  </div>
   {#if deleted.length}
     <h3 class="pt-2 font-medium">{$t`Deleted`}</h3>
-    {#each deleted as part (part.id)}
-      {@render row(part)}
-    {/each}
+    <div class="space-y-2" role="grid" aria-label={$t`Deleted`}>
+      {#each deleted as part (part.id)}
+        {@render row(part)}
+      {/each}
+    </div>
   {/if}
 </div>
 <Dialog.DialogFooter class="max-sm:items-stretch">
