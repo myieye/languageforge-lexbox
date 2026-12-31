@@ -30,6 +30,7 @@ export function initEntryAutosave(): void {
   const autosave = new Autosave<ReadonlyDeep<IEntry>>({
     // The type too: a FieldWorks project and its copy share their code and ids.
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
+    user: () => untrack(() => project.projectData?.lastUserId),
     load: (id) => project.api.getEntry(id),
     save: async (before, after, onlyIfUnchanged) => onlyIfUnchanged
       ? await project.api.updateEntryIfUnchanged(before as IEntry, after as IEntry) ?? undefined
