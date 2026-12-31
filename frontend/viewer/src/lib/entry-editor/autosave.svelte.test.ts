@@ -369,6 +369,16 @@ describe('Autosave', () => {
     await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['refused'], 'all'));
   });
 
+  it.each(['refused', 'kept until the connection is back'])('shows the text of a missing object also when nobody answers whether it was merged: %s', async (gloss) => {
+    saved = undefined;
+    mergedInto.mockReturnValue(new Promise(() => {}));
+    if (gloss !== 'refused') connection('lost');
+    autosave.save(original, {...original, gloss});
+    if (gloss !== 'refused') connection('restored');
+    await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), [gloss], undefined), 3000);
+    expect(autosave.hasUnsaved('word')).toBe(false);
+  });
+
   it("doesn't name a deleted part as the reason when another text wasn't saved either", async () => {
     refuse = () => true;
     const senses = [{id: 'sense', definition: 'definition'}];
