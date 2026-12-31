@@ -48,7 +48,8 @@ add next belong to it. The arrow goes to the next topic, and the cross takes the
   word stays there and the app says so.
 - **A phone call while you record:** what you said so far is kept.
 - **A red mark on a word:** it isn't saved yet. Press the word, then the red button with the arrow.
-  The recording or photo stays on this device until it is saved.
+  The recording or photo stays on this device until it is saved. If the device has no room for it, a message says so.
+- **Several people share a device:** what isn't saved yet waits for the person who added it. Nobody else sees it.
 
 ## Write the words down later
 

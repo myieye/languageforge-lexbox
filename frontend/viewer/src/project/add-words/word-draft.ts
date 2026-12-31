@@ -11,6 +11,8 @@ export interface Draft {
   gloss: string;
   /** The word is saved already, and its meaning isn't */
   added?: StoredWord;
+  /** Set when it is stored. Without one it may be anybody's. */
+  user?: string;
 }
 
 export const EMPTY_DRAFT: Draft = {word: '', gloss: ''};
@@ -18,6 +20,25 @@ const NAME = 'add-words-draft';
 
 function keyOf(session: string, place: string): string {
   return `${NAME}:${session}:${place}`;
+}
+
+/** A project is its type and code, with which each place begins. */
+function draftsOf(project: string): string[] {
+  try {
+    return Object.keys(localStorage).filter(key => key.startsWith(`${NAME}:`) && key.split(':').slice(2, 4).join(':') === project);
+  } catch (error) {
+    logError(error);
+    return [];
+  }
+}
+
+/** Whether something in them is only there. A word that was entered is in the store or the project. */
+export function hasWordDrafts(project: string): boolean {
+  return draftsOf(project).map(read).some(({word, gloss, added}) => !!gloss || !!word && word !== (added?.marked ?? added?.word));
+}
+
+export function forgetWordDrafts(project: string): void {
+  draftsOf(project).forEach(key => localStorage.removeItem(key));
 }
 
 function read(key: string): Draft {
@@ -34,9 +55,9 @@ export function readDraft({session}: AddedWords, place: string): Draft {
   return read(keyOf(session, place));
 }
 
-export function storeDraft({session}: AddedWords, place: string, draft: Draft): void {
+export function storeDraft({session, user}: AddedWords, place: string, draft: Draft): void {
   try {
-    if (draft.word || draft.gloss) localStorage.setItem(keyOf(session, place), JSON.stringify(draft));
+    if (draft.word || draft.gloss) localStorage.setItem(keyOf(session, place), JSON.stringify({...draft, user}));
     else localStorage.removeItem(keyOf(session, place));
   } catch (error) {
     logError(error); // full or blocked: it can still be added
@@ -52,6 +73,7 @@ export async function takeOverDraft(words: AddedWords, place: string, isFree: ()
     const key = keyOf(session, place);
     if (!isFree() || !localStorage.getItem(key)) return;
     const draft = read(key);
+    if (draft.user && draft.user !== words.user) return;
     use(draft); // before the old one is gone
     localStorage.removeItem(key);
   })));
