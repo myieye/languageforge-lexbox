@@ -75,6 +75,8 @@ instead when your view hides the text it belongs to, or when it isn't clear whic
 there is no microphone, your project has no language for audio yet. You can add one in FieldWorks
 Classic.
 
+**Remove audio** asks you first. If someone else changes that recording before you answer, theirs stays.
+
 If someone else deletes the word or meaning while you record, you can still download the recording.
 
 :::tip[Used FieldWorks Classic before?]

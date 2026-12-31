@@ -4021,6 +4021,11 @@ msgstr "Rekam Tampilkan sebagai"
 msgid "Record Word or Display as"
 msgstr "Rekam Kata atau Tampilkan sebagai"
 
+#. Standalone noun used as {0} in "Delete {0}" and "Are you sure you want to delete {0}?". A sound recording in a field of a word, not the act of recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "recording"
+msgstr ""
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
 msgstr ""
@@ -4972,6 +4977,11 @@ msgstr ""
 
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
+msgstr ""
+
+#. Warning after somebody chose "Delete recording", when meanwhile somebody else recorded it anew, deleted the word, or took away the right to edit. The recording is still there
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "The recording was not removed, because its field has changed."
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte
