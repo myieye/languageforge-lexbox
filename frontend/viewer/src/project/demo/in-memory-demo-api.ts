@@ -56,6 +56,7 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, varian
 
 import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
+import {hasSentence} from '$lib/utils/example-sentence';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
 import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
 import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
@@ -148,8 +149,9 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses=null': e => !e.senses.length,
   'Senses.SemanticDomains=null': e => e.senses.some(s => !s.semanticDomains?.length),
   'Senses.PartOfSpeechId=': e => e.senses.some(s => !s.partOfSpeechId),
-  'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.length),
-  'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
+  'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.some(hasSentence)),
+  'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex =>
+    hasSentence(ex) && !ex.translations?.some(({text}) => hasSentence({sentence: text})))),
   'Senses.Pictures=null': e => e.senses.some(s => !s.pictures?.length),
   'PublishIn=null': e => !e.publishIn?.length,
 };
@@ -1061,7 +1063,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       // Only these clauses are emulated; others are ignored.
       for (const clause of splitClauses(gridifyFilter)) {
         const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
-        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? demoFieldFilter(clause);
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? demoFieldFilter(clause, missingFilters);
         if (matches) entries = entries.filter(matches);
       }
     }

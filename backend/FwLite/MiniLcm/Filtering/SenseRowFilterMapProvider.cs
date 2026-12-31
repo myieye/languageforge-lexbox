@@ -43,6 +43,7 @@ public abstract class SenseRowFilterMapProvider<TEntry, TRow>(
     public override Func<string, object>? EntrySensesSemanticDomainsConverter => entries.EntrySensesSemanticDomainsConverter;
     public override Expression<Func<TRow, object?>> EntrySensesExampleSentences => ForRow(entries.EntrySensesExampleSentences);
     public override Expression<Func<TRow, string, object>> EntrySensesExampleSentencesSentence => ForRow(entries.EntrySensesExampleSentencesSentence);
+    public override Expression<Func<TRow, string, object>> EntrySensesExampleSentencesExistingSentence => ForRow(entries.EntrySensesExampleSentencesExistingSentence);
     public override Expression<Func<TRow, object?>> EntrySensesExampleSentencesTranslations => ForRow(entries.EntrySensesExampleSentencesTranslations);
     public override Func<string, object>? EntrySensesExampleSentencesTranslationsConverter => entries.EntrySensesExampleSentencesTranslationsConverter;
     public override Expression<Func<TRow, string, object>> EntrySensesExampleSentencesTranslationsText => ForRow(entries.EntrySensesExampleSentencesTranslationsText);

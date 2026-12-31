@@ -258,7 +258,7 @@ test('task drawer: a tall entry on a short screen keeps Next on screen', async (
   // fill() scrolls the field into view itself, so check it opened on screen first
   await expect(gloss).toBeFocused();
   // The total comes a moment later and must not push the field off the screen
-  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '0 of 10 done');
+  await expect(dialog.getByRole('progressbar', {name: 'Progress'})).toHaveAttribute('aria-valuetext', '0 of 4 done');
   await expect(gloss).toBeInViewport({ratio: 1});
   await gloss.fill('gloss');
   const next = dialog.getByRole('button', {name: 'Next'});

@@ -11,7 +11,7 @@ C=[('missing pos','Senses.PartOfSpeechId=',lambda e:any(not s['PartOfSpeechId'] 
 ('noun','Senses.PartOfSpeechId='+pos['Noun'],lambda e:any(s['PartOfSpeechId']==pos['Noun'] for s in S(e))),
 ('dom2 exact','Senses.SemanticDomains.Code=2',lambda e:any(d['Code']=='2' for s in S(e) for d in s['SemanticDomains'])),
 ('dom2 sub','Senses.SemanticDomains.Code^2',lambda e:any(d['Code'].startswith('2') for s in S(e) for d in s['SemanticDomains'])),
-('missing ex','Senses.ExampleSentences=null',lambda e:any(not s['ExampleSentences'] for s in S(e))),
+('missing ex','Senses.ExampleSentences=null',lambda e:any(not any(sp['Text'].strip() for x in s['ExampleSentences'] for t in x['Sentence'].values() for sp in t['Spans']) for s in S(e))),
 ('missing pics','Senses.Pictures=null',lambda e:any(not s['Pictures'] for s in S(e))),
 ('lex contains é','LexemeForm[seh]=*é',lambda e:'é' in e['LexemeForm'].get('seh','')),
 ('lex empty','LexemeForm[seh]=',lambda e:not e['LexemeForm'].get('seh')),

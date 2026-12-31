@@ -19,16 +19,18 @@ public class EntryFilterMapProvider : EntryFilterMapProvider<Entry>
         e => e.Senses.SelectMany(s => s.SemanticDomains).Select(sd => Json.Value(sd, sd => sd.Id.ToString()));
     public override Func<string, object>? EntrySensesSemanticDomainsConverter =>
         EntryFilter.NormalizeEmptyToEmptyList<SemanticDomain>;
-    public override Expression<Func<Entry, object?>> EntrySensesExampleSentences => e => e.Senses.Select(s => s.ExampleSentences);
+    public override Expression<Func<Entry, object?>> EntrySensesExampleSentences =>
+        e => e.Senses.Select(s => s.ExampleSentences.Any(example => Json.HasPlainText(example.Sentence)) ? (int?)1 : null);
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentence =>
         (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.PlainText(example.Sentence, ws));
-    //Sql.Property reaches the raw jsonb column (like SemanticDomains) so the empty-list check compares the column (= '[]').
+    public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesExistingSentence =>
+        (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Where(example => Json.HasPlainText(example.Sentence)).Select(example => Json.Trim(Json.PlainText(example.Sentence, ws)));
     public override Expression<Func<Entry, object?>> EntrySensesExampleSentencesTranslations =>
-        e => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)));
+        e => e.Senses.SelectMany(s => s.ExampleSentences).Where(example => Json.HasPlainText(example.Sentence)).Select(example => Json.HasTranslationOrNull(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations))));
     public override Func<string, object>? EntrySensesExampleSentencesTranslationsConverter =>
-        EntryFilter.NormalizeEmptyToEmptyList<Translation>;
+        EntryFilter.NormalizeEmptyToNull<Translation>;
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentenceTranslation =>
-        (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Where(example => Json.HasPlainText(example.Sentence)).Select(example => Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws));
+        (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Where(example => Json.HasPlainText(example.Sentence)).Select(example => Json.Trim(Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws)));
     public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText =>
         (e, ws) => e.Senses.SelectMany(s => s.ExampleSentences).Select(example => Json.TranslationsPlainText(Sql.Property<IList<Translation>>(example, nameof(ExampleSentence.Translations)), ws));
     public override Expression<Func<Entry, string, object>> EntryCustomFields =>

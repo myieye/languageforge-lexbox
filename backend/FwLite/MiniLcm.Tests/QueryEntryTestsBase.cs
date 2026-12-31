@@ -365,6 +365,67 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         (await Api.CountEntries(null, options)).Should().Be(4);
     }
 
+    private static readonly ExampleSentence[] ExamplesWithoutSentence =
+    [
+        new(),
+        new() { Sentence = { { "en", new RichString("") } } },
+        new() { Sentence = { { "en", new RichString(" \t\u00a0") } } },
+        new() { Translations = [new Translation { Text = { { "en", new RichString("only a translation") } } }] },
+    ];
+
+    private async Task ShouldFind(string filter, params string[] lexemes)
+    {
+        QueryOptions options = new(Filter: new() { GridifyFilter = filter });
+        var results = await Api.GetEntries(options).ToArrayAsync();
+        results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(lexemes);
+        (await Api.CountEntries(null, options)).Should().Be(lexemes.Length);
+    }
+
+    private static ExampleSentence[] WithoutSentence() => [.. ExamplesWithoutSentence.Select(e => { var copy = e.Copy(); copy.Id = Guid.NewGuid(); return copy; })];
+
+    [Fact]
+    public async Task ExamplesWithoutSentence_DoNotCountAsExamples()
+    {
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "es", Name = "Spanish", Abbreviation = "Es", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await CreateEntryWithExamples("OnlyEmpty", WithoutSentence());
+        await CreateEntryWithExamples("OneWritten", [.. WithoutSentence(), ExampleWith("translated")]);
+        await CreateEntryWithExamples("AnotherWritingSystem", new ExampleSentence { Sentence = { { "es", new RichString("una frase") } } });
+
+        await ShouldFind("Senses.ExampleSentences=null", Peach, Banana, "OnlyEmpty");
+        await ShouldFind("Senses.ExampleSentences=[]", Peach, Banana, "OnlyEmpty");
+        await ShouldFind("Senses.ExampleSentences!=null", Banana, Kiwi, "OneWritten", "AnotherWritingSystem");
+        await ShouldFind("Senses.ExampleSentences.ExistingSentence[en]=", "AnotherWritingSystem");
+        await ShouldFind("Senses.ExampleSentences.ExistingSentence[en]!=", Banana, Kiwi, "OneWritten");
+    }
+
+    /// <summary>The text that stands for a recording</summary>
+    protected virtual Task<string> Recording() => Task.FromResult("sil-media://localhost/00000000-0000-0000-0000-000000000001");
+
+    [Fact]
+    public async Task ARecordingCountsAsAnExample()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audio, Name = "English audio", Abbreviation = "EnA", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await CreateEntryWithExamples("Recorded", new ExampleSentence { Sentence = { { audio, new RichString(await Recording()) } } });
+
+        await ShouldFind("Senses.ExampleSentences=null", Peach, Banana);
+        await ShouldFind("Senses.ExampleSentences.ExistingSentence[en]=", "Recorded");
+    }
+
+    [Fact]
+    public async Task OnlyASentenceCanMissATranslation()
+    {
+        await CreateEntryWithExamples("OnlyEmpty", WithoutSentence());
+        await CreateEntryWithExamples("OneLeft", [.. WithoutSentence(), ExampleWith("translated"), ExampleWith()]);
+        await CreateEntryWithExamples("EmptyTranslation", ExampleWith(""));
+        await CreateEntryWithExamples("BlankTranslation", ExampleWith(" \t"));
+
+        await ShouldFind("Senses.ExampleSentences.Translations=null", Banana, "OneLeft", "EmptyTranslation", "BlankTranslation");
+        await ShouldFind("Senses.ExampleSentences.Translations=[]", Banana, "OneLeft", "EmptyTranslation", "BlankTranslation");
+        await ShouldFind("Senses.ExampleSentences.Translations!=null", Kiwi, "OneLeft");
+        await ShouldFind("Senses.ExampleSentences.SentenceTranslation[en]=", Banana, "OneLeft", "EmptyTranslation", "BlankTranslation");
+    }
+
     [Fact]
     public async Task CanFilterTranslationText_ContainsDoesNotMatchAcrossTranslations()
     {
