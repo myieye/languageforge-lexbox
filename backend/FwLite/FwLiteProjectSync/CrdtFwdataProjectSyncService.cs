@@ -119,6 +119,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             }
         }
 
+        // Before anything looks for what is gone. Nobody deleted these, and FieldWorks still has them where they were
+        var restoredLate = projectSnapshot is null ? [] : await crdt.RestoreEverybodysLateParts();
         var swaps = new LexemeFormSwaps(crdt, crdtApi, fwdata, fwdataApi as RecordingMiniLcmApi, logger);
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
@@ -128,6 +130,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var senseParentChanges = await crdt.CopySenseParents(fwdata.GetSenseParents());
         if (projectSnapshot is not null) syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + senseParentChanges.Count };
 
+        syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + restoredLate.Length };
         if (!dryRun)
         {
             // a Harmony sync could have brought one in the meantime
@@ -139,6 +142,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(senseParentChanges.Select(change =>
             new RecordingMiniLcmApi.RunRecord(nameof(crdt.CopySenseParents), $"Set parent of sense {change.EntityId} to {change.ParentId?.ToString() ?? "none"}")));
+        ((RecordingMiniLcmApi)crdtApi).RunRecords.AddRange(restoredLate.Select(id =>
+            new RecordingMiniLcmApi.RunRecord(nameof(crdt.RestoreEverybodysLateParts), $"Restore parts of entry {id}")));
         LogRecordedRun(crdtApi, "crdt");
         LogRecordedRun(fwdataApi, "fwdata");
         return new DryRunSyncResult(syncResult.CrdtChanges, syncResult.FwdataChanges,
