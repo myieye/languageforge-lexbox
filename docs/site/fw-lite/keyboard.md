@@ -16,6 +16,8 @@ The app has this list too: press **Ctrl+/**, or choose **Help & More** and then
 | **Ctrl+F** | search |
 | **Ctrl+E** | add a new word |
 
+Both work in **Browse**.
+
 ## Add many words in a row
 
 1. Press **Ctrl+E** and type the word.
