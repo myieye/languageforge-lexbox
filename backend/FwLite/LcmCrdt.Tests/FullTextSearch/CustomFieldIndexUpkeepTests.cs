@@ -4,7 +4,7 @@ using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests.FullTextSearch;
 
-/// <summary>Random edits on two devices: after each one and each sync, the index has exactly the custom texts of every entry</summary>
+/// <summary>Random edits on two devices: after each one and each sync, the index has exactly the custom texts and the note of every entry</summary>
 public class CustomFieldIndexUpkeepTests
 {
     private static readonly CustomFieldDefinition[] Fields =
@@ -48,9 +48,11 @@ public class CustomFieldIndexUpkeepTests
         ? null
         : new() { Texts = { [Fields[field].Id] = new() { ["en"] = new RichString("text" + random.Next(1000), "en") } } };
 
+    private static RichMultiString Note(Random random) => random.Next(3) == 0 ? new() : new() { ["en"] = new RichString("note" + random.Next(1000), "en") };
+
     private static Entry NewEntry(Random random) => new()
     {
-        LexemeForm = { ["en"] = "word" }, CustomFields = Texts(0, random),
+        LexemeForm = { ["en"] = "word" }, CustomFields = Texts(0, random), Note = Note(random),
         Senses = [NewSense(random), NewSense(random)]
     };
 
@@ -82,7 +84,8 @@ public class CustomFieldIndexUpkeepTests
                 await api.CreateEntry(entry);
                 return "restore entry";
             case 2:
-                entry.CustomFields = Texts(0, random);
+                if (random.Next(2) == 0) entry.CustomFields = Texts(0, random);
+                else entry.Note = Note(random);
                 await api.UpdateEntry(before, entry);
                 return "edit entry";
             case 3 when sense is not null:
@@ -120,8 +123,8 @@ public class CustomFieldIndexUpkeepTests
         await using var service = device.GetService<EntrySearchServiceFactory>().CreateSearchService();
         // Sorted, because the order of the texts means nothing
         static string Sorted(string texts) => string.Join(EntrySearchService.ValueSeparator, texts.Split(EntrySearchService.ValueSeparator).Order());
-        var index = await service.EntrySearchRecords.Select(r => new { r.Id, r.CustomFields }).ToDictionaryAsync(r => r.Id, r => Sorted(r.CustomFields));
-        var expected = await device.Api.GetEntries().ToDictionaryAsync(e => e.Id, e => Sorted(EntrySearchService.CustomFields(e)));
+        var index = await service.EntrySearchRecords.Select(r => new { r.Id, r.Note, r.CustomFields }).ToDictionaryAsync(r => r.Id, r => (r.Note, Sorted(r.CustomFields)));
+        var expected = await device.Api.GetEntries().ToDictionaryAsync(e => e.Id, e => (EntrySearchService.Note(e), Sorted(EntrySearchService.CustomFields(e))));
         index.Should().BeEquivalentTo(expected, $"of step {step}, {done}");
     }
 }

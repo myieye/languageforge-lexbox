@@ -1,3 +1,4 @@
+using MiniLcm.Media;
 using System.Text;
 using MiniLcm.Culture;
 using MiniLcm.SyncHelpers;
@@ -92,6 +93,66 @@ public abstract class SearchExtraFieldsTestsBase : MiniLcmTestBase
     {
         // entries that only match an example come last, shortest headword first
         (await Search(Query, ExtraSearchFields.Examples)).Should().Equal(Headword, Gloss, Example, Translation);
+    }
+
+    private async Task<Entry> CreateEntryWithANote()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
+        // two parts, and no senses
+        var french = new RichString([new RichSpan { Text = "la tam", Ws = "fr" }, new RichSpan { Text = "bá du nord", Ws = "fr", Bold = RichTextToggle.On }]);
+        return await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "eee-note" }, Note = { ["en"] = new RichString("ask an older speaker"), ["fr"] = french } });
+    }
+
+    [Fact]
+    public async Task Notes_AreSearchedWhenAsked_InEveryWritingSystem()
+    {
+        await CreateEntryWithANote();
+        (await Search(Query, ExtraSearchFields.Notes)).Should().Equal(Headword, Gloss, "eee-note");
+        (await Search(Query, ExtraSearchFields.All)).Should().Equal(Headword, Gloss, Definition, "eee-note", Example, Translation);
+        (await Search(Query, ExtraSearchFields.Notes | ExtraSearchFields.ExcludeCoreMatches)).Should().Equal("eee-note");
+        (await Search(Query, ExtraSearchFields.Definition | ExtraSearchFields.Examples | ExtraSearchFields.CustomFields)).Should().NotContain("eee-note");
+        (await Search(Query, ExtraSearchFields.Notes, matchDiacritics: true)).Should().Equal(Headword, Gloss);
+        (await Search("speakerla", ExtraSearchFields.Notes)).Should().BeEmpty();
+        (await Search("ta", ExtraSearchFields.Notes | ExtraSearchFields.ExcludeCoreMatches)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(ExtraSearchFields.All)]
+    [InlineData(ExtraSearchFields.Notes)]
+    public async Task ALongNoteDoesNotMoveItsWord_AndAMatchInANoteAloneComesLast(ExtraSearchFields fields)
+    {
+        var text = new RichString(string.Join(" ", Enumerable.Repeat("ask an older speaker", 50)));
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Note = { ["en"] = text }, Senses = [new() { Gloss = { ["en"] = "lion" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new() { Gloss = { ["en"] = "lion" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a" }, Note = { ["en"] = new RichString("lion") } });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "cccc" }, Senses = [new() { Gloss = { ["en"] = "a kind of mountain lion" } }] });
+
+        (await Search("lion", fields)).Should().Equal("aa", "bbb", "cccc", "a");
+        (await Search("lion", ExtraSearchFields.None)).Should().Equal("aa", "bbb", "cccc");
+    }
+
+    [Fact]
+    public async Task Notes_AreFoundLikeOtherTexts_ButNotByTheAddressOfARecording()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audio, Name = audio, Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Analysis });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "noted" }, Note = { ["en"] = new RichString("die Straße"), [audio] = new RichString(MediaUri.NotFoundString) } });
+        // the index's own tokenizer keeps these two apart
+        (await Search("strasse", ExtraSearchFields.AllOnly)).Should().Equal("noted");
+        (await Search("sil-media", ExtraSearchFields.AllOnly)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EditingANote_UpdatesWhatSearchFinds()
+    {
+        var before = await CreateEntryWithANote();
+        var after = before.Copy();
+        after.Note = new() { ["en"] = new RichString("a giraffe") };
+        await Api.UpdateEntry(before, after);
+        (await Search("giraffe", ExtraSearchFields.AllOnly)).Should().Equal("eee-note");
+        (await Search("speaker", ExtraSearchFields.AllOnly)).Should().BeEmpty();
+        await Api.UpdateEntry(after, new Entry { Id = after.Id, LexemeForm = after.LexemeForm.Copy() });
+        (await Search("giraffe", ExtraSearchFields.AllOnly)).Should().BeEmpty();
     }
 
     [Fact]

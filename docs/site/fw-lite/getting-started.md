@@ -85,16 +85,16 @@ Type in the box above the word list. FieldWorks Lite looks in the word itself an
 glosses, and marks what matched. If the list doesn't show the text that matched, the word gets
 an extra line with it.
 
-When your search has 3 letters or more, it can also look in definitions, example sentences
-and their translations. If it finds any there, a button after the words says how many, for
-example **3 more results**, **In definitions and examples**. Select it to list them. On a project you opened from FieldWorks Classic on this
-computer, the button says **Search definitions and examples** and looks only when you select it.
+When your search has 3 letters or more, it can also look in definitions, example sentences,
+their translations and the notes of words. If it finds any there, a button after the words says how many, for
+example **3 more results**, **In definitions, examples and notes**. Select it to list them. On a project you opened from FieldWorks Classic on this
+computer, the button says **Search definitions, examples and notes** and looks only when you select it.
 
 To get these results for every search, select the filter icon in the search box and check
-**Also search definitions and examples**.
+**Also search definitions, examples and notes**.
 
-If your team added its own fields, both name them too, for example **In definitions, examples and
-custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
+If your team added its own fields, both name them too, for example **In definitions, examples,
+notes and custom fields**. See [Use custom fields](/fw-lite/custom-fields#find-words-by-their-custom-fields).
 
 ## List words by one field
 

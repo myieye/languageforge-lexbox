@@ -685,13 +685,13 @@ msgid "Also on this network"
 msgstr "Also on this network"
 
 #: src/project/browse/SearchFilter.svelte
-msgid "Also search definitions and examples"
-msgstr "Also search definitions and examples"
+msgid "Also search definitions, examples and notes"
+msgstr "Also search definitions, examples and notes"
 
-#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions and examples"
+#. Checkbox under the search box's filters, in a project whose team added custom fields in FieldWorks. Without those, "Also search definitions, examples and notes"
 #: src/project/browse/SearchFilter.svelte
-msgid "Also search definitions, examples and custom fields"
-msgstr "Also search definitions, examples and custom fields"
+msgid "Also search definitions, examples, notes and custom fields"
+msgstr "Also search definitions, examples, notes and custom fields"
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 msgid "Always allow for this plugin"
@@ -2644,13 +2644,13 @@ msgid "in {0}"
 msgstr "in {0}"
 
 #: src/project/browse/EntriesList.svelte
-msgid "In definitions and examples"
-msgstr "In definitions and examples"
+msgid "In definitions, examples and notes"
+msgstr "In definitions, examples and notes"
 
 #. Under a number of search results, such as "3 more results": where they were found
 #: src/project/browse/EntriesList.svelte
-msgid "In definitions, examples and custom fields"
-msgstr "In definitions, examples and custom fields"
+msgid "In definitions, examples, notes and custom fields"
+msgstr "In definitions, examples, notes and custom fields"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -4343,13 +4343,21 @@ msgid "Restore"
 msgstr "Restore"
 
 #: src/project/browse/SearchFilter.svelte
-msgid "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
-msgstr "Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more."
+msgid "Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more."
 
-#. Explains the checkbox "Also search definitions, examples and custom fields"
 #: src/project/browse/SearchFilter.svelte
-msgid "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
-msgstr "Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more."
+msgid "Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more."
+
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more."
+
+#. Explains the checkbox "Also search definitions, examples, notes and custom fields"
+#: src/project/browse/SearchFilter.svelte
+msgid "Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more."
+msgstr "Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more."
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
@@ -4466,13 +4474,13 @@ msgid "Search # or #"
 msgstr "Search # or #"
 
 #: src/project/browse/EntriesList.svelte
-msgid "Search definitions and examples"
-msgstr "Search definitions and examples"
+msgid "Search definitions, examples and notes"
+msgstr "Search definitions, examples and notes"
 
 #. Button after the search results that looks for more of them
 #: src/project/browse/EntriesList.svelte
-msgid "Search definitions, examples and custom fields"
-msgstr "Search definitions, examples and custom fields"
+msgid "Search definitions, examples, notes and custom fields"
+msgstr "Search definitions, examples, notes and custom fields"
 
 #. Search placeholder
 #: src/project/ProjectDropdown.svelte

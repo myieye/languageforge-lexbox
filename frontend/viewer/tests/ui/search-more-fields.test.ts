@@ -59,7 +59,7 @@ test.describe('Results from definitions and examples', () => {
       button: label.getByRole('button'),
       moreRows: list.table.locator('[data-more-row] [role="row"]'),
       filtersToggle: page.getByRole('button', {name: 'Toggle filters'}),
-      checkbox: page.getByRole('checkbox', {name: 'Also search definitions, examples and custom fields'}),
+      checkbox: page.getByRole('checkbox', {name: 'Also search definitions, examples, notes and custom fields'}),
     };
   }
 
@@ -75,12 +75,12 @@ test.describe('Results from definitions and examples', () => {
     await test.step('The button comes after the word results and the create row', async () => {
       await list.searchInput.fill(DEFINITION_WORD);
       await expect(button).toContainText('2 more results');
-      await expect(button).toContainText('In definitions, examples and custom fields');
+      await expect(button).toContainText('In definitions, examples, notes and custom fields');
       await expect(list.table.getByRole('status')).toContainText(/No (entries|words) found/);
       await expect(moreRows).toHaveCount(0);
       const createRow = list.entryRows.filter({hasText: 'Add to dictionary'});
       expect((await createRow.boundingBox())!.y).toBeLessThan((await button.boundingBox())!.y);
-      await expect(page.getByRole('status').filter({hasText: '2 more results. In definitions, examples and custom fields'})).toHaveCount(1);
+      await expect(page.getByRole('status').filter({hasText: '2 more results. In definitions, examples, notes and custom fields'})).toHaveCount(1);
     });
 
     await test.step('Pressing it shows the rows, each with the text that matched, and moves focus to the label', async () => {
@@ -210,6 +210,20 @@ test.describe('Results from definitions and examples', () => {
       await list.searchInput.fill(DEFINITION_WORD);
       await expect(button).toContainText('1 more result');
     });
+  });
+
+  test('the filters say in the words of the view where the other results are', async ({page}) => {
+    const {filtersToggle, checkbox} = parts(page);
+    const description = /are listed after the (entries|words)/;
+    await filtersToggle.click();
+    await expect(checkbox).toBeVisible();
+    await expect(page.getByText(description)).toContainText('after the words');
+    await page.keyboard.press('Escape');
+    await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
+    await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
+    await page.keyboard.press('Escape');
+    await filtersToggle.click();
+    await expect(page.getByText(description)).toContainText('after the entries');
   });
 
   test('a word result that matched in a gloss the row does not show gets a line that does', async ({page}) => {
@@ -401,7 +415,7 @@ test.describe('Results from definitions and examples', () => {
     await expect(button).toContainText('2 more results');
     await failExtraFields(page, 'countEntries');
     await list.searchInput.fill(TRANSLATION_WORD);
-    await expect(button).toContainText('Search definitions, examples and custom fields');
+    await expect(button).toContainText('Search definitions, examples, notes and custom fields');
     await expect(button).not.toContainText('2 more results');
   });
 

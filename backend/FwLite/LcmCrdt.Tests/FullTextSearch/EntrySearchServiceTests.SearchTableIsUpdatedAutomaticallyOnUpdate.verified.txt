@@ -8,6 +8,7 @@
     Definition: ,
     Example: ,
     Translation: ,
+    Note: ,
     CustomFields: ,
     FoldedCore: ,
     FoldedExtra: 

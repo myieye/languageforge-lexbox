@@ -1194,12 +1194,14 @@ public partial class FwDataMiniLcmApi(
         var matchDiacritics = options?.MatchDiacritics ?? false;
         var definition = extraFields.HasFlag(ExtraSearchFields.Definition);
         var examples = extraFields.HasFlag(ExtraSearchFields.Examples);
+        var notes = extraFields.HasFlag(ExtraSearchFields.Notes);
         var customFields = extraFields.HasFlag(ExtraSearchFields.CustomFields) ? GetSearchedCustomFields() : null;
         return entry => entry.AllSenses.Any(s =>
             (definition && s.Definition.SearchValue(entry.Cache, query!, matchDiacritics)) ||
             (examples && s.ExamplesOS.Any(e =>
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
                 e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))))
+            || (notes && entry.Comment.SearchValue(entry.Cache, query!, matchDiacritics))
             || customFields?.Match(entry, query!, matchDiacritics) == true;
     }
 

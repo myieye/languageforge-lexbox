@@ -44,7 +44,7 @@ export interface ListFilters {
 /** Everything that decides what the word list shows. Plain data, so it can be saved and compared. */
 export interface ListQuery {
   search: string;
-  /** Also search definitions and examples, for this search only. */
+  /** Also search definitions, examples, notes and custom fields, for this search only. */
   moreFields: boolean;
   /** Left out: the best match while searching, else the headword. */
   sort?: SortChoice;

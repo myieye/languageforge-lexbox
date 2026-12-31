@@ -6,7 +6,7 @@ import type {EntityType} from '$lib/views/entity-config';
 import {findTextMatches, type TextMatchOptions} from '$lib/utils/text-match';
 import {asString} from '$project/data/writing-system-service.svelte';
 
-export type MatchField = 'lexemeForm' | 'citationForm' | 'gloss' | 'definition' | 'example' | 'translation' | 'customField';
+export type MatchField = 'lexemeForm' | 'citationForm' | 'gloss' | 'definition' | 'example' | 'translation' | 'note' | 'customField';
 
 export interface EntryMatchLine {
   field: MatchField;
@@ -37,7 +37,7 @@ const LEAD = 24;
 
 /**
  * The first match in the fields every search covers (word, then glosses). Without one, the first match in sense order:
- * per sense its definition, then its examples, each followed by its translations. Custom fields come last.
+ * per sense its definition, then its examples, each followed by its translations. The word's note and its custom fields come last.
  */
 export function findEntryMatchLine(entry: IEntry, options: EntryMatchOptions): EntryMatchLine | undefined {
   const query = options.query.trim();
@@ -63,6 +63,7 @@ export function findEntryMatchLine(entry: IEntry, options: EntryMatchOptions): E
         }
       }
     }
+    for (const ws of analysis(entry.note)) yield ['note', ws, asString(entry.note?.[ws])];
   }
   // FieldWorks projects also search writing systems they no longer use
   function unlisted(listed: readonly string[]): WsIds {

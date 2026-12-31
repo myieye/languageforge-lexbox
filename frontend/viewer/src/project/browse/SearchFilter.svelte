@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /**
-   * Whether a search also looks in definitions, examples and custom fields.
+   * Whether a search also looks in definitions, examples, notes and custom fields.
    * 'auto': on for the current search, set by the list's "more results" button, until the search box is emptied.
    * 'on': the user's own choice, for every search.
    */
@@ -160,16 +160,18 @@
               bind:checked={() => moreFieldsMode === 'on', (checked) => moreFieldsMode = checked ? 'on' : 'off'}
               bind:indeterminate={() => moreFieldsMode === 'auto', () => {}}
               wrap
-              label={searchesCustomFields ? $t`Also search definitions, examples and custom fields` : $t`Also search definitions and examples`}
+              label={searchesCustomFields ? $t`Also search definitions, examples, notes and custom fields` : $t`Also search definitions, examples and notes`}
               aria-describedby="{uid}-more-fields-hint" />
             <!-- A visible line, not a tooltip: it has to be readable on a phone. The box's margins and ps-12 line both up with the switch above. -->
             <p id="{uid}-more-fields-hint" class="ps-12 max-md:-mt-2 text-xs text-muted-foreground">
               {#if moreFieldsMode === 'auto'}
                 {$t`On for this search, from "more results". Turns off when you clear the search.`}
               {:else if searchesCustomFields}
-                {$t`Results from definitions, example sentences, translations and custom fields are listed after the words. Needs 3 letters or more.`}
+                {pt($t`Results from definitions, example sentences, translations, notes and custom fields are listed after the entries. Needs 3 letters or more.`,
+                  $t`Results from definitions, example sentences, translations, notes and custom fields are listed after the words. Needs 3 letters or more.`, viewService.currentView)}
               {:else}
-                {$t`Results from definitions, example sentences and translations are listed after the words. Needs 3 letters or more.`}
+                {pt($t`Results from definitions, example sentences, translations and notes are listed after the entries. Needs 3 letters or more.`,
+                  $t`Results from definitions, example sentences, translations and notes are listed after the words. Needs 3 letters or more.`, viewService.currentView)}
               {/if}
             </p>
           </div>

@@ -43,12 +43,25 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
 
     test('a search finds their text and says in which field', async ({page}) => {
       await projectPage.entriesList.searchInput.fill('along the river');
-      await page.getByRole('button', {name: /1 more result.*In definitions, examples and custom fields/s}).click();
+      await page.getByRole('button', {name: /1 more result.*In definitions, examples, notes and custom fields/s}).click();
       const row = projectPage.entriesList.table.locator('[data-more-row] [role="row"]');
       await expect(row).toHaveCount(1);
       await expect(row).toContainText('ambuk');
       await expect(row).toContainText(/Region · En/i);
       await expect(row).toContainText('Along the river');
+    });
+
+    test('a search finds a note and says so', async ({page}) => {
+      await projectPage.entriesList.searchInput.fill('nice to see you');
+      await page.getByRole('button', {name: /1 more result.*In definitions, examples, notes and custom fields/s}).click();
+      const row = projectPage.entriesList.table.locator('[data-more-row] [role="row"]');
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText('lambe');
+      await expect(row).toContainText(/Note · En/i);
+      await expect(row).toContainText('nice to see you here');
+      const button = page.getByRole('button', {name: /more result/});
+      await expect(button).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
 
     // One menu or two a test: WebKit on CI needs seconds for each
@@ -147,7 +160,7 @@ for (const viewport of [{width: 1280, height: 900}, {width: 390, height: 844}]) 
     test('without custom fields nothing speaks of them', async ({page}) => {
       await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setCustomFields([]));
       await openFilters(page);
-      await expect(page.getByRole('checkbox', {name: 'Also search definitions and examples'})).toBeVisible();
+      await expect(page.getByRole('checkbox', {name: 'Also search definitions, examples and notes'})).toBeVisible();
       await page.getByLabel(FIELD).click();
       await expect(page.getByRole('option')).toHaveText(['Word', 'Display as', 'Gloss', 'Definition', 'Example sentence', 'Example translation', 'Note']);
     });
