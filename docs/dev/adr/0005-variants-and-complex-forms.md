@@ -24,7 +24,7 @@ The code for variants is on its own branches, not on every branch that has this 
    3. The links give the order of the components. What has no link keeps its place, and so does a repeat.
    4. Types, comment and "hide" of a variant come from its links. A link that differs from the first one of its reference gets a reference of its own, as the sync does today.
    5. "Show under", "listed in" and the comment of a complex form come from the reference, without what no longer counts.
-   6. References name words and meanings, never the id of a link: a link that is restored or added again has another id.
+   6. References name words and meanings, and follow them when they are merged. They never name the id of a link: a link that is restored or added again has another one.
 5. **A reference will need a record of its own:** its id, its place among the word's references, and "show under" and "listed in" as ordered lists. The trial's entry reference is that record. Members on a link can't hold those: "show under" has its own order, and "listed in" can name a word that isn't a component.
 6. New values follow the rule of [ADR 0003](0003-custom-fields.md): a new nullable member + a new change type + a model version. What copies, compares, merges, undoes and restores links has to know them too.
 
