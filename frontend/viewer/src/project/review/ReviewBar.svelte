@@ -132,7 +132,7 @@
       {#if changes.current}
         <ul class="space-y-2">
           {#each changes.current.commits as commit (commit.commitId)}
-            {@const {entries, remaining} = summarizeActivity(commit.changes, undefined, writingSystemService.wsIds)}
+            {@const {entries, remaining} = summarizeActivity(commit.changes, commit.metadata, writingSystemService.wsIds)}
             <li>
               <p class="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
                 <AuthorLabel authorId={commit.metadata.authorId} authorName={commit.metadata.authorName} />

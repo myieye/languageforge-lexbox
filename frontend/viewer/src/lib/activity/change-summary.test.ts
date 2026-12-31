@@ -673,6 +673,13 @@ describe('summarizeActivity of a restore', () => {
     expect(summarizeActivity(changes, {extraMetadata: {}}).entries).toHaveLength(2);
   });
 
+  it('does not say that a part was moved, when a restore brings it back later', () => {
+    const late = ['jsonPatch:Sense', 'MoveSenseToEntryChange', 'jsonPatch:ExampleSentence', 'MoveExampleSentenceToSenseChange'].map((type) => ({
+      entity: changeEntity({$type: type, patchDocument: [{op: 'replace', path: '/DeletedAt', value: null}]}), info,
+    }));
+    expect(summarizeActivity(late, {extraMetadata: {RestoredEntry: 'word'}}).entries.map(({fact}) => fact)).toEqual([{kind: 'restorePart', entity: 'sense'}, {kind: 'restorePart', entity: 'example'}]);
+  });
+
   it.each([['Sense', 'sense'], ['ExampleSentence', 'example']])('is one line naming a restored %s', (type, entity) => {
     const part = {entity: {...changeEntity({$type: `jsonPatch:${type}`}), entityId: 'part'}, info: {...info, sense: {label: 'fruit'}}};
     expect(summarizeActivity([part, ...changes], {extraMetadata: {RestoredEntry: 'part'}}))

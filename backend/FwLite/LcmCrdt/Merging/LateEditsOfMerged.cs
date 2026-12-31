@@ -90,7 +90,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
 
         var changedIds = late.Where(l => l.TakenAlong).Select(l => l.EntryId).ToHashSet();
         if (received.Count == 0) return new([.. late], [.. changedIds]);
-        // What both have edited, which is hardly ever anything.
+        // What both have edited, which is hardly ever anything
         var takenAlongIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.TakenAlong') IS NOT NULL");
         var clientId = changeWriter.ProjectData.ClientId;
         var ownTakenAlong = ByEditedId(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => c.ClientId == clientId && takenAlongIds.Contains(c.Id)).ToArrayAsync());

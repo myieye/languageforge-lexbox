@@ -986,12 +986,13 @@ public partial class FwDataMiniLcmApi(
 
     public Task<ReversalIndex[]> GetReversalIndexes()
     {
-        return Task.FromResult<ReversalIndex[]>([.. Cache.LangProject.LexDbOA.ReversalIndexesOC
+        return Task.FromResult(Cache.Read(() => Cache.LangProject.LexDbOA.ReversalIndexesOC
             .Where(HasValidWritingSystem)
             .GroupBy(index => new WritingSystemId(index.WritingSystem), index => index.EntriesOC.Sum(CountWithSubentries))
             .Select(counts => new ReversalIndex(counts.Key, counts.Sum()))
             .Where(index => index.EntryCount > 0)
-            .OrderBy(index => index.WritingSystem.Code, StringComparer.Ordinal)]);
+            .OrderBy(index => index.WritingSystem.Code, StringComparer.Ordinal)
+            .ToArray()));
 
         static int CountWithSubentries(IReversalIndexEntry entry) => 1 + entry.SubentriesOS.Sum(CountWithSubentries);
 
@@ -1011,14 +1012,17 @@ public partial class FwDataMiniLcmApi(
 
     public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false)
     {
-        var nodes = ReadReversalEntries(writingSystem).Entries.Select(e => new ReversalIndexReader.Node(e.Id, e.ParentId, e.Form)).ToArray();
+        var nodes = Cache.Read(() => ReadReversalEntries(writingSystem)).Entries.Select(e => new ReversalIndexReader.Node(e.Id, e.ParentId, e.Form)).ToArray();
         // 0 if the project no longer has the writing system
         var wsHandle = Cache.WritingSystemFactory.GetWsFromStr(writingSystem.Code);
         var comparer = wsHandle == 0 ? StringComparer.CurrentCulture : GetHeadwordComparer(wsHandle);
         return Task.FromResult(ReversalIndexReader.Find(nodes, writingSystem, comparer, query, matchDiacritics));
     }
 
-    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids)
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids) =>
+        Task.FromResult(Cache.Read(() => ReadReversalIndexRows(writingSystem, ids)));
+
+    private ReversalIndexRow[] ReadReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids)
     {
         var lcmEntries = new List<IReversalIndexEntry>();
         foreach (var id in ids)
@@ -1037,7 +1041,7 @@ public partial class FwDataMiniLcmApi(
             Gloss = FromLcmMultiString(s.Gloss),
             Definition = FromLcmMultiString(s.Definition),
         });
-        return Task.FromResult(ReversalIndexReader.ToRows(ids, [.. lcmEntries.Select(FromLcmReversalEntry)], words, writingSystem));
+        return ReversalIndexReader.ToRows(ids, [.. lcmEntries.Select(FromLcmReversalEntry)], words, writingSystem);
 
         void AddWithSubentries(IReversalIndexEntry entry)
         {
@@ -1779,6 +1783,11 @@ public partial class FwDataMiniLcmApi(
                     {
                         if (EntriesRepository.TryGetObject(entry.Id, out _)) return;
                         entry = WithoutExistingParts(entry);
+                        // Subsenses come after their parents
+                        foreach (var sense in entry.Senses)
+                        {
+                            if (sense.ParentSenseId is { } parentId && entry.Senses.Exists(s => s.Id == parentId)) _absentSubsenseParents[sense.Id] = parentId;
+                        }
                     }
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
                     UpdateLcmMultiString(lexEntry.LexemeFormOA.Form, entry.LexemeForm);
