@@ -70,9 +70,11 @@ export class AddedWord {
   topic = $state.raw<ISemanticDomain>();
   soundUrl = $state<string>();
   photoUrl = $state<string>();
+  /** Said so far. The project gets it when the recording ends, and until then the device keeps it whatever else is stored or saved. */
+  said: StoredFile | undefined;
   /** Changes that arrive while it is saved are saved in another round */
   dirty = false;
-  /** Typed completely, so the device has to keep it although it is unchecked. Until then the field does. */
+  /** No meaning comes any more, so it can be told when the dictionary has it. Until then the field shows it. */
   complete = false;
   /** Settles when that is known */
   answer: Promise<void> = Promise.resolve();
@@ -508,7 +510,7 @@ export class AddedWords {
     if (!word.data.unchecked) return this.#save(word);
     word.removalFailed = false;
     word.show();
-    if (word.complete) void this.#store({...word.data});
+    void this.#store({...word.data});
   }
 
   addPhoto(file: File, prompt?: ListPrompt): AddedWord {
@@ -530,11 +532,13 @@ export class AddedWords {
       add: (piece) => {
         if (!piece.size) return;
         recording.pieces.push(piece);
+        word.said = recording;
         void this.#store({...word.data, recording});
       },
       end: (milliseconds) => {
+        word.said = undefined;
         if (milliseconds < MIN_RECORDING_MS || !recording.pieces.length) {
-          if (!this.words.includes(word) || word.data.unchecked && !word.complete) void this.#forget(word);
+          if (!this.words.includes(word)) void this.#forget(word);
           else this.#changed(word);
           return undefined;
         }
@@ -597,7 +601,7 @@ export class AddedWords {
 
   retryAll(): void {
     for (const word of this.words) {
-      if (word.status !== 'failed') continue;
+      if (word.status !== 'failed' || !this.#isOwn(word.data)) continue; // somebody else can sign in while the page is open
       if (word.removalFailed && word !== this.current) {
         this.#dropDeleted(word);
         this.#delete(word);
@@ -625,7 +629,7 @@ export class AddedWords {
     this.current = word;
     this.words = [word, ...this.words];
     word.data.removed = undefined;
-    if (word.status === 'saved' || word.data.unchecked && !word.complete) void this.#forgetSaved(word);
+    if (word.status === 'saved') void this.#forgetSaved(word);
     else this.#changed(word);
     if (word.data.unchecked) this.retry(word);
   }
@@ -670,7 +674,8 @@ export class AddedWords {
   }
 
   #store(data: StoredWord): Promise<void> {
-    return this.stored = this.#options.store.put(data).then(() => true, (error) => {
+    const said = this.words.find(({id}) => id === data.id)?.said;
+    return this.stored = this.#options.store.put(said ? {...data, recording: said} : data).then(() => true, (error) => {
       logError(error); // full or blocked: the word is still saved to the project
       return false;
     }).then((isKept) => {
@@ -687,6 +692,8 @@ export class AddedWords {
   }
 
   async #forget(word: {id: string}): Promise<void> {
+    const recorded = this.words.find(({id, said}) => id === word.id && said);
+    if (recorded) return this.#store({...recorded.data});
     try {
       await this.#options.store.delete(word.id);
     } catch (error) {
