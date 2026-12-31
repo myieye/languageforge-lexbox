@@ -52,8 +52,10 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         await using var db = await dbContextFactory.CreateDbContextAsync();
         if (withUndated)
         {
-            var undatedIds = db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL");
-            var undated = (await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => undatedIds.Contains(c.Id)).ToArrayAsync()).ToLookup(c => c.ClientId == changeWriter.ProjectData.ClientId);
+            // Not those just synced: after a first download that is the whole history, and reading it took 20 seconds with 42,000 commits
+            var known = sent.Concat(received).Select(c => c.Id).ToHashSet();
+            Guid[] undatedIds = [.. (await db.Database.SqlQuery<Guid>($"SELECT Id AS Value FROM Commits WHERE json_extract(Metadata, '$.ExtraMetadata.SyncDate') IS NULL").ToArrayAsync()).Where(id => !known.Contains(id))];
+            var undated = (undatedIds.Length == 0 ? [] : await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => EF.Parameter(undatedIds).Contains(c.Id)).ToArrayAsync()).ToLookup(c => c.ClientId == changeWriter.ProjectData.ClientId);
             (sent, received) = ([.. sent.UnionBy(undated[true], c => c.Id)], [.. received.UnionBy(undated[false], c => c.Id)]);
         }
 
