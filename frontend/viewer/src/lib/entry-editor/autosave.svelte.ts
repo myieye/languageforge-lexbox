@@ -164,7 +164,10 @@ export class Autosave<T extends {id: string}> {
     if (!edits || !isInterrupted(edits)) return;
     if (refused && same(refused.before, current)) throw new Error('A save was refused, though nobody changed what it began with'); // or it would be tried for ever
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
-    if (conflicts.length) this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts));
+    if (conflicts.length) {
+      this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts));
+      this.#keepWhileRead(edits);
+    }
     if (!current || !merged || same(current, merged)) {
       this.#settle(id, []);
       return;
@@ -188,7 +191,10 @@ export class Autosave<T extends {id: string}> {
       }
       // The backend accepts an edit to a part that was deleted, and drops it.
       const dropped = mergeEdit(before, after, saved).conflicts.flatMap((c) => (c.deleted ? c.texts : []));
-      if (dropped.length) this.options.onNotSaved(after, dropped, 'part');
+      if (dropped.length) {
+        this.options.onNotSaved(after, dropped, 'part');
+        this.#keepWhileRead([edit]);
+      }
       this.#takeBack(id, saved);
     } catch (error) {
       // The connection of a closing page is gone, so its calls fail at once
@@ -209,11 +215,16 @@ export class Autosave<T extends {id: string}> {
       // The next edit can be saved by now
       if (this.#refused.get(id)?.includes(refused)) {
         refused.takeBack = this.options.onNotSaved(after, refused.texts, removed) ?? undefined;
-        this.#justRefused.push(edit);
-        setTimeout(() => (this.#justRefused = this.#justRefused.filter((e) => e !== edit)), READING_TIME_MS);
+        this.#keepWhileRead([edit]);
       }
     }
     this.#settle(id, (this.#unsaved.get(id) ?? []).filter((e) => e !== edit));
+  }
+
+  #keepWhileRead(edits: UnsavedEdit<T>[]): void {
+    if (this.#isClosing) edits.forEach((edit) => this.leaveToNextPage(edit));
+    this.#justRefused.push(...edits);
+    setTimeout(() => (this.#justRefused = this.#justRefused.filter((e) => !edits.includes(e))), READING_TIME_MS);
   }
 
   async #whatIsRemoved({before, after}: Edit<T>): Promise<Removed | undefined> {

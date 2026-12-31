@@ -8,6 +8,7 @@ import {Autosave} from './autosave.svelte';
  * that would tidy up. Every typed text has to be saved, shown to copy, replaced by the user, or counted as interrupted.
  */
 const RUNS = Number(process.env.RANDOM_RUNS ?? 3000);
+const FIRST_SEED = Number(process.env.RANDOM_SEED ?? 1);
 const STEPS = 25;
 const FIELDS = ['gloss', 'lexeme'] as const;
 
@@ -47,18 +48,32 @@ async function run(seed: number): Promise<string[]> {
   let answers: (() => void)[] = [];
   const typed = new Map<string, {field: string; replaced: boolean}>();
   const kept = new Set<string>();
+  /** Shown by the open page, which nobody can have read when it closes at once */
+  const unread = new Set<string>();
+  const forgetUnread = () => {
+    unread.forEach(text => kept.delete(text));
+    unread.clear();
+  };
   let autosave!: Autosave<Word>;
   let close!: () => void;
 
+  let unanswered: ((error: Error) => void)[] = [];
+  function rejectAll() {
+    unanswered.forEach(reject => reject(new SimulatedFailure()));
+    unanswered = [];
+  }
   function call<T>(action: () => T): Promise<T> {
-    return new Promise((resolve, reject) => calls.push(() => {
-      try {
-        const result = action();
-        answers.push(() => resolve(result));
-      } catch (error) {
-        answers.push(() => reject(error instanceof Error ? error : new Error(String(error))));
-      }
-    }));
+    return new Promise((resolve, reject) => {
+      unanswered.push(reject);
+      calls.push(() => {
+        try {
+          const result = action();
+          answers.push(() => resolve(result));
+        } catch (error) {
+          answers.push(() => reject(error instanceof Error ? error : new Error(String(error))));
+        }
+      });
+    });
   }
   function save(before: Word, after: Word, onlyIfUnchanged: boolean): Word | undefined {
     if (chance(0.2)) {
@@ -70,7 +85,10 @@ async function run(seed: number): Promise<string[]> {
       log.push('a save is refused');
       return undefined;
     }
-    for (const field of changed) kept.add(after[field]);
+    for (const field of changed) {
+      kept.add(after[field]);
+      unread.delete(after[field]);
+    }
     log.push(`saved ${changed.map(field => after[field]).join()}`);
     return stored = {...stored, ...Object.fromEntries(changed.map(field => [field, after[field]]))};
   }
@@ -88,7 +106,10 @@ async function run(seed: number): Promise<string[]> {
         save: (before, after, onlyIfUnchanged) => call(() => save(before, after, onlyIfUnchanged)),
         onNotSaved: (_, texts) => {
           log.push(`shown ${texts.join()}`);
-          texts.forEach(text => kept.add(text));
+          for (const text of texts.filter(text => !kept.has(text))) {
+            kept.add(text);
+            unread.add(text);
+          }
         },
       });
     });
@@ -109,7 +130,7 @@ async function run(seed: number): Promise<string[]> {
 
   open();
   for (let step = 0; step < STEPS; step++) {
-    switch (pick(['type', 'type', 'type', 'elsewhere', 'call', 'call', 'call', 'answer', 'answer', 'answer', 'refresh', 'connection', 'reload'])) {
+    switch (pick(['type', 'type', 'type', 'elsewhere', 'call', 'call', 'call', 'answer', 'answer', 'answer', 'refresh', 'connection', 'reload', 'leave'])) {
       case 'type': {
         const field = pick(FIELDS);
         const after = {...shown, [field]: `typed${step}`};
@@ -136,12 +157,41 @@ async function run(seed: number): Promise<string[]> {
         if (lost) restore();
         else lose();
         break;
+      case 'leave': { // the page says that it closes, and its calls fail at once
+        if (!chance(0.3) || lost) break;
+        log.push('the page closes');
+        window.dispatchEvent(new Event('pagehide'));
+        if (chance(0.3)) { // text that is only sent then
+          const after = {...shown, gloss: `typed${step}`};
+          for (const text of typed.values()) if (text.field === 'gloss') text.replaced = true;
+          typed.set(after.gloss, {field: 'gloss', replaced: false});
+          log.push(`type ${after.gloss} in gloss`);
+          autosave.save(shown, after);
+          shown = after;
+        }
+        if (chance(0.5)) while (calls.length) calls.shift()!();
+        while (unanswered.length) {
+          [calls, answers] = [[], []];
+          rejectAll();
+          await settle();
+        }
+        if (chance(0.3)) {
+          log.push('it is shown again');
+          window.dispatchEvent(new Event('pageshow'));
+          break;
+        }
+        close();
+        forgetUnread();
+        open();
+        break;
+      }
       case 'reload':
         if (!chance(0.3)) break;
         log.push('reload');
         close();
         lose();
         await settle();
+        unread.clear(); // it reloads by itself, once the connection is back
         restore();
         open();
         break;
@@ -176,7 +226,7 @@ it('forgets no typed text, whatever fails, is refused or closes in between', asy
     if (!(error instanceof SimulatedFailure)) unexpected.push(String(error));
   });
   const failed: string[] = [];
-  for (let seed = 1; seed <= RUNS; seed++) {
+  for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) {
     sessionStorage.clear();
     failed.push(...await run(seed));
   }

@@ -62,6 +62,24 @@ describe('Autosave', () => {
     stop();
   });
 
+  it('says again on the next page what was refused just before this one closed', async () => {
+    connection('lost');
+    autosave.save(original, {...original, lexeme: 'mine', gloss: 'mine too'});
+    saved = {...original, gloss: 'theirs'};
+    connection('restored');
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    stop();
+    start();
+    autosave.start();
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledTimes(2);
+    expect(onNotSaved).toHaveBeenLastCalledWith(expect.anything(), ['mine too'], undefined);
+    expect(saved).toEqual({id: 'word', lexeme: 'mine', gloss: 'theirs'});
+  });
+
   it('keeps an offline edit when the next one was not made on top of it', async () => {
     connection('lost');
     autosave.save(original, {...original, gloss: 'offline'});
