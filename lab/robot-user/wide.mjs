@@ -1,4 +1,5 @@
 // The rarer actions of the robot: deleting, other people, other windows, tasks, "Add words", and faults.
+import {statSync} from 'node:fs';
 import {wait} from './app.mjs';
 import {tokens} from './model.mjs';
 
@@ -336,8 +337,14 @@ export const wide = {
     const open = await this.app.lock(this.code);
     return this.fault('locked', 33 + much * 10, open);
   },
+  async fileIsWritten() {
+    const file = `${this.app.dir}/fw/${this.code}/${this.code}.fwdata`;
+    for (let i = 0; i < 50 && Date.now() - statSync(file).mtimeMs < 1500; i++) await wait(100);
+  },
   async killApp([much]) {
     await this.recover();
+    // liblcm writes the file after the answer, on another thread: what was saved less than a second ago can be gone. Seen in 72060.
+    if (this.app.kind === 'FwData') await this.fileIsWritten();
     await this.app.kill();
     return this.fault('killed', 0.2 + much * 4, () => this.app.start());
   },

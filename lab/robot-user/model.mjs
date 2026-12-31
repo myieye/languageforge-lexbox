@@ -72,6 +72,9 @@ export class Model {
   /** Every text that was ever expected in a place */
   past = new Map();
 
+  /** Marks that two words may have */
+  shared = new Set();
+
   /** What was moved: the meanings or examples of something, in their order */
   order = new Map();
 
@@ -266,7 +269,7 @@ export class Model {
     // one text in two places
     const where = new Map();
     for (const [k, v] of actual) for (const t of new Set(tokens(v))) where.set(t, [...(where.get(t) ?? []), k]);
-    for (const [t, keys] of where) if (keys.length > 1 && !this.loose.size && !findings.some((f) => JSON.stringify(f).includes(t))) findings.push({kind: 'doubled', expected: t, found: keys});
+    for (const [t, keys] of where) if (keys.length > 1 && !this.shared.has(t) && !this.loose.size && !findings.some((f) => JSON.stringify(f).includes(t))) findings.push({kind: 'doubled', expected: t, found: keys});
     return {findings, notes};
   }
 }

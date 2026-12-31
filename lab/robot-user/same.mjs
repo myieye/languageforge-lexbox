@@ -58,6 +58,8 @@ export const same = {
     else if (r < 0.65) await this.p.evaluate(() => document.activeElement?.blur());
     else if (r < 0.85) await this.click(this.p.getByRole('button', {name: r < 0.75 ? 'Next word' : 'Previous word'}));
     else { await this.p.goBack({timeout: 3000, waitUntil: 'commit'}).catch(() => {}); await this.awayFrom(); }
+    // a button that wasn't there, or Back within the word: a person would go on until they are out of the field
+    await this.p.evaluate(() => document.activeElement?.blur()).catch(() => {});
   },
   /** Until nothing is on its way any more */
   async quiet() {
@@ -99,7 +101,7 @@ export const same = {
     return stored;
   },
   /** From now on these words are expected as they are stored: whatever could be wrong with them has been judged. */
-  acceptWords(stored, ids) {
+  acceptWords(stored, ids, before = []) {
     const now = new Set(ids);
     for (const id of now) for (const [k, v] of stored) if (k.endsWith('/@in') && v === id) now.add(k.split('/')[0]);
     const all = new Set([...now, ...ids.flatMap((id) => this.model.children(id))]);
@@ -110,7 +112,7 @@ export const same = {
     // links from elsewhere can lead to the other word now
     for (const [k, v] of stored) if (k.includes('/component/') && [...all].some((id) => k.includes(id))) this.model.allow(k, v);
     for (const id of all) for (const k of this.model.linksTo(id)) this.model.allow(k, '');
-    const marks = new Set([...stored].filter(([k]) => now.has(k.split('/')[0])).flatMap(([, v]) => tokens(v)));
+    const marks = new Set([...before, ...[...stored].filter(([k]) => now.has(k.split('/')[0])).flatMap(([, v]) => tokens(v))]);
     this.model.items = this.model.items.filter((i) => !['submitted', 'maybe', 'cancelled'].includes(i.status) || i.kind === 'comment' || !tokens([...i.values.values()].join(' ')).some((t) => marks.has(t)));
   },
   /** Somebody else deletes or merges it. @returns what has to be done with the model then */
@@ -122,7 +124,7 @@ export const same = {
       if (!target || !entry.senses.length) return undefined;
       await this.app.api(this.code, 'POST', `lab/merge?source=${entry.id}&target=${target.id}&combine=${r < 0.5}`);
       (this.joined ??= []).push(target.id);
-      return {ids: [entry.id, target.id], what: `merged into ${target.id}`};
+      return {marks: tokens(JSON.stringify([entry, target])), ids: [entry.id, target.id], what: `merged into ${target.id}`};
     }
     if (how === 'delete' || at.id === entry.id) {
       await this.app.api(this.code, 'DELETE', 'entry/' + entry.id);
@@ -206,7 +208,7 @@ export const same = {
     this.contended.delete(key);
     if (taken) {
       if (taken.id) this.model.remove(taken.id, taken.object);
-      this.acceptWords(stored, taken.ids);
+      this.acceptWords(stored, taken.ids, taken.marks);
     } else {
       this.model.replaced(at.text, stored.get(key) ?? '');
       this.model.places.set(key, new Set([stored.get(key) ?? '']));
@@ -244,7 +246,7 @@ export const same = {
     }
     const leave = async (p) => { await p.evaluate(() => document.activeElement?.blur()); };
     const order = gap < 0.5 ? [first, second] : [second, first], pause = [0, 5, 20, 60, 400, 1500, 1500, 1500][Math.floor((gap * 2) % 1 * 8)];
-    if (pause) { await leave(order[0]); await wait(pause); await leave(order[1]); } else await Promise.all(order.map(leave));
+    if (pause) { await leave(order[0]); if (pause > 1000) await this.quiet(); await wait(pause); await leave(order[1]); } else await Promise.all(order.map(leave));
     this.p = first;
     await first.bringToFront();
     const marks = typed.flatMap((t) => tokens(t).filter((x) => !was.includes(x) && !this.notShown?.has(x)));
@@ -318,7 +320,7 @@ export const same = {
     else { shown = await type(own); await this.freeze([0.12]); await Promise.all([others(), finish()]); await this.recover(); }
     const later = OWN_IS_LATER.includes(moment);
     const stored = await this.bothAreThere('task', key, {own: shown && (later || other && end !== 'Skip' && !this.raced(other, [own])) ? [own] : [], theirs: other?.mark ? [other.mark] : []}, {moment, how, end, own});
-    if (taken) { if (taken.id) this.model.remove(taken.id, taken.object); this.acceptWords(stored, taken.ids); } else this.model.places.set(key, new Set([stored.get(key) ?? '']));
+    if (taken) { if (taken.id) this.model.remove(taken.id, taken.object); this.acceptWords(stored, taken.ids, taken.marks); } else this.model.places.set(key, new Set([stored.get(key) ?? '']));
     return `${moment}, ${how}, ${end}: ${key} "${own}"${shown ? '' : ' (not in the field)'}, they ${taken?.what ?? `wrote "${other?.written}"`}, now "${stored.get(key) ?? ''}"`;
   },
 
@@ -344,34 +346,45 @@ export const same = {
     for (let i = 0; i < 40 && !entry; i++) { await wait(100); entry = (await this.app.api(this.code, 'GET', 'entries?count=100000')).find((e) => Object.values(e.lexemeForm).includes(word)); }
     if (!entry) { this.problems.push({kind: 'an added word is not saved', place: '', expected: word, found: '', lost: [word]}); return word; }
     const moment = pick(MOMENTS.filter((m) => m !== 'saved' && m !== 'left'), when), how = what < 0.35 ? 'gloss' : what < 0.6 ? 'word' : what < 0.8 ? 'delete' : 'merge';
+    const correct = how !== 'gloss' && (which * 10) % 1 < 0.5; // the word itself is typed on instead of its translation
     let mark, taken;
     const others = async () => {
-      const e = await this.app.api(this.code, 'GET', 'entry/' + entry.id);
+      const e = await this.app.api(this.code, 'GET', 'entry/' + entry.id).catch(() => undefined);
+      if (!e) return;
       if (how === 'delete' || how === 'merge' && e.senses.length) { taken = await this.takeAway({entry: e, id: e.id}, how, which); return; }
       const after = structuredClone(e);
       mark = this.token();
       if (how !== 'gloss') after.lexemeForm.seh = what < 0.5 ? mark : `${after.lexemeForm.seh} ${mark}`;
       else if (after.senses.length) after.senses[0].gloss.en = [after.senses[0].gloss.en, mark].filter(Boolean).join(' ');
       else after.senses.push({id: crypto.randomUUID(), entryId: e.id, gloss: {en: mark}, definition: {}, semanticDomains: [], exampleSentences: [], pictures: []});
-      await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after});
+      // it can just have become another word here
+      await this.app.api(this.code, 'PUT', 'entry/' + e.id, {before: e, after}).catch((error) => { if (!/404|not found/i.test(error.message)) throw error; mark = undefined; });
     };
     const inGloss = () => this.p.evaluate(() => document.activeElement?.id === 'add-gloss').catch(() => false);
     for (let i = 0; i < 10 && !(await inGloss()); i++) await wait(100);
     if (!(await inGloss())) { this.problems.push({kind: 'Enter after the word does not lead to its meaning', place: '', expected: 'add-gloss', found: await this.p.evaluate(() => JSON.stringify([document.activeElement?.id, document.querySelector('#add-word')?.value, document.querySelector('#add-gloss')?.value, innerWidth, document.querySelector('main')?.innerText.slice(0, 300)])).catch(() => ''), lost: []}); return word; }
-    const type = () => keyboard.type(gloss, {delay}), finish = () => keyboard.press('Enter');
+    const type = async () => {
+      if (correct) { await this.click(input); await keyboard.press('End'); }
+      await keyboard.type((correct ? ' ' : '') + gloss, {delay});
+    };
+    const finish = () => keyboard.press('Enter');
     if (moment === 'unseen') { const go = this.hold('holdIn'); await others(); await type(); await finish(); await wait(150); go(); }
     else if (moment === 'typing') { await type(); await others(); await wait(speed < 0.5 ? 0 : 500); await finish(); }
     else if (moment === 'leaving') { await type(); await Promise.all([others(), finish()]); }
     else if (moment === 'sending') { await type(); const go = this.hold('holdOut'); await finish(); await this.saveIsHeld(); await others(); await wait(speed < 0.5 ? 0 : 400); go(); }
     else { await type(); await this.freeze([0.12]); await Promise.all([others(), finish()]); await this.recover(); }
     const later = OWN_IS_LATER.includes(moment);
-    const stored = await this.bothAreThere('Add words', entry.id, {own: later || !taken ? [gloss] : [], theirs: mark ? [mark] : []}, {moment, how, word, own: gloss});
+    const stored = await this.bothAreThere('Add words', entry.id, {own: later || !taken ? [gloss] : [], theirs: mark ? [mark] : []}, {moment, how, word, own: gloss, correct});
+    if (correct) { // no translation
+      if (await input.inputValue({timeout: 500}).catch(() => '')) { await this.click(this.p.locator('#add-gloss')); await keyboard.press('Enter'); await wait(300); }
+      this.model.shared.add(word); // theirs and the own correction become two words
+    }
     // it can have become a word of its own, or a meaning beside theirs
     const all = [...stored].filter(([, v]) => [word, gloss, mark].some((t) => t && tokens(v).includes(t))).map(([k]) => k.split('/')[0]);
     const words = all.map((id) => { let at = id; while (stored.get(at + '/@in') && stored.get(at + '/@in') !== 'word') at = stored.get(at + '/@in'); return at; });
     const fresh = {kind: 'word', values: new Map(), status: 'dropped', page: this.p};
     this.model.items.push(fresh);
-    this.acceptWords(stored, [...new Set([...taken?.ids ?? [], entry.id, ...words])]);
-    return `${moment}, ${how}: "${word}" "${gloss}", they ${taken?.what ?? `wrote "${mark}"`}, now ${JSON.stringify([...new Set(all)].map((id) => [...stored].filter(([k]) => k.startsWith(id + '/')).map(([k, v]) => k.split('/').slice(1).join('/') + '=' + v)))}`;
+    this.acceptWords(stored, [...new Set([...taken?.ids ?? [], entry.id, ...words])], taken?.marks);
+    return `${moment}, ${how}: "${word}" ${correct ? 'corrected with ' : ''}"${gloss}", they ${taken?.what ?? `wrote "${mark}"`}, now ${JSON.stringify([...new Set(all)].map((id) => [...stored].filter(([k]) => k.startsWith(id + '/')).map(([k, v]) => k.split('/').slice(1).join('/') + '=' + v)))}`;
   },
 };
