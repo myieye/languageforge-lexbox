@@ -430,6 +430,24 @@ public class EntryRestoreTests : IAsyncLifetime
 
     #region Several devices
 
+    /// <summary>The same as with a meaning or example. The FAQ tells people to remove it again</summary>
+    [Fact]
+    public async Task LinkRemovedOfflineBeforeTheRestore_IsBack()
+    {
+        var component = await CreateEntry("component");
+        var complexForm = await CreateEntry("complex form");
+        var link = await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, component));
+        var offline = await AddSyncedDevice();
+        await Api.DeleteEntry(component.Id);
+        await offline.Api.DeleteComplexFormComponent(link);
+
+        await Service.RestoreEntry(component.Id);
+        await SyncWith(offline);
+
+        foreach (var api in new[] { Api, offline.Api })
+            (await api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(component.Id);
+    }
+
     [Fact]
     public async Task EditsMadeOfflineToTheDeletedEntry_AreKept()
     {
