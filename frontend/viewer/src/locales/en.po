@@ -3207,6 +3207,10 @@ msgstr "No entries found"
 msgid "No file to upload"
 msgstr "No file to upload"
 
+#: src/lib/history/PartHistories.svelte
+msgid "No gloss"
+msgstr "No gloss"
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "No history found"

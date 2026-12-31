@@ -26,7 +26,7 @@
   <ListItem class={className} onclick={() => onselect(part)}>
     <span class="wrap-break-word">
       <span class="text-muted-foreground">{part.label}</span>
-      <bdi class="ms-1 font-medium">{part.text || $t`Untitled`}</bdi>
+      <bdi class="ms-1 font-medium">{part.text || (part.isExample ? $t`Untitled` : $t`No gloss`)}</bdi>
     </span>
   </ListItem>
 {/snippet}
