@@ -699,7 +699,7 @@ test.describe('A half-filled new word', () => {
   });
 
   test('keeps the last state of every word, whatever happens while it is being added', async ({page}) => {
-    test.setTimeout(60_000);
+    test.slow(); // 15 words
     let seed = 390;
     const pick = <T>(options: readonly T[]): T => {
       seed = (seed * 48271) % 2147483647;
