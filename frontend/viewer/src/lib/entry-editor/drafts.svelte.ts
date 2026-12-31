@@ -9,62 +9,67 @@ import {useProjectContext} from '$project/project-context.svelte';
  * closing the tab or app.
  */
 export class Drafts<T> {
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only a cache
-  readonly #byKey = new Map<string, SvelteMap<string, T>>();
+  readonly #changed = new SvelteMap<string, [string, T][]>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- what was stored; can be read in a $derived, where nothing reactive may be written
+  readonly #stored = new Map<string, [string, T][]>();
 
   /** `user` can be known later than this is created. Each has drafts of their own, and gets those from before anybody was signed in. */
   constructor(private readonly storageKey: string, private readonly user: () => string | undefined = () => undefined) {}
 
-  get #drafts(): SvelteMap<string, T> {
-    let drafts = this.#byKey.get(this.#key);
-    if (!drafts) {
-      const nobodys = this.user() ? this.#read(this.#keyOf('')) : [];
-      drafts = new SvelteMap([...nobodys, ...this.#read(this.#key)]);
-      this.#byKey.set(this.#key, drafts);
-      if (nobodys.length) {
-        this.#byKey.delete(this.#keyOf(''));
-        tryStorage((storage) => storage.removeItem(this.#keyOf('')));
-        this.#store();
-      }
-    }
-    return drafts;
+  /** Oldest first */
+  get #drafts(): [string, T][] {
+    const user = this.user();
+    return [...(user ? this.#draftsOf('') : []), ...this.#draftsOf(user)];
   }
 
-  get #key(): string {
-    return this.#keyOf(this.user() ?? '');
+  #draftsOf(user: string | undefined): [string, T][] {
+    const key = this.#keyOf(user);
+    return this.#changed.get(key) ?? this.#read(key);
   }
 
-  #keyOf(user: string): string {
+  #keyOf(user = ''): string {
     return `${this.storageKey}:${user}`;
   }
 
   #read(key: string): [string, T][] {
-    const open = this.#byKey.get(key);
-    if (open) return [...open];
-    return tryStorage((storage) => JSON.parse(storage.getItem(key) ?? '[]') as [string, T][]) ?? [];
+    let drafts = this.#stored.get(key);
+    if (!drafts) {
+      drafts = tryStorage((storage) => JSON.parse(storage.getItem(key) ?? '[]') as [string, T][]) ?? [];
+      this.#stored.set(key, drafts);
+    }
+    return drafts;
   }
 
   get(id: string): T | undefined {
-    return this.#drafts.get(id);
+    return this.#drafts.findLast(([key]) => key === id)?.[1];
   }
 
   get newestFirst(): T[] {
-    return [...this.#drafts.values()].reverse();
+    return this.#drafts.map(([, draft]) => draft).reverse();
   }
 
   set(id: string, draft: T): void {
-    this.#drafts.delete(id);
-    this.#drafts.set(id, draft);
-    this.#store();
+    this.#store([...this.#without(id), [id, draft]]);
   }
 
   delete(id: string): void {
-    if (this.#drafts.delete(id)) this.#store();
+    const others = this.#without(id);
+    if (others.length < untrack(() => this.#drafts.length)) this.#store(others);
   }
 
-  #store(): void {
-    const drafts = untrack(() => JSON.stringify([...this.#drafts]));
-    tryStorage((storage) => storage.setItem(this.#key, drafts));
+  #without(id: string): [string, T][] {
+    return untrack(() => this.#drafts.filter(([key]) => key !== id));
+  }
+
+  /** From now on they belong to this user. */
+  #store(drafts: [string, T][]): void {
+    const user = untrack(this.user);
+    this.#changed.set(this.#keyOf(user), drafts);
+    if (user) this.#changed.set(this.#keyOf(), []);
+    tryStorage((storage) => {
+      storage.setItem(this.#keyOf(user), JSON.stringify(drafts));
+      if (user) storage.removeItem(this.#keyOf());
+    });
   }
 }
 
