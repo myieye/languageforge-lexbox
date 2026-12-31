@@ -1806,6 +1806,7 @@ msgid "entries"
 msgstr ""
 
 #: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Entries"
 msgstr ""
 
@@ -5582,6 +5583,7 @@ msgid "words"
 msgstr ""
 
 #: src/project/browse/EntriesList.svelte
+#: src/project/tasks/ReviewList.svelte
 msgid "Words"
 msgstr ""
 

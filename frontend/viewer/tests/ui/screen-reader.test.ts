@@ -63,6 +63,7 @@ for (const {device, viewport} of [
   {device: 'phone', viewport: {width: 390, height: 844}},
 ]) {
   test(`the main screens follow the automatic accessibility rules (${device})`, async ({page}) => {
+    test.slow(); // many screens in one test, so that the app loads once
     await page.setViewportSize(viewport);
     const project = new DemoProjectPage(page);
     await project.goto();
