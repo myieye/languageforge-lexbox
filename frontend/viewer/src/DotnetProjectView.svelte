@@ -51,8 +51,8 @@
     // The editor saves unsaved text when it closes, which would only show a database error over the "not found" screen
     deleted = true;
     notFound = true;
-    // Another window can't see what is kept in this one. After the views are gone, as they keep it when they close.
-    void tick().then(() => forgetUnsavedOnDevice('crdt', code));
+    // Another window can't see what is kept in this one. After the views are gone, as they keep it when they close or a tick later.
+    void tick().then(tick).then(() => forgetUnsavedOnDevice('crdt', code));
   }));
   let endOpeningNotice: (() => void) | undefined;
   // Not in onMount: rendering the project view first keeps a slow device busy, and .NET can open the project meanwhile
