@@ -129,15 +129,14 @@ public class SyncResultsProcessor(
         // Every round needs another merge that arrives during the sync before it
         for (var round = 0; round < 3; round++)
         {
-            LateEdits[] late = [];
+            var late = new LateEditsTaken([], []);
             try
             {
                 late = await lateEditsOfMerged.TakeAlong(latest.MissingFromLocal, latest.MissingFromRemote);
-                if (late.Length == 0) return syncResults;
-                logger.LogInformation("Took late edits of {Count} merged entries and senses along", late.Length);
-                changeEventBus.PublishEntriesChanged(currentProjectService.Project, [.. late.Select(l => l.EntryId).Distinct()], []);
-                changeEventBus.PublishEvent(currentProjectService.Project, new LateEditsOfMergedEvent(late));
-                if (!late.Any(l => l.TakenAlong)) return syncResults;
+                if (late.Edits.Length > 0) changeEventBus.PublishEvent(currentProjectService.Project, new LateEditsOfMergedEvent(late.Edits));
+                if (late.ChangedEntryIds.Length == 0) return syncResults;
+                logger.LogInformation("Took late edits of merged entries along to {Count} entries", late.ChangedEntryIds.Length);
+                changeEventBus.PublishEntriesChanged(currentProjectService.Project, late.ChangedEntryIds, []);
                 latest = await SyncWith(remote);
                 syncResults = new SyncResults([.. syncResults.MissingFromLocal, .. latest.MissingFromLocal],
                     [.. syncResults.MissingFromRemote, .. latest.MissingFromRemote], latest.IsSynced);
@@ -146,7 +145,7 @@ public class SyncResultsProcessor(
             catch (Exception e)
             {
                 logger.LogError(e, "Failed to take late edits of merged entries along, continuing");
-                return late.Length == 0 ? syncResults : syncResults with { IsSynced = false };
+                return late.ChangedEntryIds.Length == 0 ? syncResults : syncResults with { IsSynced = false };
             }
         }
         return syncResults;

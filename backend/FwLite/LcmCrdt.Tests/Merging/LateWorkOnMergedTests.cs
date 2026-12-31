@@ -44,10 +44,10 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     private static async Task<LateEdits[]> Sync(MiniLcmApiFixture device, MiniLcmApiFixture server, bool isOldApp = false)
     {
         var results = await device.DataModel.SyncWith(server.DataModel);
-        var late = isOldApp ? [] : await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
-        if (late.Any(l => l.TakenAlong)) await device.DataModel.SyncWith(server.DataModel);
+        var late = isOldApp ? new([], []) : await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
+        if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(server.DataModel);
         await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow, results.MissingFromLocal.Concat(results.MissingFromRemote).Select(c => c.Id));
-        return late;
+        return late.Edits;
     }
 
     private record Words(Guid Merged, Guid Combined, Guid CombinedExample, Guid Moved, Guid Into, Guid IntoSense, Guid Third, Guid Thread);
@@ -286,6 +286,52 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         await SetNote(_ben, words.Merged, Late);
         await SyncAll();
         (await Note(_ann, words.Third)).Should().Be(Late);
+    }
+
+    /// <summary>
+    /// Three people write in the same field: one in each word, while the third one merges them. Of two edits the later one wins, and here one of them
+    /// is written by a device, so nobody chose that.
+    /// </summary>
+    [Theory]
+    [InlineData("", "", true, "own")]
+    [InlineData("", "", false, "own")]
+    [InlineData("first", "old", true, "own")]
+    [InlineData("first", "old", false, "own")]
+    public async Task WhatIsWrittenInTheOtherWordMeanwhile_StaysToo(string before, string old, bool isWrittenFirst, string written)
+    {
+        await CreateDevices();
+        var cat = await AddDevice(_server);
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Into, before);
+        await SetNote(_ann, words.Merged, old);
+        await SyncAll();
+        await Sync(cat, _server);
+        if (isWrittenFirst) await SetNote(cat, words.Into, written);
+        await Merge(_ann.Api, words, before == "" ? "" : $"{before}; {old}");
+        await SetNote(_ben, words.Merged, Late);
+        await SyncAll();
+        if (!isWrittenFirst) await SetNote(cat, words.Into, written);
+        await Sync(cat, _server);
+        await SyncAll();
+        await Sync(cat, _server);
+        foreach (var device in new[] { _ann, _ben, cat }) (await Note(device, words.Into)).Split("; ").Should().BeEquivalentTo(written, Late);
+    }
+
+    /// <summary>Whoever takes a text out that they saw means it</summary>
+    [Fact]
+    public async Task WhoeverKnowsTheText_CanReplaceIt()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "old");
+        await SyncAll();
+        await Merge(_ann.Api, words, "own; old");
+        await SyncAll();
+        await Edit(_ann.Api, words.Into, u => u.Set(e => e.LiteralMeaning["en"], Text("something else")));
+        await SetNote(_ben, words.Into, "own");
+        await Edit(_ann.Api, words.Into, u => u.Set(e => e.LiteralMeaning["en"], Text("and again")));
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Be("own");
     }
 
     public enum Gone { TheMergedWord, TheOtherWord }

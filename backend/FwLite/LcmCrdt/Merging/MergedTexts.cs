@@ -282,10 +282,13 @@ internal static class MergedTexts
         return isOwn ? null : new(current.Length, current.Length);
     }
 
+    /// <summary>However they were joined</summary>
+    public static bool HasPart(string text, string part) => part != "" && IndexOfPart(text, part) >= 0;
+
     /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid}, bool)"/> puts it there</summary>
     public static bool HasInstead(string text, string part, string earlier)
     {
-        if (IndexOfPart(text, part) is not (>= 0 and var start) || part == "" || IndexOfPart(earlier, part) >= 0) return false;
+        if (part == "" || IndexOfPart(text, part) is not (>= 0 and var start) || HasPart(earlier, part)) return false;
         var (before, after) = (text[..start], text[(start + part.Length)..]);
         return before == earlier + Separator && after == ""
             || (earlier.Length >= before.Length + after.Length && earlier.StartsWith(before, StringComparison.Ordinal) && earlier.EndsWith(after, StringComparison.Ordinal));
