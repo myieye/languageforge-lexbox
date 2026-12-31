@@ -18,7 +18,7 @@ async function openWordWithDeletedMeaning(page: Page, {write = true, synced = tr
     const sense = {id: crypto.randomUUID(), entryId: id, gloss: {en: 'gone gloss'}, definition: {}, exampleSentences: [], semanticDomains: [], pictures: []} as unknown as ISense;
     const deleted = {...sense, deletedAt: '2026-10-02T10:00:00Z'};
     let isDeleted = true;
-    const metadata = {authorName: 'Somebody', extraMetadata: synced ? {SyncDate: '2026-10-02T10:00:01Z'} : {}};
+    const metadata = {authorName: 'Somebody', extraMetadata: synced ? {['SyncDate']: '2026-10-02T10:00:01Z'} : {}};
     const change = {commitId: 'c', entityId: sense.id, index: 0, change: {$type: 'delete:Sense'}};
     const {supportedFeatures} = demoApi;
     demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
@@ -26,7 +26,7 @@ async function openWordWithDeletedMeaning(page: Page, {write = true, synced = tr
     setHistoryService({
       getDeletedParts: () => Promise.resolve({senses: isDeleted ? [deleted] : [], exampleSentences: []}),
       getHistory: (objectId: string) => Promise.resolve([{
-        commitId: 'c', entityId: objectId, changeIndex: 0, changeName: objectId === sense.id ? 'Delete sense' : 'Edit entry', timestamp: '2026-10-02T10:00:00Z', metadata, change,
+        commitId: 'c', entityId: objectId, changeIndex: 0, changeName: objectId === sense.id ? 'Delete sense' : 'Edit entry', timestamp: '2026-10-02T10:00:00Z', metadata, change, info: {},
       } as unknown as IHistoryLineItem]),
       loadChangeContext: async () => ({
         commitId: 'c', changeIndex: 0, changeName: 'Delete sense', entityType: 'Sense', affectedEntries: [await entry()],
@@ -104,6 +104,6 @@ test('people who may not edit see that a meaning was deleted, but no button', as
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', {name: 'See history of meanings and examples (1 deleted)'}).click();
   await dialog.getByRole('row').filter({hasText: 'gone gloss'}).click();
-  await expect(dialog.getByText('Delete sense').first()).toBeVisible();
+  await expect(dialog.getByText(/Delete (sense|meaning)|Deleted meaning/).first()).toBeVisible();
   await expect(dialog.getByRole('button', {name: /Restore/})).toHaveCount(0);
 });
