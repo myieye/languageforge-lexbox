@@ -50,6 +50,8 @@ export class Autosave<T extends {id: string}> {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #refusedCallbacks = new Set<(edit: Edit<T>) => void>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #givenUpCallbacks = new Set<(edited: T, stored: T | undefined) => void>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #refused = new Map<string, RefusedEdit<T>[]>();
   /** Of other users of this tab, from before a reload. They wait until those are back. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -98,6 +100,16 @@ export class Autosave<T extends {id: string}> {
   onRefused(callback: (edit: Edit<T>) => void): void {
     this.#refusedCallbacks.add(callback);
     onDestroy(() => this.#refusedCallbacks.delete(callback));
+  }
+
+  /** Calls back when an edit or a part of it is given up, with what is there instead. */
+  onGivenUp(callback: (edited: T, stored: T | undefined) => void): void {
+    this.#givenUpCallbacks.add(callback);
+    onDestroy(() => this.#givenUpCallbacks.delete(callback));
+  }
+
+  #giveUp(edited: T, stored: T | undefined): void {
+    this.#givenUpCallbacks.forEach((callback) => callback(edited, stored));
   }
 
   /**
@@ -170,6 +182,7 @@ export class Autosave<T extends {id: string}> {
     if (refused && same(refused.before, current)) throw new Error('A save was refused, though nobody changed what it began with'); // or it would be tried for ever
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
     if (conflicts.length) {
+      this.#giveUp(edits.at(-1)!.after, merged);
       this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts), whatIsRemoved(current, conflicts, mergedInto));
       this.#keepWhileRead(edits);
     }
@@ -197,6 +210,7 @@ export class Autosave<T extends {id: string}> {
       // The backend accepts an edit to a part that was deleted, and drops it.
       const dropped = mergeEdit(before, after, saved).conflicts.flatMap((c) => (c.deleted ? c.texts : []));
       if (dropped.length) {
+        this.#giveUp(after, saved);
         this.options.onNotSaved(after, dropped, 'part');
         this.#keepWhileRead([edit]);
       }
@@ -210,6 +224,7 @@ export class Autosave<T extends {id: string}> {
       }
       const refused = this.#refuse(edit);
       this.#refusedCallbacks.forEach((callback) => callback({before, after}));
+      this.#giveUp(after, before);
       logError(error); // not shown, as it would cover the message with the text
       const removed = await this.#whatIsRemoved(edit);
       if (this.#isClosing) { // the next page says it

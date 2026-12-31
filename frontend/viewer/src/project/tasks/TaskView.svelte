@@ -15,6 +15,8 @@
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
   import {tick} from 'svelte';
+  import {useEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {findObject, objectOf} from './task-edit.svelte';
 
   const TASK_SUBJECT_COUNT = 10;
   const projectContext = useProjectContext();
@@ -39,6 +41,18 @@
   let completedSubjects = $state<TaskSubject[]>([]);
   let showDone = $state(false);
   let allCompletedSubjects = $state<TaskSubject[]>([]);
+
+  // The answer comes after the next word is shown
+  useEntryAutosave().onGivenUp((edited, stored) => {
+    const isSaved = (subject: TaskSubject) => {
+      if (subject.entry.id !== edited.id || !task) return true;
+      const object = stored && findObject(stored, subject);
+      return !!object && task.getSubjectValue(object as IEntry) === task.getSubjectValue(objectOf(subject));
+    };
+    completedSubjects = completedSubjects.filter(isSaved);
+    allCompletedSubjects = allCompletedSubjects.filter(isSaved);
+    if (!allCompletedSubjects.length) showDone = false;
+  });
 
   async function onDone() {
     if (allCompletedSubjects.length === 0) {
