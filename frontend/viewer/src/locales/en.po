@@ -3485,6 +3485,10 @@ msgstr "No entries found"
 msgid "No file to upload"
 msgstr "No file to upload"
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+msgid "No gloss"
+msgstr "No gloss"
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "No history found"

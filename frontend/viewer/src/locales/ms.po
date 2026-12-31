@@ -3490,6 +3490,10 @@ msgstr "Tiada entri ditemui"
 msgid "No file to upload"
 msgstr "Tiada fail untuk dimuat naik"
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+msgid "No gloss"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "Tiada sejarah ditemui"

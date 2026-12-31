@@ -3490,6 +3490,10 @@ msgstr "Tidak ada entri yang ditemukan"
 msgid "No file to upload"
 msgstr "Tidak ada file untuk diunggah"
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+msgid "No gloss"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "Tidak ditemukan riwayat"

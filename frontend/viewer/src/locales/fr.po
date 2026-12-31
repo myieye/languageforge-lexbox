@@ -3490,6 +3490,10 @@ msgstr "Aucune entrée trouvée"
 msgid "No file to upload"
 msgstr "Aucun fichier à télécharger"
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+msgid "No gloss"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "Aucun antécédent n'a été trouvé"

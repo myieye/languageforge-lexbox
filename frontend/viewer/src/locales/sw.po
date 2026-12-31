@@ -3490,6 +3490,10 @@ msgstr "Hakuna ingizo liliyopatikana"
 msgid "No file to upload"
 msgstr "Hakuna faili la kuweka"
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+msgid "No gloss"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "Hakuna historia iliyopatikana"

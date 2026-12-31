@@ -3490,6 +3490,10 @@ msgstr "Không tìm thấy mục nào"
 msgid "No file to upload"
 msgstr "Không có tệp để tải lên"
 
+#: src/lib/entry-editor/diff-view/DiffAnchor.svelte
+msgid "No gloss"
+msgstr ""
+
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
 msgstr "Không tìm thấy lịch sử"
