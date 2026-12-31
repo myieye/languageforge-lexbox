@@ -7,7 +7,8 @@ import {useHistoryService} from '$lib/services/history-service';
 import {useViewService} from '$lib/views/view-service.svelte';
 import {asString, useWritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {line, useDescribeLeftOut} from './left-out';
+import {line} from './left-out';
+import {useReportLeftOut} from './report-left-out';
 import {useOpenNotice} from './open-notice';
 import {pt} from '$lib/views/view-text';
 
@@ -25,7 +26,7 @@ export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
   const openNotice = useOpenNotice();
-  const describe = useDescribeLeftOut();
+  const reportLeftOut = useReportLeftOut();
 
   /** What was moved or merged into another entry before this one was deleted. It stays there. */
   function describeMoved(known: IEntry, restored: IEntry): string[] {
@@ -64,13 +65,7 @@ export function useRestoreEntry(): (entryId: string, known?: IEntry) => Promise<
   return async (entryId, known) => {
     const {entry, leftOut, moved}: Awaited<ReturnType<typeof recreate>> = known && !historyService.loaded ? await recreate(known) : await historyService.restoreEntry(entryId);
     openNotice.dismiss(entryId);
-    if (leftOut.length) {
-      AppNotification.display(gt`Restored without these, because they no longer exist:`, {
-        type: 'warning',
-        timeout: 'long',
-        description: leftOut.map(describe).join('\n'),
-      });
-    }
+    reportLeftOut(leftOut);
     if (moved?.length) {
       AppNotification.display(pt(gt`Restored without these, because they are in another entry now:`, gt`Restored without these, because they are in another word now:`, viewService.currentView), {
         type: 'warning',

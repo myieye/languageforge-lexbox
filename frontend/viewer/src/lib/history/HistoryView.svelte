@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Dialog from '$lib/components/ui/dialog';
-  import {t} from 'svelte-i18n-lingui';
+  import {plural, t} from 'svelte-i18n-lingui';
   import {useHistoryService} from '../services/history-service';
   import type {IEntry, IHistoryLineItem, IVersionRestore} from '$lib/dotnet-types';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
@@ -16,9 +16,11 @@
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {useWritingSystemService} from '$project/data';
-  import {historyParts, type HistoryPart} from './history-parts';
+  import {deletedHistoryParts, historyParts, type HistoryPart} from './history-parts';
   import PartHistories from './PartHistories.svelte';
   import {useFeatures} from '$lib/services/feature-service';
+  import RestoreNote from '$lib/restore/RestoreNote.svelte';
+  import RestorePartButton from '$lib/restore/RestorePartButton.svelte';
   import RestoreVersion from '$lib/restore/RestoreVersion.svelte';
   import {resource} from 'runed';
 
@@ -47,7 +49,14 @@
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
-  const parts = $derived(entry && open ? historyParts(entry, writingSystemService, viewService.currentView) : []);
+  const historyService = useHistoryService();
+  const loadedDeletedParts = resource(
+    () => open ? entry?.id : undefined,
+    async (entryId) => entryId && historyService.loaded ? {entryId, parts: await historyService.getDeletedParts(entryId)} : undefined,
+  );
+  const deletedParts = $derived(open && entry && loadedDeletedParts.current?.entryId === entry.id
+    ? deletedHistoryParts(loadedDeletedParts.current.parts, writingSystemService, viewService.currentView) : []);
+  const parts = $derived(entry && open ? [...historyParts(entry, writingSystemService, viewService.currentView), ...deletedParts] : []);
   let choosing = $state(false);
   let part = $state.raw<HistoryPart>();
   const shownId = $derived(part?.id ?? id);
@@ -75,7 +84,6 @@
   useBackHandler({addToStack: () => open && (choosing || !!part), onBack: backFromParts, key: 'history-of-part'});
 
   let loading = $state(false);
-  const historyService = useHistoryService();
   let history: IHistoryLineItem[] = $state([]);
 
 
@@ -125,6 +133,8 @@
 
   let reviewing = $state.raw<{row: IHistoryLineItem, plan: IVersionRestore}>();
   let restoring = $state(false);
+  let restoringPart = $state(false);
+  const restoreNoteId = $props.id();
   let undoButton = $state<HTMLElement | null>(null);
   let restoreButton = $state<HTMLElement | null>(null);
   function backToList() {
@@ -144,7 +154,7 @@
                           if (reviewing) backToList();
                           else backFromParts();
                         }}
-                        hideClose={restoring}
+                        hideClose={restoring || restoringPart}
                         class="flex flex-col sm:min-h-[min(calc(100%-16px),30rem)] overflow-hidden w-[70rem]">
     {#if reviewing}
       <RestoreVersion {...reviewing} bind:restoring oncancel={backToList} onrestored={() => open = false} />
@@ -161,6 +171,7 @@
       {:else if parts.length}
         <Button bind:ref={partsButton} variant="link" size="sm" class="self-start px-0 h-auto min-h-9 whitespace-normal text-start" onclick={openParts}>
           {pt($t`See history of senses and examples`, $t`See history of meanings and examples`, viewService.currentView)}
+          {#if deletedParts.length}<span class="text-muted-foreground">({$plural(deletedParts.length, {one: '# deleted', other: '# deleted'})})</span>{/if}
           <Icon icon="i-mdi-chevron-right" class="size-5 rtl:rotate-180" />
         </Button>
       {/if}
@@ -204,7 +215,16 @@
           {/if}
         </div>
       </div>
-      {#if restorable}
+      {#if part?.isDeleted && features.write}
+        {@const deletionSynced = !!history[0]?.metadata.extraMetadata['SyncDate']}
+        <Dialog.DialogFooter class="items-center max-sm:flex-col max-sm:items-stretch">
+          {#if deletionSynced}
+            <RestoreNote id={restoreNoteId} part={{deletionSynced, wordDeleted: false}} class="text-muted-foreground" />
+          {/if}
+          <RestorePartButton partId={part.id} name={part.text} describedby={deletionSynced ? restoreNoteId : undefined} class="max-sm:w-full"
+                             bind:restoring={restoringPart} onrestored={() => open = false} />
+        </Dialog.DialogFooter>
+      {:else if restorable}
         <!-- Keeps its height, so nothing moves when a button comes or goes with another row -->
         <Dialog.DialogFooter class="min-h-10 max-sm:flex-col">
           {#if plans?.undo}

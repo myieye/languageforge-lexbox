@@ -546,4 +546,10 @@ describe('summarizeActivity of a restore', () => {
   it('leaves other commits alone', () => {
     expect(summarizeActivity(changes, {extraMetadata: {}}).entries).toHaveLength(2);
   });
+
+  it.each([['Sense', 'sense'], ['ExampleSentence', 'example']])('is one line naming a restored %s', (type, entity) => {
+    const part = {entity: {...changeEntity({$type: `jsonPatch:${type}`}), entityId: 'part'}, info: {...info, sense: {label: 'fruit'}}};
+    expect(summarizeActivity([part, ...changes], {extraMetadata: {RestoredEntry: 'part'}}))
+      .toEqual({entries: [{fact: {kind: 'restorePart', entity}, info: part.info}], remaining: 0});
+  });
 });

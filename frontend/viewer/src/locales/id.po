@@ -205,6 +205,10 @@ msgstr ""
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, other {# perubahan}}"
 
+#: src/lib/history/HistoryView.svelte
+msgid "{num, plural, one {# deleted} other {# deleted}}"
+msgstr ""
+
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -1492,6 +1496,7 @@ msgstr "Menghapus kata"
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "Dihapus"
 
@@ -1959,6 +1964,7 @@ msgstr ""
 #. Labels example sentence/phrase section in entry editor
 #. Contains: sentence text, translation, source reference
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Example"
@@ -2536,6 +2542,10 @@ msgstr "ID"
 msgid "If there's more than one language, pick one."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "If this project syncs with FieldWorks Classic, information that only exists there may be gone."
+msgstr ""
+
 #. Note beside the Restore button of a deleted entry/word, shown when the deletion may already have reached FieldWorks Classic
 #: src/lib/restore/RestoreNote.svelte
 msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
@@ -2877,6 +2887,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
@@ -4173,6 +4184,8 @@ msgstr "Mulai Ulang"
 #: src/lib/restore/DeletedEntryAlert.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestorePartButton.svelte
+#: src/lib/restore/RestorePartButton.svelte
 #: src/lib/restore/RestoreVersion.svelte
 #: src/lib/restore/deleted-notice.ts
 msgid "Restore"
@@ -4200,6 +4213,7 @@ msgstr ""
 
 #. Activity-log line. {0} = "entry" or "word"; its headword follows this text
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 msgid "Restored {0}"
 msgstr ""
 
@@ -4212,7 +4226,7 @@ msgid "Restored without these, because they are in another word now:"
 msgstr ""
 
 #. Title of a warning after restoring a deleted entry/word; a list like "Publication: Main Dictionary" follows
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/report-left-out.ts
 msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
@@ -4438,6 +4452,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
@@ -4895,6 +4910,10 @@ msgstr ""
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "The entry was deleted too, so it comes back as well."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The word's main form, for words that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -5000,6 +5019,10 @@ msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
+msgstr ""
+
+#: src/lib/restore/RestoreNote.svelte
+msgid "The word was deleted too, so it comes back as well."
 msgstr ""
 
 #. Relevant view: Lite
@@ -5434,6 +5457,7 @@ msgstr ""
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
@@ -5442,6 +5466,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
+#: src/lib/history/PartHistories.svelte
 #: src/lib/restore/left-out.ts
 #: src/project/browse/EntryMenu.svelte
 #: src/project/browse/EntryRow.svelte

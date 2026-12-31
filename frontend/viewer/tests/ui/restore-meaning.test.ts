@@ -1,0 +1,109 @@
+import {expect, test, type Page} from '@playwright/test';
+import type {IActivityChange, IChangeContext, IHistoryLineItem, IProjectActivity, ISense} from '$lib/dotnet-types';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
+import {DemoProjectPage} from './demo-project.page';
+
+/**
+ * Opens a word with a meaning "gone gloss" that was deleted, and one that wasn't.
+ * The history does what the backend does.
+ */
+async function openWordWithDeletedMeaning(page: Page, {write = true, synced = true, others = true} = {}): Promise<string> {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await page.evaluate(async ({id, write, synced, others}) => {
+    const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
+    const entry = async () => structuredClone((await demoApi.getEntry(id))!);
+    if (!others) for (const {id: senseId} of (await entry()).senses) await demoApi.deleteSense(id, senseId);
+    const sense = {id: crypto.randomUUID(), entryId: id, gloss: {en: 'gone gloss'}, definition: {}, exampleSentences: [], semanticDomains: [], pictures: []} as unknown as ISense;
+    const deleted = {...sense, deletedAt: '2026-10-02T10:00:00Z'};
+    let isDeleted = true;
+    const metadata = {authorName: 'Somebody', extraMetadata: synced ? {SyncDate: '2026-10-02T10:00:01Z'} : {}};
+    const change = {commitId: 'c', entityId: sense.id, index: 0, change: {$type: 'delete:Sense'}};
+    const {supportedFeatures} = demoApi;
+    demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
+    await setWrite(write);
+    setHistoryService({
+      getDeletedParts: () => Promise.resolve({senses: isDeleted ? [deleted] : [], exampleSentences: []}),
+      getHistory: (objectId: string) => Promise.resolve([{
+        commitId: 'c', entityId: objectId, changeIndex: 0, changeName: objectId === sense.id ? 'Delete sense' : 'Edit entry', timestamp: '2026-10-02T10:00:00Z', metadata, change,
+      } as unknown as IHistoryLineItem]),
+      loadChangeContext: async () => ({
+        commitId: 'c', changeIndex: 0, changeName: 'Delete sense', entityType: 'Sense', affectedEntries: [await entry()],
+        previousSnapshot: sense, snapshot: deleted, currentSnapshot: isDeleted ? deleted : sense,
+      } as unknown as IChangeContext),
+      getVersionRestores: () => Promise.resolve({}),
+      projectActivity: (skip: number) => Promise.resolve(skip ? [] : [{
+        commitId: 'c', changeName: 'Delete sense', timestamp: '2026-10-02T10:00:00Z', metadata,
+        changes: [{entity: change, info: {target: {text: 'gone gloss', homographNumber: 0}}} as unknown as IActivityChange],
+      } as unknown as IProjectActivity]),
+      listActivityAuthors: () => Promise.resolve([]),
+      listActivityChangeTypes: () => Promise.resolve([]),
+      restorePart: async (partId: string) => {
+        if (partId !== sense.id || !isDeleted) throw new Error('Not deleted');
+        isDeleted = false;
+        await demoApi.createSense(id, structuredClone(sense));
+        return {entry: await entry(), leftOut: []};
+      },
+    } as unknown as IHistoryServiceJsInvokable);
+  }, {id: entryId, write, synced, others});
+  await projectPage.selectEntryByFilter(headword);
+  return entryId;
+}
+
+const glosses = (page: Page, id: string) => page.evaluate(async (id) => (await window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id))!.senses.map(s => s.gloss.en), id);
+
+async function openHistory(page: Page) {
+  await page.locator('[aria-haspopup="menu"]:has(.i-mdi-dots-vertical)').first().click();
+  await page.getByRole('menuitem', {name: 'History'}).click();
+  await expect(page.getByRole('heading', {name: 'History'})).toBeVisible();
+}
+
+test('the history of a word says that a meaning was deleted, and leads to where it can be restored', async ({page}) => {
+  const id = await openWordWithDeletedMeaning(page);
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'See history of meanings and examples (1 deleted)'}).click();
+  await expect(dialog.getByRole('heading', {name: 'Deleted'})).toBeVisible();
+  await dialog.getByRole('row').filter({hasText: 'gone gloss'}).click();
+  await expect(dialog.getByText('information that only exists there may be gone')).toBeVisible();
+  expect(await glosses(page, id)).not.toContain('gone gloss');
+
+  await dialog.getByRole('button', {name: 'Restore: gone gloss'}).click();
+
+  await expect(dialog).toBeHidden();
+  expect(await glosses(page, id)).toContain('gone gloss');
+  await expect(page.locator('[data-field-id="gloss"] input').last()).toHaveValue('gone gloss');
+  await openHistory(page);
+  await expect(dialog.getByRole('button', {name: 'See history of meanings and examples'})).not.toContainText('deleted');
+});
+
+test('the only meaning of a word can be restored too', async ({page}) => {
+  const id = await openWordWithDeletedMeaning(page, {others: false, synced: false});
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'See history of meanings and examples (1 deleted)'}).click();
+  await expect(dialog.getByText('Meaning gone gloss')).toBeVisible();
+  await expect(dialog.getByText('may be gone')).toBeHidden();
+  await dialog.getByRole('button', {name: 'Restore: gone gloss'}).click();
+  await expect.poll(() => glosses(page, id)).toEqual(['gone gloss']);
+});
+
+test('a deleted meaning can be restored from Activity, which then opens its word', async ({page}) => {
+  const id = await openWordWithDeletedMeaning(page);
+  await page.getByRole('link', {name: 'Activity'}).or(page.getByRole('button', {name: 'Activity'})).first().click();
+  await page.getByRole('button', {name: 'Restore: gone gloss'}).click();
+
+  await expect(page).toHaveURL(new RegExp(`browse.*${id}`));
+  expect(await glosses(page, id)).toContain('gone gloss');
+});
+
+test('people who may not edit see that a meaning was deleted, but no button', async ({page}) => {
+  await openWordWithDeletedMeaning(page, {write: false});
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'See history of meanings and examples (1 deleted)'}).click();
+  await dialog.getByRole('row').filter({hasText: 'gone gloss'}).click();
+  await expect(dialog.getByText('Delete sense').first()).toBeVisible();
+  await expect(dialog.getByRole('button', {name: /Restore/})).toHaveCount(0);
+});
