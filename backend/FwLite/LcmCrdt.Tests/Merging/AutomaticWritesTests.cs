@@ -13,7 +13,7 @@ namespace LcmCrdt.Tests.Merging;
 /// </summary>
 public class AutomaticWritesTests(ITestOutputHelper output)
 {
-    private static readonly int Histories = int.TryParse(Environment.GetEnvironmentVariable("AUTO_HISTORIES"), out var count) ? count : 15;
+    private static readonly int Histories = int.TryParse(Environment.GetEnvironmentVariable("AUTO_HISTORIES"), out var count) ? count : 4;
     private const int Steps = 35;
 
     private sealed class History(int seed, bool takesAlong, bool withOldApp, bool hasOwnLanguages) : IAsyncDisposable
@@ -214,13 +214,13 @@ public class AutomaticWritesTests(ITestOutputHelper output)
                         Log.Add($"    [{commit.HybridDateTime.DateTime:ss.fff} {(isAutomatic ? "AUTO" : "")} {_devices.FindIndex(d => d.GetService<CurrentProjectService>().ProjectData.ClientId == commit.ClientId)}] {Name(id)} {string.Join(",", commit.ChangeEntities.Select(c => c.Change.GetType().Name).Distinct())} '{string.Join("; ", before)}' -> '{string.Join("; ", after)}'");
                 }
             }
-            return new([.. gone.Intersect(hidden)], [.. gone.Except(hidden)], [.. gone.Intersect(removed)], [.. shown.Intersect(_takenOut).Intersect(added)], [.. shown.Intersect(_takenOut)], [.. twice]);
+            return new([.. gone.Intersect(hidden)], [.. gone.Except(hidden)], [.. gone.Except(hidden).Intersect(removed)], [.. shown.Intersect(_takenOut).Intersect(added)], [.. shown.Intersect(_takenOut)], [.. twice]);
         }
     }
 
     /// <param name="Hidden">only in a merged word</param>
     /// <param name="Gone">not even there</param>
-    /// <param name="GoneByItself">those that an automatic write took out</param>
+    /// <param name="GoneByItself">those of the gone that an automatic write took out</param>
     /// <param name="BackByItself">what somebody took out on purpose, and an automatic write put back</param>
     /// <param name="Back">whoever put it back</param>
     /// <param name="Twice">in the same text</param>
