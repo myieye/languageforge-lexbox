@@ -201,8 +201,8 @@ test('the word that stays can be found and heard in the merge picker', async ({p
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('Find word...').fill('nzakazi');
   await expect(dialog.getByRole('status')).toHaveText(/^\d+ results?$/);
-  const result = dialog.getByRole('row').first();
-  await result.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(dialog.getByRole('row').first()).toBeFocused();
   expect((await focused(page)).name).toContain('nzakazi');
 });
 
@@ -291,4 +291,17 @@ test('closing a word on a phone puts the focus on it in the list', async ({page}
   await project.entriesList.entryRows.filter({hasText: 'good'}).first().press('Enter');
   await page.getByRole('main').getByRole('button', {name: /^(Back|Close)/}).first().press('Enter');
   await expect(project.entriesList.selectedEntry).toBeFocused();
+});
+
+test('down goes from the search box to the words that can be linked', async ({page}) => {
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  await project.entriesList.entryRows.filter({hasText: 'good'}).first().click();
+  await page.locator('[data-field-id="components"]').first().getByRole('button', {name: /component/i}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Find word...').fill('nzakazi');
+  const result = dialog.getByRole('row', {name: /nzakazi/}).first();
+  await expect(result).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(result).toBeFocused();
 });

@@ -30,7 +30,7 @@
   import type {DialogTriggerProps} from 'bits-ui';
   import {Badge} from '$lib/components/ui/badge';
   import {pt} from '$lib/views/view-text';
-  import {moveBetweenRows} from '$lib/utils/move-between-rows';
+  import {enterRows, moveBetweenRows} from '$lib/utils/move-between-rows';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
@@ -119,6 +119,7 @@
     fetchCount += PAGE_SIZE;
   }
 
+  let results = $state<HTMLElement>();
   let checking = $state(false);
   let refusal = $state<string>();
   // By id: an update of the entry replaces them
@@ -219,7 +220,7 @@
       {#if description}
         <Dialog.Description class="mb-4">{description}</Dialog.Description>
       {/if}
-      <ComposableInput bind:value={search} inputProps={{[LETTERS_ATTRIBUTE]: ALL_VERNACULAR}} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
+      <ComposableInput bind:value={search} inputProps={{[LETTERS_ATTRIBUTE]: ALL_VERNACULAR, onkeydown: (event: KeyboardEvent) => enterRows(event, results)}} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
         {#snippet before()}
           <Icon icon="i-mdi-book-search-outline"/>
         {/snippet}
@@ -233,7 +234,7 @@
 
     <div class="space-y-2">
       <p class="sr-only" role="status">{resultsAnnouncement.current}</p>
-      <div class="space-y-2" role={listedEntries.length ? 'grid' : undefined} onkeydown={moveBetweenRows} aria-label={$t`Results`}>
+      <div bind:this={results} class="space-y-2" role={listedEntries.length ? 'grid' : undefined} onkeydown={moveBetweenRows} aria-label={$t`Results`}>
       {#each listedEntries as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry?.id === entry.id} onclick={() => select(entry)}>
