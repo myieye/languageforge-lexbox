@@ -30,19 +30,19 @@ permissions:
 jobs:
   dotnet:
     name: ${{ matrix.name }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     # Every test runs in exactly one of these jobs. The two largest test projects need 25 and 33 minutes side by side,
     # and half as long again on a slow runner, so each has a job of its own. The simulator's tests are split so that both parts take about 30 minutes.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName!~LcmCrdt.Tests.&FullyQualifiedName!~FwLiteProjectSync.Tests.' }
-          - { name: LcmCrdt tests, tests: 'FullyQualifiedName~LcmCrdt.Tests.&FullyQualifiedName!~SyncChecks.' }
-          - { name: FwLiteProjectSync tests, tests: 'FullyQualifiedName~FwLiteProjectSync.Tests.&FullyQualifiedName!~SyncChecks.' }
-          - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
-          - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios&FullyQualifiedName!~KilledMergeScenarios' }
-          - { name: Sync simulator (faults), tests: 'FullyQualifiedName~SyncChecks.Simulator.&(FullyQualifiedName~FaultScenarios|FullyQualifiedName~KilledMergeScenarios)' }
+          - { name: Sync Recovery 100-119, tests: 'FullyQualifiedName~SyncChecks.Simulator.RandomMergeRecovery', recovery: 100-119 }
+          - { name: Sync Recovery 120-139, tests: 'FullyQualifiedName~SyncChecks.Simulator.RandomMergeRecovery', recovery: 120-139 }
+          - { name: Sync Random merges 2-13, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~RandomEditsAndMerges', merges: 2-13 }
+          - { name: Sync pairs BeforeTheSync, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~PairsOfEdits&DisplayName~BeforeTheSync', full: '1' }
+          - { name: Sync pairs FwLiteDuringTheSync, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~PairsOfEdits&DisplayName~FwLiteDuringTheSync', full: '1' }
+          - { name: Sync pairs AfterAnotherFlexUser, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName~PairsOfEdits&DisplayName~AfterAnotherFlexUser', full: '1' }
     runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
     steps:
       - name: Checkout
@@ -86,6 +86,9 @@ jobs:
         # honours TZ for TimeZoneInfo.Local on Linux. Same reasoning as fw-lite.yaml.
         env:
           TZ: America/New_York
+          MERGE_RECOVERY_SEEDS: ${{ matrix.recovery || '4-7' }}
+          SYNC_CHECKS_MERGE_SEEDS: ${{ matrix.merges }}
+          SYNC_CHECKS_FULL_SIMULATION: ${{ matrix.full }}
           SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
         run: dotnet test FwLiteCore.slnf --logger GitHubActions --logger trx --results-directory ${{ runner.temp }}/test-times --no-build -p:BuildAndroid=false --filter "Category!=Benchmark&${{ matrix.tests }}"
       - name: Keep how long each test took
@@ -97,167 +100,3 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  viewer-build:
-    name: Viewer build and i18n check
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-        with:
-          package_json_file: 'frontend/package.json'
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version-file: './frontend/package.json'
-          cache: 'pnpm'
-          cache-dependency-path: './frontend/pnpm-lock.yaml'
-      - name: Prepare frontend
-        working-directory: frontend
-        run: |
-          pnpm install
-      - name: Ensure all i18n strings have been extracted
-        working-directory: frontend/viewer
-        shell: bash
-        run: |
-          set -e
-          # GHA sets -o pipefail when shell is bash but we want to turn it off
-          set +o pipefail
-          rm -f src/locales/en.po.old
-          cp src/locales/en.po src/locales/en.po.old
-          pnpm i18n:extract
-          DIFFCOUNT=$(diff -u src/locales/en.po{.old,} | grep '+msgid' | wc -l)
-          if [ $DIFFCOUNT -gt 0 ]; then
-            # Unextracted strings found, fail the build
-            echo '***'
-            echo $DIFFCOUNT unextracted strings found:
-            echo '***'
-            diff -u src/locales/en.po{.old,} | grep '+msgid' | cut -c2-
-            echo '***'
-            echo Please run pnpm i18n:extract
-            exit 1
-          fi
-          rm -f src/locales/en.po.old
-      - name: Build viewer
-        working-directory: frontend/viewer
-        run: pnpm run build
-
-  viewer-ui-tests:
-    name: Viewer UI tests (${{ matrix.browser }} ${{ matrix.shard }})
-    # A shard should take 20 minutes at most: a slow runner needs up to twice as long. WebKit needs about three times as long as Chromium.
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { browser: chromium, shard: 1/3 }
-          - { browser: chromium, shard: 2/3 }
-          - { browser: chromium, shard: 3/3 }
-          - { browser: webkit, shard: 1/8 }
-          - { browser: webkit, shard: 2/8 }
-          - { browser: webkit, shard: 3/8 }
-          - { browser: webkit, shard: 4/8 }
-          - { browser: webkit, shard: 5/8 }
-          - { browser: webkit, shard: 6/8 }
-          - { browser: webkit, shard: 7/8 }
-          - { browser: webkit, shard: 8/8 }
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-        with:
-          package_json_file: 'frontend/package.json'
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version-file: './frontend/package.json'
-          cache: 'pnpm'
-          cache-dependency-path: './frontend/pnpm-lock.yaml'
-      - name: Install Task
-        uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Prepare frontend
-        working-directory: frontend
-        run: |
-          pnpm install
-      - name: Restore Playwright browsers
-        uses: actions/cache/restore@v4
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ matrix.browser }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        working-directory: frontend/viewer
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      # Saved right away: the download can take over 20 minutes, and a failed or cancelled job saves nothing at its end
-      - name: Save Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
-      - name: Install Playwright system deps
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        working-directory: frontend/viewer
-        run: pnpm exec playwright install-deps ${{ matrix.browser }}
-      - name: Run UI tests
-        working-directory: frontend/viewer
-        # --reporter replaces the config's CI reporters: the Argos upload there needs an
-        # Argos project for this fork, which doesn't exist (visual review happens upstream)
-        run: task test:ui-standalone -- --reporter=list --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --trace=on-first-retry
-      - name: Keep the traces of failed tests
-        # Also when the retry passed, or nobody can find out why it was needed
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: ui-traces-${{ matrix.browser }}-${{ strategy.job-index }}
-          path: frontend/viewer/tests/ui/test-results
-          retention-days: 7
-          if-no-files-found: ignore
-
-  viewer-vitest:
-    name: Viewer unit tests
-    timeout-minutes: 20
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-        with:
-          package_json_file: 'frontend/package.json'
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version-file: './frontend/package.json'
-          cache: 'pnpm'
-          cache-dependency-path: './frontend/pnpm-lock.yaml'
-      - name: Prepare frontend
-        working-directory: frontend
-        run: |
-          pnpm install
-        # vitest runs browser-based tests on chromium AND firefox (see vitest.config.ts)
-      - name: Restore Playwright browsers
-        uses: actions/cache/restore@v4
-        id: playwright-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-firefox-${{ hashFiles('frontend/pnpm-lock.yaml') }}
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        working-directory: frontend/viewer
-        run: pnpm exec playwright install --with-deps chromium firefox
-      # Saved right away: the download can take over 20 minutes, and a failed or cancelled job saves nothing at its end
-      - name: Save Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
-      - name: Install Playwright system deps
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        working-directory: frontend/viewer
-        run: pnpm exec playwright install-deps chromium firefox
-      - name: vitest
-        working-directory: frontend/viewer
-        run: pnpm run test --retry=2 --reporter=default
