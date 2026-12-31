@@ -1,3 +1,4 @@
+using System.Xml;
 using FwDataMiniLcmBridge.Collation;
 using FwDataMiniLcmBridge.LcmUtils;
 using SIL.LCModel.Core.WritingSystems;
@@ -9,6 +10,28 @@ public class WritingSystemCollationExtractorTests
 {
     // Validating a collation needs SLDR and ICU
     public WritingSystemCollationExtractorTests() => ProjectLoader.Init();
+
+    [Fact]
+    public void AFileWithACollationThatLibpalasoSkips_UsesTheDefault()
+    {
+        const string ldml = """
+            <ldml>
+              <identity><language type="es" /></identity>
+              <collations>
+                <defaultCollation>standard</defaultCollation>
+                <collation type="standard">
+                  <special xmlns:sil="urn://www.sil.org/ldml/0.1"><sil:reordered /></special>
+                </collation>
+              </collations>
+            </ldml>
+            """;
+        var ws = new CoreWritingSystemDefinition();
+        using var reader = XmlReader.Create(new StringReader(ldml));
+        new LdmlDataMapper(new WritingSystemFactory()).Read(reader, ws);
+        ws.DefaultCollation.Should().BeNull();
+
+        WritingSystemCollationExtractor.Extract(ws).Should().Be((null, null));
+    }
 
     private static CoreWritingSystemDefinition Ws(string tag, CollationDefinition collation) =>
         new(tag) { DefaultCollation = collation };

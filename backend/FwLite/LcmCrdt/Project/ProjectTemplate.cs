@@ -61,7 +61,7 @@ public static class ProjectTemplate
     public static WritingSystem DefaultWritingSystem(WritingSystemId wsId, WritingSystemType type) => new()
     {
         Id = Guid.NewGuid(),
-        WsId = wsId,
+        WsId = wsId.WithStandardCapitals(),
         Name = wsId.Code,
         Abbreviation = AbbreviationFor(wsId),
         Font = "Charis SIL",

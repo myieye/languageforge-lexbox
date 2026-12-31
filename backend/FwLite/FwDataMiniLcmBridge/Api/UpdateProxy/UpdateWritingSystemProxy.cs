@@ -27,7 +27,13 @@ public record UpdateWritingSystemProxy : WritingSystem
     public override required string Name
     {
         get => _lcmWritingSystem.LanguageName;
-        set { } // Silently do nothing; name should be derived from WsId at all times, so if the name should change then so should the WsId
+        set
+        {
+            // Otherwise silently do nothing; name should be derived from WsId, so if the name should change then so should the WsId.
+            // But FieldWorks can't derive the name of a private-use language, and earlier versions created those without one.
+            if (string.IsNullOrEmpty(_lcmWritingSystem.LanguageName) && !string.IsNullOrEmpty(value))
+                _lcmWritingSystem.Language = new LanguageSubtag(_lcmWritingSystem.Language, value);
+        }
     }
 
     public override required string Abbreviation
@@ -48,7 +54,7 @@ public record UpdateWritingSystemProxy : WritingSystem
         }
     }
 
-    // Collation is import-only from FLEx LDML; MiniLcm updates do not write back to fwdata.
+    // Only FieldWorks users can edit the sorting rules, so an update doesn't write them. CreateWritingSystem does, for one that comes back.
     public override string? IcuCollationRules
     {
         get => null;
