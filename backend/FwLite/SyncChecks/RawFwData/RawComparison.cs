@@ -137,13 +137,16 @@ public class RawComparison
         var (id, className) = (result ?? target ?? before)! switch { var o => (o.Id, o.Class) };
         var isHidden = className == RawProject.SharedSettingsClass && (before is null || _before.IsOfHiddenWritingSystem(before)) && (target is null || _target.IsOfHiddenWritingSystem(target));
         // Neither can it know of a reference that links nothing. FLEx has such ones, and sync has to leave them as they are.
-        isHidden |= before is null != target is null && LinksNothing((target ?? before)!);
+        var linksNothing = before is null != target is null && LinksNothing((target ?? before)!);
+        isHidden |= linksNothing;
         // FwLite can't know of a change to these files, so the only right result is that they stay the same
         if (className == RawProject.OtherFileClass) target = before;
 
         // The reference of a complex form without components is gone in FwLite when its type is, and stays in FLEx without the type
         var isEmptied = className == "LexEntryRef" && before is not null && target is null && result is not null && !LinksNothing(before) && LinksNothing(result);
         Judge(before is null ? Created : isEmptied ? Emptied : Deleted, Text(before?.Class), Text(target?.Class), Text(result?.Class));
+        // What is in one that FLEx deleted has to stay too
+        if (linksNothing && before is not null) target = before;
         // When the object itself is missing or extra, a list of its properties would only repeat that
         if (result is null || target is null) return;
 

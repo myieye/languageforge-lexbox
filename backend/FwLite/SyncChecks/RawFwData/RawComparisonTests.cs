@@ -664,6 +664,11 @@ public class RawComparisonTests
     }
 
     [Fact]
+    public void AReferenceThatLinksNothing_KeepsWhatIsInIt() =>
+        Compare(EntryRef(0, Refers("VariantEntryTypes", Noun)), "", EntryRef(0, "")).Findings
+            .Should().ContainSingle().Which.Subject.Should().StartWith("LexEntryRef(variant).VariantEntryTypes");
+
+    [Fact]
     public void AReferenceThatLinksSomething_HasToArrive()
     {
         foreach (var reference in new[]

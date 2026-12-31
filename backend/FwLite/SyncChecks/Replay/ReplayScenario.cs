@@ -18,6 +18,8 @@ public record ReplayResult(
 /// </summary>
 public static class ReplayScenario
 {
+    private const string HomographNumber = "Entries.HomographNumber";
+
     /// <param name="repeatsMerges">Whether the sync repeats merges made in FLEx in FwLite</param>
     /// <param name="onlyForward">
     /// Doesn't bring the changes to the older FLEx project. For merges that aren't repeated: FwLite then has moves and a delete, and what it can't see goes with that delete
@@ -48,7 +50,8 @@ public static class ReplayScenario
             var damage = RawComparison.FindDamage(forward.FlexBefore, forward.FlexAfter, details, out var onlyCorrectsHomographNumbers);
             // FLEx can leave wrong homograph numbers. FwLite has the right ones then, and corrects them in FLEx.
             var corrected = onlyCorrectsHomographNumbers ? damage.Single(f => f.Subject == RawComparison.CorrectedHomographNumber) : null;
-            findings.AddRange(corrected is null ? [.. differences, .. damage] : [.. differences.Except([new(FindingKind.DiffersFromImport, "Entries.HomographNumber", corrected.Count)]), .. damage.Except([corrected])]);
+            findings.AddRange(corrected is null ? [.. differences, .. damage] : [.. differences.Except([new(FindingKind.DiffersFromImport, HomographNumber, corrected.Count)]), .. damage.Except([corrected])]);
+            if (corrected is not null) findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, forward.FlexRead, forward.FwLiteRead).Where(f => f.Subject == HomographNumber));
             if (forward.ChangedFlex && corrected is null) findings.Add(new(FindingKind.Echo, "Forward, FLEx files"));
 
             step = "Forward again";
