@@ -267,11 +267,11 @@ public partial class MiniLcmApiValidationWrapper(
         await _api.SubmitUpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         await validators.ValidateAndThrow(after);
         await ValidateMorphTypeChange(before, after);
-        return await _api.UpdateEntry(before, after, api ?? this, onlyIfUnchanged);
+        return await _api.UpdateEntry(before, after, api ?? this, onlyIfStill);
     }
 
     private async Task ValidateMorphTypeChange(Guid entryId, UpdateObjectInput<Entry> update)
