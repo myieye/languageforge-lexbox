@@ -107,3 +107,28 @@ test('people who may not edit see that a meaning was deleted, but no button', as
   await expect(dialog.getByText(/Delete (sense|meaning)|Deleted meaning/).first()).toBeVisible();
   await expect(dialog.getByRole('button', {name: /Restore/})).toHaveCount(0);
 });
+
+test('right after deleting a meaning, a message offers to restore it', async ({page}) => {
+  const id = await openWordWithDeletedMeaning(page);
+  await page.evaluate(async (id) => {
+    const {demoApi, setHistoryService} = window.__PLAYWRIGHT_UTILS__;
+    const {senses} = structuredClone((await demoApi.getEntry(id))!);
+    setHistoryService({
+      restorePart: async (partId: string) => {
+        await demoApi.createSense(id, senses.find(s => s.id === partId)!);
+        return {entry: await demoApi.getEntry(id), leftOut: []};
+      },
+    } as unknown as IHistoryServiceJsInvokable);
+  }, id);
+  const before = await glosses(page, id);
+  await page.locator('h2').filter({hasText: 'Meaning'}).first().locator('xpath=..').locator('button:has(.i-mdi-trash-can)').click();
+  await page.getByRole('alertdialog').getByRole('button', {name: /^Delete/}).click();
+  await expect.poll(() => glosses(page, id)).toEqual(before.slice(1));
+  const message = page.getByRole('listitem').filter({hasText: 'Meaning deleted'});
+  await expect(message).toContainText(/\w/);
+
+  await message.getByRole('button', {name: 'Restore'}).click();
+
+  await expect.poll(async () => (await glosses(page, id)).toSorted()).toEqual(before.toSorted());
+  await expect(message).toBeHidden();
+});

@@ -2,22 +2,25 @@ import {onDestroy} from 'svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 
-/** The one notice about a deleted entry that a project can have on the screen */
+/** The one notice about something deleted that a project can have on the screen */
 class OpenNotice {
-  #current?: {entryId: string, dismiss: () => void};
+  #current?: {id: string, entryId: string, dismiss: () => void};
   #projectClosed = false;
 
   constructor(private projectContext: ProjectContext) {}
 
-  /** Replaces the notice about an earlier deletion */
-  show(entryId: string, display: () => () => void) {
+  /**
+   * Replaces the notice about an earlier deletion
+   * @param partId what was deleted from the entry, if not the entry itself
+   */
+  show(entryId: string, display: () => () => void, partId?: string) {
     if (this.#projectClosed) return;
     this.#current?.dismiss();
-    this.#current = {entryId, dismiss: display()};
+    this.#current = {id: partId ?? entryId, entryId, dismiss: display()};
   }
 
-  dismiss(entryId: string) {
-    if (this.#current?.entryId !== entryId) return;
+  dismiss(id: string) {
+    if (this.#current?.id !== id) return;
     this.#current.dismiss();
     this.#current = undefined;
   }
@@ -27,7 +30,10 @@ class OpenNotice {
     if (!checked) return;
     const entry = await this.projectContext.api.getEntry(checked.entryId);
     // Meanwhile it can have been deleted again, with a new notice
-    if (entry && !entry.deletedAt && checked === this.#current) this.dismiss(checked.entryId);
+    const {id, entryId} = checked;
+    const isBack = entry && !entry.deletedAt
+      && (id === entryId || entry.senses.some(s => s.id === id || s.exampleSentences.some(e => e.id === id)));
+    if (isBack && checked === this.#current) this.dismiss(id);
   }
 
   closeProject() {
