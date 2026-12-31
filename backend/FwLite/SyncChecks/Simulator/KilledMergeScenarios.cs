@@ -1,3 +1,5 @@
+using SyncChecks.Projects;
+
 namespace SyncChecks.Simulator;
 
 /// <summary>
@@ -35,12 +37,12 @@ public class KilledMergeScenarios : IAsyncLifetime
     // Nothing works after a kill while it is noting, see SimulatorKnownFailures
     private static readonly CrashPoint[] Points = [.. Enum.GetValues<CrashPoint>().Except([CrashPoint.HalfNoted])];
 
-    /// <summary>All of them without repeating merges from FieldWorks, and also with that where the server has written only a part, or none of it is sent</summary>
+    /// <summary>All of them without repeating merges from FieldWorks, and also with that where the server has written only a part, or none of it is sent, or everywhere with <see cref="RepeatedMerges.Variable"/></summary>
     public static IEnumerable<object[]> MergeCases() =>
         from point in Points
         from editedAgain in new[] { false, true }
         from repeatsMerges in new[] { false, true }
-        where !repeatsMerges || (editedAgain && point is CrashPoint.PartOfFwLiteWritten or CrashPoint.SyncedButNotWritten or CrashPoint.Synced)
+        where !repeatsMerges || RepeatedMerges.ByDefault || (editedAgain && point is CrashPoint.PartOfFwLiteWritten or CrashPoint.SyncedButNotWritten or CrashPoint.Synced)
         select new object[] { point, editedAgain, repeatsMerges };
 
     /// <summary>The names of the scenarios, by whether the server had sent its merge to FLEx users</summary>

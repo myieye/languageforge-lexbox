@@ -35,6 +35,10 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     private FwDataMiniLcmApi? _fwData;
     /// <summary>Until the sync in progress is killed. Null if it isn't.</summary>
     private int? _writesLeft;
+    /// <summary>What the merge in progress, or the last one, has read of what FieldWorks users wrote</summary>
+    private HashSet<string> _readByMerge = [];
+    /// <summary>The same of all merges that were saved to FieldWorks since Lexbox last got one</summary>
+    private readonly HashSet<string> _notInLexbox = [];
     private bool _isMerging;
     /// <summary>What FieldWorks users can't edit now without a conflict that the real Send/Receive has to solve</summary>
     private HashSet<Guid> _changedByUnsentMerge = [];
@@ -50,8 +54,10 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     [Fact]
     public Task WithDeletes_BothSidesAreTheSame() => RunSeeds(withDeletes: true);
 
-    public static TheoryData<string> Interruptions =>
-        [.. Enum.GetNames<Testing.FwHeadless.Services.CrashPoint>(), .. Enum.GetNames<SendReceiveFault>()];
+    public static IEnumerable<object[]> Interruptions() =>
+        from interruption in Enum.GetNames<Testing.FwHeadless.Services.CrashPoint>().Concat(Enum.GetNames<SendReceiveFault>())
+        from repeatsMerges in new[] { false, true }
+        select new object[] { interruption, repeatsMerges };
 
     /// <summary>
     /// Seed 5, history 7 of <see cref="RandomMergeSyncTests"/> before it finished killed syncs, in short: FieldWorks merged B on into C while Lite merged A into it,
@@ -59,8 +65,9 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     /// </summary>
     [Theory]
     [MemberData(nameof(Interruptions))]
-    public async Task BothSidesMerged_AndLiteUndoesItsMergeAfterAStoppedSync(string interruption)
+    public async Task BothSidesMerged_AndLiteUndoesItsMergeAfterAStoppedSync(string interruption, bool repeatsMerges)
     {
+        IsOff = !repeatsMerges;
         Random = new Random(1);
         await StartHistory();
         await CreateEntry(FwData, "A", Sense("a1", "ea1"), Sense("a2", "ea2"), Sense("a3", "ea3"));
@@ -82,7 +89,10 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
         // The second one settles what FieldWorks makes of a word that is new again
         await Sync();
         await Sync();
-        (await ShouldBeInSync()).Should().Be("A(a1:ea1 a2:ea2 a3:ea3) C(c1:ec1 b1:eb1 b2:eb2)");
+        var words = await ShouldBeInSync();
+        // Where Lite merged into a word that is merged on, the word is kept and created again. After the undo nothing is in it
+        if (IsOff) words = words.Replace(" B()", "");
+        words.Should().Be("A(a1:ea1 a2:ea2 a3:ea3) C(c1:ec1 b1:eb1 b2:eb2)");
     }
 
     /// <summary>
@@ -126,7 +136,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     {
         var range = (Environment.GetEnvironmentVariable("MERGE_RECOVERY_SEEDS") ?? "4-7").Split('-').Select(int.Parse).ToArray();
         var failures = new ConcurrentBag<string>();
-        var runs = Enumerable.Range(range[0], range[^1] - range[0] + 1).SelectMany(seed => seed % 2 == 0 ? new[] { (seed, true) } : [(seed, true), (seed, false)]);
+        var runs = Enumerable.Range(range[0], range[^1] - range[0] + 1).SelectMany(seed => seed % 2 == 0 && !RepeatedMerges.ByDefault ? new[] { (seed, true) } : [(seed, true), (seed, false)]);
         await Parallel.ForEachAsync(runs, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, async (run, _) =>
         {
             var (seed, isOff) = run;
@@ -191,6 +201,8 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
         _writesLeft = null;
         _changedByUnsentMerge = [];
         _goneWithoutLiteKnowing = [];
+        _readByMerge = [];
+        _notInLexbox.Clear();
         await OpenLexbox();
         foreach (var word in new[] { _simulation.LiteWord, _simulation.FieldWorksWord }) await FwData.DeleteEntry(word.EntryId);
     }
@@ -198,7 +210,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     protected override async Task Import() => await Sync();
 
     protected override bool RecoversKilledSyncs => true;
-    protected override bool MergeIsUnderWay => _isMerging || PendingMergeService.Exists(_simulation.FwDataProject);
+    protected override bool IsOnlyInAMerge(string fieldWorksText) => _notInLexbox.Contains(fieldWorksText) || (_isMerging && _readByMerge.Contains(fieldWorksText));
 
     protected override MediaUri NewMediaUri()
     {
@@ -218,9 +230,15 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
     private async Task<SyncJobResult?> TrySync(bool onlyHarmony = false)
     {
         await FieldWorksSends();
+        _readByMerge = [];
         try
         {
-            return await _simulation.SyncUnlessKilled(onlyHarmony);
+            var result = await _simulation.SyncUnlessKilled(onlyHarmony);
+            var isPending = PendingMergeService.Exists(_simulation.FwDataProject);
+            // One that was killed and isn't pending was never saved
+            if (isPending || result?.Status is SyncJobStatusEnum.CrdtSyncFailed) _notInLexbox.UnionWith(_readByMerge);
+            else if (result?.Status is SyncJobStatusEnum.Success or SyncJobStatusEnum.SuccessHarmonyOnly) _notInLexbox.Clear();
+            return result;
         }
         finally
         {
@@ -320,6 +338,7 @@ public class RandomMergeRecoveryTests(SyncFixture fixture, SyncSimulationTemplat
         _simulation.DuringNextMerge = async () =>
         {
             _simulation.LexboxIsDown = losesLexbox;
+            _readByMerge = [.. FieldWorksTexts];
             await NoteWhatIsGone();
             if (!liteEdits) return;
             Log("  during the merge:");
