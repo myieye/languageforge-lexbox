@@ -1,6 +1,8 @@
 import {expect, test, type Page} from '@playwright/test';
 import {find, openPage, say} from './add-words.page';
 
+const redDot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
+
 const collected = async (page: Page, prompts: string[]) => (await find(page, ({senses}) => senses.some(({gloss}) => Object.values(gloss).some(text => prompts.includes(text)))))
   .map(({lexemeForm, senses}) => [lexemeForm.seh ?? (lexemeForm['seh-Zxxx-x-audio'] ? 'recording' : undefined), senses[0].gloss] as const)
   .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
@@ -48,6 +50,23 @@ test.describe('on a small phone', () => {
     await page.waitForTimeout(700);
     await ui.stop.click();
     await expect(page.locator('[data-testid=prompt-bar][inert]')).toBeHidden();
+  });
+
+  test('a photo waits for its word until the list comes to it again', async ({page}) => {
+    const ui = await openList(page, 'zzwater\nzzmoon');
+    await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
+    await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+    await ui.next.click();
+    await expect(ui.card).toBeHidden();
+    await say(ui, page);
+    await ui.next.click();
+    await page.getByRole('button', {name: 'Go through the meanings without a word'}).click();
+    await expect(ui.prompt).toHaveText('zzwater');
+    await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
+    await say(ui, page);
+    await expect(ui.card.getByRole('button', {name: /Play|Pause/})).toBeVisible();
+    await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+    expect(await collected(page, ['zzwater', 'zzmoon'])).toEqual([['recording', {en: 'zzmoon'}], ['recording', {en: 'zzwater'}]]);
   });
 
   test('everything is in reach under a long prompt', async ({page}) => {

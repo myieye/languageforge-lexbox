@@ -57,7 +57,8 @@ the next one. If there is a second word for the same meaning, add it before you 
 The meaning is saved with each word.
 
 - **No word for it, or not now:** press the arrow. Nothing is saved. At the end of the list, the round arrow
-  goes through all meanings that have no word yet. A meaning with only a photo is one of them.
+  goes through all meanings that have no word yet. A meaning with only a photo is one of them. If you took the photo
+  on this device, you see it again, and what you say or type then is the word for it.
 - **The dictionary already has a word with exactly this meaning:** the meaning is passed over. Go back with the
   left arrow to see the word, or to add another one. If one of its meanings is *water; river*, that isn't exactly
   *water*, so you are asked for it. Upper and lower case don't matter, unless the list has both, like *Arm* and *arm*
