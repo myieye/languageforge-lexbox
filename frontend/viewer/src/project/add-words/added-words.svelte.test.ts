@@ -1275,7 +1275,7 @@ describe('on a device with several users', () => {
   it('a word waits for the one who added it', async () => {
     failNext.createEntry = 'before';
     const first = openAndClose('crdt:demo', 'one');
-    first.words.addText('kali');
+    first.words.addText(undefined, 'kali');
     await settled(first.words);
     first.close();
     const other = open('crdt:demo', 'two');
@@ -1315,7 +1315,7 @@ describe('when the device is full', () => {
     vi.spyOn(store, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'));
     failNext.createEntry = 'before';
     const words = open();
-    words.addText('mwezi');
+    words.addText(undefined, 'mwezi');
     await settled(words);
     await vi.waitFor(() => expect(messages()).toHaveLength(1));
     expect(messages()[0]).toContain('mwezi');
@@ -1324,7 +1324,7 @@ describe('when the device is full', () => {
   it('nothing is said about a word that is saved', async () => {
     vi.spyOn(store, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'));
     const words = open();
-    words.addText('kali');
+    words.addText(undefined, 'kali');
     await settled(words);
     expect(only().lexemeForm.seh).toBe('kali');
     expect(messages()).toEqual([]);
@@ -1333,7 +1333,7 @@ describe('when the device is full', () => {
   it('nor about one that the device keeps', async () => {
     failNext.createEntry = 'before';
     const words = open();
-    words.addText('kali');
+    words.addText(undefined, 'kali');
     await settled(words);
     expect(words.words[0].status).toBe('failed');
     expect(messages()).toEqual([]);
