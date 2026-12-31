@@ -12,7 +12,6 @@ import {SvelteMap, SvelteSet} from 'svelte/reactivity';
 import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import type {IMediaFilesServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMediaFilesServiceJsInvokable';
 import {devSettings} from '$lib/layout/dev-settings.svelte';
-import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {EventBus} from '$lib/services/event-bus';
 
 type ProjectType = 'crdt' | 'fwdata' | undefined;
@@ -49,11 +48,9 @@ export class ProjectContext {
   #projectType: ProjectType = $state(undefined);
   #server = $state<ILexboxServer>();
   #projectData = $state<IProjectData>();
-  // Latest role pushed by the backend; wins over the role in #projectData, which is a snapshot from opening the project.
-  #latestRole = $state<UserProjectRole>();
-  #projectDataWithLatestRole = $derived(this.#projectData && this.#latestRole !== undefined
-    ? {...this.#projectData, role: this.#latestRole}
-    : this.#projectData);
+  // Latest user and role pushed by the backend; they win over #projectData, which is a snapshot from opening the project.
+  #latest = $state<Pick<IProjectData, 'role' | 'lastUserId'>>();
+  #latestProjectData = $derived(this.#projectData && {...this.#projectData, ...this.#latest});
   #historyService: IHistoryServiceJsInvokable | undefined = $state(undefined);
   #syncService: ISyncServiceJsInvokable | undefined = $state(undefined);
   #mediaFilesService: IMediaFilesServiceJsInvokable | undefined = $state(undefined);
@@ -100,7 +97,7 @@ export class ProjectContext {
     return this.#server;
   }
   public get projectData(): IProjectData | undefined {
-    return this.#projectDataWithLatestRole;
+    return this.#latestProjectData;
   }
   public get features(): IMiniLcmFeatures {
     const features = this.#features.current ?? {};
@@ -175,13 +172,13 @@ export class ProjectContext {
   }
 
   /**
-   * Keep {@link projectData}'s role and {@link features} (write) in sync with role changes from the backend.
-   * Call before opening the project: opening triggers a sync, which can change the role before {@link setup} runs.
+   * Keep {@link projectData}'s user and role and {@link features} (write) in sync with the backend, e.g. when somebody else signs in.
+   * Call before opening the project: opening triggers a sync, which can change them before {@link setup} runs.
    * A change published before the project's data was read is already in that data, so nothing is missed.
    */
   public watchProjectRole(eventBus: EventBus): void {
     const unsubscribe = eventBus.onProjectRoleChanged(this.projectCode, event => {
-      this.#latestRole = event.role;
+      this.#latest = {role: event.role, lastUserId: event.lastUserId};
       void this.#features.refetch();
     });
     this.#rootCleanups.push(unsubscribe);

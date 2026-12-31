@@ -11,7 +11,7 @@ import {changedTexts, mergeEdit, mergeEdits, same, type Conflict, type Edit} fro
  * - refused: somebody else changed the same text; what is left of it is about to be redone.
  * - unanswered: may or may not be saved, because the connection was lost or the page reloaded before the answer.
  */
-type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'refused' | 'unanswered'; onlyIfUnchanged?: boolean};
+type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'refused' | 'unanswered'; onlyIfUnchanged?: boolean; user?: string};
 
 /** What of an edited object is gone, if that is why the edit isn't saved. */
 export type Removed = 'all' | 'part';
@@ -19,6 +19,8 @@ export type Removed = 'all' | 'part';
 type Options<T> = {
   /** Unique for the project and the type of object. */
   storageKey: () => string;
+  /** Can be known later than this is created. Edits from before anybody was signed in are redone for whoever opens the project next. */
+  user?: () => string | undefined;
   load: (id: string) => Promise<T | undefined>;
   /** Resolves to what is saved then. Undefined if nothing was, because `onlyIfUnchanged` and somebody else changed the same text. */
   save: (before: T, after: T, onlyIfUnchanged: boolean) => Promise<T | undefined>;
@@ -43,6 +45,9 @@ export class Autosave<T extends {id: string}> {
   readonly #refusedCallbacks = new Set<(edit: Edit<T>) => void>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #refused = new Map<string, RefusedEdit<T>[]>();
+  /** Of other users of this tab, from before a reload. They wait until those are back. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #ofOthers = new Map<string, UnsavedEdit<T>[]>();
   /** Some edits wait for the connection to come back. */
   interrupted = $state(false);
 
@@ -52,7 +57,10 @@ export class Autosave<T extends {id: string}> {
 
   /** Call once, when the backend can be called: redoes what was unsaved when the page reloaded. */
   start(): void {
-    for (const [id, edits] of this.#stored()) {
+    const user = this.options.user?.();
+    for (const [id, stored] of this.#stored()) {
+      const edits = stored.filter((edit) => !user || !edit.user || edit.user === user);
+      if (edits.length < stored.length) this.#ofOthers.set(id, stored.filter((edit) => !edits.includes(edit)));
       this.#keep(id, edits.map((edit) => ({...edit, status: edit.status === 'waiting' ? 'waiting' : 'unanswered'})));
     }
     this.#recoverAll();
@@ -215,8 +223,11 @@ export class Autosave<T extends {id: string}> {
     if (edits.length) this.#unsaved.set(id, edits);
     else this.#unsaved.delete(id);
     this.interrupted = [...this.#unsaved.values()].some((unsaved) => isInterrupted(unsaved) && unsaved[0].status !== 'refused');
+    const user = this.options.user?.();
+    for (const edit of edits) edit.user ??= user;
+    const stored = [...this.#ofOthers.get(id) ?? [], ...edits];
     const key = this.#storagePrefix + id;
-    tryStorage((storage) => (edits.length ? storage.setItem(key, JSON.stringify(edits)) : storage.removeItem(key)));
+    tryStorage((storage) => (stored.length ? storage.setItem(key, JSON.stringify(stored)) : storage.removeItem(key)));
   }
 
   #stored(): [string, UnsavedEdit<T>[]][] {
