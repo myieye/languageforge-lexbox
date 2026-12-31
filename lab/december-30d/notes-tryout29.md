@@ -36,3 +36,21 @@ An update:
 - Round 2: the merge undone from the phone’s history after the sync, while the other side edits, moves and adds a picture and FieldWorks edits, nests, merges and deletes in the same words: 9/19, then 0/0, all equal; the texts typed offline are back in the word. (Known: parts only FieldWorks has, such as the pronunciation, stay with the word that remained.)
 - Part 3: a team on develop’s app (view, chosen view and list mode, comments, words, picture, rich text edits, deletions, all unsent), one phone updated: everything kept, unsent edits went out, first sync of the new server 172/9 then 0/0, old and new device show the same. Killed at 100 to 3500 ms after the project was asked for, 17 times: the next start always ends in the same data as without a kill. (Develop keeps no drafts of comments, so none can be lost.)
 - The old device beside the new one: merges, moves and nesting on the new device and in FieldWorks, edits of the same words on the old one: 6/7, then 0/0, texts land in the merged words; the old app shows both words until it is updated (known, #389). Then the old device updated with unsent edits in both merged-away words: all arrive (0/2, then 0/0), four sides and replay equal.
+- Lists and settings changed in FieldWorks while two devices have unsent edits in them (custom field deleted, renamed, added, part of speech deleted and merged, domain and publication deleted, writing system added, hidden, moved to the front, allomorph deleted): 31/4, then 0/0, all equal; the person is told about the text in the deleted field. Finding, known (waits for the upstream change about hidden writing systems): the sync puts a writing system back that was hidden in FieldWorks. A word with everything deleted on one device, synced, restored on the other: equal to before on both sides, links and reversal entry included.
+- Two windows at random (typing at the start, middle, end, over a selection and by paste; leaving by click, Tab, or straight to another word; examples, meanings, order, parts of speech, deletions, merges with undo, links): in the FieldWorks project, then in a synced one with the two devices exchanging every 1.5 s, and with FieldWorks edits and syncs running meanwhile: about 450 texts, none lost; every last sync 0/0, four sides and replay equal.
+- The update of a project with 3,000 words, killed at ten moments between 2.5 and 12 s of its 10 s: always the same data as without a kill.
+- One text of a random run was gone: typed in a translation while the other window deleted its example. Tried by hand: the first window is told, with the text that was typed.
+- Hidden writing system, tried alone: hidden in FieldWorks, then a sync. Develop: every sync stops with "already exists". Combined: the sync works, but shows it in FieldWorks again (0/1). Known; it waits for the upstream change about hidden writing systems.
+
+## Result
+
+No new fault in the data, so nothing to fix. Findings:
+
+| Finding | Real | On develop | Belongs to | How bad |
+| --- | --- | --- | --- | --- |
+| A writing system hidden in FieldWorks is shown there again by the next sync | yes, known | worse: no sync works any more | #200, waits for the upstream change | medium: annoying, nothing lost |
+| The text fields in the recording dialog look editable but aren't | yes | not checked | none | small |
+
+**Not tried:** FieldWorks itself, WebKit and Firefox, a real phone, the real Lexbox server and its roles beyond the editor role stored on a device, uploads of pictures and recordings (the stand-in has none), an update of a FieldWorks project's own settings, the first release's own branch (only the combined branch was killed halfway), a full disk, several projects at once. Pictures and recordings were changed in the FieldWorks project; in the synced one only pictures were added.
+
+Scripts: `backend/FwLite/Tryout/scripts/t29` on claude/lab-tryout-29-lane3.
