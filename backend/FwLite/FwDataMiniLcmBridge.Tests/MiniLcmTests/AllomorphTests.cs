@@ -302,6 +302,47 @@ public class AllomorphTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         after.Where((_, i) => i != index).Should().BeEquivalentTo(before.Where((_, i) => i != index));
     }
 
+    [Theory]
+    [InlineData("im")]
+    [InlineData("im-")] // as the list shows it
+    [InlineData("IM")]
+    [InlineData("ı́m")]
+    public async Task SearchFindsAWordByItsAllomorphs(string query)
+    {
+        var entry = await NewEntry("in", MorphTypeKind.Prefix);
+        AddAffix(entry, "il", MorphTypeKind.Prefix);
+        AddAffix(entry, query == "ı́m" ? "ı́m" : "im", MorphTypeKind.Prefix);
+        var other = await NewEntry("in", MorphTypeKind.Prefix);
+        AddAffix(other, null, MorphTypeKind.Prefix);
+        AddAffixProcess(other);
+
+        (await Api.SearchEntries(query).ToArrayAsync()).Should().ContainSingle().Which.Id.Should().Be(entry.Guid);
+        (await Api.CountEntries(query)).Should().Be(1);
+        (await Api.GetEntryIndex(entry.Guid, query)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SearchPutsAWordThatIsTheQueryBeforeOneThatHasItAsAnAllomorph()
+    {
+        var withAllomorph = await NewEntry("go");
+        AddStem(withAllomorph, "went");
+        var word = await NewEntry("went");
+
+        var found = await Api.SearchEntries("went", new QueryOptions(new SortOptions(SortField.SearchRelevance))).ToArrayAsync();
+
+        found.Select(e => e.Id).Should().Equal(word.Guid, withAllomorph.Guid);
+    }
+
+    [Fact]
+    public async Task SearchDoesNotLookAtTheRecordingOfAnAllomorph()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "en-Zxxx-x-audio", Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Vernacular });
+        var allomorph = AddStem(await NewEntry("go"), null);
+        Edit(() => allomorph.Form.set_String(Cache.WritingSystemFactory.GetWsFromStr("en-Zxxx-x-audio"), "went.wav"));
+
+        (await Api.SearchEntries("went").ToArrayAsync()).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task SavingAnEntryLeavesItsAllomorphsUntouched()
     {

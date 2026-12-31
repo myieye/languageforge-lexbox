@@ -1127,6 +1127,7 @@ public partial class FwDataMiniLcmApi(
         var matchDiacritics = options?.MatchDiacritics ?? false;
         return entry => entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
                         entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
+                        entry.SearchAllomorphs(query, matchDiacritics) ||
                         entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
     }
 

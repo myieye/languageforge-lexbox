@@ -17,6 +17,12 @@ change them in FieldWorks Lite.
    **View** choose **FieldWorks Classic**.
 3. Open an entry that has allomorphs. They are listed under **Allomorphs**.
 
+## Can I search for them?
+
+Yes. In a **Classic FieldWorks Project**, search finds an entry by its allomorphs too, in both views, and
+so does the check for similar words when you add a new one. The project from Lexbox doesn't know
+them, so search doesn't find them there.
+
 ## I don't see the field
 
 - The entry has no allomorphs.
