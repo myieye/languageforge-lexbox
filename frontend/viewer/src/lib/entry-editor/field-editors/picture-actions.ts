@@ -3,16 +3,21 @@ import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLite
 import {AppNotification} from '$lib/notifications/notifications';
 import {saveFile} from '$lib/utils/save-file';
 import {gt} from 'svelte-i18n-lingui';
-import {mergeEdit} from '../merge-edit';
+import {mergeEdit, type Conflict} from '../merge-edit';
 
-type PictureContent = Pick<IPicture, 'caption' | 'mediaUri'>;
+export type PictureContent = Pick<IPicture, 'caption' | 'mediaUri'>;
 
-/** What changed elsewhere since `before` stays, unless it was changed in `edited` too. */
-export function mergePicture(before: PictureContent, edited: PictureContent, current: IPicture): IPicture {
-  function contentOf({caption, mediaUri}: PictureContent) {
-    return {caption: caption ?? {}, mediaUri};
-  }
-  return {...current, ...mergeEdit(contentOf(before), contentOf(current), contentOf(edited)).merged};
+/** What changed elsewhere since `before` stays, and `notifyCaptionNotSaved` offers the own text to copy. Only a replaced file wins. */
+export function mergePicture(before: PictureContent, edited: PictureContent, current: IPicture): {merged: IPicture, conflicts: Conflict[]} {
+  const {merged: caption, conflicts} = mergeEdit(before.caption ?? {}, edited.caption ?? {}, current.caption ?? {});
+  const mediaUri = edited.mediaUri === before.mediaUri ? current.mediaUri : edited.mediaUri;
+  return {merged: {...current, caption, mediaUri}, conflicts};
+}
+
+export function notifyCaptionNotSaved(conflicts: Conflict[]): void {
+  if (!conflicts.length) return;
+  const text = conflicts.flatMap((c) => c.texts).join('\n');
+  AppNotification.error(gt`Some of your last changes to "${gt`Caption`}" were not saved`, text, text);
 }
 
 export type DownloadPictureResult = {success: true} | {success: false; errorMessage?: string};

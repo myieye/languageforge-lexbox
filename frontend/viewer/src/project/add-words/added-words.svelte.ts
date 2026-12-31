@@ -36,6 +36,8 @@ interface Options {
   /** The words of the dictionary with this text */
   find: (text: string) => Promise<IEntry[]>;
   project: string;
+  /** Who is signed in, if anybody */
+  user?: () => string | undefined;
   languages: () => WordLanguages;
   /** Before that they are empty */
   languagesReady: () => Promise<void>;
@@ -81,6 +83,8 @@ export class AddedWord {
   /** The same words, but this one was added all the same: it had a sound or photo already, or was saved under another text */
   twins: IEntry[] = [];
   running: Promise<void> | undefined;
+  /** Neither the project nor the device has it: the device is full, or keeps nothing */
+  onlyHere = false;
   /** It was removed and is only here because that failed */
   removalFailed = false;
 
@@ -152,6 +156,7 @@ export function useAddedWords(): AddedWords {
     },
     // The type too: a FieldWorks project and its copy share their code and ids.
     project: `${project.projectType}:${project.projectCode}`,
+    user: () => project.projectData?.lastUserId,
     languages: () => ({
       word: writingSystems.vernacularNoAudio[0]?.wsId,
       gloss: writingSystems.analysisNoAudio[0]?.wsId,
@@ -207,6 +212,10 @@ export class AddedWords {
     $effect(() => () => void this.#close());
   }
 
+  get user(): string | undefined {
+    return this.#options.user?.();
+  }
+
   /** Call when the project is open: saves what was left when the app or the project was closed. */
   start(): Promise<void> {
     return this.#started ??= this.#start();
@@ -249,7 +258,7 @@ export class AddedWords {
   }
 
   #adopt(data: StoredWord): AddedWord {
-    const word = new AddedWord({...data, session: this.session});
+    const word = new AddedWord({...data, session: this.session, user: this.user ?? data.user});
     word.complete = true;
     if (data.removed) {
       void this.#store({...word.data});
@@ -270,8 +279,9 @@ export class AddedWords {
     await navigator.locks.request(lockName(session), {signal}, action).catch(error => signal.aborted || logError(error));
   }
 
-  #stored(): Promise<StoredWord[]> {
-    return this.#options.store.all(this.project);
+  /** What another user of this device added waits for them. */
+  async #stored(): Promise<StoredWord[]> {
+    return (await this.#options.store.all(this.project)).filter(({user}) => !user || user === this.user);
   }
 
   /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
@@ -315,6 +325,7 @@ export class AddedWords {
       pictureId: randomId(),
       project: this.project,
       session: this.session,
+      user: this.user,
       addedAt: Date.now(),
       // The store cannot clone a proxy
       ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: $state.snapshot(this.topic)}),
@@ -616,8 +627,21 @@ export class AddedWords {
   }
 
   #store(data: StoredWord): Promise<void> {
-    // full or blocked: the word is still saved to the project
-    return this.stored = this.#options.store.put(data).catch(logError);
+    return this.stored = this.#options.store.put(data).then(() => true, (error) => {
+      logError(error); // full or blocked: the word is still saved to the project
+      return false;
+    }).then((isKept) => {
+      const word = this.words.find(({id}) => id === data.id);
+      if (word) word.onlyHere = !isKept;
+    });
+  }
+
+  /** Every other word that isn't saved yet is still there at the next start */
+  async #tellIfOnlyHere(word: AddedWord): Promise<void> {
+    await this.stored;
+    if (!word.onlyHere || word.status !== 'failed') return;
+    AppNotification.error(gt`"${word.text ?? word.gloss ?? ''}" is not saved, and this device has no room to keep it. Try again before you close the app.`,
+      undefined, undefined, `only-here-${word.id}`);
   }
 
   async #forget(word: {id: string}): Promise<void> {
@@ -655,7 +679,9 @@ export class AddedWords {
         }
       } catch (error) {
         logError(error); // the word shows it, and has the way to try again
-        if (!word.dirty) word.status = 'failed';
+        if (word.dirty) continue;
+        word.status = 'failed';
+        void this.#tellIfOnlyHere(word);
       }
     }
   }

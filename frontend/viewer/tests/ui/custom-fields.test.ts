@@ -200,6 +200,28 @@ test('a change in another language arrives while typing, and both stay', async (
   await expect.poll(() => savedRegion(page)).toEqual({en: 'Along the river bank!', pt: 'Nas colinas'});
 });
 
+test('the same text changed elsewhere while typing is replaced, and shown to copy', async ({page}) => {
+  await openAmbuk(page);
+  const region = field(page, ids.region);
+  await region.getByRole('textbox').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' mine');
+  await page.evaluate(async ({ambukId, region}) => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const before = (await demoApi.getEntry(ambukId))!;
+    const after = structuredClone(before);
+    after.customFields!.texts[region].en = {spans: [{text: 'theirs', ws: 'en'}]};
+    await demoApi.updateEntry(before, after);
+  }, {ambukId, region: ids.region});
+  const note = region.getByRole('status').filter({hasText: 'Your text replaces "theirs"'});
+  await expect(note).toBeVisible();
+  await page.keyboard.type('!');
+  await expect(region.getByRole('textbox').first()).toHaveText('Along the river mine!');
+  await page.keyboard.press('Tab');
+  await expect.poll(() => savedRegion(page)).toHaveProperty('en', 'Along the river mine!');
+  await expect(note).toBeVisible();
+});
+
 test('a single text that arrives in another language while typing does not take the typed text away', async ({page}) => {
   await openAmbuk(page);
   await field(page, ids.remark).getByRole('textbox').click();
@@ -217,6 +239,7 @@ test('a single text that arrives in another language while typing does not take 
   await page.keyboard.press('Tab');
   await expect.poll(() => savedRemark(page)).toEqual({seh: 'ambuka mine'});
   await expect(field(page, ids.remark)).toContainText('ambuka mine');
+  await expect(field(page, ids.remark)).toContainText('Your text replaces "theirs"');
 });
 
 test('a single text that arrives in another language while one is being cleared stays', async ({page}) => {

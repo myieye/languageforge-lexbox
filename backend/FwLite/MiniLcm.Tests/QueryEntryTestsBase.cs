@@ -1181,6 +1181,27 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
         results.Should().Equal("ccc", "bbbb", "");
     }
 
+    [Theory]
+    [InlineData("house", ExtraSearchFields.None)]
+    [InlineData("ho", ExtraSearchFields.None)] // too short for the full text search
+    [InlineData("house", ExtraSearchFields.Definition)]
+    public async Task RankedOrder_WordsThatLookTheSame_AreInTheOrderOfTheirMorphTypes(string searchTerm, ExtraSearchFields fields)
+    {
+        MorphTypeKind[] morphTypes = [MorphTypeKind.Stem, MorphTypeKind.Prefix, MorphTypeKind.Suffix];
+        // the ids are in the opposite order
+        foreach (var (i, morphType) in morphTypes.Index())
+        {
+            await Api.CreateEntry(new Entry
+            {
+                Id = new Guid(9 - i, 0, 0, new byte[8]), MorphType = morphType, LexemeForm = { ["en"] = "aa" },
+                Senses = [new Sense { Gloss = { ["en"] = "house" } }],
+            });
+        }
+
+        var options = new QueryOptions(new(SortField.SearchRelevance)) { SearchFields = fields };
+        (await Api.SearchEntries(searchTerm, options).Select(e => e.MorphType).ToArrayAsync()).Should().Equal(morphTypes);
+    }
+
     [Fact]
     public async Task RankedOrder_MatchDiacritics_AppliesToGlosses()
     {

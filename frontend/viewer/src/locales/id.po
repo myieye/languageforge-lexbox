@@ -67,6 +67,10 @@ msgstr ""
 msgid "“{0}” is in the list now, and “{1}” was not added."
 msgstr ""
 
+#: src/project/add-words/added-words.svelte.ts
+msgid "\"{0}\" is not saved, and this device has no room to keep it. Try again before you close the app."
+msgstr ""
+
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "\"{0}\" is not yet set up for FieldWorks Lite."
 msgstr ""
@@ -1683,6 +1687,7 @@ msgid "Capital letters differ"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Caption"
 msgstr "Keterangan"
@@ -4180,6 +4185,11 @@ msgstr ""
 #. Note beside the Restore button of a deleted entry/word, shown when the deletion may already have reached FieldWorks Classic
 #: src/lib/restore/RestoreNote.svelte
 msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
+msgstr ""
+
+#. Follows the note about undoing a merge. "Reversal entries" are the entries of a reversal index in FieldWorks: words in another language that lead to a meaning
+#: src/lib/merge/UndoMergeNote.svelte
+msgid "If two meanings were joined, reversal entries also keep the other meaning. You can unlink it in FieldWorks."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
@@ -7898,7 +7908,13 @@ msgstr ""
 msgid "Snapshots rebuilt"
 msgstr ""
 
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first."
+msgstr ""
+
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+#: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
+#: src/lib/entry-editor/field-editors/picture-actions.ts
 msgid "Some of your last changes to \"{0}\" were not saved"
 msgstr ""
 

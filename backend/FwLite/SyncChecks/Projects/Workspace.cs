@@ -22,7 +22,8 @@ public sealed class Workspace : IAsyncDisposable
     private readonly ServiceProvider _services;
     private readonly List<AsyncServiceScope> _scopes = [];
 
-    public Workspace()
+    /// <param name="repeatsMerges">Whether the sync repeats merges made in FLEx in FwLite</param>
+    public Workspace(bool? repeatsMerges = null)
     {
         Directory.CreateDirectory(FlexFolder);
         Directory.CreateDirectory(FwLiteFolder);
@@ -30,7 +31,7 @@ public sealed class Workspace : IAsyncDisposable
             .AddSyncServices(nameof(Workspace), mockFwProjectLoader: false)
             .AddSingleton<IProjectLoader, WorkspaceProjectLoader>()
             .AddSingleton<IMediaAdapter, ReferencedMediaAdapter>()
-            .Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = true)
+            .Configure<FwLiteProjectSyncConfig>(c => c.RepeatFieldWorksMergesInCrdt = repeatsMerges ?? RepeatedMerges.ByDefault)
             .AddSingleton<ErrorRecorder>()
             .AddSingleton<ILoggerProvider>(s => s.GetRequiredService<ErrorRecorder>())
             .Configure<FwDataBridgeConfig>(c =>

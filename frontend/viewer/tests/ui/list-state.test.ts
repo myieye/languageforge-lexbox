@@ -630,9 +630,10 @@ test.describe('Next and previous word', () => {
     await row.click();
     await expect(openHeadword(boundary)).toBeVisible();
     await nextWord().click();
-    const other = headwords().filter({hasNotText: boundary}).first();
-    const otherText = (await other.textContent())!;
-    await other.click();
+    // By its name: the list may still scroll to the opened word, and then the first row is another one
+    const shown = (await headwords().allTextContents()).map(text => text.trim());
+    const otherText = shown[shown.indexOf(boundary) - 1];
+    await projectPage.entriesList.entryRows.filter({has: page.getByRole('heading', {name: otherText, exact: true})}).first().click();
     await page.waitForTimeout(3000);
     await expect(openHeadword(otherText)).toBeVisible();
   });

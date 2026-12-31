@@ -683,6 +683,9 @@ public class EntryRestoreService(
                 .ToLookup(c => c.EntityId, c => (commits[c.CommitId], c.Change));
         }
 
+        public static bool IsMerge(IChange change) =>
+            change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(DeleteWithMergedChange<>);
+
         private static bool IsDelete(IChange change) =>
             change.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() is var definition
             && (definition == typeof(DeleteChange<>) || definition == typeof(DeleteWithMergedChange<>));

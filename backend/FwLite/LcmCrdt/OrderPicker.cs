@@ -102,7 +102,7 @@ public static class OrderPicker
 
     // Duplicated logic because Picture can't be IObjectWithId but needs to be ordered.
     // CreateSensePictureChange uses it while changes are replayed, so every version has to pick the same order here, even one that is taken.
-    // It never has a MoreToCome: that isn't stored, and that change takes it out. See PickFreeOrder for who picks an order to store.
+    // So it doesn't change any more, and doesn't look at MoreToCome, which isn't stored. See PickFreeOrder for who picks an order to store.
     public static double PickOrder<T>(List<T> items, BetweenPosition? between = null)
         where T : class, IOrderable
     {
@@ -123,7 +123,7 @@ public static class OrderPicker
             (null, _) => next.Order - 1,
             // If the next item has been shifted previous the previous item, then between is likely not the actual intent,
             // so we revert to only using previous
-            _ => previous.Order < next.Order ? ((previous.Order * (between!.MoreToCome + 1)) + next.Order) / (between.MoreToCome + 2) : previous.Order + 1,
+            _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
     }
 }

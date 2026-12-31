@@ -18,5 +18,6 @@
 {#if mayBeInFieldWorks.current}
   <p {id} class="text-sm">
     {$t`FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number, a date or an item of a list in the same field, one of them can't come back.`}
+    {$t`If two meanings were joined, reversal entries also keep the other meaning. You can unlink it in FieldWorks.`}
   </p>
 {/if}

@@ -121,6 +121,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // Before anything looks for what is gone. Nobody deleted these, and FieldWorks still has them where they were
         var restoredLate = projectSnapshot is null ? [] : await crdt.RestoreEverybodysLateParts();
+
         var swaps = new LexemeFormSwaps(crdt, crdtApi, fwdata, fwdataApi as RecordingMiniLcmApi, logger);
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
@@ -131,6 +132,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         if (projectSnapshot is not null) syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + senseParentChanges.Count };
 
         syncResult = syncResult with { CrdtChanges = syncResult.CrdtChanges + restoredLate.Length };
+
         if (!dryRun)
         {
             // a Harmony sync could have brought one in the meantime

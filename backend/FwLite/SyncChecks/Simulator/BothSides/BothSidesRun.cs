@@ -47,7 +47,7 @@ public record WordCase(SharedWord Word, WordEdit? InFlex, WordEdit? InFwLite, Wo
 }
 
 /// <summary>Does all cases in one go, with one word for each, and judges what became of every word.</summary>
-public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string> log)
+public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string> log, bool? repeatsMerges = null)
 {
     private const int MaxRounds = 5;
     private readonly Stopwatch _time = Stopwatch.StartNew();
@@ -70,12 +70,13 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
     public async Task<List<(WordCase? Case, string Finding)>> Run()
     {
         var findings = new List<(WordCase?, string)>();
-        await using var simulation = await Simulation.StartUnsynced();
+        await using var simulation = await Simulation.StartUnsynced(repeatsMerges: repeatsMerges);
         var x = await simulation.AddFlexUser("x");
         await AddWords(x);
         await x.SendReceive();
         Log("words are sent");
         await Merge();
+        findings.Should().BeEmpty("without the first sync there is nothing to edit in FwLite");
         Log("first sync");
         var y = timing == Timing.AfterAnotherFlexUser || OnlyFlex ? await simulation.AddFlexUser("y") : null;
         var l = await simulation.AddFwLiteUser("l");

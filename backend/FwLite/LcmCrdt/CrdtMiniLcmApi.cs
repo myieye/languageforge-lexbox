@@ -1,5 +1,4 @@
 using LcmCrdt.Changes;
-using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
 using Microsoft.EntityFrameworkCore;
@@ -515,12 +514,12 @@ public partial class CrdtMiniLcmApi(
         return await entryApi.UpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null, bool onlyIfUnchanged = false)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
     {
         return await entryApi.UpdateEntry(before, after, api ?? this, onlyIfUnchanged);
     }
 
-    public async Task DeleteEntry(Guid id, Entry? onlyIfStill = null)
+    public async Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         await mergeApi.DeleteEntry(id, onlyIfStill);
     }

@@ -101,14 +101,18 @@ public class LexemeFormTests(ITestOutputHelper output) : FootprintTests(output)
         };
     });
 
-    [Fact]
-    public Task Stem_MergedIntoAnEntryWithoutAFormInFlex() => Check(SyncedProject.Untidy, files => MergedIntoAnEntryWithoutAForm(files, "translations"));
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Stem_MergedIntoAnEntryWithoutAFormInFlex(bool repeatsMerges) => Check(SyncedProject.Untidy, files => MergedIntoAnEntryWithoutAForm(files, "translations", repeatsMerges), repeatsMerges: repeatsMerges);
 
-    [Fact]
-    public Task Affix_MergedIntoAnEntryWithoutAFormInFlex() => Check(SyncedProject.FilledIn, files => MergedIntoAnEntryWithoutAForm(files, Affix));
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Affix_MergedIntoAnEntryWithoutAFormInFlex(bool repeatsMerges) => Check(SyncedProject.FilledIn, files => MergedIntoAnEntryWithoutAForm(files, Affix, repeatsMerges), repeatsMerges: repeatsMerges);
 
     /// <summary>The only case in which a lexeme form gets another entry and stays a lexeme form.</summary>
-    private static Scenario MergedIntoAnEntryWithoutAForm(RawProject files, string lexemeForm)
+    private static Scenario MergedIntoAnEntryWithoutAForm(RawProject files, string lexemeForm, bool repeatsMerges)
     {
         var merged = files.Entry(lexemeForm);
         var form = files.Owned(merged, "LexemeForm")[0];
@@ -128,7 +132,9 @@ public class LexemeFormTests(ITestOutputHelper output) : FootprintTests(output)
                 new(merged.Id, "Entry.(deleted)", ""),
                 .. senses.Select(s => new ObjectChange(s.Id, "Sense.(owner)", $"{into}")),
             ],
-            StoredChanges = new Dictionary<string, int> { ["jsonPatch:Entry"] = 1, ["Merge:Entry"] = 1 },
+            StoredChanges = repeatsMerges
+                ? new Dictionary<string, int> { ["jsonPatch:Entry"] = 1, ["Merge:Entry"] = 1 }
+                : new Dictionary<string, int> { ["jsonPatch:Entry"] = 1, ["MoveSenseToEntryChange"] = senses.Count(), ["delete:Entry"] = 1 },
         };
     }
 }
