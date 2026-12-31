@@ -228,6 +228,9 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         var uploadedOrDeleted = (await lcmMediaService.AllResources()).Where(r => r.Remote).Select(r => r.Id).Concat(await lcmMediaService.DeletedResources());
         var missingFiles = uploadedOrDeleted.Where(id => rows.GetValueOrDefault(id) is null or { Revision: 0 }).ToHashSet();
         if (missingFiles.Count == 0) return;
+        // nearly every project has deleted files, and looking through all its words takes seconds in a large one
+        missingFiles.IntersectWith(await lcmMediaService.FilesInUse());
+        if (missingFiles.Count == 0) return;
         var (inUse, inFieldWorks) = await mediaInUse.Find(missingFiles);
         foreach (var fileId in inUse)
         {
