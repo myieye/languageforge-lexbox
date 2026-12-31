@@ -1,0 +1,189 @@
+using System.Reflection;
+using System.Text;
+using MiniLcm.Exceptions;
+using MiniLcm.RichText;
+using MiniLcm.SyncHelpers;
+
+namespace MiniLcm.Tests;
+
+public class ReplacedValuesTests
+{
+    private static readonly Entry Base = new()
+    {
+        Id = Guid.NewGuid(),
+        Senses =
+        [
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Pictures = [new() { Id = Guid.NewGuid(), MediaUri = new(Guid.NewGuid(), "test") }],
+                ExampleSentences = [new() { Id = Guid.NewGuid(), Translations = [new() { Id = Guid.NewGuid() }] }],
+            },
+        ],
+    };
+
+    private static readonly Dictionary<Type, Func<Entry, object>> Objects = new()
+    {
+        [typeof(Entry)] = e => e,
+        [typeof(Sense)] = e => e.Senses[0],
+        [typeof(Picture)] = e => e.Senses[0].Pictures[0],
+        [typeof(ExampleSentence)] = e => e.Senses[0].ExampleSentences[0],
+        [typeof(Translation)] = e => e.Senses[0].ExampleSentences[0].Translations[0],
+    };
+
+    /// <summary>By reflection, so that a new field can't be forgotten</summary>
+    public static TheoryData<Type, string> Fields()
+    {
+        var data = new TheoryData<Type, string>();
+        foreach (var type in Objects.Keys)
+        foreach (var property in type.GetProperties().Where(p => p.CanWrite && IsValue(p.PropertyType)))
+            data.Add(type, property.Name);
+        return data;
+    }
+
+    private static bool IsValue(Type type) => type == typeof(MultiString) || type == typeof(RichMultiString)
+        || type == typeof(RichString) || type == typeof(MorphTypeKind);
+
+    [Theory]
+    [MemberData(nameof(Fields))]
+    public void NoticesEveryField(Type type, string field)
+    {
+        var (own, theirs) = (With(type, field, 1), With(type, field, 2));
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, own, theirs)).Should().Throw<ChangedMeanwhileException>();
+        ReplacedValues.ThrowIfAny(Base, own, Base);
+        ReplacedValues.ThrowIfAny(Base, own, own);
+        ReplacedValues.ThrowIfAny(Base, Base, theirs);
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfNotStill(own, theirs)).Should().Throw<ChangedMeanwhileException>();
+        ReplacedValues.ThrowIfNotStill(own, own.Copy());
+    }
+
+    [Fact]
+    public void NoticesThePartOfSpeech()
+    {
+        var (own, theirs) = (Base.Copy(), Base.Copy());
+        own.Senses[0].PartOfSpeechId = Guid.NewGuid();
+        theirs.Senses[0].PartOfSpeechId = Guid.NewGuid();
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, own, theirs)).Should().Throw<ChangedMeanwhileException>();
+    }
+
+    [Fact]
+    public void LeavesWhatIsGone()
+    {
+        var before = With(typeof(Sense), nameof(Sense.Gloss), 1);
+        var own = With(typeof(Sense), nameof(Sense.Gloss), 2);
+        ReplacedValues.ThrowIfAny(before, own, before with { Senses = [] });
+        ReplacedValues.ThrowIfAny(before, own, null);
+    }
+
+    [Fact]
+    public void ADeletionNoticesWhatWasAdded()
+    {
+        Action<Entry>[] additions =
+        [
+            e => e.Senses.Add(new() { Id = Guid.NewGuid() }),
+            e => e.Senses[0].ExampleSentences.Add(new() { Id = Guid.NewGuid() }),
+            e => e.Senses[0].Pictures.Add(new() { Id = Guid.NewGuid(), MediaUri = new(Guid.NewGuid(), "test") }),
+            e => e.Senses[0].SemanticDomains.Add(new() { Id = Guid.NewGuid(), Code = "1", Name = [] }),
+            e => e.Components.Add(new() { ComplexFormEntryId = e.Id, ComponentEntryId = Guid.NewGuid() }),
+        ];
+        additions.Should().AllSatisfy(add =>
+        {
+            var current = Base.Copy();
+            add(current);
+            FluentActions.Invoking(() => ReplacedValues.ThrowIfNotStill(Base, current)).Should().Throw<ChangedMeanwhileException>();
+            ReplacedValues.ThrowIfAny(Base, Base.Copy(), current);
+        });
+    }
+
+    [Fact]
+    public void AnEditOfTheFormattingOnly_NoticesANewerText()
+    {
+        var bold = Base.Copy();
+        bold.Senses[0].Definition["en"] = new RichString([new RichSpan { Text = "text 1", Ws = "en", Bold = RichTextToggle.On }]);
+        var before = Base.Copy();
+        before.Senses[0].Definition["en"] = new RichString("text 1", "en");
+        var theirs = Base.Copy();
+        theirs.Senses[0].Definition["en"] = new RichString("text 2", "en");
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(before, bold, theirs)).Should().Throw<ChangedMeanwhileException>();
+        ReplacedValues.ThrowIfAny(before, bold, before);
+    }
+
+    [Fact]
+    public void ComparesEachWritingSystem()
+    {
+        var before = Base.Copy();
+        before.Senses[0].Gloss = new() { { "en", "text" }, { "fr", "texte" } };
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        var beside = before.Copy();
+        beside.Senses[0].Gloss["fr"] = "theirs";
+        ReplacedValues.ThrowIfAny(before, own, beside);
+        var same = before.Copy();
+        same.Senses[0].Gloss["en"] = "theirs";
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(before, own, same)).Should().Throw<ChangedMeanwhileException>();
+    }
+
+    [Fact]
+    public void TextsThatAreStoredComposed_AreTheSame()
+    {
+        // An edit arrives decomposed, but a text can have been stored before that was done
+        Entry WithGloss(string gloss, NormalizationForm form)
+        {
+            var entry = Base.Copy();
+            entry.Senses[0].Gloss["en"] = gloss.Normalize(form);
+            entry.Senses[0].Definition["en"] = new RichString(gloss.Normalize(form), "en");
+            return entry;
+        }
+        var seen = WithGloss("\u00e9t\u00e9", NormalizationForm.FormD);
+        var stored = WithGloss("\u00e9t\u00e9", NormalizationForm.FormC);
+        ReplacedValues.ThrowIfAny(seen, WithGloss("mine", NormalizationForm.FormD), stored);
+        ReplacedValues.ThrowIfNotStill(seen, stored);
+    }
+
+    [Fact]
+    public void TakingAPartAway_NoticesWhatItGotMeanwhile()
+    {
+        var withoutSense = Base with { Senses = [] };
+        var withoutExample = Base.Copy();
+        withoutExample.Senses[0].ExampleSentences.Clear();
+        Action<Entry>[] changes =
+        [
+            e => e.Senses[0].ExampleSentences.Add(new() { Id = Guid.NewGuid() }),
+            e => e.Senses[0].Pictures.Add(new() { Id = Guid.NewGuid(), MediaUri = new(Guid.NewGuid(), "test") }),
+            e => e.Senses[0].Gloss["fr"] = "theirs",
+            e => e.Senses[0].ExampleSentences[0].Sentence["en"] = new RichString("theirs", "en"),
+        ];
+        foreach (var change in changes)
+        {
+            var current = Base.Copy();
+            change(current);
+            FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutSense, current)).Should().Throw<ChangedMeanwhileException>();
+        }
+
+        var translated = Base.Copy();
+        translated.Senses[0].ExampleSentences[0].Translations.Add(new() { Id = Guid.NewGuid() });
+        FluentActions.Invoking(() => ReplacedValues.ThrowIfAny(Base, withoutExample, translated)).Should().Throw<ChangedMeanwhileException>();
+
+        var besideIt = Base.Copy();
+        besideIt.Senses[0].Gloss["en"] = "theirs";
+        besideIt.Senses.Add(new() { Id = Guid.NewGuid() });
+        ReplacedValues.ThrowIfAny(Base, withoutExample, besideIt);
+        ReplacedValues.ThrowIfAny(Base, withoutSense, Base.Copy());
+        ReplacedValues.ThrowIfAny(Base, withoutSense, withoutSense);
+    }
+
+    private static Entry With(Type type, string field, int value)
+    {
+        var entry = Base.Copy();
+        PropertyInfo property = type.GetProperty(field)!;
+        var text = $"text {value}";
+        property.SetValue(Objects[type](entry), property.PropertyType switch
+        {
+            var t when t == typeof(MultiString) => new MultiString { { "en", text } },
+            var t when t == typeof(RichMultiString) => new RichMultiString { { "en", new RichString(text) } },
+            var t when t == typeof(RichString) => new RichString(text, "en"),
+            _ => value == 1 ? MorphTypeKind.Suffix : MorphTypeKind.Prefix,
+        });
+        return entry;
+    }
+}

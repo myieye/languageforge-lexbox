@@ -334,14 +334,25 @@ public class WriteNormalizationTests
         Entry? capturedBefore = null;
         Entry? capturedAfter = null;
         Mock.Get(_mockApi)
-            .Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>()))
-            .Callback<Entry, Entry, IMiniLcmApi?>((b, a, _) => { capturedBefore = b; capturedAfter = a; })
+            .Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>(), true))
+            .Callback<Entry, Entry, IMiniLcmApi?, bool>((b, a, _, _) => { capturedBefore = b; capturedAfter = a; })
             .ReturnsAsync(after);
 
-        await _normalizingApi.UpdateEntry(before, after);
+        await _normalizingApi.UpdateEntry(before, after, api: null, onlyIfUnchanged: true);
 
         AssertNormalizedToNfd(capturedBefore, before);
         AssertNormalizedToNfd(capturedAfter, after);
+    }
+
+    [Fact]
+    public async Task DeleteEntry_NormalizesWhatWasSeen()
+    {
+        var seen = NfcTestData.CreateNfcEntry();
+
+        await _normalizingApi.DeleteEntry(seen.Id, seen);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle(i => i.Method.Name == nameof(IMiniLcmApi.DeleteEntry)).Subject;
+        AssertNormalizedToNfd((Entry)call.Arguments[1]!, seen);
     }
 
     [Fact]

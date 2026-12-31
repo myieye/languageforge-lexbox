@@ -1,3 +1,5 @@
+using MiniLcm.Exceptions;
+using MiniLcm.SyncHelpers;
 using System.Globalization;
 
 namespace MiniLcm.Tests;
@@ -410,5 +412,172 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var recreated = await Api.CreateEntry(initial);
         recreated.Should().NotBeNull();
         recreated.Should().BeEquivalentTo(initial);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerText(bool wasCleared)
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var elsewhere = before.Copy();
+        if (wasCleared) elsewhere.Senses[0].Gloss.Values.Remove("en");
+        else elsewhere.Senses[0].Gloss["en"] = "theirs";
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        own.CitationForm["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+
+        var stored = (await Api.GetEntry(Entry1Id))!;
+        stored.Senses[0].Gloss["en"].Should().Be(wasCleared ? "" : "theirs");
+        stored.CitationForm["en"].Should().Be("Kevin");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingInWhatMovedOutOfADeletedEntry()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var senseId = before.Senses[0].Id;
+        await Api.MoveSense(Entry2Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(Entry1Id);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
+        (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("Kevin");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerTextOfASenseThatMovedToAnotherEntry()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var senseId = before.Senses[0].Id;
+        await Api.MoveSense(Entry2Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        var elsewhere = (await Api.GetEntry(Entry2Id))!;
+        var edited = elsewhere.Copy();
+        edited.Senses.Single(s => s.Id == senseId).Gloss["en"] = "theirs";
+        await Api.UpdateEntry(elsewhere, edited);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        own.CitationForm["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+
+        (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("theirs");
+        (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerPartOfSpeechOfASenseThatMovedToAnotherEntry()
+    {
+        var noun = await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "Noun" } } });
+        var verb = await Api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { { "en", "Verb" } } });
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var senseId = before.Senses[0].Id;
+        await Api.MoveSense(Entry2Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.SetSensePartOfSpeech(senseId, verb.Id);
+
+        var own = before.Copy();
+        own.Senses[0].PartOfSpeechId = noun.Id;
+        own.CitationForm["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).PartOfSpeechId.Should().Be(verb.Id);
+        (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerExampleThatMovedToAnotherEntry(bool isRemoved)
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var exampleId = before.Senses[0].ExampleSentences[0].Id;
+        var elsewhere = (await Api.GetEntry(Entry2Id))!;
+        await Api.MoveExampleSentence(Entry2Id, elsewhere.Senses[0].Id, exampleId, new BetweenPosition(null, null), MoveKind.Reparent);
+        elsewhere = (await Api.GetEntry(Entry2Id))!;
+        var edited = elsewhere.Copy();
+        edited.Senses[0].ExampleSentences.Single(e => e.Id == exampleId).Sentence["en"] = new RichString("theirs", "en");
+        await Api.UpdateEntry(elsewhere, edited);
+
+        var own = before.Copy();
+        if (isRemoved) own.Senses[0].ExampleSentences.Clear();
+        else own.Senses[0].ExampleSentences[0].Sentence["en"] = new RichString("mine", "en");
+        own.CitationForm["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Api.GetEntry(Entry2Id))!.Senses[0].ExampleSentences.Single(e => e.Id == exampleId).Sentence["en"].GetPlainText().Should().Be("theirs");
+        (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
+
+        // What moved doesn't get in the way of the rest
+        own = before.Copy();
+        own.CitationForm["en"] = "mine";
+        (await Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).CitationForm["en"].Should().Be("mine");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesBesideOtherChanges()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var elsewhere = before.Copy();
+        elsewhere.CitationForm["en"] = "theirs";
+        elsewhere.Senses[0].Definition["en"] = new RichString("the same");
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        own.Senses[0].Definition["en"] = new RichString("the same");
+        var saved = await Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true);
+
+        saved.Senses[0].Gloss["en"].Should().Be("mine");
+        saved.CitationForm["en"].Should().Be("theirs");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_FormattingDoesNotReplaceANewerText()
+    {
+        var original = (await Api.GetEntry(Entry1Id))!;
+        var withText = original.Copy();
+        withText.Senses[0].Definition["en"] = new RichString("text", "en");
+        var before = await Api.UpdateEntry(original, withText);
+        var elsewhere = before.Copy();
+        elsewhere.Senses[0].Definition["en"] = new RichString("theirs", "en");
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses[0].Definition["en"] = new RichString([new RichSpan { Text = "text", Ws = "en", Bold = RichTextToggle.On }]);
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Api.GetEntry(Entry1Id))!.Senses[0].Definition["en"].GetPlainText().Should().Be("theirs");
+    }
+
+    [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_KeepsAMeaningThatGotAnExample()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var elsewhere = before.Copy();
+        var sense = elsewhere.Senses[0];
+        sense.ExampleSentences.Add(new() { Id = Guid.NewGuid(), SenseId = sense.Id, Sentence = { { "en", new RichString("theirs", "en") } } });
+        await Api.UpdateEntry(before, elsewhere);
+
+        var own = before.Copy();
+        own.Senses.RemoveAt(0);
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
+        (await Api.GetEntry(Entry1Id))!.Senses[0].ExampleSentences.Should().HaveCount(before.Senses[0].ExampleSentences.Count + 1);
+    }
+
+    [Fact]
+    public async Task DeleteEntry_OnlyIfStill_KeepsAnEntryThatGotMore()
+    {
+        var seen = (await Api.GetEntry(Entry1Id))!;
+        var more = seen.Copy();
+        more.Senses[0].Gloss["en"] = "theirs";
+        await Api.UpdateEntry(seen, more);
+
+        await FluentActions.Awaiting(() => Api.DeleteEntry(Entry1Id, seen)).Should().ThrowAsync<ChangedMeanwhileException>();
+        var current = await Api.GetEntry(Entry1Id);
+        current!.Senses[0].Gloss["en"].Should().Be("theirs");
+
+        await Api.DeleteEntry(Entry1Id, current);
+        (await Api.GetEntry(Entry1Id)).Should().BeNull();
     }
 }

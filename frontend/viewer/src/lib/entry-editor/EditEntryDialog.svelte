@@ -2,7 +2,7 @@
   import {resource} from 'runed';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
-  import type {IEntry} from '$lib/dotnet-types';
+  import type {IEntry, IPicture} from '$lib/dotnet-types';
   import {copy} from '$lib/entry-editor/copy';
   import {useEntryAutosave, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
@@ -42,9 +42,12 @@
   let loaded: ReadonlyDeep<IEntry> | undefined;
   /** The entry with what was saved here */
   let saved: ReadonlyDeep<IEntry> | undefined;
+  /** The pictures of the meanings that are deleted here. Pictures are saved at once, so `saved` doesn't have them all. */
+  let deletedPictures: Record<string, IPicture[]> = {};
   // Again for each opening, as it may have changed since
   let entryResource = resource([() => entryId, () => open], async ([entryId, open], _previous, {signal}) => {
     loaded = saved = undefined;
+    deletedPictures = {};
     if (!entryId || !open) return undefined;
     const current = await api.getEntry(entryId);
     signal.throwIfAborted();
@@ -64,7 +67,8 @@
     if (!open || currentMode !== 'edit' || !entry || !saved) return;
     editor?.commitFields();
     const edited = $state.snapshot(entry);
-    if (!same(saved, edited)) autosave.save(saved, edited);
+    const before = {...saved, senses: saved.senses.map(s => deletedPictures[s.id] ? {...s, pictures: deletedPictures[s.id]} : s)};
+    if (!same(saved, edited)) autosave.save(before, edited, {onlyIfUnchanged: true}); // it doesn't show what changed elsewhere
     saved = edited;
   }
   useIdleService().onLeaving(save);
@@ -82,10 +86,10 @@
   }
 
   async function undo({before, after}: Edit<ReadonlyDeep<IEntry>>) {
-    if (autosave.hasUnsaved(after.id)) return autosave.save(before, after);
+    if (autosave.hasUnsaved(after.id)) return autosave.save(before, after, {onlyIfUnchanged: true});
     // only where nobody changed it since
     const current: ReadonlyDeep<IEntry> | undefined = await api.getEntry(after.id);
-    if (current) autosave.save(current, mergeEdit(before, after, current).merged);
+    if (current) autosave.save(current, mergeEdit(before, after, current).merged, {onlyIfUnchanged: true});
   }
 
   useBackHandler({addToStack: () => open, onBack: close, key: 'edit-entry-dialog'});
@@ -106,7 +110,10 @@
       Custom-views should perhaps be scoped to the browse-view. I'm not sure.
       -->
       <RootFields>
-        <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view'} bind:entry canAddSense={false} canAddExample={false}/>
+        <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view'} bind:entry canAddSense={false} canAddExample={false}
+        ondelete={({sense, example}) => {
+          if (sense && !example) deletedPictures[sense.id] = $state.snapshot(sense.pictures);
+        }}/>
       </RootFields>
     {/if}
     <Dialog.DialogFooter>

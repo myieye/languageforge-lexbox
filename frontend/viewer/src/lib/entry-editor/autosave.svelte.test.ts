@@ -15,7 +15,11 @@ describe('Autosave', () => {
   let saved: Word;
   let autosave: Autosave<Word>;
   let stop: () => void;
-  const onNotSaved = vi.fn();
+  const takeBack = vi.fn();
+  const onNotSaved = vi.fn(() => takeBack);
+  let refuse: (after: Word) => boolean;
+  let refuseUnchanged = false;
+  const onSave = vi.fn();
 
   function start() {
     stop = $effect.root(() => {
@@ -23,10 +27,15 @@ describe('Autosave', () => {
         storageKey: () => 'word:test',
         load: () => Promise.resolve({...saved}),
         // like the backend, only what differs
-        save: (before, after) => {
+        save: (before, after, onlyIfUnchanged) => {
+          onSave();
+          if (refuse(after)) return Promise.reject(new Error('refused'));
           const changed = Object.entries(after).filter(([key, value]) => before[key as keyof Word] !== value);
+          const isNewer = ([key, value]: [string, unknown]) => ![before[key as keyof Word], value].includes(saved![key as keyof Word]);
+          if (onlyIfUnchanged && refuseUnchanged && onSave.mock.calls.length < 50) return Promise.resolve(undefined);
+          if (onlyIfUnchanged && changed.some(isNewer)) return Promise.resolve(undefined);
           saved = {...saved, ...Object.fromEntries(changed)};
-          return Promise.resolve();
+          return Promise.resolve({...saved});
         },
         onNotSaved,
       });
@@ -37,7 +46,11 @@ describe('Autosave', () => {
   beforeEach(() => {
     saved = {...original};
     sessionStorage.clear();
-    onNotSaved.mockReset();
+    onNotSaved.mockClear();
+    takeBack.mockClear();
+    refuse = () => false;
+    refuseUnchanged = false;
+    onSave.mockReset();
     start();
   });
   afterEach(() => {
@@ -56,6 +69,60 @@ describe('Autosave', () => {
     expect(onNotSaved).not.toHaveBeenCalled();
   });
 
+  describe('only if unchanged', () => {
+    const settled = () => vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+
+    it('keeps the newer text, and saves the rest', async () => {
+      saved!.gloss = 'newer elsewhere';
+      autosave.save(original, {...original, gloss: 'typed', lexeme: 'typed too'}, {onlyIfUnchanged: true});
+      await settled();
+      expect(saved).toEqual({id: 'word', lexeme: 'typed too', gloss: 'newer elsewhere'});
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed']);
+    });
+
+    it('keeps it also when the next edit was sent before the answer', async () => {
+      saved!.gloss = 'newer elsewhere';
+      const first = {...original, gloss: 'typed'};
+      autosave.save(original, first, {onlyIfUnchanged: true});
+      autosave.save(first, {...first, gloss: 'typed more', lexeme: 'typed too'}, {onlyIfUnchanged: true});
+      await settled();
+      expect(saved).toEqual({id: 'word', lexeme: 'typed too', gloss: 'newer elsewhere'});
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed more']);
+    });
+
+    it('does not replace what arrives while an offline edit is redone', async () => {
+      connection('lost');
+      autosave.save(original, {...original, gloss: 'typed offline'});
+      // the word was read before that, but not saved yet
+      onSave.mockImplementationOnce(() => (saved!.gloss = 'newer elsewhere'));
+      connection('restored');
+      await settled();
+      expect(saved?.gloss).toBe('newer elsewhere');
+      expect(onNotSaved).toHaveBeenCalledExactlyOnceWith(expect.anything(), ['typed offline']);
+    });
+
+    it('gives up, and offers the text, when it is refused although nobody changed it', async () => {
+      refuseUnchanged = true;
+      autosave.save(original, {...original, gloss: 'typed'}, {onlyIfUnchanged: true});
+      await settled();
+      expect(onSave.mock.calls.length).toBeLessThan(10);
+      expect(onNotSaved.mock.calls.map((call: unknown[]) => call[1])).toEqual([['typed']]);
+    });
+
+    it('an ordinary edit wins', async () => {
+      saved!.gloss = 'newer elsewhere';
+      autosave.save(original, {...original, gloss: 'typed'});
+      await settled();
+      expect(saved?.gloss).toBe('typed');
+    });
+  });
+
+  it('sends nothing when nothing changed', () => {
+    autosave.save(original, {...original});
+    expect(onSave).not.toHaveBeenCalled();
+    expect(autosave.hasUnsaved('word')).toBe(false);
+  });
+
   it('reports an edit that a newer text replaced, also when another edit follows', async () => {
     connection('lost');
     autosave.save(original, {...original, gloss: 'typed before the reload'});
@@ -69,5 +136,78 @@ describe('Autosave', () => {
     await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
     expect(saved).toEqual({id: 'word', lexeme: 'typed after it', gloss: 'newer elsewhere'});
     expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed before the reload']);
+  });
+
+  describe('takes back that a text was not saved', () => {
+    const typed = {...original, gloss: 'typed'};
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      refuse = (after) => after.gloss === 'typed';
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function settled() {
+      await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    }
+
+    it('once a newer version of it is saved', async () => {
+      autosave.save(original, typed);
+      autosave.save(typed, {...typed, gloss: 'typed and more'}); // before the first is answered
+      await settled();
+      expect(onNotSaved).toHaveBeenCalledTimes(1);
+      expect(saved.gloss).toBe('typed and more');
+      expect(takeBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('once it is saved at the next attempt', async () => {
+      autosave.save(original, typed);
+      await settled();
+      expect(takeBack).not.toHaveBeenCalled();
+      refuse = () => false;
+      autosave.save(original, typed);
+      await settled();
+      expect(takeBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('but not when the newer version is refused too', async () => {
+      refuse = (after) => after.gloss.startsWith('typed');
+      autosave.save(original, typed);
+      autosave.save(typed, {...typed, gloss: 'typed and more'});
+      await settled();
+      autosave.save(original, {...original, lexeme: 'saved'});
+      await settled();
+      expect(onNotSaved).toHaveBeenCalledTimes(2);
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+
+    it('but not when another field is saved', async () => {
+      autosave.save(original, typed);
+      autosave.save(original, {...original, lexeme: 'saved'});
+      await settled();
+      expect(saved).toEqual({...original, lexeme: 'saved'});
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+
+    it('but not when the newer text was typed where it was not shown', async () => {
+      autosave.save(original, typed);
+      await settled();
+      autosave.save(original, {...original, gloss: 'something else'});
+      await settled();
+      expect(saved.gloss).toBe('something else');
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+
+    it('but not when only one of two texts is saved', async () => {
+      refuse = (after) => after.gloss === 'typed' && after.lexeme === 'too';
+      autosave.save(original, {...typed, lexeme: 'too'});
+      await settled();
+      autosave.save(original, {...original, lexeme: 'too'});
+      await settled();
+      expect(saved).toEqual({...original, lexeme: 'too'});
+      expect(takeBack).not.toHaveBeenCalled();
+    });
   });
 });

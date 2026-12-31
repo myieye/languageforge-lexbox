@@ -105,6 +105,7 @@ public static class FwLiteSharedKernel
         services.AddScoped<ProjectServicesProvider>();
         services.AddSingleton<StartupProjectWarmup>();
         services.AddSingleton<ProjectSaveQueue>();
+        services.AddSingleton<IHostedService>(s => s.GetRequiredService<ProjectSaveQueue>());
         services.AddScoped<IServerHttpClientProvider, LexboxOauthServerClientProvider>();
         services.AddSingleton<LexboxProjectChangeListener>();
         services.AddSingleton<LexboxProjectService>();
