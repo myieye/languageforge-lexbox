@@ -1,0 +1,267 @@
+#pragma warning disable
+using System.Text;
+using FwDataMiniLcmBridge.Api;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LexCore.Sync;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>Random small histories: two words W and V, 1-2 edits on each side; judged from the states on both sides, not from the edits</summary>
+public class Scratch308Tests
+{
+    private static string Env(string n, string d) => Environment.GetEnvironmentVariable(n) ?? d;
+    record S(Guid Entry, Guid? Parent, int Pos, string Examples);
+    sealed class Case
+    {
+        public int No; public Random FwRandom, LiteRandom; public Guid W, V; public Dictionary<Guid, string> Names = [];
+        public string Log = ""; public Dictionary<Guid, S> Before, Fw, Lite; public Dictionary<Guid, Guid> Merged = [];
+        public string Fault = ""; public string FwOps = "", LiteOps = "";
+        public string N(Guid? g) => g is { } x ? Names.GetValueOrDefault(x, x == W ? "W" : x == V ? "V" : "?") : "-";
+        public Guid New(string name, Random r) { var b = new byte[16]; r.NextBytes(b); var g = new Guid(b); Names[g] = name; return g; }
+    }
+
+    [Fact]
+    public async Task Run()
+    {
+        var timing = Env("R308_TIMING", "together"); var variant = Env("R308_VARIANT", "normal"); var count = int.Parse(Env("R308_COUNT", "300"));
+        var ops = int.Parse(Env("R308_OPS", "2")); var seed = int.Parse(Env("R308_SEED", "1")); var kinds = Env("R308_KINDS", "all");
+        await using var _ = new AsyncDisposer(); var fixture = new SyncFixture();
+        fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = Env("R308_MERGES", "true") == "true";
+        await fixture.InitializeAsync();
+        var (fw, crdt) = (fixture.FwDataApi, fixture.CrdtApi);
+        void InFw(Action a) => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("e", "u", fw.Cache.ServiceLocator.ActionHandler, a);
+        var senses = fw.Cache.ServiceLocator.GetInstance<ILexSenseRepository>();
+        ILexSense Make(Case c, string name, ILcmOwningSequence<ILexSense> list, int index, Random r)
+        {
+            var s = fw.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(c.New(name, r));
+            list.Insert(Math.Min(index, list.Count), s); s.Gloss.set_String(fw.Cache.DefaultAnalWs, name);
+            return s;
+        }
+        List<Case> cases = [];
+        for (var i = 0; i < count; i++)
+        {
+            var c = new Case { No = i, FwRandom = new Random(seed * 1000003 + i * 3 + 1), LiteRandom = new Random(seed * 1000003 + i * 3 + 2) };
+            var r = new Random(seed * 1000003 + i * 3);
+            c.W = (await fw.CreateEntry(new Entry { Id = c.New("W", r), LexemeForm = { ["en"] = $"w{i}" } })).Id;
+            c.V = (await fw.CreateEntry(new Entry { Id = c.New("V", r), LexemeForm = { ["en"] = $"v{i}" } })).Id;
+            InFw(() =>
+            {
+                List<ILexSense> all = [];
+                var n = r.Next(3, 6);
+                for (var k = 0; k < n; k++)
+                {
+                    // only the last one's chain, so that a, b, c... is the flat order
+                    var parent = variant == "flat" || all.Count == 0 ? null : all[^1];
+                    while (parent is not null && (r.Next(2) == 0 || Depth(parent) > 2)) parent = parent.Owner as ILexSense;
+                    all.Add(Make(c, ((char)('a' + k)).ToString(), parent?.SensesOS ?? fw.EntriesRepository.GetObject(c.W).SensesOS, 99, r));
+                }
+                for (var k = 0; k < r.Next(1, 3); k++) Make(c, ((char)('p' + k)).ToString(), k == 1 && variant != "flat" && r.Next(2) == 0 ? senses.GetObject(c.Names.First(x => x.Value == "p").Key).SensesOS : fw.EntriesRepository.GetObject(c.V).SensesOS, 99, r);
+                if (kinds.Contains("ex") || kinds == "all")
+                    foreach (var s in all.Take(2)) for (var k = 0; k < 2; k++)
+                    {
+                        var x = fw.Cache.ServiceLocator.GetInstance<ILexExampleSentenceFactory>().Create(c.New("x" + c.N(s.Guid) + k, r), s);
+                        x.Example.set_String(fw.Cache.DefaultAnalWs, "x");
+                    }
+            });
+            cases.Add(c);
+        }
+        await fixture.SyncService.Import(crdt, fw);
+        var snapshot = await fixture.RegenerateAndGetSnapshot();
+        if (variant == "legacy")
+        {
+            await crdt.CopySenseParents(new Dictionary<Guid, Guid>());
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+            if (snapshot.Entries.SelectMany(e => e.Senses).Any(s => s.ParentSenseId is not null)) throw new Exception("has parents");
+        }
+        var model = fixture.Services.GetRequiredService<DataModel>();
+        await using var device = LcmCrdt.Tests.MiniLcmApiFixture.Create(seedWs: false);
+        await device.InitializeAsync();
+        await device.DataModel.SyncWith(model);
+
+        foreach (var c in cases) { c.Before = await State(fw, c); c.Log = Write(c, c.Before); }
+        if (timing != "liteLast") foreach (var c in cases) await LiteEdits(c);
+        if (timing == "together") await device.DataModel.SyncWith(model);
+        InFw(() => { foreach (var c in cases) FwEdits(c); });
+        foreach (var c in cases) c.Fw = await State(fw, c);
+        var old = snapshot;
+        async Task<SyncResult> Sync(ProjectSnapshot s) => await Task.Run(() => fixture.SyncService.Sync(crdt, fw, s)).WaitAsync(TimeSpan.FromMinutes(9));
+        var result = await Sync(snapshot);
+        if (variant == "repeat") await Sync(old); // stopped before the snapshot was written
+        if (timing != "together")
+        {
+            if (timing == "liteLast") foreach (var c in cases) await LiteEdits(c);
+            snapshot = await fixture.RegenerateAndGetSnapshot();
+            await device.DataModel.SyncWith(model);
+            await Sync(snapshot);
+        }
+        foreach (var c in cases)
+        {
+            var (f, l) = (await State(fw, c), await State(crdt, c));
+            var faults = Judge(c, f).ToList();
+            if (Write(c, f) != Write(c, l)) faults.Add("sides differ: Lite " + Write(c, l));
+            c.Fault = Write(c, f) + "\t" + string.Join("; ", faults);
+        }
+        // what is wrong with one word mustn't hide the others
+        var second = await Sync(await fixture.RegenerateAndGetSnapshot());
+        var records = await model.GetSyncState();
+        List<string> lines = [.. cases.Select(c => $"{c.No}\t{c.Log}\tFW:{c.FwOps} => {Write(c, c.Fw)}\tLite:{c.LiteOps} => {Write(c, c.Lite)}\t{c.Fault}"), $"#\tfirst {result} second {second}"];
+        await File.WriteAllLinesAsync(Env("R308_OUT", "/tmp/run/r308/out.tsv"), lines);
+        await fixture.DisposeAsync();
+
+        int Depth(ILexSense s) => s.Owner is ILexSense p ? 1 + Depth(p) : 0;
+
+        void FwEdits(Case c)
+        {
+            var r = c.FwRandom;
+            for (var n = r.Next(1, ops + 1); n > 0; n--)
+            {
+                var w = fw.EntriesRepository.GetObject(c.W); var v = fw.EntriesRepository.GetObject(c.V);
+                var all = w.AllSenses; if (all.Count == 0) return;
+                var s = all[r.Next(all.Count)];
+                var k = r.Next(kinds == "move" ? 5 : 11);
+                if (variant == "flat" && k < 5) k = 5;
+                if (k < 5 || k is 5 && kinds != "nocross")
+                {
+                    var to = k == 5 ? v : w;
+                    var parents = to.AllSenses.Where(p => !s.AllSenses.Contains(p)).Cast<ILexSense?>().Prepend(null).ToList();
+                    var parent = variant == "flat" ? null : parents[r.Next(parents.Count)];
+                    var list = parent?.SensesOS ?? to.SensesOS;
+                    if (list.Count == 1 && list[0] == s) continue;
+                    var others = list.Where(x => x != s).ToList(); var i = r.Next(others.Count + 1);
+                    var at = i < others.Count ? list.IndexOf(others[i]) : list.Count;
+                    var was = s.Owner;
+                    if (was == list.FirstOrDefault()?.Owner && s.IndexInOwner is var idx && (at == idx || at == idx + 1)) continue;
+                    c.FwOps += $" {c.N(s.Guid)} to {(k == 5 ? "V/" : "")}{c.N(parent?.Guid)}{i + 1}";
+                    list.Insert(at, s);
+                }
+                else if (k is 6 or 7) { c.FwOps += $" delete {c.N(s.Guid)}"; s.Delete(); }
+                else if (k == 8)
+                {
+                    var into = all[r.Next(all.Count)]; if (into == s || s.AllSenses.Contains(into)) continue;
+                    c.FwOps += $" merge {c.N(s.Guid)} into {c.N(into.Guid)}"; c.Merged[s.Guid] = into.Guid; into.MergeObject(s, true);
+                }
+                else if (k == 9 && s.ExamplesOS.Count > 0)
+                {
+                    var into = all[r.Next(all.Count)]; var x = s.ExamplesOS[0]; if (into == s) continue;
+                    c.FwOps += $" {c.N(x.Guid)} to {c.N(into.Guid)}"; into.ExamplesOS.Insert(into.ExamplesOS.Count, x);
+                }
+                else
+                {
+                    var parent = variant == "flat" || r.Next(3) == 0 ? null : s; var list = parent?.SensesOS ?? w.SensesOS; var i = r.Next(list.Count + 1);
+                    var made = Make(c, "f" + n, list, i, r); c.FwOps += $" add {c.N(made.Guid)} to {c.N(parent?.Guid)}{i + 1}";
+                    if (variant != "flat" && r.Next(2) == 0) { Make(c, "g" + n, made.SensesOS, 0, r); c.FwOps += $" with g{n}"; }
+                }
+            }
+        }
+
+        async Task LiteEdits(Case c)
+        {
+            var api = device.Api; var r = c.LiteRandom;
+            for (var n = r.Next(1, ops + 1); n > 0; n--)
+            {
+                var w = (await api.GetEntry(c.W))!; if (w.Senses.Count == 0) break;
+                var parents = w.Senses.ToDictionary(s => s.Id, s => c.Before.GetValueOrDefault(s.Id)?.Parent is { } p && w.Senses.Any(x => x.Id == p) ? (Guid?)p : null);
+                bool Within(Guid? id, Guid of) => id is { } g && (g == of || Within(parents.GetValueOrDefault(g), of));
+                var s = w.Senses[r.Next(w.Senses.Count)];
+                var k = r.Next(kinds == "move" ? 5 : 11);
+                if (k < 5)
+                {
+                    var siblings = w.Senses.Where(x => parents[x.Id] == parents[s.Id] && x != s).ToList(); if (siblings.Count == 0) continue;
+                    var i = r.Next(siblings.Count + 1);
+                    var group = w.Senses.Where(x => Within(x.Id, s.Id)).ToList(); var rest = w.Senses.Except(group).ToList();
+                    var at = i < siblings.Count ? rest.IndexOf(siblings[i]) : rest.FindLastIndex(x => Within(x.Id, siblings[^1].Id)) + 1;
+                    rest.InsertRange(at, group); if (rest.SequenceEqual(w.Senses)) continue;
+                    c.LiteOps += $" move {c.N(s.Id)} to {i + 1}";
+                    await api.UpdateEntry(w, w with { Senses = rest });
+                }
+                else if (k == 5 && kinds != "nocross") { c.LiteOps += $" {c.N(s.Id)} to V"; await api.MoveSense(c.V, s.Id, new BetweenPosition(null, null), MoveKind.Reparent); }
+                else if (k is 6 or 7) { c.LiteOps += $" delete {c.N(s.Id)}"; await api.DeleteSense(c.W, s.Id); }
+                else if (k == 8 && (await api.GetEntry(c.V)) is { Senses.Count: > 0 } v && c.Merged.Count == 0 && kinds == "all")
+                {
+                    c.LiteOps += $" merge V into W, {c.N(v.Senses[0].Id)} into {c.N(s.Id)}"; c.Merged[v.Senses[0].Id] = s.Id;
+                    await api.MergeEntries(v, w, w.Copy(), new Dictionary<Guid, Guid> { [v.Senses[0].Id] = s.Id }); break;
+                }
+                else if (k == 9 && s.ExampleSentences.Count > 0)
+                {
+                    var into = w.Senses[r.Next(w.Senses.Count)]; if (into == s) continue; var x = s.ExampleSentences[^1];
+                    c.LiteOps += $" {c.N(x.Id)} to {c.N(into.Id)}"; await api.MoveExampleSentence(c.W, into.Id, x.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+                }
+                else
+                {
+                    var i = r.Next(w.Senses.Count + 1); var id = c.New("n" + n, r); c.LiteOps += $" add n{n} at {i + 1}";
+                    await api.CreateSense(c.W, new Sense { Id = id, Gloss = { ["en"] = "n" } }, new BetweenPosition(i == 0 ? null : w.Senses[i - 1].Id, i == w.Senses.Count ? null : w.Senses[i].Id));
+                }
+            }
+            c.Lite = await State(api, c);
+        }
+
+        async Task<Dictionary<Guid, S>> State(IMiniLcmApi api, Case c)
+        {
+            Dictionary<Guid, S> state = [];
+            foreach (var id in new[] { c.W, c.V })
+                foreach (var (i, s) in ((await api.GetEntry(id))?.Senses ?? []).Index())
+                    if (!state.TryAdd(s.Id, new S(id, s.ParentSenseId, i, string.Join(",", s.ExampleSentences.Select(x => c.N(x.Id)))))) throw new Exception("twice");
+            return state;
+        }
+    }
+
+    private static string Write(Case c, Dictionary<Guid, S> state)
+    {
+        string Under(Guid entry, Guid? parent) => string.Join(",", state.Where(s => s.Value.Entry == entry && s.Value.Parent == parent).OrderBy(s => s.Value.Pos)
+            .Select(s => c.N(s.Key) + (s.Value.Examples == "" ? "" : "[" + s.Value.Examples + "]") + (Under(entry, s.Key) is { Length: > 0 } u ? $"({u})" : "")));
+        return $"W:{Under(c.W, null)} V:{Under(c.V, null)}";
+    }
+
+    private static IEnumerable<string> Judge(Case c, Dictionary<Guid, S> after)
+    {
+        var expected = c.Before.Keys.Where(s => c.Fw.ContainsKey(s) && c.Lite.ContainsKey(s)).Concat(c.Fw.Keys.Concat(c.Lite.Keys).Except(c.Before.Keys)).ToHashSet();
+        foreach (var g in expected.Where(s => !after.ContainsKey(s))) yield return $"{c.N(g)} gone";
+        foreach (var g in after.Keys.Where(s => !expected.Contains(s))) yield return $"{c.N(g)} still there";
+        Dictionary<Guid, Guid?> parents = [];
+        foreach (var g in after.Keys.Where(expected.Contains))
+        {
+            var (b, f, l) = (c.Before.GetValueOrDefault(g), c.Fw.GetValueOrDefault(g), c.Lite.GetValueOrDefault(g));
+            var entry = b is null ? (f ?? l).Entry : f.Entry != b.Entry ? f.Entry : l.Entry;
+            if (after[g].Entry != entry) yield return $"{c.N(g)} in {c.N(after[g].Entry)}, not {c.N(entry)}";
+            var p = f?.Parent;
+            if (f?.Entry == entry) while (p is { } q && !(after.TryGetValue(q, out var a) && a.Entry == entry)) p = c.Fw.GetValueOrDefault(q)?.Parent;
+            else p = after[g].Parent;
+            if (after[g].Parent != p) yield return $"{c.N(g)} under {c.N(after[g].Parent)}, not {c.N(p)}";
+        }
+        foreach (var group in after.Where(s => expected.Contains(s.Key)).GroupBy(s => (s.Value.Entry, s.Value.Parent)))
+        {
+            var ids = group.OrderBy(s => s.Value.Pos).Select(s => s.Key).ToList();
+            HashSet<(Guid, Guid)> must = [];
+            foreach (var x in ids) foreach (var y in ids) if (x.CompareTo(y) < 0 && Want(x, y, group.Key.Entry) is { } first) must.Add(first ? (x, y) : (y, x));
+            // contradictions: any order is right
+            var left = ids.ToList(); while (left.Find(x => !left.Any(y => must.Contains((y, x)))) is var free && free != default) left.Remove(free);
+            var wrong = must.Where(m => !left.Contains(m.Item1) || !left.Contains(m.Item2)).Where(m => ids.IndexOf(m.Item1) > ids.IndexOf(m.Item2)).Select(m => c.N(m.Item1) + "<" + c.N(m.Item2)).Order(StringComparer.Ordinal).ToList();
+            if (wrong.Count > 0) yield return "order " + string.Join(" ", wrong);
+        }
+        var examples = string.Join(",", after.Values.Select(s => s.Examples).Where(s => s != "")).Split(',', StringSplitOptions.RemoveEmptyEntries);
+        if (examples.Distinct().Count() != examples.Length) yield return "example twice";
+        var owners = (Dictionary<Guid, S> st) => st.SelectMany(s => s.Value.Examples.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => (x, s.Key))).ToDictionary(x => x.x, x => x.Key);
+        var (eb, ef, el, ea) = (owners(c.Before), owners(c.Fw), owners(c.Lite), owners(after));
+        foreach (var x in eb.Keys.Where(x => ef.ContainsKey(x) && el.ContainsKey(x)))
+            if (!ea.TryGetValue(x, out var o)) yield return $"{x} gone";
+
+        bool? Want(Guid x, Guid y, Guid entry)
+        {
+            bool? Rel(Dictionary<Guid, S> st, bool siblings) => st.TryGetValue(x, out var a) && st.TryGetValue(y, out var b) && a.Entry == b.Entry && a.Entry == entry && (!siblings || a.Parent == b.Parent) ? a.Pos < b.Pos : null;
+            var (b, f, l) = (Rel(c.Before, true), Rel(c.Fw, true), Rel(c.Lite, false));
+            if (f is null) return l == null ? null : c.Fw.ContainsKey(x) && c.Fw.ContainsKey(y) ? null : l;
+            if (l is null) return f;
+            if (b is null) return f;
+            return f != b ? f : l;
+        }
+    }
+    sealed class AsyncDisposer : IAsyncDisposable { public ValueTask DisposeAsync() => default; }
+}
