@@ -32,7 +32,8 @@ hide it with a custom view.
 ## Record a word
 
 Choose **Add audio** in the audio row, then hold the button to record, or press it once to
-start and again to stop. If your device can't record, choose **Select file** instead.
+start and again to stop. You hear it at once. If it is good, choose **Save audio**. Otherwise choose **Discard** and
+record again. If your device can't record, choose **Select file** instead.
 
 ## I don't see the audio row
 
