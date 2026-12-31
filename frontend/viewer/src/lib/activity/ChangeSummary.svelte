@@ -29,7 +29,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
-    || fact.kind === 'restoreEntry' || (fact.kind === 'merge' && fact.entity === 'entry') || fact.kind === 'createObject' || fact.kind === 'editObject'
+    || fact.kind === 'restoreEntry' || fact.kind === 'restorePart' || (fact.kind === 'merge' && fact.entity === 'entry') || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
 
@@ -210,6 +210,8 @@
   {/if}
 {:else if fact.kind === 'restoreEntry'}
   {$t`Restored ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else}{@render noHeadword()}{/if}
+{:else if fact.kind === 'restorePart'}
+  {$t`Restored ${entityNoun(fact.entity)}`}{@render qualifiedToken(sense)}
 {:else if fact.kind === 'delete'}
   <!-- A deleted sense is named in the target (it has no position left); a deleted example by its parent sense -->
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}
@@ -280,7 +282,7 @@
 {:else if fact.kind === 'edit'}
   {$t`Edited ${entityNoun(fact.entity)}`}
 {:else if fact.kind === 'reviewMark'}
-  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}
+  {#if fact.action === 'set'}{$t`Marked as reviewed`}{:else}{$t`Removed the reviewed mark`}{/if}{#if !lead && !grouped}{@render noHeadword()}{/if}
 {:else}
   {pt($tvt(UNKNOWN_CHANGE), viewService.currentView)}
 {/if}

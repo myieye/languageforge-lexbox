@@ -18,6 +18,7 @@
   import {useImageService} from './image-service.svelte';
   import {t} from 'svelte-i18n-lingui';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {useSaveOwnPart} from '../own-part-saves';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -41,6 +42,7 @@
   const dialogsService = useDialogsService();
   const platformFeatures = usePlatformFeaturesService();
   const imageService = useImageService();
+  const saveOwnPart = useSaveOwnPart();
 
   let fileInputElement = $state<HTMLInputElement>();
   let busyAction = $state<'add' | 'edit' | null>(null);
@@ -129,6 +131,19 @@
     }
   }
 
+  /** False when the connection was lost before an answer came */
+  async function save<T>(call: () => Promise<T>, after: (pictures: readonly IPicture[], saved: T) => IPicture[]): Promise<boolean> {
+    const answer = await send(async () => ({
+      saved: await saveOwnPart(call, (entry, result) => ({
+        ...entry,
+        senses: entry.senses.map((s) => (s.id === senseId ? {...s, pictures: after((s.pictures ?? []) as IPicture[], result)} : s)),
+      })),
+    }));
+    if (!answer) return false;
+    pictures = after(pictures, answer.saved);
+    return true;
+  }
+
   async function uploadFile(file: File): Promise<string | null> {
     const response = await send(() => api.saveFile(file, {filename: uniqueUploadFilename(file.name), mimeType: file.type, extraFields: {}}));
     if (!response) return null;
@@ -190,12 +205,11 @@
     try {
       const mediaUri = await uploadFile(file);
       if (!mediaUri) return false; // uploadFile already showed the error notification
-      const created = await send(() => createPicture({...picture, caption, mediaUri}));
-      if (!created) return false;
-      sentPictures.delete(created.id);
-      pictures = pictures.some((p) => p.id === created.id)
-        ? pictures.map((p) => (p.id === created.id ? created : p))
-        : [...pictures, created];
+      const isSaved = await save(() => createPicture({...picture, caption, mediaUri}), (all, created) => all.some((p) => p.id === created.id)
+        ? all.map((p) => (p.id === created.id ? created : p))
+        : [...all, created]);
+      if (!isSaved) return false;
+      sentPictures.delete(picture.id);
       return true;
     } finally {
       busyAction = null;
@@ -225,10 +239,10 @@
     busyAction = 'edit';
     try {
       // What is shown can be older by a moment
-      const newPicture = await send(async () => updatePicture(before, edited, await getPicture(shown.id) ?? shown));
-      if (!newPicture) return false;
-      pictures = pictures.map((p) => (p.id === newPicture.id ? newPicture : p));
-      return true;
+      return await save(
+        async () => updatePicture(before, edited, await getPicture(shown.id) ?? shown),
+        (all, updated) => all.map((p) => (p.id === updated.id ? updated : p)),
+      );
     } finally {
       busyAction = null;
     }
@@ -241,10 +255,8 @@
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation
       // has time to play; harmless when the delete came from the field/menu instead.
       editDialogOpen = false;
-      const deleted = await send(() => api.deletePicture(entryId, senseId, pictureId).then(() => true));
-      if (!deleted) return;
-      sentPictures.delete(pictureId); // choosing its file again is a new picture
-      pictures = pictures.filter((p) => p.id !== pictureId);
+      const isDeleted = await save(() => api.deletePicture(entryId, senseId, pictureId), (all) => all.filter((p) => p.id !== pictureId));
+      if (isDeleted) sentPictures.delete(pictureId); // choosing its file again is a new picture
     } finally {
       busyAction = null;
     }

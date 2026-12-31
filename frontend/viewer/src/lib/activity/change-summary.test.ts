@@ -31,6 +31,15 @@ describe('describeChange', () => {
     expect(facts).toEqual([{kind: 'setHomograph', value: '2'}]);
   });
 
+  it("labels with the project's first writing system that has text, not with the first code", () => {
+    const wsIds = ['seh', 'ar', 'en', 'fr'];
+    const domain = {'$type': 'AddSemanticDomainChange', SemanticDomain: {Code: '5.2', Name: {ar: 'طعام', fr: 'Nourriture', seh: 'Cakudya'}}};
+    expect(describeChange(changeEntity(domain), wsIds)).toEqual([{kind: 'addItem', entity: 'sense', fieldId: 'semanticDomains', label: '5.2 Cakudya'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {ar: 'بيت', seh: ''}}), wsIds)).toMatchObject([{label: 'بيت'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {aa: 'unknown', en: 'house'}}), wsIds)).toMatchObject([{label: 'house'}]);
+    expect(summarizeActivity([{entity: changeEntity(domain), info: {}}], undefined, wsIds).entries[0].fact).toMatchObject({label: '5.2 Cakudya'});
+  });
+
   it('tolerates camelCase wire format', () => {
     const facts = describeChange(changeEntity({
       '$type': 'jsonPatch:Sense',
@@ -117,13 +126,23 @@ describe('describeChange', () => {
       .toEqual([{kind: 'delete', entity: 'entry'}]);
   });
 
-  it('describes a media-resource create/upload/delete (assumed audio — the only resource kind today)', () => {
+  it('describes a media-resource create/upload/delete (assumed audio without a file type)', () => {
     expect(describeChange(changeEntity({'$type': 'create:remote-resource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: true}]);
     expect(describeChange(changeEntity({'$type': 'uploaded:RemoteResource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'upload', resourceId: 'r1', audio: true}]);
     expect(describeChange(changeEntity({'$type': 'delete:RemoteResource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'delete', resourceId: 'r1', audio: true}]);
+  });
+
+  it("doesn't call a picture an audio recording", () => {
+    function of(type: string, mimeType: string) {
+      return describeChange(changeEntity({'$type': type, EntityId: 'r1', metadata: {filename: 'x', mimeType}}));
+    }
+    expect(of('create:remote-resource', 'image/jpeg')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: false}]);
+    expect(of('create:pendingUpload', 'image/jpeg')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: false}]);
+    expect(of('uploaded:RemoteResource', 'image/png')).toEqual([{kind: 'mediaResource', action: 'upload', resourceId: 'r1', audio: false}]);
+    expect(of('create:remote-resource', 'audio/flac')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: true}]);
   });
 
   it('calls a type this version does not have unknown, never by its class name', () => {
@@ -649,5 +668,11 @@ describe('summarizeActivity of a restore', () => {
 
   it('leaves other commits alone', () => {
     expect(summarizeActivity(changes, {extraMetadata: {}}).entries).toHaveLength(2);
+  });
+
+  it.each([['Sense', 'sense'], ['ExampleSentence', 'example']])('is one line naming a restored %s', (type, entity) => {
+    const part = {entity: {...changeEntity({$type: `jsonPatch:${type}`}), entityId: 'part'}, info: {...info, sense: {label: 'fruit'}}};
+    expect(summarizeActivity([part, ...changes], {extraMetadata: {RestoredEntry: 'part'}}))
+      .toEqual({entries: [{fact: {kind: 'restorePart', entity}, info: part.info}], remaining: 0});
   });
 });

@@ -11,6 +11,12 @@ export function notifyNoRecording(file: IReadFileResponseJs): void {
     case ReadFileResult.NotFound:
       AppNotification.display(gt`File not found`, {type: 'warning', timeout: 'long'});
       break;
+    case ReadFileResult.NotUploaded:
+      AppNotification.display(gt`This file hasn't arrived yet. The device it was added on still has to send it.`, {
+        type: 'warning',
+        timeout: 'long',
+      });
+      break;
     case ReadFileResult.Offline:
       AppNotification.display(gt`Offline, unable to download`, {type: 'warning', timeout: 'long'});
       break;

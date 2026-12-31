@@ -9,7 +9,7 @@ import {useProjectContext} from '$project/project-context.svelte';
 export type ImageState =
   | {status: 'loaded'; url: string}
   | {status: 'not-downloaded'}
-  | {status: 'error'; reason: 'not-found' | 'offline' | 'not-logged-in' | 'unknown'};
+  | {status: 'error'; reason: 'not-found' | 'not-uploaded' | 'offline' | 'not-logged-in' | 'unknown'};
 
 export type LoadImageOptions = {
   downloadIfMissing?: boolean;
@@ -80,6 +80,7 @@ export class ImageService {
       }
       const reason =
         file.result === ReadFileResult.NotFound ? 'not-found'
+        : file.result === ReadFileResult.NotUploaded ? 'not-uploaded'
         : file.result === ReadFileResult.Offline ? 'offline'
         : file.result === ReadFileResult.NotLoggedIn ? 'not-logged-in'
         : 'unknown';

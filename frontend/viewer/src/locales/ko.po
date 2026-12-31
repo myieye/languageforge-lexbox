@@ -401,6 +401,10 @@ msgstr ""
 msgid "{num, plural, one {# component} other {# components}}"
 msgstr ""
 
+#: src/lib/history/HistoryView.svelte
+msgid "{num, plural, one {# deleted} other {# deleted}}"
+msgstr ""
+
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
@@ -2634,6 +2638,7 @@ msgstr ""
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "삭제됨"
 
@@ -3356,6 +3361,7 @@ msgstr "예"
 #. Labels example sentence/phrase section in entry editor
 #. Contains: sentence text, translation, source reference
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryRow.svelte
@@ -3367,6 +3373,10 @@ msgstr "예"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/history/history-parts.ts
 msgid "Example {0}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Example deleted"
 msgstr ""
 
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
@@ -4168,6 +4178,10 @@ msgstr "ID"
 msgid "If there's more than one language, pick one."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "If this project syncs with FieldWorks Classic, information that only exists there may be gone."
+msgstr ""
+
 #. Note beside the Restore button of a deleted entry/word, shown when the deletion may already have reached FieldWorks Classic
 #: src/lib/restore/RestoreNote.svelte
 msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
@@ -4880,6 +4894,7 @@ msgstr "의미"
 #. Classic view equivalent: "Sense"
 #. Field label: one meaning/definition of a word
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
@@ -4908,6 +4923,10 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Meaning deleted"
 msgstr ""
 
 #: src/project/ProjectSidebar.svelte
@@ -7036,7 +7055,10 @@ msgstr "다시 시작"
 #: src/lib/restore/DeletedEntryAlert.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestorePartButton.svelte
+#: src/lib/restore/RestorePartButton.svelte
 #: src/lib/restore/RestoreVersion.svelte
+#: src/lib/restore/deleted-notice.ts
 #: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "복원"
@@ -7050,6 +7072,18 @@ msgstr ""
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
 msgid "Restore entry"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Restore example"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Restore meaning"
+msgstr ""
+
+#: src/lib/activity/change-labels.ts
+msgid "Restore sense"
 msgstr ""
 
 #. Button in the history of a word. Everything goes back to how it was right after this change
@@ -7073,6 +7107,7 @@ msgstr ""
 
 #. Activity-log line. {0} = "entry" or "word"; its headword follows this text
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 msgid "Restored {0}"
 msgstr ""
 
@@ -7085,7 +7120,7 @@ msgid "Restored without these, because they are in another word now:"
 msgstr ""
 
 #. Title of a warning after restoring a deleted entry/word; a list like "Publication: Main Dictionary" follows
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/report-left-out.ts
 msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
@@ -7545,6 +7580,7 @@ msgstr "Sense"
 #. Lite view equivalent: "Meaning"
 #. Field label: one meaning/definition of an entry
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
@@ -7573,6 +7609,10 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Sense deleted"
 msgstr ""
 
 #. Field label in the activity change-preview diff for a custom view: which sense-level fields it shows.
@@ -8225,6 +8265,10 @@ msgstr ""
 msgid "The entry or sense you select becomes a component of {0}."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "The entry was deleted too, so it comes back as well."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The word you select becomes a variant of {0}."
 #. Under the title "Add variant". {0} = headword of the current entry
@@ -8425,6 +8469,10 @@ msgstr ""
 msgid "The word stays in the dictionary, because something was added to it there."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "The word was deleted too, so it comes back as well."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry you select becomes a variant of {0}."
 #. Under the title "Add variant". {0} = headword of the current word
@@ -8580,6 +8628,11 @@ msgstr ""
 msgid "This file can't be used as a photo"
 msgstr ""
 
+#: src/lib/components/audio/load-recording.ts
+#: src/lib/media-manager/MediaFileDetail.svelte
+msgid "This file hasn't arrived yet. The device it was added on still has to send it."
+msgstr ""
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "이 파일은 원격으로만 이용할 수 있습니다."
@@ -8635,6 +8688,10 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 msgid "This name is already in the list."
+msgstr ""
+
+#: src/lib/entry-editor/field-editors/PictureImage.svelte
+msgid "This picture hasn't arrived yet"
 msgstr ""
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
@@ -9209,6 +9266,7 @@ msgstr ""
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/components/dictionary/unwritten-word.ts
 #: src/lib/components/field-editors/badge-list.svelte
@@ -9224,6 +9282,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
 #: src/lib/entry-editor/field-editors/VariantLinks.svelte
 #: src/lib/entry-editor/link-loops.ts
+#: src/lib/history/PartHistories.svelte
 #: src/lib/merge/DuplicateSetCard.svelte
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/merge/merge-labels.ts
@@ -9795,6 +9854,10 @@ msgstr "최신 버전을 실행 중입니다."
 
 #: src/lib/open-project/OpenProjectDialog.svelte
 msgid "You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page."
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
 msgstr ""
 
 #. Under the message "Merged {0} into {1}". "History" is an item in a word's menu

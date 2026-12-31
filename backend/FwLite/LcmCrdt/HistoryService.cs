@@ -378,7 +378,10 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
                 change.Index,
                 change,
                 snapshot.Entity);
-        var history = await query.ToLinqToDB().ToArrayAsyncLinqToDB();
+        // A restore moves the object to where it is already, see EntryRestoreService
+        var history = (await query.ToLinqToDB().ToArrayAsyncLinqToDB())
+            .Where(h => h.change.Change is not (MoveSenseToEntryChange or MoveExampleSentenceToSenseChange) || h.Metadata[CommitHelpers.RestoredEntryProp] is null)
+            .ToArray();
         if (history.Length == 0) return history;
         var asActivity = history
             .Select(h => new UnresolvedActivity(h.CommitId, h.Timestamp, [h.change], h.Metadata))
@@ -528,7 +531,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return changes switch
         {
             { Count: 0 } => "No changes",
-            _ when metadata[CommitHelpers.RestoredEntryProp] is not null => "Restore entry",
+            _ when metadata[CommitHelpers.RestoredEntryProp] is { } id => changes.FirstOrDefault(c => c.Entity.EntityId.ToString() == id) is { } root
+                ? ChangeNameHelper(root.Entity.Change, isRestore: true)
+                : "Restore entry",
             { Count: 1 } => ChangeNameHelper(changes[0].Entity.Change),
             { Count: > 10 } => $"{changes.Count} changes",
             { Count: var count } => $"{ChangeNameHelper(changes[0].Entity.Change)} (+{count - 1} other change{(count > 2 ? "s" : "")})",
