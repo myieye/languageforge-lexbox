@@ -15,6 +15,7 @@ public static class CommitHelpers
     public const string RestoredVersionProp = "RestoredVersion";
     // On a commit that takes back what one change did to an object: the commit that was chosen. Mirrored by UNDONE_CHANGE_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string UndoneChangeProp = "UndoneChange";
+    public const string TakenAlongProp = "TakenAlong";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
     /// <summary>
@@ -44,6 +45,11 @@ public static class CommitHelpers
     {
         commit.Metadata[SyncDateProp] = syncDate?.ToString("u");
     }
+
+    /// <summary>Written by <see cref="Merging.LateEditsOfMerged"/>, without a person asking</summary>
+    public static bool IsTakenAlong(this CommitBase commit) => commit.Metadata[TakenAlongProp] is not null;
+
+    public static void StampAsTakenAlong(CommitMetadata metadata) => metadata[TakenAlongProp] = "true";
 
     public static void StampAsTemplate(CommitMetadata metadata)
     {

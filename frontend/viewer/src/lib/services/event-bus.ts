@@ -12,6 +12,7 @@ import {onDestroy} from 'svelte';
 import {SyncStatus} from '$lib/dotnet-types/generated-types/LexCore/Sync/SyncStatus';
 import {delay} from '$lib/utils/time';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
+import type {ILateEditsOfMergedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ILateEditsOfMergedEvent';
 import type {IProjectRoleChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectRoleChangedEvent';
 
 declare global {
@@ -270,6 +271,12 @@ export class ProjectEventBus {
   public onWritingSystemsChanged(callback: () => void) {
     this.onProjectEvent(event => {
       if (event.type === FwEventType.WritingSystemsChanged) callback();
+    });
+  }
+
+  public onLateEditsOfMerged(callback: (event: ILateEditsOfMergedEvent) => void) {
+    this.onProjectEvent(event => {
+      if (event.type === FwEventType.LateEditsOfMerged) callback(event as ILateEditsOfMergedEvent);
     });
   }
 

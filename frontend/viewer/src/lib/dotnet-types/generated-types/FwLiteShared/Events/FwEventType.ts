@@ -17,6 +17,7 @@ export enum FwEventType {
 	ProjectRoleChanged = "ProjectRoleChanged",
 	ProjectDeleted = "ProjectDeleted",
 	WritingSystemsChanged = "WritingSystemsChanged",
-	OpenProjectRequested = "OpenProjectRequested"
+	OpenProjectRequested = "OpenProjectRequested",
+	LateEditsOfMerged = "LateEditsOfMerged"
 }
 /* eslint-enable */

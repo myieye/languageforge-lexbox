@@ -85,20 +85,23 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
 
     /// <summary>For an undo: each text that the merge changed, and nobody since</summary>
     /// <param name="onlyMissing">only those that the merge took out</param>
-    public IEnumerable<IChange> Revert<T>(T now, T old, T left, bool onlyMissing = false) where T : class, IObjectWithId, IHasCustomFields
+    public IEnumerable<IChange> Revert<T>(T now, T old, T left, IReadOnlyCollection<T> merged, bool onlyMissing = false) where T : class, IObjectWithId, IHasCustomFields
     {
         var texts = now.CustomFields?.Copy() ?? new();
         foreach (var field in _fields.Values)
         {
             var (nowTexts, oldTexts, leftTexts) = (Of(now), Of(old), Of(left));
-            if (field.Type != CustomFieldType.SingleText) EntryMergeUndo.Revert(nowTexts, oldTexts, leftTexts, onlyMissing);
-            else if (!(onlyMissing && leftTexts.Count > 0) && nowTexts.Count == leftTexts.Count && nowTexts.All(t => leftTexts.TryGetValue(t.Key, out var text) && text.Equals(t.Value))) nowTexts = oldTexts;
+            if (field.Type != CustomFieldType.SingleText) EntryMergeUndo.Revert(nowTexts, oldTexts, leftTexts, [.. merged.Select(Of)], onlyMissing);
+            else if (!(onlyMissing && leftTexts.Count > 0) && (IsSame(nowTexts, leftTexts) || merged.Any(m => MergedTexts.HasInstead(Single(nowTexts), Single(Of(m)), Single(leftTexts))))) nowTexts = oldTexts;
             if (nowTexts.Count == 0) texts.Texts.Remove(field.Id);
             else texts.Texts[field.Id] = nowTexts;
 
             RichMultiString Of(T obj) => obj.CustomFields?.Texts.GetValueOrDefault(field.Id)?.Copy() ?? [];
         }
         return Edits<T>(now.Id, CustomFieldValues.Diff(now.CustomFields ?? new(), texts));
+
+        static bool IsSame(RichMultiString a, RichMultiString b) => a.Count == b.Count && a.All(t => b.TryGetValue(t.Key, out var text) && text.Equals(t.Value));
+        static string Single(RichMultiString texts) => texts.Count == 0 ? "" : texts.First().Value.GetPlainText();
     }
 
     private static IEnumerable<IChange> Edits<T>(Guid id, IEnumerable<CustomFieldText> texts) where T : class, IHasCustomFields =>
