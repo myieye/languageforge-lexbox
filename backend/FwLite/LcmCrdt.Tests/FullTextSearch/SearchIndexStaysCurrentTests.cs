@@ -283,7 +283,7 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
     // the order of the texts in a column is not defined, and doesn't matter to a search
     private static string Text(EntrySearchRecord r)
     {
-        string[] columns = [r.Headword, r.LexemeForm, r.CitationForm, r.Gloss, r.Definition, r.Example, r.Translation, r.FoldedCore, r.FoldedExtra];
+        string[] columns = [r.Headword, r.LexemeForm, r.CitationForm, r.Gloss, r.Definition, r.Example, r.Translation, r.Note, r.CustomFields, r.FoldedCore, r.FoldedExtra];
         return $"{r.Id} {string.Join(" | ", columns.Select(c => string.Join(' ', c.Split([' ', '\n']).Order(StringComparer.Ordinal))))}";
     }
 
