@@ -16,6 +16,7 @@ public class UpdateEntryTests(ProjectLoaderFixture fixture) : UpdateEntryTestsBa
     }
 
     protected override bool ApiUsesImplicitOrdering => true;
+    protected override bool EditsWhatMoved => false;
 
     [Fact]
     public async Task UpdateEntry_WithNullLexemeFormOA_CreatesNewLexemeForm()

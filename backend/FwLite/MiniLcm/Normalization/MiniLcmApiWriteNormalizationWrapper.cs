@@ -283,9 +283,9 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     }
 
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api, onlyIfUnchanged);
+        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
     }
 
     public Task DeleteEntry(Guid id, Entry? onlyIfStill)
