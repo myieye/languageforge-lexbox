@@ -170,11 +170,11 @@ public partial class FwDataMiniLcmApi(
 
     public Task<WritingSystems> GetWritingSystems()
     {
-        var writingSystems = new WritingSystems
+        var writingSystems = Cache.Read(() => new WritingSystems
         {
             Vernacular = Current(Cache.LangProject.CurVernWss, WritingSystemType.Vernacular),
             Analysis = Current(Cache.LangProject.CurAnalysisWss, WritingSystemType.Analysis),
-        };
+        });
         // Not used and not implemented in CRDT (also not done in GetWritingSystem())
         // CompleteExemplars(writingSystems);
         return Task.FromResult(writingSystems);
@@ -417,12 +417,14 @@ public partial class FwDataMiniLcmApi(
         return Cache.TryGetCoreWritingSystem(id, type);
     }
 
+    /// <summary>All at once: these lists are small, and an item that is deleted in between can't be read</summary>
+    private IAsyncEnumerable<T> ReadList<T>(Func<IEnumerable<T>> read) => Cache.Read(() => read().ToArray()).ToAsyncEnumerable();
+
     public IAsyncEnumerable<PartOfSpeech> GetPartsOfSpeech()
     {
-        return Cache.LangProject.AllPartsOfSpeech
+        return ReadList(() => Cache.LangProject.AllPartsOfSpeech
             .OrderBy(p => p.Name.BestAnalysisAlternative.Text)
-            .ToAsyncEnumerable()
-            .Select(FromLcmPartOfSpeech);
+            .Select(FromLcmPartOfSpeech));
     }
 
     public Task<PartOfSpeech?> GetPartOfSpeech(Guid id)
@@ -601,12 +603,10 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<SemanticDomain> GetSemanticDomains()
     {
-        return
-            SemanticDomainRepository
+        return ReadList(() => SemanticDomainRepository
             .AllInstances()
             .OrderBy(LcmHelpers.GetSemanticDomainCode)
-            .ToAsyncEnumerable()
-            .Select(FromLcmSemanticDomain);
+            .Select(FromLcmSemanticDomain));
     }
 
     public Task<SemanticDomain?> GetSemanticDomain(Guid id)
@@ -673,7 +673,7 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<ComplexFormType> GetComplexFormTypes()
     {
-        return ComplexFormTypesFlattened.Select(ToComplexFormType).ToAsyncEnumerable();
+        return ReadList(() => ComplexFormTypesFlattened.Select(ToComplexFormType));
     }
 
     public Task<ComplexFormType?> GetComplexFormType(Guid id)
@@ -740,11 +740,9 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<MorphType> GetMorphTypes()
     {
-        return
-            MorphTypeRepository
+        return ReadList(() => MorphTypeRepository
             .AllInstances()
-            .ToAsyncEnumerable()
-            .Select(FromLcmMorphType);
+            .Select(FromLcmMorphType));
     }
 
     public Task<MorphType?> GetMorphType(Guid id)
@@ -814,7 +812,7 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<VariantType> GetVariantTypes()
     {
-        return VariantTypesFlattened.Select(ToVariantType).ToAsyncEnumerable();
+        return ReadList(() => VariantTypesFlattened.Select(ToVariantType));
     }
 
     public Task<VariantType?> GetVariantType(Guid id)
@@ -891,9 +889,8 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<Publication> GetPublications()
     {
-        return Publications.PossibilitiesOS
-            .Select(FromLcmPossibility)
-            .ToAsyncEnumerable();
+        return ReadList(() => Publications.PossibilitiesOS
+            .Select(FromLcmPossibility));
     }
     public Task<Publication?> GetPublication(Guid id)
     {
@@ -919,7 +916,7 @@ public partial class FwDataMiniLcmApi(
 
     public IAsyncEnumerable<ReversalEntry> GetReversalEntries(WritingSystemId? writingSystem = null)
     {
-        return ReadReversalEntries(writingSystem).Entries.ToAsyncEnumerable();
+        return ReadList(() => ReadReversalEntries(writingSystem).Entries);
     }
 
     /// <param name="UnreadIds">
@@ -982,10 +979,9 @@ public partial class FwDataMiniLcmApi(
     public IAsyncEnumerable<ReversalEntry> GetReversalEntriesForSense(Guid senseId)
     {
         if (!SenseRepository.TryGetObject(senseId, out var sense)) return AsyncEnumerable.Empty<ReversalEntry>();
-        return sense.ReferringReversalIndexEntries
+        return ReadList(() => sense.ReferringReversalIndexEntries
             .Distinct()
-            .ToAsyncEnumerable()
-            .Select(FromLcmReversalEntry);
+            .Select(FromLcmReversalEntry));
     }
 
     public Task<ReversalIndex[]> GetReversalIndexes()
