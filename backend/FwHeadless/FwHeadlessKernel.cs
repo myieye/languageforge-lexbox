@@ -18,6 +18,9 @@ public static class FwHeadlessKernel
     public const string LexboxSyncHttpClientName = "LexboxSyncHttpClient";
     public static IServiceCollection AddFwHeadless(this IServiceCollection services)
     {
+        // Chorus gets the texts of conflict notes from L10NSharp, which throws when it isn't set up, and that fails the merge.
+        // This makes it use the built-in English texts instead, as Chorus's own chorusmerge does.
+        L10NSharp.LocalizationManager.StrictInitializationMode = false;
         services
             .AddLogging(builder => builder.AddConsole().AddDebug()
                 .AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning)
