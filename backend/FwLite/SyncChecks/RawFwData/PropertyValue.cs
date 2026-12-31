@@ -41,7 +41,7 @@ public static class PropertyValue
     {
         if (ReferenceEquals(x, y)) return Difference.None;
         if (x is null || y is null) return IsEmpty(x) && IsEmpty(y) ? Difference.EmptyVsMissing : Difference.Value;
-        if (AreEqual(x, y) || AreSameBoolean(x, y)) return Difference.None;
+        if (AreEqual(x, y)) return Difference.None;
 
         var (xRuns, yRuns) = (Runs(x), Runs(y));
         if (xRuns is null || yRuns is null) return Difference.Value;
@@ -59,10 +59,6 @@ public static class PropertyValue
         && (x.HasElements || y.HasElements
             ? x.Elements().Count() == y.Elements().Count() && x.Elements().Zip(y.Elements()).All(e => AreEqual(e.First, e.Second))
             : x.Value == y.Value);
-
-    // liblcm writes True, but its data migrations wrote true
-    private static bool AreSameBoolean(XElement x, XElement y) =>
-        !x.HasElements && !y.HasElements && bool.TryParse(x.Attribute("val")?.Value, out var xValue) && bool.TryParse(y.Attribute("val")?.Value, out var yValue) && xValue == yValue;
 
     private static bool IsEmpty(XElement? value) =>
         value is null || (value.Value == "" && value.DescendantsAndSelf().SelectMany(MeaningfulAttributes).All(a => a.Name == "ws") && value.Descendants().All(d => d.Name.LocalName is "Run" or "Str" or "Uni"));
