@@ -61,6 +61,21 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await SyncShouldGive("From(first moved:example last)");
     }
 
+    /// <summary>The device that made the new entry sent the move, but not yet the entry</summary>
+    [Fact]
+    public async Task ASenseThatWasMovedIntoAnEntryThatIsntHereYet_StaysUntilTheEntryArrives()
+    {
+        await Import("From(first moved:example last)");
+        await Sync();
+        var time = DateTimeOffset.UtcNow;
+        await Receive(time.AddMilliseconds(1), (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+
+        await SyncShouldGive("From(first moved:example last)");
+
+        await Receive(time, (Id("Into"), new CreateEntryChange(new Entry { Id = Id("Into"), LexemeForm = { ["en"] = "Into" } })));
+        await SyncShouldGive("From(first last) Into(moved:example)");
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]

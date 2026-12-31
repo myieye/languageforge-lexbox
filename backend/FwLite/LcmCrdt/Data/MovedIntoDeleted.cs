@@ -12,10 +12,10 @@ namespace LcmCrdt.Data;
 
 /// <summary>
 /// Somebody who moves a sense or example into something that was deleted in FieldWorks, and hasn't heard of that yet, loses it: it is deleted along with that.
-/// FieldWorks still has it where it was, so nobody wanted to delete it. The same goes for what somebody in FieldWorks took out of something that FW Lite deleted,
-/// for example with a merge: whoever deleted that didn't know that it is wanted elsewhere.
+/// FieldWorks still has it where it was, so nobody wanted to delete it. The same goes for what was moved into something that never arrived here,
+/// and for what somebody in FieldWorks took out of something that FW Lite deleted, for example with a merge: whoever deleted that didn't know that it is wanted elsewhere.
 /// </summary>
-/// <param name="Parts">What is gone because FieldWorks deleted what it was in, and not because anybody in FW Lite deleted that or it, unless FieldWorks had taken it out of that. With everything FW Lite changed in it. By id</param>
+/// <param name="Parts">What is gone because FieldWorks deleted what it was in, or because that never arrived, and not because anybody in FW Lite deleted that or it, unless FieldWorks had taken it out of that. With everything FW Lite changed in it. By id</param>
 /// <param name="Deleted">The others that are gone</param>
 public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Guid> Deleted)
 {
@@ -53,8 +53,12 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
         async Task<HashSet<Guid>> OnlyLost(Guid[] candidates)
         {
             await LoadHistory(candidates);
-            return [.. candidates.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0)).ToArray() is { Length: > 0 } deletes && deletes.All(d => d.ByFieldWorks))];
+            return [.. candidates.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0)).ToArray() is { Length: > 0 } deletes ? deletes.All(d => d.ByFieldWorks) : IsInMissing(id))];
         }
+
+        // Moved into something whose create hasn't arrived yet. Nobody deleted it, and once the create is here it is there
+        bool IsInMissing(Guid id) => history[id].Select(step => NewParent(step.Change)).LastOrDefault(p => p is not null) is { } parent
+            && (!history[parent].Any(step => step.Change.Undeletes()) || IsInMissing(parent));
 
         // One query for all of them, one for what they were in, and one for what that was in
         async Task LoadHistory(Guid[] next)
