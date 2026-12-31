@@ -153,3 +153,41 @@ test('a delete shows the word that it brought back', async ({page}) => {
   await expect(other).toContainText('numba');
   await expect(other.getByText('Restored', {exact: true})).toBeVisible();
 });
+
+test('the history of a word shows the undo of a merge at once', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
+  await page.evaluate(async ({id, info}) => {
+    const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
+    const features = demoApi.supportedFeatures.bind(demoApi);
+    demoApi.supportedFeatures = async () => ({...await features(), history: true, undoMergeEntries: true});
+    let merged = true;
+    demoApi.getMergeCommit = () => Promise.resolve(merged ? 'merge' : undefined);
+    demoApi.undoMergeEntries = () => { merged = false; return Promise.resolve([]); };
+    const line = (commitId: string, $type: string) => ({
+      commitId, entityId: id, changeIndex: 0, changeName: commitId, timestamp: new Date().toISOString(),
+      metadata: {extraMetadata: {}}, info, change: {commitId, entityId: 'goes', index: 0, authoredModelVersion: 1, change: {$type, entityId: 'goes'}},
+    });
+    setHistoryService({
+      getHistory: () => Promise.resolve([line('merge', 'Merge:Entry'), ...merged ? [] : [line('undo', 'UndoMerge:Entry')]]),
+      loadChangeContext: (commitId: string, changeIndex: number) =>
+        Promise.resolve({commitId, changeIndex, changeName: 'Merge entry', entityType: 'Entry', affectedEntries: []}),
+      getVersionRestores: () => Promise.resolve({}),
+      getDeletedParts: () => Promise.resolve({senses: [], exampleSentences: []}),
+    } as unknown as IHistoryServiceJsInvokable);
+    await setWrite(true);
+  }, {id: entryId, info: mergeInfo});
+  await projectPage.selectEntryByFilter(headword);
+  await page.getByRole('button', {name: 'More options'}).click();
+  await page.getByRole('menuitem', {name: 'History'}).click();
+
+  const dialog = page.getByRole('dialog', {name: 'History'});
+  await expect(dialog.getByRole('row')).toHaveCount(1);
+  await dialog.getByRole('button', {name: 'Undo merge'}).click();
+  await expect(page.getByText('The merge was undone')).toBeVisible();
+  await expect(dialog.getByRole('row')).toHaveCount(2);
+  await expect(dialog.getByRole('row').first()).toContainText('Undid the merge of numba into nyumba');
+  await expect(dialog.getByRole('row').first()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('row').first()).toBeFocused();
+});

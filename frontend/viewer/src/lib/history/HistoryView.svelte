@@ -107,6 +107,17 @@
     }
   }
 
+  let list = $state<HTMLElement>();
+  async function showUndo() {
+    const loadedId = shownId;
+    const loaded = await historyService.load(loadedId);
+    if (!open || loadedId !== shownId) return;
+    history = loaded;
+    selected = loaded[0];
+    await tick();
+    list?.querySelector('button')?.focus(); // the button that was pressed is gone
+  }
+
   // The dialog is about one object, so its own rows don't repeat its name. A link seen from its component does say
   // which complex form it belongs to.
   function own(row: IHistoryLineItem): boolean {
@@ -197,7 +208,7 @@
     {#if !loading}
       <!-- On a phone the list sits above the change: beside it, a row has no room to say what changed -->
       <div class="grid gap-x-6 gap-y-3 grow overflow-hidden max-sm:grid-rows-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-cols-[minmax(min-content,1fr)_minmax(min-content,2fr)]">
-        <div class="h-full overflow-hidden rounded-md">
+        <div bind:this={list} class="h-full overflow-hidden rounded-md">
           {#if !history || history.length === 0}
             <div class="p-4 text-center opacity-75">{$t`No history found`}</div>
           {:else}
@@ -235,7 +246,7 @@
         </div>
         <div class="w-full min-h-0">
           {#if record}
-            <ActivityItem activity={{...record, changes: [{entity: record.change, info: {keptFrom: record.info.keptFrom}}]}} {hideEntryActions}/>
+            <ActivityItem activity={{...record, changes: [{entity: record.change, info: {keptFrom: record.info.keptFrom}}]}} {hideEntryActions} onundone={() => void showUndo()}/>
           {/if}
         </div>
       </div>
