@@ -368,6 +368,10 @@
       return !!(rich && fwlite.asText(rich).trim());
     });
   }
+  function isEmptyExample(example) {
+    return !(example.translations || []).length
+      && !Object.values(example.sentence || {}).some(function (text) { return fwlite.asText(text).trim(); });
+  }
   function senseInDomain(sense, code) {
     return (sense.semanticDomains || []).some(function (domain) { return domain.code === code; });
   }
@@ -585,14 +589,18 @@
         advance();
         return;
       }
-      var example = {id: uuid(), senseId: sense.id, sentence: {}, translations: []};
+      // FieldWorks makes empty examples easily: the sentence goes into that one rather than beside it
+      var example = (sense.exampleSentences || []).filter(isEmptyExample)[0];
+      if (!example) {
+        example = {id: uuid(), senseId: sense.id, sentence: {}, translations: []};
+        sense.exampleSentences = (sense.exampleSentences || []).concat([example]);
+      }
       example.sentence[state.sentenceWs] = richText(sentence, state.sentenceWs);
       if (translation) {
         var text = {};
         text[state.translationWs] = richText(translation, state.translationWs);
         example.translations.push({id: uuid(), text: text});
       }
-      sense.exampleSentences = (sense.exampleSentences || []).concat([example]);
       await fwlite.updateEntry(before, after);
       // The server-side filter now skips this entry, so the next page starts one earlier.
       if (after.senses.every(function (s) { return senseHasExampleIn(s, state.sentenceWs); })) state.offset = Math.max(0, state.offset - 1);

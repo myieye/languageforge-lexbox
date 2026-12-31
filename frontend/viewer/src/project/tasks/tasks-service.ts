@@ -4,7 +4,8 @@ import {getEntityConfig, type FieldId} from '$lib/views/entity-config';
 import {vt, type ViewText} from '$lib/views/view-text';
 import {gt, msg} from 'svelte-i18n-lingui';
 import {type IEntry, type IExampleSentence, type IMultiString, type IRichMultiString, type IRichString, type ISense, type IWritingSystem, SortField, WritingSystemType} from '$lib/dotnet-types';
-import {defaultExampleSentence, defaultSense, defaultTranslation, firstTruthy, isEntry, isSense} from '$lib/utils';
+import {defaultExampleSentence, defaultSense, defaultTranslation, firstTruthy} from '$lib/utils';
+import {hasSentence} from '$lib/utils/example-sentence';
 import {TaskSubject} from './subject.svelte';
 import {subscribeLanguageChange} from '$lib/i18n';
 import type {Overrides} from '$lib/views/view-data';
@@ -264,9 +265,9 @@ export class TasksService {
         overrides: {vernacular: [{wsId: writingSystem.wsId}]},
         prompt: writingSystem.isAudio ? gt`Record an Example sentence` : gt`Type an Example sentence`,
         taskKind: 'provide-missing',
-        gridifyFilter: `Senses.ExampleSentences=null|Senses.ExampleSentences.Sentence[${writingSystem.wsId}]=`,
-        getSubjectValue: s => TasksService.getSubjectValue(taskExample, s),
-        isComplete: s => !!TasksService.getSubjectValue(taskExample, s)
+        gridifyFilter: `Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[${writingSystem.wsId}]=`,
+        getSubjectValue: s => TasksService.getSubjectValue(taskExample, s)?.trim(),
+        isComplete: s => !!taskExample.getSubjectValue(s)
       };
       yield taskExample;
     }
@@ -318,7 +319,7 @@ export class TasksService {
   }
 
   private static getTranslationValue(example: IExampleSentence, wsId: string): string | undefined {
-    return firstTruthy(example.translations, t => asString(t.text[wsId]));
+    return firstTruthy(example.translations, t => asString(t.text[wsId])?.trim());
   }
 
   private static getHeadwordValue(entry: IEntry, wsId: string): string | undefined {
@@ -350,37 +351,6 @@ export class TasksService {
     return asString(fieldValue as string | undefined | IRichString);
   }
 
-  public static findNextSubjectIndex(task: Task, subjectParent: IEntry | ISense | IExampleSentence, startAt: number): number {
-    if (isEntry(subjectParent)) {
-      for (let i = startAt; i < subjectParent.senses.length; i++) {
-        const sense = subjectParent.senses[i];
-        if (task.subjectType == 'sense') {
-          if (!task.getSubjectValue(sense)) return i;
-        } else {
-          //if there's no example sentence then one needs to be created
-          if (sense.exampleSentences.length === 0) return i;
-          //type must be example-sentence, so we want to return the index to the first sense with an example sentence which is pending
-          const hasExampleTodo = TasksService.findNexExampleSentence(task, sense, 0) < sense.exampleSentences.length;
-          if (hasExampleTodo) return i;
-        }
-      }
-      return subjectParent.senses.length;
-    } else if (isSense(subjectParent)) {
-      return TasksService.findNexExampleSentence(task, subjectParent, startAt);
-    } else {
-      throw new Error('Invalid subject type');
-    }
-  }
-
-  private static findNexExampleSentence(task: Task, parent: ISense, startAt: number) {
-    if (task.subjectType !== 'example-sentence') return -1;
-    for (let i = startAt; i < parent.exampleSentences.length; i++) {
-      const example = parent.exampleSentences[i];
-      if (!task.getSubjectValue(example)) return i;
-    }
-    return parent.exampleSentences.length;
-  }
-
   public static subjects(task: Task, entry?: IEntry): TaskSubject[] {
     if (!entry) return [];
     if (task.subjectType === 'entry') {
@@ -397,12 +367,11 @@ export class TasksService {
     } else if (task.subjectType === 'example-sentence') {
       const translating = task.subjectFields.includes('translations');
       for (const sense of entry.senses) {
-        let examples = sense.exampleSentences;
-        // there's nothing to translate in a new example
-        if (examples.length === 0 && !translating) examples = [defaultExampleSentence(sense.id)];
+        let examples = sense.exampleSentences.filter(hasSentence);
+        // a sentence goes into an empty example, if there is one. There's nothing to translate in it
+        if (examples.length === 0 && !translating) examples = [sense.exampleSentences.at(0) ?? defaultExampleSentence(sense.id)];
         for (let example of examples) {
           if (task.getSubjectValue(example)) continue;
-          if (translating && !Object.values(example.sentence).some(asString)) continue;
           // a real translation rather than the editor's draft, so isComplete sees what's typed
           if (translating && !example.translations.length) example = {...example, translations: [defaultTranslation()]};
           subjects.push(new TaskSubject(entry, sense, example, (s) => task.getSubjectValue(s.exampleSentence!)));

@@ -34,6 +34,7 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
+import {hasSentence} from '$lib/utils/example-sentence';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
@@ -72,8 +73,9 @@ const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses=null': e => !e.senses.length,
   'Senses.SemanticDomains=null': e => e.senses.some(s => !s.semanticDomains?.length),
   'Senses.PartOfSpeechId=': e => e.senses.some(s => !s.partOfSpeechId),
-  'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.length),
-  'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
+  'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.some(hasSentence)),
+  'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex =>
+    hasSentence(ex) && !ex.translations?.some(({text}) => hasSentence({sentence: text})))),
   'PublishIn=null': e => !e.publishIn?.length,
 };
 

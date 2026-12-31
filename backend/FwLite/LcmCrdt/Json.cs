@@ -224,6 +224,22 @@ public static class Json
         return guid?.ToString() ?? "";
     }
 
+    //what char.IsWhiteSpace knows (trim() alone only knows the space), and TranslationSeparator
+    private const string WhiteSpace = "char(32,9,10,11,12,13,31,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288)";
+
+    [Sql.Expression("trim({0}, " + WhiteSpace + ")", ServerSideOnly = true)]
+    public static string Trim(string? text)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    //null, not false: collections are compared with null
+    [Sql.Expression("(select 1 from json_each({0}) as tr, json_each(tr.value->'Text') as ms, json_each(ms.value->'Spans') as sp where trim(sp.value->>'Text', " + WhiteSpace + ") <> '' limit 1)", ServerSideOnly = true, CanBeNull = true)]
+    public static int? HasTranslationOrNull(IEnumerable<Translation>? translations)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
     //see EntryFilterMapProvider.TranslationSeparator; char(31) is the same character
     [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select (select group_concat(tsp.value->>'Text', '') from json_each(tr.value->'Text'->{1}->'Spans') as tsp) as t from json_each({0}) as tr) where t <> ''), '')", ServerSideOnly = true)]
     public static string TranslationsPlainText(IEnumerable<Translation>? translations, string ws)
@@ -231,7 +247,7 @@ public static class Json
         throw new NotImplementedException("only supported server side");
     }
 
-    [Sql.Expression("exists (select 1 from json_each({0}) as ms, json_each(ms.value->'Spans') as sp where sp.value->>'Text' <> '')", ServerSideOnly = true, IsPredicate = true)]
+    [Sql.Expression("exists (select 1 from json_each({0}) as ms, json_each(ms.value->'Spans') as sp where trim(sp.value->>'Text', " + WhiteSpace + ") <> '')", ServerSideOnly = true, IsPredicate = true)]
     public static bool HasPlainText(RichMultiString value)
     {
         throw new NotImplementedException("only supported server side");
