@@ -1,4 +1,5 @@
 using MiniLcm.Models;
+using SIL.LCModel;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.WritingSystems;
 
@@ -34,6 +35,22 @@ public static class WritingSystemCollationExtractor
         { SystemCollationLocale: { Length: > 0 } locale } => new SystemCollationDefinition { LanguageTag = locale },
         _ => null,
     };
+
+    /// <summary>
+    /// The sorting that a writing system had when it was deleted on this machine, which can be newer than what FwLite has.
+    /// Null if it wasn't deleted here, or if a newer version is in the settings that all projects share.
+    /// </summary>
+    public static CollationDefinition? OfDeleted(CoreWritingSystemDefinition shared, string projectFolder)
+    {
+        // liblcm moves the file there
+        var file = Path.Combine(projectFolder, LcmFileHelper.ksWritingSystemsDir, "trash", shared.LanguageTag + ".ldml");
+        if (!File.Exists(file)) return null;
+        var deleted = new WritingSystemDefinition();
+        var isReadable = true;
+        new LdmlDataMapper(new WritingSystemFactory()).Read(file, deleted, _ => isReadable = false);
+        // The file has no fractions of a second
+        return isReadable && deleted.DateModified.AddSeconds(1) > shared.DateModified ? deleted.DefaultCollation : null;
+    }
 
     private static bool IsOwnLanguage(SystemCollationDefinition sys, CoreWritingSystemDefinition ws) =>
         string.IsNullOrEmpty(sys.LanguageTag) || string.Equals(sys.LanguageTag, ws.LanguageTag, StringComparison.OrdinalIgnoreCase);

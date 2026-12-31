@@ -290,7 +290,8 @@ public partial class FwDataMiniLcmApi(
                 // FieldWorks only knows the names of registered languages, not of private-use ones.
                 if (isNew && writingSystem.HasName()) ws.Language = new LanguageSubtag(ws.Language, writingSystem.Name);
                 // A user deleted it in FieldWorks, and FwLite may be the only one that still has its sorting rules
-                if (isNew && !writingSystem.IsAudio && WritingSystemCollationExtractor.ToCollation(writingSystem) is { } collation) ws.DefaultCollation = collation;
+                if (isNew && !writingSystem.IsAudio && (WritingSystemCollationExtractor.OfDeleted(ws, Project.ProjectFolder) ?? WritingSystemCollationExtractor.ToCollation(writingSystem)) is { } collation)
+                    ws.DefaultCollation = collation;
                 // writingSystem.Font is intentionally not applied: we want to default to liblcm's per-language default.
                 // If FwLite ever lets users pick fonts, revisit this and UpdateWritingSystemProxy.Font (which already applies changes)
                 switch (type)
