@@ -33,6 +33,10 @@
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
+  import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
+  import {AppNotification} from '$lib/notifications/notifications';
+  import {useMergeLabels} from '$lib/merge/merge-labels';
+  import {useFeatures} from '$lib/services/feature-service';
 
   let open = $state(false);
   useBackHandler({addToStack: () => open, onBack: () => open = false, key: 'new-entry-dialog'});
@@ -49,6 +53,9 @@
   dialogsService.invokeNewEntryDialog = openWithValue;
   const api = useMiniLcmApi();
   const saveHandler = useSaveHandler();
+  const features = useFeatures();
+  const labels = useMergeLabels();
+  const addedMeanings = useAddedMeanings();
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
@@ -142,6 +149,70 @@
     }
   }
 
+  /** For a second try, if there was no answer to the first one */
+  let sentMeaning: SentMeaning | undefined;
+
+  /** Instead of creating a second word */
+  async function addMeaningTo(target: IEntry): Promise<void> {
+    const request = requester;
+    if (loading || !request) return;
+    loading = true;
+    errors = [];
+    try {
+      await editor?.commit();
+      if (!sense || !(writingSystemService.firstGloss(sense) || writingSystemService.firstDef(sense))) {
+        if (!sense) addSense();
+        await tick();
+        dialogContent?.querySelector<HTMLElement>('[data-field-id="gloss"] input')?.focus();
+        return;
+      }
+      const typed = $state.snapshot(sense);
+      const typedForm = writingSystemService.first(entry.lexemeForm) || writingSystemService.first(entry.citationForm);
+      const result = await addedMeanings.add(target, typed, {sent: sentMeaning, onSending: sent => {
+        if (requester === request) sentMeaning = sent;
+      }});
+      if ('gone' in result) {
+        if (requester === request) errors = [goneMessage(result.mergedInto)];
+        else AppNotification.display(goneMessage(result.mergedInto), {type: 'warning', // closed meanwhile, and what was typed with it
+          description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
+        return;
+      }
+      offerToUndoMeaning(result.entry, result.sense);
+      if ('elsewhere' in result) {
+        if (requester !== request) return;
+        errors = [pt(
+          $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
+          $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
+        return;
+      }
+      if (requester !== request) return; // closed meanwhile
+      addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
+      request.resolve(result.entry);
+      requester = undefined;
+      open = false;
+    } finally {
+      loading = false;
+    }
+  }
+
+  function goneMessage(mergedInto?: IEntry): string {
+    return mergedInto
+      ? pt($t`Nothing was added, because that entry was just merged into ${labels.word(mergedInto)}.`, $t`Nothing was added, because that word was just merged into ${labels.word(mergedInto)}.`, viewService.currentView)
+      : pt($t`Nothing was added, because that entry was just deleted.`, $t`Nothing was added, because that word was just deleted.`, viewService.currentView);
+  }
+
+  function offerToUndoMeaning(target: IEntry, added: ISense): void {
+    const view = viewService.currentView;
+    const word = labels.word(target);
+    const {analysisNoAudio} = writingSystemService;
+    const meaning = writingSystemService.first(added.gloss, analysisNoAudio) || writingSystemService.first(added.definition, analysisNoAudio);
+    const message = meaning
+      ? pt($t`Added "${meaning}" as a new sense of ${word}`, $t`Added "${meaning}" as a new meaning of ${word}`, view)
+      : pt($t`Added a new sense to ${word}`, $t`Added a new meaning to ${word}`, view);
+    addedMeanings.offerUndo(message, target.id, added, () => dialogsService.promptDelete(
+      pt($t`Sense`, $t`Meaning`, view), meaning, {details: $t`It was changed or linked to since you added it.`}));
+  }
+
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
     errors = [];
@@ -183,6 +254,7 @@
 
       entryTemplate = newEntry;
       senseTemplate = newSense;
+      sentMeaning = undefined;
 
       const tmpEntry = defaultEntry();
       publishInIsFromTemplate = undefined;
@@ -286,10 +358,11 @@
         </Editor.Root>
       </OverrideFields>
       <DuplicateCheckSection entry={storedEntry} {sense}
-        onNavigateToEntry={() => open = false} />
+        onNavigateToEntry={() => open = false}
+        onAddMeaning={features.write ? addMeaningTo : undefined} busy={loading} />
     </div>
     {#if errors.length}
-      <div class="text-end space-y-2">
+      <div class="text-end space-y-2" role="alert">
         {#each errors as error (error)}
           <p class="text-destructive">{error}</p>
         {/each}

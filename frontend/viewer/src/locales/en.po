@@ -485,6 +485,26 @@ msgstr "Activity view failed"
 msgid "Add and change entries"
 msgstr "Add and change entries"
 
+#. Button beside "Go to word", on a word that looks like the one being typed in the "New Word" dialog: adds what was typed to it, instead of creating a second word
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Add as new meaning"
+msgstr "Add as new meaning"
+
+#. Read out by screen readers for the button "Add as new meaning". {0} = the existing word, e.g. "nyumba₂"
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Add as new meaning of {0}"
+msgstr "Add as new meaning of {0}"
+
+#. Button beside "Go to entry", on an entry that looks like the one being typed in the "New Entry" dialog: adds what was typed to it, instead of creating a second entry
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Add as new sense"
+msgstr "Add as new sense"
+
+#. Read out by screen readers for the button "Add as new sense". {0} = the existing word, e.g. "nyumba₂"
+#: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+msgid "Add as new sense of {0}"
+msgstr "Add as new sense of {0}"
+
 #. Button to add audio file to entry
 #. Appears in dialog/toolbar to attach audio file to a word or example sentence
 #. Action: Opens file picker to upload MP3/WAV/etc
@@ -607,6 +627,16 @@ msgstr "added"
 msgid "Added"
 msgstr "Added"
 
+#. Message with an Undo button. {0} = the gloss or definition, {1} = the existing word, e.g. "nyumba₂"
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added \"{0}\" as a new meaning of {1}"
+msgstr "Added \"{0}\" as a new meaning of {1}"
+
+#. Message with an Undo button. {0} = the gloss or definition, {1} = the existing entry, e.g. "nyumba₂"
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added \"{0}\" as a new sense of {1}"
+msgstr "Added \"{0}\" as a new sense of {1}"
+
 #. Activity-log line in the dictionary edit history. {0} = singular noun for a list-item type (e.g. "semantic domain", "complex form type", "publication", "translation"). A second chip with the new item's name follows this text.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -614,6 +644,16 @@ msgstr "Added"
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Added {0}"
 msgstr "Added {0}"
+
+#. Message with an Undo button, for a meaning that has only a recording. {0} = the existing word, e.g. "nyumba₂"
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added a new meaning to {0}"
+msgstr "Added a new meaning to {0}"
+
+#. Message with an Undo button, for a sense that has only a recording. {0} = the existing word, e.g. "nyumba₂"
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Added a new sense to {0}"
+msgstr "Added a new sense to {0}"
 
 #. Activity-log line: a user posted a discussion comment (on an entry). A chip with the comment text may follow.
 #: src/lib/activity/ChangeSummary.svelte
@@ -2669,6 +2709,11 @@ msgstr "Internet"
 msgid "It may have been deleted from this device."
 msgstr "It may have been deleted from this device."
 
+#. Shown when asking whether to delete it. It = a meaning that the user just added and now wants to undo
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "It was changed or linked to since you added it."
+msgstr "It was changed or linked to since you added it."
+
 #: src/project/sync/WifiSyncSection.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Join"
@@ -2966,6 +3011,7 @@ msgstr "meaning"
 #. Classic view equivalent: "Sense"
 #. Field label: one meaning/definition of a word
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
@@ -3504,6 +3550,34 @@ msgstr "Note"
 msgid "Nothing to copy"
 msgstr "Nothing to copy"
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added to {0}, because the first try did add the meaning to {1}."
+msgstr "Nothing was added to {0}, because the first try did add the meaning to {1}."
+
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added to {0}, because the first try did add the sense to {1}."
+msgstr "Nothing was added to {0}, because the first try did add the sense to {1}."
+
+#. Somebody else deleted the entry that the user wanted to add a sense to
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added, because that entry was just deleted."
+msgstr "Nothing was added, because that entry was just deleted."
+
+#. Somebody else merged the entry that the user wanted to add a sense to. {0} = the entry it is in now
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added, because that entry was just merged into {0}."
+msgstr "Nothing was added, because that entry was just merged into {0}."
+
+#. Somebody else deleted the word that the user wanted to add a meaning to
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added, because that word was just deleted."
+msgstr "Nothing was added, because that word was just deleted."
+
+#. Somebody else merged the word that the user wanted to add a meaning to. {0} = the word it is in now
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "Nothing was added, because that word was just merged into {0}."
+msgstr "Nothing was added, because that word was just merged into {0}."
+
 #. Short description under the field name in the Tasks list. Same in both views. Describes Part of speech (Lite) / Grammatical info. (Classic).
 #: src/project/tasks/tasks-service.ts
 msgid "Noun, verb and so on"
@@ -3620,6 +3694,16 @@ msgstr "Only if editing was turned on for it, and only with your approval"
 #: src/lib/plugins/studio/PluginStudioView.svelte
 msgid "Only project managers can add or change plugins."
 msgstr "Only project managers can add or change plugins."
+
+#. Before what was typed for a new word is added to an existing word. A list of field names and typed texts follows
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+msgid "Only the meaning is added. This is left out:"
+msgstr "Only the meaning is added. This is left out:"
+
+#. Before what was typed for a new entry is added to an existing entry. A list of field names and typed texts follows
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+msgid "Only the sense is added. This is left out:"
+msgstr "Only the sense is added. This is left out:"
 
 #. Button to open downloaded project
 #: src/home/Server.svelte
@@ -4141,6 +4225,7 @@ msgid "Record Word or Display as"
 msgstr "Record Word or Display as"
 
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
 msgid "Recording"
 msgstr "Recording"
@@ -4558,6 +4643,7 @@ msgstr "sense"
 #. Lite view equivalent: "Meaning"
 #. Field label: one meaning/definition of an entry
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
+#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
@@ -5160,6 +5246,11 @@ msgstr "The version before it worked offline. Online, a plugin can send this pro
 msgid "The word's main form, for words that have none yet"
 msgstr "The word's main form, for words that have none yet"
 
+#. After pressing Undo. It = a meaning that was just added to a word, and that somebody removed already
+#: src/lib/entry-editor/added-meanings.svelte.ts
+msgid "There was nothing to undo, because it is no longer there."
+msgstr "There was nothing to undo, because it is no longer there."
+
 #. Error message when changes are pending upload
 #: src/lib/activity/ActivityItem.svelte
 #: src/lib/activity/ActivityView.svelte
@@ -5207,6 +5298,11 @@ msgstr "This device is sharing {0}. Stop sharing it to share this project."
 #: src/lib/plugins/studio/panels/PasteBox.svelte
 msgid "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
 msgstr "This doesn't look like a complete plugin. It should be one HTML file that starts with <!DOCTYPE html> and ends with </html>."
+
+#. Hint, not an error: the user can still add the sense. {0} = the typed gloss
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+msgid "This entry already has a sense with the gloss \"{0}\"."
+msgstr "This entry already has a sense with the gloss \"{0}\"."
 
 #. Relevant view: Classic
 #. Lite view equivalent: "This word may already exist"
@@ -5339,6 +5435,11 @@ msgstr "This was just changed somewhere else. Please check again before you merg
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 msgstr "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 
+#. Hint, not an error: the user can still add the meaning. {0} = the typed gloss
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+msgid "This word already has a meaning with the gloss \"{0}\"."
+msgstr "This word already has a meaning with the gloss \"{0}\"."
+
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
 #. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
@@ -5354,6 +5455,16 @@ msgstr "This word was merged into {0}."
 #: src/lib/merge/MergedEntryAlert.svelte
 msgid "This word was merged into another one, which was deleted since."
 msgstr "This word was merged into another one, which was deleted since."
+
+#. Hint above the button "Add as new meaning"
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+msgid "To add a meaning to this word, fill in a gloss or definition first."
+msgstr "To add a meaning to this word, fill in a gloss or definition first."
+
+#. Hint above the button "Add as new sense"
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+msgid "To add a sense to this entry, fill in a gloss or definition first."
+msgstr "To add a sense to this entry, fill in a gloss or definition first."
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
@@ -5523,6 +5634,7 @@ msgid "Unable to upload the picture"
 msgstr "Unable to upload the picture"
 
 #. Button in the message "Merged {0} into {1}"
+#: src/lib/entry-editor/added-meanings.svelte.ts
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "Undo"
 msgstr "Undo"
