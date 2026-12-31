@@ -193,6 +193,8 @@ test.describe('Results from definitions and examples', () => {
     });
 
     await test.step('The choice is saved for the project', async () => {
+      // a reload keeps the search, a new start of the app does not
+      await page.evaluate(() => sessionStorage.clear());
       await page.reload();
       await projectPage.waitFor();
       await filtersToggle.click();
@@ -299,7 +301,7 @@ test.describe('Results from definitions and examples', () => {
     await test.step('Another sort order', async () => {
       await page.getByTestId('sort-menu-trigger').click();
       // Headword is listed ascending then descending
-      await page.getByRole('menuitem', {name: 'Headword'}).last().click();
+      await page.getByRole('menuitem', {name: 'Word'}).last().click();
       await expect.poll(() => list.getScrollTop()).toBeGreaterThan(scrollTop + 2000);
       await expect(target).toBeInViewport();
       await expect(list.showSelectedButton).toHaveCount(0);
@@ -317,7 +319,7 @@ test.describe('Results from definitions and examples', () => {
       await page.mouse.wheel(0, 3000);
       await expect(list.showSelectedButton).toBeVisible();
       await page.getByTestId('sort-menu-trigger').click();
-      await page.getByRole('menuitem', {name: 'Headword'}).first().click();
+      await page.getByRole('menuitem', {name: 'Word'}).first().click();
       await expect(moreRows.first()).toContainText('qzmany00');
       await expect(list.showSelectedButton).toBeVisible();
     });

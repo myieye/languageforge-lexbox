@@ -1,4 +1,5 @@
 using System.Text;
+using MiniLcm.Media;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
 
@@ -362,6 +363,24 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=[]" })).ToArrayAsync();
         results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Peach);
+    }
+
+    [Fact]
+    public async Task CanFilterByMissingPictures()
+    {
+        // like the other fields of a sense: an entry matches when any of its senses has none
+        await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Illustrated" } },
+            Senses = [new Sense { Gloss = { { "en", "Fruit" } }, Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") }] }],
+        }, CreateEntryOptions.AsIs);
+
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().BeEquivalentTo(Peach, Banana, Kiwi);
+        (await Headwords(Api.SearchEntries("Fruit", new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().NotContain("Illustrated");
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures!=null" })))).Should().BeEquivalentTo("Illustrated");
+
+        static async Task<string[]> Headwords(IAsyncEnumerable<Entry> entries) =>
+            await entries.Select(e => e.LexemeForm["en"]).ToArrayAsync();
     }
 
     [Fact]

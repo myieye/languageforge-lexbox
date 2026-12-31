@@ -232,7 +232,7 @@ test.describe('EntriesList', () => {
 
       await page.getByTestId('sort-menu-trigger').click();
       // Headword is listed ascending then descending
-      await page.getByRole('menuitem', {name: 'Headword'}).last().click();
+      await page.getByRole('menuitem', {name: 'Word'}).last().click();
 
       // the entry is now about as far from the end as it was from the start
       await expect.poll(() => projectPage.entriesList.getScrollTop()).toBeGreaterThan(scrollTop * 2);
@@ -284,13 +284,13 @@ test.describe('EntriesList', () => {
       const status = projectPage.entriesList.table.getByRole('status');
       const filtersToggle = page.getByRole('button', {name: 'Toggle filters'});
 
-      // A new word under a filter: the status line says why the list is empty, and the word can still be added.
+      // A new word under a filter: clearing it would bring nothing back, so the filter isn't blamed, and the word can be added.
       await filtersToggle.click();
       await page.getByRole('button', {name: 'Entries missing...'}).click();
       await page.getByRole('option', {name: 'Example sentences'}).click();
       await page.keyboard.press('Escape');
       await searchInput.fill('qcreaterownew');
-      await expect(status).toContainText('Filters are on.');
+      await expect(status).toHaveText('No words found');
       await expect(createRow).toContainText('qcreaterownew');
 
       // The demo API doesn't apply this filter, so the list is emptied here: what a filter that excludes the entry does.
