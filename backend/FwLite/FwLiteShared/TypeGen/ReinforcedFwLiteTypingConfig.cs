@@ -93,6 +93,7 @@ public static class ReinforcedFwLiteTypingConfig
                 typeof(EntryOutline),
                 typeof(SenseOutline),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
+                typeof(MiniLcmJsInvokable.SavedOver),
                 typeof(IObjectWithId),
                 typeof(RichString),
                 typeof(RichTextObjectData),

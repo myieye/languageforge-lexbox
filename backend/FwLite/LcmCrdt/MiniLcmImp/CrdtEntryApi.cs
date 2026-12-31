@@ -288,13 +288,13 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, bool onlyIfUnchanged)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, Entry? onlyIfStill)
     {
-        if (onlyIfUnchanged)
+        if (onlyIfStill is not null)
         {
             await using var repo = await repoFactory.CreateRepoAsync();
             var current = await repo.GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
-            ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence));
+            ReplacedValues.ThrowIfAny(before, after, onlyIfStill, await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence));
         }
         await EntrySync.SyncFull(before, after, api);
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
