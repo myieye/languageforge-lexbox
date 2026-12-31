@@ -50,9 +50,10 @@ public sealed class World : IAsyncDisposable
     public EditLog Log { get; } = new();
 
     /// <param name="serverClock">Whose times decide which edit is later when FLEx edits arrive in FwLite</param>
-    public static async Task<World> Start(StartProject project = StartProject.Small, DeviceClock? serverClock = null)
+    /// <param name="repeatsMerges">Whether the server repeats merges made in FLEx in FwLite</param>
+    public static async Task<World> Start(StartProject project = StartProject.Small, DeviceClock? serverClock = null, bool? repeatsMerges = null)
     {
-        var simulation = await Simulation.Start(project, serverClock);
+        var simulation = await Simulation.Start(project, serverClock, repeatsMerges);
         var world = new World(simulation, simulation.ReadHub().Files);
         // Otherwise every finding could come from the two ways of reading
         await world.CheckHubs("");

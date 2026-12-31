@@ -15,9 +15,11 @@ public class WordMergeScenarios : IAsyncLifetime
 
     private World _world = null!;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    private async Task Start(bool? repeatsMerges = null)
     {
-        _world = await World.Start();
+        _world = await World.Start(repeatsMerges: repeatsMerges);
         await _world.AddFwLiteUser(FwLite);
         await _world.AddFwLiteUser(Ben);
         await _world.AddFlexUser(Flex);
@@ -28,6 +30,7 @@ public class WordMergeScenarios : IAsyncLifetime
     [Fact]
     public async Task MergedInFwLite_WhileOthersEditBoth()
     {
+        await Start();
         await _world.MergeEntries(FwLite, 0, 1);
         var gloss = await _world.EditGloss(Flex, 0, 0);
         var added = await _world.EditDefinition(Ben, 0, 1);
@@ -47,9 +50,12 @@ public class WordMergeScenarios : IAsyncLifetime
         AllomorphsOf(1).Should().Be(1, "FieldWorks keeps the form of the merged word as an allomorph, and only its own merge does that");
     }
 
-    [Fact]
-    public async Task MergedInFlex_WhileOthersEditBoth()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergedInFlex_WhileOthersEditBoth(bool repeatsMerges)
     {
+        await Start(repeatsMerges);
         await _world.MergeEntries(Flex, 0, 1);
         var gloss = await _world.EditGloss(FwLite, 0, 0);
         await _world.AddSense(FwLite, 0);
@@ -69,9 +75,12 @@ public class WordMergeScenarios : IAsyncLifetime
     }
 
     /// <summary>The meaning goes on to a third word, and the word it was merged into gets more</summary>
-    [Fact]
-    public async Task MergedInFwLite_AndMovedOn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergedInFwLite_AndMovedOn(bool repeatsMerges)
     {
+        await Start(repeatsMerges);
         await _world.MergeEntries(FwLite, 0, 1);
         await _world.Sync(FwLite);
         await _world.Merge();

@@ -10,7 +10,7 @@ namespace SyncChecks.Footprint;
 /// Makes the edit of a scenario and syncs it. Then it syncs twice more: once as usual, and once from the synced state
 /// of before the edit, which is what happens after a failed Send/Receive. Neither may change anything.
 /// </summary>
-public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> createScenario, Action<string> log)
+public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> createScenario, Action<string> log, bool? repeatsMerges = null)
 {
     /// <summary>Set it to 1 to see values and messages. They can quote the project, so never do that where the output is public.</summary>
     public const string ShowTextVariable = "SYNC_CHECKS_SHOW_TEXT";
@@ -23,7 +23,7 @@ public class ScenarioRunner(SyncedProject project, Func<RawProject, Scenario> cr
 
     public async Task<IReadOnlyList<Finding>> Run()
     {
-        await using var workspace = new Workspace();
+        await using var workspace = new Workspace(repeatsMerges);
         try
         {
             var (fwLite, flex) = await project.CopyTo(workspace);

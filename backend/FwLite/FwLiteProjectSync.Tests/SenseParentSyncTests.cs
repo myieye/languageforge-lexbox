@@ -26,7 +26,6 @@ public class SenseParentSyncTests : IAsyncLifetime
 
     public Task InitializeAsync()
     {
-        _fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = true;
         return _fixture.InitializeAsync();
     }
     public Task DisposeAsync() => _fixture.DisposeAsync();

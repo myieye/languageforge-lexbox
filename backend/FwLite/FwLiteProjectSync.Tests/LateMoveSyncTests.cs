@@ -582,6 +582,103 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await SyncShouldGive("From(moved:example last) Other()");
     }
 
+    public enum MoveArrives { BeforeTheRestore, AfterTheRestore, AfterASyncWithTheRestore, WithASyncBeforeTheRestore }
+    public enum Repair { Never, BeforeTheSync, AfterTheSync }
+
+    public static IEnumerable<object[]> RestoredCases() =>
+        from what in new[] { "sense", "example", "component", "variant" }
+        from movedBeforeTheDelete in new[] { true, false }
+        from arrives in Enum.GetValues<MoveArrives>()
+        from repair in Enum.GetValues<Repair>()
+        where what is "sense" or "example" || (movedBeforeTheDelete && repair != Repair.BeforeTheSync)
+        select new object[] { what, movedBeforeTheDelete, arrives, repair };
+
+    /// <summary>
+    /// Somebody restores in FW Lite what was deleted in FieldWorks. If they didn't know of the move, their device brings the part back later, or another one does,
+    /// see <see cref="EntryRestoreService.RestoreLateParts"/>. FieldWorks must not lose it in the meantime, because it knows more about it than FW Lite.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RestoredCases))]
+    public async Task WhatWasMovedIntoARestoredEntry_IsNeverDeleted(string what, bool movedBeforeTheDelete, MoveArrives arrives, Repair repair)
+    {
+        await Import("From(first moved:example last:second)", "Into(own:other)", "Linked()");
+        if (what == "component") await FwData.CreateComplexFormComponent(new() { ComplexFormEntryId = Id("Linked"), ComponentEntryId = Id("From"), ComponentSenseId = Id("moved") });
+        if (what == "variant") await FwData.CreateVariant(new() { VariantEntryId = Id("Linked"), MainEntryId = Id("From"), MainSenseId = Id("moved") });
+        await Sync();
+        var isExample = what == "example";
+        var (cache, id) = (fixture.FwDataApi.Cache, Id(isExample ? "example" : "moved"));
+        var inFieldWorks = cache.ServiceLocator.GetObject(id);
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheDelete);
+        await Task.Delay(10);
+
+        if (arrives is MoveArrives.BeforeTheRestore or MoveArrives.WithASyncBeforeTheRestore) await ReceiveMove();
+        if (arrives is MoveArrives.WithASyncBeforeTheRestore) await Sync();
+        await fixture.Services.GetRequiredService<EntryRestoreService>().RestoreEntry(Id("Into"));
+        if (repair == Repair.Never) await RestoreIsFromAnotherDevice();
+        if (arrives is MoveArrives.AfterASyncWithTheRestore) await Sync();
+        if (arrives is MoveArrives.AfterTheRestore or MoveArrives.AfterASyncWithTheRestore) await ReceiveMove();
+        if (repair == Repair.BeforeTheSync) await LaterRestore();
+        await Sync();
+        inFieldWorks.IsValidObject.Should().BeTrue("nobody deleted it");
+        if (repair == Repair.AfterTheSync) await LaterRestore();
+        await Sync();
+
+        inFieldWorks.IsValidObject.Should().BeTrue("nobody deleted it");
+        await SyncShouldGive((isExample, arrives) switch
+        {
+            // The first sync undid the move
+            (_, MoveArrives.WithASyncBeforeTheRestore) => "From(first moved:example last:second) Into(own:other) Linked()",
+            (true, _) => "From(first moved last:second) Into(own:other:example) Linked()",
+            _ => "From(first last:second) Into(own:other moved:example) Linked()",
+        });
+        foreach (var api in new[] { FwData, Crdt })
+        {
+            var linked = (await api.GetEntry(Id("Linked")))!;
+            linked.Components.Select(c => c.ComponentSenseId).Should().Equal(what == "component" ? [Id("moved")] : []);
+            linked.VariantOf.Select(v => v.MainSenseId).Should().Equal(what == "variant" ? [Id("moved")] : []);
+        }
+
+        Task ReceiveMove() => Receive(time, (id, isExample ? new MoveExampleSentenceToSenseChange(id, Id("own"), 2) : new MoveSenseToEntryChange(id, Id("Into"), 2)));
+        Task LaterRestore() => fixture.Services.GetRequiredService<EntryRestoreService>().RestoreLateParts();
+    }
+
+    [Fact]
+    public async Task WhatFieldWorksDeletedItself_DoesntComeBackInARestoredEntry()
+    {
+        await Import("From(first moved:example last)", "Into(own)");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        await fixture.Services.GetRequiredService<EntryRestoreService>().RestoreEntry(Id("Into"));
+        await FwData.DeleteSense(Id("From"), Id("moved"));
+
+        await Receive(time, (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+
+        await SyncShouldGive("From(first last) Into(own)");
+    }
+
+    [Fact]
+    public async Task ADryRunRestoresNothing_AndSaysSo()
+    {
+        await Import("From(first moved:example last)", "Into(own)");
+        var time = await DeleteInFieldWorks(() => FwData.DeleteEntry(Id("Into")), movedBeforeTheSync: true);
+        await fixture.Services.GetRequiredService<EntryRestoreService>().RestoreEntry(Id("Into"));
+        await Receive(time, (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Into"), 2)));
+        var (crdt, fwData) = (await Show(Crdt), await Show(FwData));
+        var snapshot = await fixture.Services.GetRequiredService<ProjectSnapshotService>().GetProjectSnapshot(fixture.FwDataApi.Project);
+
+        var result = await fixture.SyncService.SyncDryRun(fixture.CrdtApi, fixture.FwDataApi, snapshot!);
+
+        (await Show(Crdt)).Should().Be(crdt);
+        (await Show(FwData)).Should().Be(fwData);
+        result.CrdtDryRunRecords.Should().ContainSingle(r => r.Method == nameof(CrdtMiniLcmApi.RestoreEverybodysLateParts));
+        result.FwDataDryRunRecords.Should().NotContain(r => r.Method.StartsWith("Delete"));
+    }
+
+    private async Task RestoreIsFromAnotherDevice()
+    {
+        await using var db = await fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await db.Set<Commit>().OrderByDescending(c => c.HybridDateTime.DateTime).Take(1).ExecuteUpdateAsync(set => set.SetProperty(c => c.ClientId, Guid.NewGuid()));
+    }
+
     private Guid Id(string name)
     {
         if (!_ids.TryGetValue(name, out var id)) _ids[name] = id = Guid.NewGuid();

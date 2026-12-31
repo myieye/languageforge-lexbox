@@ -4,6 +4,9 @@ using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -12,6 +15,8 @@ using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Tests;
 using MiniLcm.Validators;
+using SIL.Harmony;
+using SIL.Harmony.Core;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
 using Xunit.Abstractions;
@@ -93,7 +98,8 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     private readonly Dictionary<string, List<(string Who, string Text)>> _edits = [];
     private readonly HashSet<string> _mergedSinceLastRound = [];
 
-    private bool _isOff;
+    /// <summary>Merges made in FieldWorks reach Lite as moves and a delete</summary>
+    protected bool IsOff { get; set; }
     private bool _onlyAddsTexts;
     private bool _liteMoves;
     private readonly List<string> _typed = [];
@@ -101,7 +107,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
 
     protected async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false, bool isOff = false, bool onlyAddsTexts = false, bool liteMoves = false)
     {
-        (_isOff, _onlyAddsTexts, _liteMoves) = (isOff, onlyAddsTexts, liteMoves);
+        (IsOff, _onlyAddsTexts, _liteMoves) = (isOff, onlyAddsTexts, liteMoves);
         if (isOff) Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
         List<string> failures = [];
         for (var i = 0; i < Histories; i++)
@@ -126,8 +132,10 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
     /// <summary>Lite has a part of a merge that FieldWorks doesn't have. The next sync can take that for newer edits.</summary>
     private bool _isKilledHalfway;
 
-    /// <summary>A merge has read what FieldWorks users did, and Lite doesn't have it yet</summary>
-    protected virtual bool MergeIsUnderWay => false;
+    /// <summary>A merge has read this from FieldWorks, and Lite doesn't have it yet. So what Lite writes now is newer.</summary>
+    protected virtual bool IsOnlyInAMerge(string fieldWorksText) => false;
+
+    protected IEnumerable<string> FieldWorksTexts => _fieldWorksTexts.Keys;
 
     protected virtual Task StartHistory() => Task.CompletedTask;
 
@@ -238,6 +246,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         {
             return null;
         }
+        await ForgetTextsItReplaced();
         _undoable.Add(source);
         _mergedSinceLastRound.UnionWith([source, into]);
         Log($"Lite merges {source} into {into} [{string.Join(", ", combine)}]{(result.LexemeForm["en"] == target.LexemeForm["en"] ? "" : " with its headword")}");
@@ -293,7 +302,31 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         if (await MergedInto(name) is not { } into) return;
         _mergedSinceLastRound.UnionWith([name, into]);
         await Crdt.UndoMergeEntries(Id(name));
+        await ForgetTextsItReplaced();
         Log($"Lite undoes the merge of {name}");
+    }
+
+    /// <summary>
+    /// A merge and an undo write the texts that they change as their author has them, so they win over a text from FieldWorks that is older and that Lite didn't have.
+    /// Known limit, the same with every other text edit in Lite.
+    /// </summary>
+    private async Task ForgetTextsItReplaced()
+    {
+        if (!_fieldWorksTexts.Keys.Any(IsOnlyInAMerge)) return;
+        await using var db = await CrdtServices.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var commit = await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities)
+            .OrderByDescending(c => c.HybridDateTime.DateTime).ThenByDescending(c => c.HybridDateTime.Counter).FirstAsync();
+        var written = commit.ChangeEntities.SelectMany(c => c.Change switch
+        {
+            MergeChange<Entry> merge => merge.Edits,
+            UndoMergeChange<Entry> undo => undo.Edits,
+            _ => null,
+        } ?? []).Select(edit => (edit.EntityId, (edit as ISetCustomFieldTextChange)?.FieldId ?? default)).ToHashSet();
+        foreach (var text in _fieldWorksTexts.Where(t => written.Contains(t.Value) && IsOnlyInAMerge(t.Key)).Select(t => t.Key).ToArray())
+        {
+            Log($"  which replaces {text}, not seen yet");
+            _fieldWorksTexts.Remove(text);
+        }
     }
 
     protected async Task FieldWorksDoesSomething(bool withDeletes)
@@ -455,10 +488,10 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         else await api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, texts);
         var place = (sense?.Id ?? entry.Id, field);
         if (who == "FieldWorks") _fieldWorksTexts[word] = place;
-        // Then this is simply the newer text of the two
-        else if (MergeIsUnderWay)
+        else
         {
-            foreach (var text in _fieldWorksTexts.Where(t => t.Value == place && before?.Contains(t.Key) is not true).Select(t => t.Key).ToArray()) _fieldWorksTexts.Remove(text);
+            // Then this is simply the newer text of the two
+            foreach (var text in _fieldWorksTexts.Where(t => t.Value == place && before?.Contains(t.Key) is not true && IsOnlyInAMerge(t.Key)).Select(t => t.Key).ToArray()) _fieldWorksTexts.Remove(text);
         }
         Log($"{who} adds {word} to a custom text of {Names[sense?.Id ?? entry.Id]}");
     }
@@ -546,7 +579,7 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         List<string> lost = [];
         foreach (var name in Names.Values.Where(n => n[0] is not 'W' && !there.Contains(n)))
         {
-            if (name[0] == 't' && (_isOff || name.StartsWith("text"))) continue;
+            if (name.StartsWith("text") || (name[0] == 't' && IsOff && await WentWithItsSubject(name))) continue;
             if (name[0] == 't' ? await SubjectOf(name) is { } subject && there.Contains(subject) : name[0] == 's' && await IsPartOfAnother(name)) continue;
             lost.Add(name);
         }
@@ -555,6 +588,16 @@ public abstract class RandomMergeSyncTestsBase(SyncFixture fixture, ITestOutputH
         var texts = string.Join('\n', entries.SelectMany(e => e.Senses.Select(s => s.Gloss["en"]).Append(e.Note.TryGetValue("en", out var note) ? note.GetPlainText() : "")));
         lost.AddRange(_typed.Where(text => !texts.Contains(text, StringComparison.Ordinal)));
         lost.Should().BeEmpty();
+
+        // The merge deleted that
+        async Task<bool> WentWithItsSubject(string comment)
+        {
+            if (await Latest<CommentThread>(comment) is not { SubjectId: var id, DeletedAt: var deletedAt }) return false;
+            var dataModel = CrdtServices.GetRequiredService<DataModel>();
+            if (await dataModel.GetLatest<IObjectWithId>(id) is { DeletedAt: not null }) return true;
+            // or it is back since
+            return deletedAt is not null && await dataModel.GetAtTime<IObjectWithId>(deletedAt.Value, id) is { DeletedAt: not null };
+        }
 
         async Task<bool> IsPartOfAnother(string sense)
         {
