@@ -77,6 +77,23 @@ test('nothing is cut off with the largest text in long semantic domains and in t
   expect(await cutOffTexts(page)).toEqual([]);
 });
 
+test('the title of an open word keeps room beside its buttons with the largest text', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await enlargeText(page);
+  const project = new DemoProjectPage(page);
+  await project.goto();
+  // One more thing beside the title
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setWrite(false));
+  await project.api.createEntryWithForms({seh: '0mbuka'});
+  await project.entriesList.entryRows.filter({hasText: '0mbuka'}).tap();
+
+  await expect(page.getByRole('button', {name: 'Read-only'})).toBeInViewport({ratio: 1});
+  await expect(page.locator('button:has(.i-mdi-dots-vertical)').filter({visible: true}).first()).toBeInViewport({ratio: 1});
+  const title = page.locator('header h2', {hasText: '0mbuka'});
+  await expect(title).toBeInViewport({ratio: 1});
+  expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test('"Show selected" fits beside an open word on a tablet with the largest text', async ({page}) => {
   await page.setViewportSize({width: 768, height: 1024});
   await enlargeText(page);
