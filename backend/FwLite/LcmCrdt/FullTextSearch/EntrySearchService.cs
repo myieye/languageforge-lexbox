@@ -8,6 +8,7 @@ using LinqToDB.DataProvider.SQLite;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MiniLcm.Culture;
 
 namespace LcmCrdt.FullTextSearch;
 
@@ -39,7 +40,8 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     /// <summary>
     /// Filters and ranks entries using FTS. Headword matches come first, preferring prefix matches
     /// (e.g. when searching "tan" then "tanan" is before "matan"), then exact diacritic matches, then shorter headwords, then alphabetical.
-    /// Other matches (a gloss, or a lexeme form under a citation form) fall back to FTS rank.
+    /// Then come other forms of the word, then glosses, exact ones first. The FTS rank isn't used: it counts the length of every
+    /// column, so a long definition would move an exact gloss down.
     /// See also: <see cref="Sorting.ApplyRoughBestMatchOrder"/> for the non-FTS equivalent.
     /// </summary>
     public IQueryable<Entry> FilterAndRank(IQueryable<Entry> queryable,
@@ -51,15 +53,12 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
     {
         var morphTypeTable = dbContext.GetTable<MorphType>();
         var filtered = FilterInternal(queryable, query, wsId, morphTypes, matchDiacritics, extraFields);
-        // 4 tiers. 1: headword matches, 2: other core matches (by FTS rank, as before),
-        // 3: entries that only match a definition, 4: entries that only match an example or its translation.
-        // Tiers 3 and 4 get no FTS rank: they fall through to headword length, then headword, like the fwdata order.
-        var tiered = extraFields == ExtraSearchFields.None
-            ? filtered.OrderBy(t => t.HeadwordMatches ? double.MinValue : Sql.Ext.SQLite().Rank(t.SearchRecord))
-            : filtered.OrderBy(t => t.HeadwordMatches ? double.MinValue
-                : t.CoreMatches ? Sql.Ext.SQLite().Rank(t.SearchRecord) ?? 0 // no rank without the index
-                : t.DefinitionMatches ? DefinitionTier : ExampleTier);
-        var ordered = tiered
+        // Entries that only match a definition come after all of these, and those that only match another extra field last.
+        var ordered = filtered
+            .OrderBy(t => t.HeadwordMatches ? -1
+                : t.CoreMatches ? t.Entry.FormOrGlossMatchRank(query, matchDiacritics)
+                : t.DefinitionMatches ? StringExtensions.DefinitionMatchRank
+                : StringExtensions.OtherFieldMatchRank)
             .ThenByDescending(t => t.HeadwordPrefixMatches)
             .ThenByDescending(t => t.HeadwordExactPrefixMatches)
             .ThenByDescending(t => t.HeadwordExactMatches)
@@ -76,11 +75,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return ordered.Select(t => t.Entry);
     }
 
-    private sealed record FilterProjection(Entry Entry, EntrySearchRecord SearchRecord, string Headword, bool HeadwordMatches, bool HeadwordPrefixMatches, bool HeadwordExactMatches, bool HeadwordExactPrefixMatches, bool CoreMatches = true, bool DefinitionMatches = false);
-
-    // above any bm25 rank (those are negative)
-    private const double DefinitionTier = 1;
-    private const double ExampleTier = 2;
+    private sealed record FilterProjection(Entry Entry, string Headword, bool HeadwordMatches, bool HeadwordPrefixMatches, bool HeadwordExactMatches, bool HeadwordExactPrefixMatches, bool CoreMatches, bool DefinitionMatches);
 
     // The columns the core search post-filters on. Restricting the MATCH to them keeps trigram hits
     // in Definition/Example/Translation from producing candidate rows the post-filter then throws away.
@@ -111,7 +106,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             let headwordPrefixMatches = SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
             let headwordExactMatches = SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, true)
             let headwordExactPrefixMatches = SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, true)
-            select new FilterProjection(entry, searchRecord, headword, headwordMatches, headwordPrefixMatches, headwordExactMatches, headwordExactPrefixMatches);
+            select new FilterProjection(entry, headword, headwordMatches, headwordPrefixMatches, headwordExactMatches, headwordExactPrefixMatches, true, false);
     }
 
     private IQueryable<FilterProjection> FilterInternalExtra(IQueryable<Entry> queryable, string query, string queryWithoutMorphTokens, WritingSystemId wsId, bool matchDiacritics, ExtraSearchFields extraFields)
@@ -153,7 +148,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                         || SqlHelpers.ContainsIgnoreCaseAccents(entry.Headword(wsId), query, matchDiacritics)))
                 let definitionMatches = definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics)
                 let headword = entry.Headword(wsId)
-                select new FilterProjection(entry, searchRecord, headword, false, false, false, false, false, definitionMatches);
+                select new FilterProjection(entry, headword, false, false, false, false, false, definitionMatches);
         }
 
         return
@@ -182,7 +177,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             let headwordPrefixMatches = headwordMatches && SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
             let headwordExactMatches = headwordMatches && SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, true)
             let headwordExactPrefixMatches = headwordMatches && SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, true)
-            select new FilterProjection(entry, searchRecord, headword, headwordMatches, headwordPrefixMatches, headwordExactMatches, headwordExactPrefixMatches, coreMatches, definitionMatches);
+            select new FilterProjection(entry, headword, headwordMatches, headwordPrefixMatches, headwordExactMatches, headwordExactPrefixMatches, coreMatches, definitionMatches);
     }
 
     private static string StripMorphTokens(string input, MorphType[] morphTypes)
