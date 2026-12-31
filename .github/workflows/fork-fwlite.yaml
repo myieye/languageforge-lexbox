@@ -33,12 +33,14 @@ jobs:
     timeout-minutes: 45
     # Every test runs in exactly one of these jobs. The two largest test projects need 25 and 33 minutes side by side,
     # and half as long again on a slow runner, so each has a job of its own. The simulator's tests are split so that both parts take about 30 minutes.
+    # So are those of LcmCrdt: with all small histories of late work on merged words, one job ran into the limit.
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: Build FW Lite and run tests, tests: 'FullyQualifiedName!~SyncChecks.&FullyQualifiedName!~LcmCrdt.Tests.&FullyQualifiedName!~FwLiteProjectSync.Tests.' }
-          - { name: LcmCrdt tests, tests: 'FullyQualifiedName~LcmCrdt.Tests.&FullyQualifiedName!~SyncChecks.' }
+          - { name: LcmCrdt tests, tests: 'FullyQualifiedName~LcmCrdt.Tests.&FullyQualifiedName!~LcmCrdt.Tests.Merging.&FullyQualifiedName!~SyncChecks.' }
+          - { name: LcmCrdt tests (merging), tests: 'FullyQualifiedName~LcmCrdt.Tests.Merging.' }
           - { name: FwLiteProjectSync tests, tests: 'FullyQualifiedName~FwLiteProjectSync.Tests.&FullyQualifiedName!~SyncChecks.' }
           - { name: Sync checks, tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.' }
           - { name: Sync simulator, tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios&FullyQualifiedName!~KilledMergeScenarios' }

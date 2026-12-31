@@ -149,6 +149,25 @@ test("the history says what a word was created as in the project's first writing
   await expect(page.getByRole('dialog').getByRole('row')).toContainText(/Created word\s*first/);
 });
 
+test('the history says which text the app kept by itself after a merge', async ({page}) => {
+  const id = await openWordWithHistory(page);
+  await page.evaluate((id) => {
+    const change = {$type: 'jsonPatch:Entry', patchDocument: []};
+    window.__PLAYWRIGHT_UTILS__.setHistoryService({
+      getHistory: () => Promise.resolve([{commitId: '0', entityId: id, changeIndex: 0, changeName: 'Edit entry', timestamp: '2026-10-01T10:00:00Z',
+        metadata: {authorName: 'Ben', extraMetadata: {['TakenAlong']: 'true'}}, change: {commitId: '0', entityId: id, index: 0, change},
+        info: {keptFrom: {id: 'goes', headword: 'numba', homographNumber: 0}}}]),
+      getDeletedParts: () => Promise.resolve({senses: [], exampleSentences: []}),
+      loadChangeContext: () => new Promise(() => undefined),
+      getVersionRestores: () => Promise.resolve({}),
+    } as unknown as IHistoryServiceJsInvokable);
+  }, id);
+  await openHistory(page);
+  const note = 'Text kept automatically after merging “numba”';
+  await expect(page.getByRole('dialog').getByRole('row')).toContainText(note);
+  await expect(page.getByRole('dialog').getByTestId('kept-after-merge')).toHaveText([note, note]);
+});
+
 test('the history of a word leads to the histories of its meanings and examples', async ({page}) => {
   const id = await openWordWithHistory(page);
   const senses = await page.evaluate(async id => {

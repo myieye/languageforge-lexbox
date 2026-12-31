@@ -25,6 +25,23 @@ test.describe('EntriesList', () => {
       await expect(projectPage.entriesList.entryRows.first()).toContainText(/.+/);
     });
 
+    test('the first rows already include some below the screen', async ({page}) => {
+      await page.addInitScript(() => {
+        new MutationObserver((_, observer) => {
+          const rowCount = document.querySelectorAll('[role="grid"] [role="row"]:not([data-skeleton])').length;
+          if (!rowCount) return;
+          Object.assign(window, {firstRowCount: rowCount});
+          observer.disconnect();
+        }).observe(document, {childList: true, subtree: true});
+      });
+      await projectPage.goto();
+
+      const rowCount = await page.evaluate(() => (window as unknown as {firstRowCount: number}).firstRowCount);
+      const rowHeight = await projectPage.entriesList.measureItemHeight();
+      const listHeight = (await projectPage.entriesList.vlist.boundingBox())!.height;
+      expect(rowCount * rowHeight).toBeGreaterThan(listHeight + 3 * rowHeight);
+    });
+
     test('can scroll through entries incrementally', async ({browserName}) => {
       // Flaky under WebKit: the virtualized list sometimes doesn't update the rendered rows after a
       // programmatic scroll in time. Tracked in #2678.

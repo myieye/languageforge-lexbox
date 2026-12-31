@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {expect, test, type Page} from '@playwright/test';
 import type Axe from 'axe-core';
 
+import type {ICreateEntryOptions} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 import {fakeProject, loggedIn, loggedOut, openHome, otherServer} from './home-fakes';
 
@@ -216,6 +217,25 @@ test('bringing back a deleted word puts the focus on it', async ({page}) => {
   await restore.press('Enter');
   await expect(restore).toBeHidden();
   await expect(page.getByRole('group', {name: 'adidi'})).toBeFocused();
+});
+
+test('a word that somebody else brings back takes no focus from a dialog', async ({page}) => {
+  const projectPage = new DemoProjectPage(page);
+  await projectPage.goto();
+  const {id} = await projectPage.api.createEntryWithForms({seh: 'qgone'});
+  await projectPage.selectEntryByFilter('qgone');
+  const entry = await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.getEntry(id), id);
+  await page.evaluate(id => window.__PLAYWRIGHT_UTILS__.demoApi.deleteEntry(id), id);
+  const deleted = page.getByText(/This word was deleted/);
+  await expect(deleted).toBeVisible();
+
+  await page.getByText('Add to dictionary').click();
+  const word = page.getByRole('dialog', {name: 'New word'}).locator('[data-field-id="lexemeForm"] input').first();
+  await word.click();
+  await page.evaluate(entry => window.__PLAYWRIGHT_UTILS__.demoApi.createEntry(entry!, {} as ICreateEntryOptions), entry);
+  await expect(deleted).toBeHidden();
+  await page.waitForTimeout(300); // nothing should happen
+  await expect(word).toBeFocused();
 });
 
 test('the focus stays on the view in the sidebar, and goes to a task, to its word, and back', async ({page}) => {

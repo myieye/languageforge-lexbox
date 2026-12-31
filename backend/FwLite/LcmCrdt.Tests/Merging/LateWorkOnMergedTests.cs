@@ -2,6 +2,7 @@ using System.Text.Json;
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.Merging;
+using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Tests.Utils;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -202,6 +203,28 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task TheMessageNamesWordsAndTypesInTheFirstWritingSystemOfTheProject()
+    {
+        await CreateDevices();
+        foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
+            await _server.Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = type, WsId = "ar", Name = "Arabic", Abbreviation = "ar", Font = "Arial" });
+        var (noun, verb) = (Guid.NewGuid(), Guid.NewGuid());
+        await _server.Api.CreatePartOfSpeech(new() { Id = noun, Name = { ["ar"] = "ar noun", ["en"] = "noun" } });
+        await _server.Api.CreatePartOfSpeech(new() { Id = verb, Name = { ["ar"] = "ar verb", ["en"] = "verb" } });
+        var words = await CreateSharedWords(false);
+        await Edit(_ann.Api, words.Merged, u => u.Set(e => e.LexemeForm["ar"], "ar merged"));
+        await _ann.Api.SetSensePartOfSpeech(words.IntoSense, noun);
+        await SyncAll();
+
+        await Merge(_ann.Api, words);
+        await _ben.Api.SetSensePartOfSpeech(words.Combined, verb);
+        await Sync(_ann, _server);
+        var told = await Sync(_ben, _server);
+
+        told.Should().ContainSingle().Which.Should().BeEquivalentTo(new LateEdits(words.Merged, words.Into, "merged", false, [new(LeftOutEditKind.PartOfSpeech, "verb")]));
+    }
+
     [Theory]
     [InlineData("own", "old", "LATE", "own; old", "own; LATE")] // in place of what the merge took over
     [InlineData("own", "old", "LATE", "own", "own; LATE")]
@@ -211,6 +234,9 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     [InlineData("own", "old", "own", "own", "own")]
     [InlineData("guest house", "", "house", "guest house", "guest house; house")]
     [InlineData("guest house", "old", "house", "guest house; old", "guest house; house")]
+    [InlineData("own", "old ", "LATE", "own; old", "own; LATE")] // the page that joins texts leaves out the spaces around them
+    [InlineData("own", "old", " a;  b ", "own; a; b", "own; a; b")]
+    [InlineData("own", "", " ", "own", "own")]
     [InlineData("own", "old", "", "own; old", "own; old")] // as with edits of FieldWorks: nobody knows whether it was meant for both
     public async Task ATextGoesWhereTheMergePutTheOldOne(string own, string old, string edited, string chosen, string expected)
     {
@@ -563,6 +589,52 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await KeptFrom(_ann)).Should().Equal("merged", "merged");
         (await _ann.GetService<HistoryService>().GetHistory(words.Into)).Where(h => h.Metadata[CommitHelpers.TakenAlongProp] is not null).Select(h => h.Info.KeptFrom?.Headword)
             .Should().Equal("merged");
+    }
+
+    [Fact]
+    public async Task AReviewedWordNeedsAnotherLook_AlsoWhenTheReviewersOwnDeviceKeptTheText()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await _ann.Api.MarkReviewed([new(words.Into, (await _ann.Api.GetEntryWithReview(words.Into))!.Review.Seen)]);
+        await SetNote(_ben, words.Merged, Late);
+        // His edit arrives first, so her device writes it into the word
+        await Sync(_ben, _server);
+        await Sync(_ann, _server);
+        await SyncAll();
+        (await Note(_ann, words.Into)).Should().Contain(Late);
+
+        foreach (var device in new[] { _ann, _ben })
+        {
+            (await device.Api.GetEntryWithReview(words.Into))!.Review.State.Should().Be(ReviewState.ChangedSince);
+            var kept = (await device.GetService<HistoryService>().ChangesSinceReview(words.Into)).Where(a => a.Metadata[CommitHelpers.TakenAlongProp] is not null);
+            kept.Should().ContainSingle().Which.Changes.Should().ContainSingle().Which.Info.KeptFrom!.Headword.Should().Be("merged");
+        }
+    }
+
+    [Fact]
+    public async Task Activity_NamesNoMergedWord_WhenTwoMeaningsOfOneWordWereCombined()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await _ann.GetService<CrdtMergeApi>().SubmitCombineSenses(words.Combined, words.Moved);
+        await EditSense(_ben.Api, words.Merged, words.Combined, u => u.Set(s => s.Gloss["en"], "late gloss"));
+        await SyncAll();
+        (await KeptFrom(_ann)).Should().Equal([null]);
+    }
+
+    [Fact]
+    public async Task SomebodyWhoMayNotWriteAnyMore_WritesAndHearsNothing()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await _ben.GetService<CurrentProjectService>().UpdateUserRole(UserProjectRole.Observer);
+        await Sync(_ann, _server);
+        (await Sync(_ben, _server)).Should().BeEmpty();
+        (await KeptFrom(_ben)).Should().BeEmpty();
     }
 
     [Fact]
