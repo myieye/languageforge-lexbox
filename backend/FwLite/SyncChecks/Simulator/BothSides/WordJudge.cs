@@ -3,7 +3,8 @@ namespace SyncChecks.Simulator.BothSides;
 /// <summary>Who has the last word when two people change the same thing</summary>
 /// <param name="FlexWinsTexts">The documented winner of a true clash on one value</param>
 /// <param name="DeleteWins">Whether what one deletes and the other edits is gone</param>
-public record Rules(bool FlexWinsTexts, bool DeleteWins);
+/// <param name="BothMove">Whether what one moves and what the other moves in the same list both end up where they were put</param>
+public record Rules(bool FlexWinsTexts, bool DeleteWins, bool BothMove = false);
 
 /// <summary>What one person had before and after their edit</summary>
 public record Author(string Name, bool InFlex, WordState After);
@@ -103,7 +104,9 @@ public class WordJudge(WordState before, Author[] authors, WordState result, Rul
         var (old, now) = (Common(before.Lists[list]), Common(result.Lists[list]));
         var orders = authors.Where(author => author.After.Lists.ContainsKey(list)).Select(author => (Author: author, Order: Common(author.After.Lists[list]))).ToArray();
         var changed = orders.Where(order => !order.Order.SequenceEqual(old)).ToArray();
-        var allowed = changed.Length == 0 ? [old] : changed.Select(order => order.Order).ToArray();
+        var allowed = changed.Length == 0 ? [old]
+            : rules.BothMove && WithAllMoves(old, [.. changed.Select(order => order.Order)]) is { } both ? [both]
+            : changed.Select(order => order.Order).ToArray();
         if (!allowed.Any(order => order.SequenceEqual(now)))
             _findings.Add($"ORDER of {list} is {Show(now)}, not {string.Join(" or ", allowed.Select(Show))}");
         if (changed.Length > 0) return;
@@ -117,6 +120,23 @@ public class WordJudge(WordState before, Author[] authors, WordState result, Rul
                 var (wanted, found) = (items[..index].LastOrDefault(common.Contains), result.Lists[list].TakeWhile(other => other != item).LastOrDefault(common.Contains));
                 if (wanted != found) _findings.Add($"PLACE of {item} by {author.Name} in {list} is behind {Show(found)}, not {Show(wanted)}: {Show(result.Lists[list])}");
             }
+        }
+    }
+
+    /// <summary>Any two items are the other way round exactly when somebody turned them round.</summary>
+    /// <returns>null when no order does that, or when an item has another parent now, which moves it too</returns>
+    private string[]? WithAllMoves(string[] old, string[][] orders)
+    {
+        if (old.Any(item => authors.Any(author => author.After[$"{item}^"] != before[$"{item}^"]))) return null;
+        var wanted = old.OrderBy(item => old.Count(other => other != item && IsBefore(other, item))).ToArray();
+        return wanted.Index().All(a => wanted.Skip(a.Index + 1).All(b => IsBefore(a.Item, b))) ? wanted : null;
+
+        bool IsBefore(string a, string b)
+        {
+            var wasBefore = IsIn(old);
+            return orders.Any(order => IsIn(order) != wasBefore) ? !wasBefore : wasBefore;
+
+            bool IsIn(string[] order) => Array.IndexOf(order, a) < Array.IndexOf(order, b);
         }
     }
 

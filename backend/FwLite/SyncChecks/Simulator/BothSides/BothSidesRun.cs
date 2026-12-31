@@ -61,8 +61,9 @@ public sealed class BothSidesRun(Timing timing, WordCase[] cases, Action<string>
         // Whoever comes to Chorus second has the last word, and an edit brings back what was deleted
         Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.AfterARolledBackMerge or Timing.OnlyFlexXFirst => new(FlexWinsTexts: false, DeleteWins: false),
         Timing.AfterTheSync or Timing.OnlyFlexXSecond => new(FlexWinsTexts: true, DeleteWins: false),
-        // The clocks decide, and what the server has merged is older
-        Timing.FwLiteWhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: true),
+        // The clocks decide, and what the server has merged is older. Neither side saw the other's moves, and each move only names the item that it moves.
+        Timing.FwLiteWhileAMergeWaits => new(FlexWinsTexts: false, DeleteWins: true, BothMove: true),
+        Timing.FwLiteDuringTheSync => new(FlexWinsTexts: true, DeleteWins: true, BothMove: true),
         _ => new(FlexWinsTexts: true, DeleteWins: true),
     };
 
