@@ -422,8 +422,13 @@ msgstr ""
 #. Action: Opens file picker to upload MP3/WAV/etc
 #: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
+#: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
 msgstr "Tambah audio"
+
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Add audio ({0})"
+msgstr "Tambah audio ({0})"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add part of"
@@ -789,6 +794,10 @@ msgstr "Audio disimpan dan dimuat naik ke Lexbox"
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Audio saved locally"
 msgstr "Audio disimpan secara setempat"
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "Audio was not saved: {0}"
+msgstr ""
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
@@ -1612,6 +1621,7 @@ msgstr "Selesai"
 
 #. Notification action button
 #: src/home/Server.svelte
+#: src/lib/components/audio/FieldAudioDialog.svelte
 #: src/lib/components/audio/audio-editor.svelte
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/notifications/NotificationOutlet.svelte
@@ -2442,6 +2452,11 @@ msgstr "Bantuan & Lain-lain"
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
 msgstr "Sembunyi"
+
+#. Menu item, opposite of "Show player"
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Hide player"
+msgstr "Sembunyikan pemain"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -3428,6 +3443,12 @@ msgstr ""
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
 msgstr "Satu komit FieldWorks Classic mungkin terdiri daripada perubahan pada berbilang entri atau medan. Sebaliknya, satu komit mungkin hanya menjejaskan data yang tidak diselaraskan ke FieldWorks Lite."
 
+#. In the recording dialog and the menu of a recording that belongs to several writing systems. {0} lists their abbreviations, e.g. "Lat, Cyr"
+#: src/lib/components/audio/FieldAudioDialog.svelte
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "One recording for: {0}"
+msgstr "Satu rakaman untuk: {0}"
+
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
 msgstr ""
@@ -4000,6 +4021,11 @@ msgstr "Rakam Papar sebagai"
 msgid "Record Word or Display as"
 msgstr "Rakam Perkataan atau Papar sebagai"
 
+#. Standalone noun used as {0} in "Delete {0}" and "Are you sure you want to delete {0}?". A sound recording in a field of a word, not the act of recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "recording"
+msgstr ""
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
 msgstr ""
@@ -4553,6 +4579,11 @@ msgstr ""
 msgid "Show or hide captions"
 msgstr "Tunjukkan atau sembunyikan kapsyen"
 
+#. Menu item that shows a time slider below the text field, to jump within a recording
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "Show player"
+msgstr "Tunjukkan pemain"
+
 #. Floating button over the entries list, shown when the selected entry is off screen. Scrolls back to it.
 #: src/project/browse/ShowSelectedButton.svelte
 msgid "Show selected"
@@ -4634,6 +4665,10 @@ msgstr ""
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Snapshots rebuilt"
+msgstr ""
+
+#: src/home/HomeView.svelte
+msgid "Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first."
 msgstr ""
 
 #. Info popover on the sync dialog, for users whose role can't sync with FieldWorks Classic
@@ -4944,6 +4979,11 @@ msgstr ""
 msgid "The prompt includes the API guide, this project's setup and this plugin's current code. Attach the file in any AI chat."
 msgstr ""
 
+#. Warning after somebody chose "Delete recording", when meanwhile somebody else recorded it anew, deleted the word, or took away the right to edit. The recording is still there
+#: src/lib/components/field-editors/audio-input.svelte
+msgid "The recording was not removed, because its field has changed."
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "The sync session ended."
 msgstr ""
@@ -4987,6 +5027,10 @@ msgstr ""
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
 msgstr "Item {0} telah dipadam"
+
+#: src/lib/components/audio/AudioDialog.svelte
+msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
+msgstr ""
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -5133,6 +5177,10 @@ msgstr "Ini akan menyegerakkan salinan FieldWorks Lite dan FieldWorks Classic pr
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "This word may already exist"
 msgstr "Perkataan ini mungkin sudah wujud."
+
+#: src/lib/components/audio/FieldAudioDialog.svelte
+msgid "To save it, choose the microphone in the same field again."
+msgstr ""
 
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
