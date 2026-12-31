@@ -226,6 +226,21 @@ test.describe('Special letters', () => {
     await expect(input).toBeFocused();
   });
 
+  // Chromium holds timers back after a click or key until the next frame, which a busy device shows late
+  test('keeps the letter that was reached with the keyboard when the timers of the click before are late', async ({page}) => {
+    await page.evaluate(() => {
+      const setTimeout = window.setTimeout.bind(window);
+      window.setTimeout = ((run: () => void, delay?: number) => setTimeout(run, delay || 300)) as typeof window.setTimeout;
+    });
+    const input = await openEntry();
+    await input.click();
+    await input.press('Alt+ArrowDown');
+    await expect(row(page).locator('[aria-live]')).toHaveText('ɓ');
+    await page.waitForTimeout(500);
+    await input.press('Enter');
+    await expect(input).toHaveValue('zŋaɓ');
+  });
+
   test('can be used with the keyboard in a dialog without closing or submitting it', async ({page}) => {
     await page.getByRole('button', {name: /new (entry|word)/i}).first().click();
     const dialog = page.getByRole('dialog');

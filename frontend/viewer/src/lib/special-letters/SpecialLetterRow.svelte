@@ -62,7 +62,11 @@
   function update() {
     const host = dialogOf(anchor) ?? anchor?.parentElement;
     const focused = document.activeElement;
-    if (focused !== lastFocused) service.hideIfNotNeeded();
+    // This can run late, when somebody is already choosing a letter with the arrow keys
+    if (focused !== lastFocused) {
+      service.hideIfNotNeeded();
+      picked = undefined;
+    }
     lastFocused = focused;
     let newWsId = host?.contains(focused) ? wsOf(focused) : undefined;
     // A search box has the focus from the start: wait until someone really uses it.
@@ -70,7 +74,6 @@
     if (newWsId !== wsId) capital = false;
     if (dialogOf(anchor)) keptWsId = newWsId ?? wsId ?? keptWsId;
     wsId = newWsId;
-    picked = undefined;
     if (wsId !== undefined) void revealField();
   }
 
