@@ -35,7 +35,7 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
-import {mergeEdit, same} from '$lib/entry-editor/merge-edit';
+import {applyEdit, mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -594,13 +594,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entry;
   }
 
-  updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
+  updateEntry(before: IEntry, after: IEntry): Promise<IEntry> {
     const index = this._entries.findIndex(e => e.id === after.id);
     if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
+    const saved = applyEdit(before, after, this._entries[index]);
     this.#replaced.set(after.id, this._entries[index]);
-    this._entries.splice(index, 1, after);
-    this.#projectEventBus.notifyEntryUpdated(after);
-    return Promise.resolve(after);
+    this._entries.splice(index, 1, saved);
+    this.#projectEventBus.notifyEntryUpdated(saved);
+    return Promise.resolve(saved);
   }
 
   createSense(entryGuid: string, sense: ISense): Promise<ISense> {
@@ -631,7 +632,6 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   /** What the last save of each entry replaced */
   #replaced = new Map<string, IEntry>();
 
-  /** Unlike the real one, it also replaces what else was changed in the entry since `before` */
   async updateEntryOverNewer(before: IEntry, after: IEntry): Promise<ISavedOver> {
     const saved = await this.updateEntry(before, after);
     const replaced = this.#replaced.get(after.id);
