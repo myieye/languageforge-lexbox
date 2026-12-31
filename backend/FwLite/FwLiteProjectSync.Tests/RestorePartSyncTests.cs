@@ -214,6 +214,25 @@ public class RestorePartSyncTests(ITestOutputHelper output) : IAsyncLifetime
         await AssertAllHave((await _project.FwData.GetEntry(_entryId))!);
     }
 
+    // Neither FieldWorks nor the device that restores ever saw it, and the one that added it is offline again
+    [Fact]
+    public async Task AddedWhileItWasDeleted_ReachesFieldWorksWithTheNextSync()
+    {
+        var (_, sense) = await CreateFullEntry(devices: 2);
+        var (restorer, other) = (_project.Devices[0], _project.Devices[1]);
+        await restorer.Api.DeleteSense(_entryId, sense.Id);
+        var added = await other.Api.CreateExampleSentence(_entryId, sense.Id, NewExample("added"));
+        await Restore(sense.Id);
+        await _project.Sync(0);
+        await other.DataModel.SyncWith(_project.Services.GetRequiredService<DataModel>());
+
+        await _project.SyncFieldWorks();
+
+        (await _project.FwData.GetEntry(_entryId))!.Senses[1].ExampleSentences.Should().HaveCount(3).And.Contain(e => e.Id == added.Id);
+        await _project.SyncAll();
+        await AssertAllHave((await _project.FwData.GetEntry(_entryId))!);
+    }
+
     // Small random histories. The same ones run a second time without the deletes and restores
     [Theory]
     [InlineData(1)]
