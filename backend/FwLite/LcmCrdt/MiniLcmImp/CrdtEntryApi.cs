@@ -287,7 +287,8 @@ public class CrdtEntryApi(
         if (onlyIfUnchanged)
         {
             await using var repo = await repoFactory.CreateRepoAsync();
-            ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, await repo.GetEntry(after.Id), repo.GetSense, repo.GetExampleSentence));
+            var current = await repo.GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
+            ReplacedValues.ThrowIfAny(before, after, await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence));
         }
         await EntrySync.SyncFull(before, after, api);
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
