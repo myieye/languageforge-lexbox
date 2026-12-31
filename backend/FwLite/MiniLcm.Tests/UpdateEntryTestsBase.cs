@@ -436,6 +436,20 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingInWhatMovedOutOfADeletedEntry()
+    {
+        var before = (await Api.GetEntry(Entry1Id))!;
+        var senseId = before.Senses[0].Id;
+        await Api.MoveSense(Entry2Id, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(Entry1Id);
+
+        var own = before.Copy();
+        own.Senses[0].Gloss["en"] = "mine";
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
+        (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("Kevin");
+    }
+
+    [Fact]
     public async Task UpdateEntry_OnlyIfUnchanged_SavesNothingOverANewerTextOfASenseThatMovedToAnotherEntry()
     {
         var before = (await Api.GetEntry(Entry1Id))!;
@@ -449,8 +463,7 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         var own = before.Copy();
         own.Senses[0].Gloss["en"] = "mine";
         own.CitationForm["en"] = "mine";
-        // FwData refuses every edit of a sense that is in another entry
-        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<Exception>();
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, own, api: null, onlyIfUnchanged: true)).Should().ThrowAsync<ChangedMeanwhileException>();
 
         (await Api.GetEntry(Entry2Id))!.Senses.Single(s => s.Id == senseId).Gloss["en"].Should().Be("theirs");
         (await Api.GetEntry(Entry1Id))!.CitationForm["en"].Should().Be("Kevin");
