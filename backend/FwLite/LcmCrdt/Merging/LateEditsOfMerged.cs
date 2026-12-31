@@ -96,7 +96,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         var ownTakenAlong = ByEditedId(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => c.ClientId == clientId && takenAlongIds.Contains(c.Id)).ToArrayAsync());
         foreach (var id in receivedById.Select(c => c.Key).Where(id => sentById.Contains(id) || ownTakenAlong.Contains(id)).Order())
         {
-            if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { MergedHere: not null } into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
+            if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
             var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
             var changedId = into switch
             {
@@ -210,7 +210,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     /// <returns>the entry, if anything had to change</returns>
     private async Task<Guid?> KeepBesideMerged<T>(T into, Commit[] own, Commit[] others) where T : class, IMergeable
     {
-        if (own.Length == 0 || into.DeletedAt is not null || await dataModel.GetBeforeCommit<T>(own[0].Id, into.Id) is not { } stateBefore) return null;
+        if (own.Length == 0 || into is not { DeletedAt: null, MergedHere: { } mergedHere } || await dataModel.GetBeforeCommit<T>(own[0].Id, into.Id) is not { } stateBefore) return null;
         var (before, written, now) = (Texts(stateBefore), Texts(await dataModel.GetAtCommit<T>(own[^1].Id, into.Id)), Texts(into));
         List<(Dictionary<TextKey, object> Before, Dictionary<TextKey, object> After)> replaced = [];
         foreach (var commit in others.Where(c => c.CompareKey.CompareTo(own[0].CompareKey) < 0))
@@ -218,7 +218,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             if (await dataModel.GetBeforeCommit<T>(commit.Id, into.Id) is { } state) replaced.Add((Texts(state), Texts(await dataModel.GetAtCommit<T>(commit.Id, into.Id))));
         }
         List<Dictionary<TextKey, object>> merged = [];
-        foreach (var id in into.MergedHere!)
+        foreach (var id in mergedHere)
         {
             if (await dataModel.GetLatest<T>(id) is { } other) merged.Add(Texts(other));
         }
@@ -259,7 +259,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     /// </summary>
     private async Task<Guid?> KeepBesideTakenAlong<T>(T into, Commit[] own, Commit[] others, Commit[] ownTakenAlong) where T : class, IMergeable
     {
-        if (own.Length == 0 && ownTakenAlong.Length == 0) return null;
+        if (ownTakenAlong.Length == 0 && !others.Any(CommitHelpers.IsTakenAlong)) return null;
         // It can have been merged into another one since
         var intoId = (await mergeApi.GetMergedInto([into.Id])).GetValueOrDefault(into.Id, into.Id);
         if (await dataModel.GetLatest<T>(intoId) is not { } target) return null;
