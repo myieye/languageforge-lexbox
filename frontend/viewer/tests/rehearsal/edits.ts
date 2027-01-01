@@ -1,4 +1,4 @@
-import type {ICustomFieldDefinition} from '../../src/lib/dotnet-types';
+import type {ICustomFieldDefinition, IExampleSentence} from '../../src/lib/dotnet-types';
 import type {FieldWorksRepo} from '../e2e/helpers/fieldworks-repo';
 import type {Client, Project} from './client';
 import {inRelease2, type Ledger} from './ledger';
@@ -208,6 +208,39 @@ export async function mergeInFieldWorks(project: Rehearsed, source: string, targ
     }));
   project.made = project.made.filter(id => id !== source);
   ledger.merge(source, target, ['g', 'p', 'd', 's']);
+}
+
+/**
+ * Somebody who doesn't know that FieldWorks merges this word changes a gloss in it, and adds an example, a meaning with an example and a complex form.
+ * `ledgerWord` is the one that has the gloss in the ledger by now.
+ */
+export async function editMergedIn(client: Client, project: Rehearsed, word: string, ledgerWord: string) {
+  const {ledger} = project;
+  const text = (what: string) => ledger.text(`${project.code}-${client.name}-late-${what}`);
+  const texts = {gloss: text('gloss'), example: text('example'), meaning: text('meaning'), 'example of the meaning': text('meaning-example')};
+  const example = (sentence: string) => ({id: crypto.randomUUID(), sentence: rich('seh', sentence)}) as unknown as IExampleSentence;
+  await client.changeEntry(project, word, e => { e.senses[0].gloss['en'] = texts.gloss; });
+  ledger.write(ledgerWord, ledgerWord === word ? 'g' : `${word.slice(0, 8)} g`, texts.gloss);
+  await client.changeEntry(project, word, e => { e.senses[0].exampleSentences.push(example(texts.example)); });
+  await client.changeEntry(project, word, e => {
+    e.senses.push({...structuredClone(e.senses[0]), id: crypto.randomUUID(), gloss: {en: texts.meaning}, definition: {},
+      exampleSentences: [example(texts['example of the meaning'])], pictures: []});
+  });
+  const complexForm = take(project);
+  const types = [...await client.content(project)].filter(([key]) => key.startsWith('complex-form-types ')).map(([, t]) => t);
+  await client.changeEntry(project, complexForm, e => {
+    e.components.push({complexFormEntryId: complexForm, componentEntryId: word} as typeof e.components[0]);
+    if (!e.complexFormTypes.length) e.complexFormTypes.push(types[0] as typeof e.complexFormTypes[0]);
+  });
+  return {
+    texts, complexForm,
+    /** Every copy must have them there from now on. Develop's app loses examples of moved meanings, which are called "s" for that */
+    nowIn(target: string) {
+      ledger.write(target, `${word.slice(0, 8)}_late meaning`, texts.meaning);
+      ledger.write(target, `${word.slice(0, 8)}_late s`, texts.example);
+      ledger.write(target, `${word.slice(0, 8)}_latemeaning s`, texts['example of the meaning']);
+    },
+  };
 }
 
 /** Edits of FieldWorks: two words, and another field of the word that was given */

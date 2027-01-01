@@ -5,7 +5,7 @@ import {expect, request, test, type APIRequestContext, type Browser} from '@play
 import {lexboxServer, serverUrl, testPassword} from '../e2e/config';
 import {FieldWorksRepo} from '../e2e/helpers/fieldworks-repo';
 import {Client, type Project} from './client';
-import {changeFieldsInFieldWorks, editIn, editInFieldWorks, editLinkedIn, editRelease2In, editRelease2InFieldWorks, mergeInFieldWorks, take, type Rehearsed} from './edits';
+import {changeFieldsInFieldWorks, editIn, editInFieldWorks, editLinkedIn, editMergedIn, editRelease2In, editRelease2InFieldWorks, mergeInFieldWorks, take, type Rehearsed} from './edits';
 import {checksSql, copyProjectFolder, deploy, followLogs, headlessIsBack, inHeadless, killHeadlessAt, note, pageScript, projectsRoot,
   root, saveText, kube, shell, sql, stopFollowing, waitFor, type Version} from './cluster';
 import {differences, entriesOf, withoutRelease2, type Content} from './compare';
@@ -384,26 +384,37 @@ test('A server with projects is updated, goes back, and is updated again', async
   });
   await settled('new, after that', history);
   for (const [client, other] of [[old1, old2], [develop1, old1], [old2, old1]]) {
-    await check(`new: FieldWorks merges a word that ${client.name} (${client.version}) edits offline`, async () => {
+    // Before the merge, or after the server has synced it
+    const isLater = client === old2;
+    await check(`new: FieldWorks merges a word that ${client.name} (${client.version}) edits offline${isLater ? ' afterwards' : ''}`, async () => {
       const plain = history.made.filter(id => !history.linked.some(l => [l.word, l.variant, l.complexForm].includes(id)));
       const [source, target] = plain.slice(0, 2);
       await client.page.goto('about:blank');
       client.network.cut();
-      const gloss = history.ledger.text(`${history.code}-${client.name}-late`);
-      await client.changeEntry(history, source, e => { e.senses[0].gloss['en'] = gloss; });
-      history.ledger.write(source, 'g', gloss);
-      const added = history.ledger.text(`${history.code}-${client.name}-late-meaning`);
-      await client.changeEntry(history, source, e => {
-        e.senses.push({...structuredClone(e.senses[0]), id: crypto.randomUUID(), gloss: {en: added}, definition: {}, exampleSentences: [], pictures: []});
-      });
-      await mergeInFieldWorks(history, source, target);
-      await syncWithFieldWorks(history);
-      await other.sync(history);
+      const merge = async () => {
+        await mergeInFieldWorks(history, source, target);
+        await syncWithFieldWorks(history);
+        await other.sync(history);
+      };
+      if (isLater) await merge();
+      const late = await editMergedIn(client, history, source, isLater ? target : source);
+      if (!isLater) await merge();
       client.network.restore();
+      await client.sync(history);
+      const {fwdataChanges, crdtChanges} = await syncWithFieldWorks(history);
       await settle(history, clientsOf(history));
-      // Not written anywhere what has to become of this one, so only say it
-      const inTarget = JSON.stringify(await old2.getEntry(history, target));
-      return `the late change of a meaning is ${inTarget.includes(gloss) ? 'kept' : 'LOST'}, the late new meaning is ${inTarget.includes(added) ? 'kept' : 'LOST'}`;
+      late.nowIn(target);
+      const inTarget = await old2.getEntry(history, target);
+      const complexForm = await old2.getEntry(history, late.complexForm);
+      const meaning = inTarget?.senses.find(s => s.gloss['en'] === late.texts.meaning);
+      expect({
+        gloss: inTarget?.senses.some(s => s.gloss['en'] === late.texts.gloss),
+        example: inTarget?.senses.some(s => JSON.stringify(s.exampleSentences).includes(late.texts.example)),
+        meaning: !!meaning,
+        'example of the meaning': JSON.stringify(meaning?.exampleSentences ?? '').includes(late.texts['example of the meaning']),
+        link: complexForm?.components.map(c => c.componentEntryId),
+      }, 'what came late').toEqual({gloss: true, example: true, meaning: true, 'example of the meaning': true, link: [target]});
+      return `the late gloss, example, meaning with its example, and link are in the remaining word; ${fwdataChanges} changes for FieldWorks, ${crdtChanges} for FW Lite`;
     });
     await check(`new, after that merge: ${history.code} is the same everywhere`, () => compareEverywhere(history, freshNew, clientsOf(history)));
   }
