@@ -6,7 +6,7 @@ namespace SyncChecks.Simulator;
 public class MovedMediaFolderTests : IAsyncLifetime
 {
     private const string Audio = "seh-Zxxx-x-audio";
-    private const string OpenFault = "Open fault, see lab-notes/lane2-january-1b/chains2.md. It costs every recording and picture in FwLite.";
+    private const string OpenFault = "Open fault, PR #436 of the fork has the cure. It costs every recording and picture in FwLite.";
     private Simulation _simulation = null!;
     private FwLiteUser _fwLite = null!;
 
@@ -14,6 +14,9 @@ public class MovedMediaFolderTests : IAsyncLifetime
     {
         _simulation = await Simulation.Start();
         _fwLite = await _simulation.AddFwLiteUser("FwLite");
+        // The simulation starts with an empty table of files, so the first merge gives them new ids
+        (await _simulation.Server.Merge()).Error.Should().BeNull();
+        await _fwLite.Sync();
     }
 
     public async Task DisposeAsync() => await _simulation.DisposeAsync();
@@ -21,6 +24,7 @@ public class MovedMediaFolderTests : IAsyncLifetime
     /// <summary>
     /// Fails, which is why it is skipped. The server finds no folder, so it takes all files for deleted in FLEx: it deletes them from its table and for every device,
     /// and the merge replaces each recording in FwLite by one that isn't there. FLEx still has the texts and the repository the files.
+    /// This is with a path that is absolute on the server too. With a Windows path the merge fails instead.
     /// </summary>
     [Fact(Skip = OpenFault)]
     public async Task RecordingsAndPictures_StayInFwLite()
@@ -51,7 +55,7 @@ public class MovedMediaFolderTests : IAsyncLifetime
         foreach (var (use, file) in after) (await _fwLite.OpenFile(new MediaUri(file))).Stream.Should().NotBeNull(use);
     }
 
-    /// <summary>Fails too. Unlike FLEx's own recordings, this one doesn't come back with the folder.</summary>
+    /// <summary>Fails too: the word loses the recording. Whether it comes back with the folder isn't tested.</summary>
     [Fact(Skip = OpenFault)]
     public async Task ARecordingMadeInFwLiteMeanwhile_StaysThere()
     {

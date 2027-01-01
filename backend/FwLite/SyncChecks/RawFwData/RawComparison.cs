@@ -164,7 +164,7 @@ public class RawComparison
         // The reference of a complex form without components is gone in FwLite when its type is, and stays in FLEx without the type
         var isEmptied = className == "LexEntryRef" && before is not null && target is null && result is not null && !LinksNothing(before) && LinksNothing(result);
         // FLEx made none, so it's the sync that did. The list in the entry would say the same once more, so Value leaves it out there.
-        var isNewAndEmpty = before is null && target is null && LinksNothing(result!);
+        var isNewAndEmpty = before is null && target is null && result is not null && LinksNothing(result);
         Judge(isNewAndEmpty ? Empty : before is null ? Created : isEmptied ? Emptied : Deleted, Text(before?.Class), Text(target?.Class), Text(result?.Class));
         // What is in one that FLEx deleted has to stay too
         if (linksNothing && before is not null) target = before;
@@ -217,7 +217,7 @@ public class RawComparison
             _changedObjects.Add(id);
 
             var subject = $"{className}.{property}";
-            if (subject == HomographNumber && fromTarget != Difference.None && target is not null && PropertyValue.Compare(b, t) != Difference.None
+            if (subject == HomographNumber && fromTarget != Difference.None && target is not null && !ReferenceEquals(_before, _target)
                 && HomographNumbers.IsCorrected(_homographs.Value.Target, _homographs.Value.Result, id))
             {
                 AddFinding(FindingKind.WrongValue, RightHomographNumber);
@@ -247,7 +247,8 @@ public class RawComparison
             void AddFindingHere(FindingKind kind, string name)
             {
                 AddFinding(kind, name);
-                _byObject.Add((kind, name, id));
+                // What the sync made has another id each time
+                _byObject.Add((kind, name, before is null && target is null && result!.OwnerId is { } owner ? $"in {owner}" : id));
                 _details.Add($"{kind}: {name}, {id} of {(result ?? target ?? before)!.OwnerId}: {References(b)} | {References(t)} | {References(r)}");
             }
         }

@@ -50,7 +50,15 @@ public sealed class ChainDevice : IAsyncDisposable
     /// <summary>The ids of the commits it has stored</summary>
     public HashSet<string> Has { get; } = [];
 
-    private static readonly Lazy<Task<ChainDevice>> Empty = new(async () =>
+    private static readonly Lock EmptyLock = new();
+    private static Task<ChainDevice>? _empty;
+
+    private static Task<ChainDevice> Empty()
+    {
+        lock (EmptyLock) return _empty ??= CreateEmpty();
+    }
+
+    private static async Task<ChainDevice> CreateEmpty()
     {
         // Kept until the process ends, because creating the tables takes longer than a copy
         var folder = Path.Combine(TestData.WorkspacesFolder, $"empty-device-{Guid.NewGuid():N}");
@@ -59,9 +67,9 @@ public sealed class ChainDevice : IAsyncDisposable
         device._project = await device._app.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateProject(new(Code, Code));
         await device.Open();
         return device;
-    });
+    }
 
-    public static async Task<ChainDevice> New(string folder, TimeProvider clock, Action<HarmonyConfig>? configure = null) => await CopyOf(await Empty.Value, folder, clock, configure);
+    public static async Task<ChainDevice> New(string folder, TimeProvider clock, Action<HarmonyConfig>? configure = null) => await CopyOf(await Empty(), folder, clock, configure);
 
     public static async Task<ChainDevice> CopyOf(ChainDevice original, string folder, TimeProvider clock, Action<HarmonyConfig>? configure = null)
     {

@@ -1,1 +1,95 @@
-# not filled yet
+# What ChainDetours.TurnRound may find: kind, subject, and the object or the commit that brings it. See ChainBackKnown. Made from a run with portions of 20, and judged by kind.
+# #3204: writing systems that FLEx hid or removed, and their names
+NotApplied	(shared settings).Abbreviation	SharedSettings/LexiconSettings.plsx lwl-fonipa-x-etic
+NotApplied	(shared settings).Abbreviation	SharedSettings/LexiconSettings.plsx lwl-x-phonetic
+WrongValue	(shared settings).Abbreviation	SharedSettings/LexiconSettings.plsx lwl-x-dupl
+WrongValue	(shared settings).SpellCheckingId	SharedSettings/LexiconSettings.plsx lwl-Zxxx-x-minority1-audio
+WrongValue	LangProject.AnalysisWss	e2472f2d-4a99-4e97-972a-898f411b0a57
+WrongValue	LangProject.CurAnalysisWss	e2472f2d-4a99-4e97-972a-898f411b0a57
+WrongValue	LangProject.CurVernWss	e2472f2d-4a99-4e97-972a-898f411b0a57
+WrongValue	LangProject.VernWss	e2472f2d-4a99-4e97-972a-898f411b0a57
+# FwLite does not sync the abbreviation of a part of speech, and the sync fills it in from the name
+WrongValue	PartOfSpeech.Abbreviation	018a5641-f5e5-4cb0-909c-385b012d2341
+WrongValue	PartOfSpeech.Abbreviation	08053a0a-64ba-4673-b49e-aab433b76f2b
+WrongValue	PartOfSpeech.Abbreviation	233a704e-7575-4e03-9361-c7d0efb7401e
+WrongValue	PartOfSpeech.Abbreviation	4e676ad2-542d-461d-9d78-1dbcb55ec456
+WrongValue	PartOfSpeech.Abbreviation	6df1c8ee-5530-4180-99e8-be2afab0f60d
+WrongValue	PartOfSpeech.Abbreviation	6e758bbc-2b40-427d-b79f-bf14a7c96c6a
+WrongValue	PartOfSpeech.Abbreviation	71c6517d-66c2-4fcb-8330-5f1dd9438d45
+WrongValue	PartOfSpeech.Abbreviation	83fdec31-e15b-40e7-bcd2-69134c5a0fcd
+WrongValue	PartOfSpeech.Abbreviation	97d71633-6c7a-495d-bc24-25a309fd0720
+WrongValue	PartOfSpeech.Abbreviation	cad1d48d-cd0e-4c50-9675-2f4516bb0895
+WrongValue	PartOfSpeech.Abbreviation	cc60cb18-5067-442b-a740-d3b913b2610a
+WrongValue	PartOfSpeech.Abbreviation	d32dff62-4117-4762-a887-96478406769b
+WrongValue	PartOfSpeech.Abbreviation	d72503a1-432a-42cd-98af-91f312c6b634
+WrongValue	PartOfSpeech.Abbreviation	f1ac9eab-5f8c-41cf-b234-e53405aaaac5
+# FwLite gives new audio the fonts and the spelling dictionary of its text, as FLEx does
+WrongValue	(writing system file).special/external-resources	WritingSystemStore/lwl-Latn-x-minority2.ldml
+WrongValue	(writing system file).special/external-resources	WritingSystemStore/lwl-Zxxx-x-minority2-audio.ldml
+WrongValue	(writing system file).special/external-resources	WritingSystemStore/lwl.ldml
+# FLEx left an empty text in an example, and FwLite has no empty ones
+NotApplied	LexExampleSentence.Example (EmptyVsMissing)	d79d0bee-e855-4e17-866d-9c9192e63ccf
+# a variant whose main entry was deleted: liblcm leaves the reference, and FwLite knows none without a main entry
+Damaged	LexEntryRef(variant).(created, and empty)	in 43a2e41f-041c-42cd-93de-d44385d63490
+NotApplied	LexEntryRef(variant).(deleted)	1d3a38e9-e470-4b58-a67b-368af97959ea
+NotApplied	LexEntryRef(variant).VariantEntryTypes	2e09098d-52d6-4402-9431-9203f277abfe
+# the reason is in ReplayKnownFailures: CmPossibilityList.Possibilities
+WrongValue	CmPossibilityList.Possibilities	e7db1657-88bc-4f48-b30e-129d0615961a
+# the reason is in ReplayKnownFailures: CmTranslation.Type
+WrongValue	CmTranslation.Type	5cb94234-5620-4e6f-ac20-ad30d6e326e0
+WrongValue	CmTranslation.Type	7910d6da-a134-496a-b4d5-917257e3bf51
+# the reason is in ReplayKnownFailures: LexSense.MorphoSyntaxAnalysis
+WrongValue	LexSense.MorphoSyntaxAnalysis	996b110f-24d8-4c7b-ba2b-1a08dd407ed8
+# the reason is in ReplayKnownFailures: WfiMorphBundle.Form
+Damaged	WfiMorphBundle.Form	2d56f885-31cd-49a5-8cfe-c82ae4f95eea
+Damaged	WfiMorphBundle.Form	30265b92-4a78-4677-ab16-72cd70d1642d
+Damaged	WfiMorphBundle.Form	97812c37-005c-4b6c-8f75-ffc465d4e0b8
+# ours: FLEx deleted the complex form reference, the sync takes out only its type
+NotApplied	LexEntryRef.(deleted, but only emptied)	026ddcc2-4ce7-4e67-ae92-541be70b98c2
+NotApplied	LexEntryRef.(deleted, but only emptied)	11bd9179-7417-44c8-8b9e-a0c68ee89d32
+NotApplied	LexEntryRef.(deleted, but only emptied)	4bfc193e-1732-411b-ac0a-fe9446dbf794
+NotApplied	LexEntryRef.(deleted, but only emptied)	500869cc-ef3b-4c84-ac0b-5108788f2e1b
+NotApplied	LexEntryRef.(deleted, but only emptied)	6d865617-3033-4f07-8346-8a4e37125d8d
+NotApplied	LexEntryRef.(deleted, but only emptied)	76b37851-8376-48a6-a8ea-7ff6b22b63d3
+NotApplied	LexEntryRef.(deleted, but only emptied)	76ce9de8-67eb-491c-a602-126035202652
+NotApplied	LexEntryRef.(deleted, but only emptied)	b4f6c1f4-f01b-42df-9563-e4f3f33fb052
+NotApplied	LexEntryRef.(deleted, but only emptied)	d89ace43-f77d-4e3e-8377-779f54943f24
+NotApplied	LexEntryRef.(deleted, but only emptied)	de1025a5-a453-4d7c-8ce4-30e8656f7259
+NotApplied	LexEntryRef.(deleted, but only emptied)	f3a22cc0-1038-4245-a5ce-cdf318643e2f
+NotApplied	LexEntryRef.(deleted, but only emptied)	f5e170f3-15ba-4d00-9dfd-ea77ee85d214
+# ours: the sync made the complex form reference and later took out only its type
+Damaged	LexEntryRef.(created, and empty)	in df3bbeed-24c0-495a-bcf5-d57e83569ae3
+Damaged	LexEntryRef.(created, and empty)	in b1700498-daea-4be5-a941-8a5b2a7313f9
+Damaged	LexEntryRef.(created, and empty)	in 7f6d1907-ad6f-4352-8385-2c5e71852aad
+Damaged	LexEntryRef.(created, and empty)	in d5607cef-f3e1-447f-ac5a-aa77d21fcaec
+Damaged	LexEntryRef.(created, and empty)	in 6ae7c8dc-35e1-4f95-a815-fb6ae9aff268
+Damaged	LexEntryRef.(created, and empty)	in 95e2df86-09ef-44ad-a3d2-770177b11a49
+Damaged	LexEntryRef.(created, and empty)	in 403d7d48-c622-4374-b709-8162255ab020
+Damaged	LexEntryRef.(created, and empty)	in 02d38570-9621-4e61-9bfd-f451caa9deb7
+Damaged	LexEntryRef.(created, and empty)	in 36bc8c64-4196-411a-b858-4e6fe483e9b6
+Damaged	LexEntryRef.(created, and empty)	in 2a053af7-c8c0-4323-9d01-f342a851e495
+Damaged	LexEntryRef.(created, and empty)	in 45b6a9fd-fc26-4de2-9e13-58ce03e8e619
+Damaged	LexEntryRef.(created, and empty)	in ff32edd0-0dce-4058-ae99-17ec55d63c5f
+Damaged	LexEntryRef.(created, and empty)	in 01db5a45-8c63-415e-b1d8-a653470b6466
+Damaged	LexEntryRef.(created, and empty)	in 1bf95d32-b21d-4099-aeaf-bda5dd34ce04
+Damaged	LexEntryRef.(created, and empty)	in f5d8ff57-6558-4485-98d4-99d20b9e5043
+Damaged	LexEntryRef.(created, and empty)	in 76d3707c-4c26-428a-a870-b80588a3f334
+Damaged	LexEntryRef.(created, and empty)	in 789feb9b-7238-456f-97df-278c17fe4355
+Damaged	LexEntryRef.(created, and empty)	in 1bb7e185-68cf-412e-b474-19ef08b3cf2e
+Damaged	LexEntryRef.(created, and empty)	in 634e4e49-b3a7-42b0-a0be-e99c925df41b
+Damaged	LexEntryRef.(created, and empty)	in abaaa3cf-b074-47e2-8806-f4219c37bebb
+# the reason is in ReplayKnownFailures, with the same commit
+Echo	Backward, jsonPatch:ReversalEntry	cf1566a28cb7	1
+Echo	Backward, delete:ReversalEntry	5ef6d26db592	1
+Echo	Backward, CreateReversalEntryChange	0230b8719be1	1
+Echo	Backward, RemovePublicationChange	89ec3eceb976	601
+# #3204: the order of the writing systems that FLEx shows again
+Echo	Backward, jsonPatch:WritingSystem	0dcbf74ca1a4	3
+# NOT JUDGED YET: the font of a writing system is lost when liblcm saves, and the next sync takes it back in FwLite
+LostOnSave	WritingSystems.Analysis.Font	25bfade147cb	1
+LostOnSave	WritingSystems.Vernacular.Font	25bfade147cb	1
+SecondSyncNotEmpty	Backward again, jsonPatch:WritingSystem	25bfade147cb	2
+# NOT JUDGED YET: two pairs of homographs. FwLite and the sync's result have 1 and 2, and FLEx's own project has 0 for these. HomographNumbers doesn't find FLEx's numbers wrong, so its project may number by another writing system
+Damaged	LexEntry.HomographNumber	3abdabaa-6419-47ab-8d2b-5c04fe29abdf
+Damaged	LexEntry.HomographNumber	6d7374db-9227-4cc0-aff7-db598993c0c7
+WrongValue	LexEntry.HomographNumber	768ff75a-d6b0-4788-9ad9-ace5b2eb0138

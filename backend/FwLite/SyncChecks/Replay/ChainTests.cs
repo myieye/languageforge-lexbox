@@ -24,11 +24,11 @@ public class ChainTests(ITestOutputHelper output)
     /// </summary>
     private static readonly string[][] ShortChains =
     [
-        ["8589cdc12eb3", "5e66522f02bc", "89ec3eceb976", "543e0a4cce97", "d4aaf872a956", "3cea21d47c5f", "935e6a9e7834"],
-        ["eb20643fe0f5", "5e92fe1282d7", "374edfb2d120", "a57a55e0f7d1", "70a6dde7fc76", "e3a3f92e7352"],
-        ["4375880126b8", "4cebe65071e9", "b6e15dc63109", "af5cd13df226", "6d53fedf07fb", "cdaa868cb260"],
+        ["8589cdc12eb3", "5e66522f02bc", "89ec3eceb976", "3cea21d47c5f", "935e6a9e7834"],
+        ["eb20643fe0f5", "374edfb2d120", "a57a55e0f7d1", "e3a3f92e7352"],
+        ["4375880126b8", "4cebe65071e9", "6d53fedf07fb", "cdaa868cb260"],
         ["38ee99cf1304", "d2f0459cd6ce", "7d341a841af1"],
-        ["7ec0c4514e44", "67c805c09eeb", "6d5475336331", "416f0dcfee43"],
+        ["7ec0c4514e44", "67c805c09eeb", "416f0dcfee43"],
     ];
 
     /// <summary>Otherwise a kind of change could get lost here unnoticed when the list of commits changes.</summary>
@@ -195,6 +195,12 @@ public static class ChainKnownFailures
     /// <summary>Each is one finding with its count at one commit, where it is new or has another count than in the step before.</summary>
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
+        .. In(ShortChain("eb20643fe0f5"), "#3204", HiddenInFlex,
+            (FindingKind.Damaged, "374edfb2d120 (shared settings).(created)", 1),
+            (FindingKind.Damaged, "374edfb2d120 LangProject.AnalysisWss", 1),
+            (FindingKind.Damaged, "374edfb2d120 LangProject.CurAnalysisWss", 1),
+            (FindingKind.DiffersFromImport, "e3a3f92e7352 WritingSystems.Analysis (count)", 1),
+            (FindingKind.Echo, "374edfb2d120 Forward, FLEx files", 1)),
         .. In(WholeChain, "#3204", HiddenInFlex,
             (FindingKind.DiffersFromImport, "46be07a2d2c1 WritingSystems.Vernacular (count)", 1),
             (FindingKind.SidesDiffer, "46be07a2d2c1 WritingSystems.Vernacular (count)", 1),

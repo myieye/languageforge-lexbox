@@ -30,20 +30,22 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
         var step = await SyncStep.Run(fwLite, flex);
         var stepByStep = await (await workspace.AddFwLiteProject("expected", Path.Combine(_saved[to], ChainRun.DatabaseFile))).Read();
 
-        var shown = CodesIn(step.FlexBefore);
-        var kept = Codes(before).Concat(Codes(stepByStep.WritingSystems)).Where(code => !shown.Contains(code)).ToHashSet();
+        // By list, because FLEx can hide one in only one of them
+        var keptVernacular = Kept(before.Vernacular, stepByStep.WritingSystems.Vernacular, "CurVernWss");
+        var keptAnalysis = Kept(before.Analysis, stepByStep.WritingSystems.Analysis, "CurAnalysisWss");
         var comparison = RawComparison.Compare(step.FlexBefore, step.FlexBefore, step.FlexAfter);
         var findings = new List<Finding>(step.Findings);
         findings.AddRange(comparison.ByObject.Where(f => f.Subject != RawComparison.CorrectedHomographNumber && !IsAboutKept(f)).Select(f => new Finding(f.Kind, f.Subject)));
         if (step.ChangedFlex && comparison.ByObject.Count == 0) findings.Add(new(FindingKind.Echo, "Forward, FLEx files"));
         findings.AddRange(SnapshotComparison.Compare(FindingKind.DevicesDiffer, Without(stepByStep), Without(step.FwLiteRead)));
-        return (Finding.Sum(findings), [.. kept.Order(StringComparer.Ordinal)]);
+        return (Finding.Sum(findings), [.. keptVernacular.Union(keptAnalysis).Order(StringComparer.Ordinal)]);
 
         bool IsAboutKept((FindingKind Kind, string Subject, string Object) finding)
         {
             if (finding.Kind != FindingKind.Damaged) return false;
-            if (finding.Subject.StartsWith($"{RawProject.SharedSettingsClass}.")) return kept.Contains(finding.Object.Split(' ')[^1]);
+            if (finding.Subject.StartsWith($"{RawProject.SharedSettingsClass}.")) return finding.Object.Split(' ')[^1] is var ws && (keptVernacular.Contains(ws) || keptAnalysis.Contains(ws));
             if (finding.Subject.Split('.') is not ["LangProject", var list] || list is not ("VernWss" or "CurVernWss" or "AnalysisWss" or "CurAnalysisWss")) return false;
+            var kept = list.EndsWith("VernWss") ? keptVernacular : keptAnalysis;
             var (was, now) = (List(step.FlexBefore, list), List(step.FlexAfter, list));
             return was.SequenceEqual(now.Where(code => was.Contains(code) || !kept.Contains(code)));
         }
@@ -52,13 +54,13 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
         {
             WritingSystems = new WritingSystems
             {
-                Vernacular = [.. snapshot.WritingSystems.Vernacular.Where(ws => !kept.Contains(ws.WsId.Code))],
-                Analysis = [.. snapshot.WritingSystems.Analysis.Where(ws => !kept.Contains(ws.WsId.Code))],
+                Vernacular = [.. snapshot.WritingSystems.Vernacular.Where(ws => !keptVernacular.Contains(ws.WsId.Code))],
+                Analysis = [.. snapshot.WritingSystems.Analysis.Where(ws => !keptAnalysis.Contains(ws.WsId.Code))],
             },
         };
 
-        static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
-        static HashSet<string> CodesIn(RawProject flex) => [.. List(flex, "CurVernWss"), .. List(flex, "CurAnalysisWss")];
+        HashSet<string> Kept(WritingSystem[] atStart, WritingSystem[] stepwise, string list) =>
+            [.. atStart.Concat(stepwise).Select(ws => ws.WsId.Code).Except(List(step.FlexBefore, list))];
         static string[] List(RawProject flex, string list) => flex.All("LangProject").Single().Value(list).Split(' ', StringSplitOptions.RemoveEmptyEntries);
     }
 

@@ -88,7 +88,7 @@ public class ManyDevicesTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Proposed, no person has approved it: linq2db logs an error when one row of a query has bytes and another has text, and then reads the rows more slowly.
+    /// linq2db logs an error when it expected bytes in a column and finds text, and then reads the rows more slowly. That probably comes from a null in the first row, which has no type in SQLite.
     /// The data is right. The stored columns always have one type, so it comes from a query. Plans that run into it are counted in the output.
     /// </summary>
     private static bool IsSlowMapper(Finding finding) => finding is { Kind: FindingKind.ErrorLogged, Subject: "LinqToDB.Data.DataConnection" };
@@ -103,6 +103,15 @@ public class ManyDevicesTests(ITestOutputHelper output)
         chosen = ChainCommits.WithStandingClocks(chosen, random);
         return (new DevicesRun(before, chosen.ToDictionary(c => c.Number)), chosen, before);
     }
+
+    /// <summary>Edits that rarely meet by chance. Without the second, only one plan in 20 noticed rows that were written before the deleted ones went.</summary>
+    private static readonly string[][] Meetings =
+    [
+        // A late commit takes back what a later one did to a word that neither names: Y is no longer a homograph of X
+        ["a edits restore-form X Y, at the future", "b edits delete-entry X Y", "a gets edits of b", "a stores"],
+        // One portion deletes a link and makes another one between the same words
+        ["a edits component X Y", "b gets edits of a", "b stores", "a edits remove-component X Y", "a edits component X Y", "b gets edits of a", "b stores"],
+    ];
 
     private static IReadOnlyList<string> Plan(IReadOnlyList<ChainCommit> all, IReadOnlyList<ChainCommit> chosen, int seed)
     {
@@ -137,6 +146,12 @@ public class ManyDevicesTests(ITestOutputHelper output)
                 case 17 or 18: steps.Add($"{name} restarts"); break;
                 case 19: steps.Add($"{name} downloads anew"); break;
             }
+        }
+        foreach (var meeting in Meetings)
+        {
+            if (targets.Length < 2 || random.Next(2) == 0) continue;
+            random.Shuffle(targets);
+            steps.InsertRange(random.Next(chosen.Count + 1, steps.Count + 1), meeting.Select(step => step.Replace("X", targets[0]).Replace("Y", targets[1])));
         }
         return steps;
     }
