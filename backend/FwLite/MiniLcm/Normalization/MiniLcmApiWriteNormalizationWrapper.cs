@@ -604,10 +604,13 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         var copy = example.Copy();
         copy.Sentence = StringNormalizer.Normalize(example.Sentence);
         copy.Translations = [.. example.Translations.Select(NormalizeTranslation)];
-        copy.Reference = StringNormalizer.Normalize(example.Reference);
+        copy.Reference = NormalizeReference(example.Reference);
         copy.CustomFields = NormalizeCustomFields(example.CustomFields);
         return copy;
     }
+
+    /// <summary>One without text is no reference, as in FieldWorks</summary>
+    private static RichString? NormalizeReference(RichString? reference) => reference is { IsEmpty: false } ? StringNormalizer.Normalize(reference) : null;
 
     private static Translation NormalizeTranslation(Translation translation)
     {
@@ -870,7 +873,9 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         var normalizedPatch = new SystemTextJsonPatch.JsonPatchDocument<T>();
         foreach (var op in update.Patch.Operations)
         {
-            var normalizedValue = NormalizePatchValue(op.Value);
+            var normalizedValue = typeof(T) == typeof(ExampleSentence) && op is { Path: $"/{nameof(ExampleSentence.Reference)}", Value: RichString reference }
+                ? NormalizeReference(reference)
+                : NormalizePatchValue(op.Value);
             var normalizedOp = new SystemTextJsonPatch.Operations.Operation<T>
             {
                 Op = op.Op,
