@@ -18,7 +18,7 @@ was before and after. If a word, meaning or example sentence was deleted, you ca
 - **All authors** shows only the changes of the people you tick. Changes without a name are listed as
   **Unknown**.
 - **Activity type** shows only some kinds of change. They are in groups, such as **Words**,
-  **Meanings** and **Example sentences**. Tick a whole group, or open it and tick single kinds, such as
+  **Meanings** and **Examples**. Tick a whole group, or open it and tick single kinds, such as
   **Delete word**. With nothing ticked you see everything.
 - The names follow your view: the FieldWorks Lite view says "word" and "meaning", the FieldWorks Classic view
   "entry" and "sense".
