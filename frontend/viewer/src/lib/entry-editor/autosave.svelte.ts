@@ -2,22 +2,28 @@ import {onDestroy} from 'svelte';
 
 import {ConnectionLostError, isConnectionLost, onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
 import {logError} from '$lib/errors/global-errors';
-import {changedTexts, mergeEdits, same, type Edit} from './merge-edit';
+import {changedTexts, mergeEdit, mergeEdits, same, type Edit} from './merge-edit';
 
 /**
  * - waiting: not sent, because the connection is lost or an earlier edit is unanswered.
  * - sent: the backend will answer.
+ * - refused: somebody else changed the same text; what is left of it is about to be redone.
  * - unanswered: may or may not be saved, because the connection was lost or the page reloaded before the answer.
  */
-type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'unanswered'};
+type UnsavedEdit<T> = Edit<T> & {status: 'waiting' | 'sent' | 'refused' | 'unanswered'; onlyIfUnchanged?: boolean};
 
 type Options<T> = {
   /** Unique for the project and the type of object. */
   storageKey: () => string;
   load: (id: string) => Promise<T | undefined>;
-  save: (before: T, after: T) => Promise<unknown>;
-  onNotSaved: (edited: T, typedTexts: string[]) => void;
+  /** Resolves to what is saved then. Undefined if nothing was, because `onlyIfUnchanged` and somebody else changed the same text. */
+  save: (before: T, after: T, onlyIfUnchanged: boolean) => Promise<T | undefined>;
+  /** Returns what takes the message back, for when the text is saved after all. */
+  onNotSaved: (edited: T, typedTexts: string[]) => (() => void) | void;
 };
+
+/** An edit that was given up. `after` is what it became with the edits that were made on top of it. */
+type RefusedEdit<T> = Edit<T> & {texts: string[]; takeBack?: () => void};
 
 /**
  * Sends each edit at once, because a closing page can't send anything later; the backend saves them in that order.
@@ -31,6 +37,8 @@ export class Autosave<T extends {id: string}> {
   readonly #settledCallbacks = new Set<(id: string) => void>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #refusedCallbacks = new Set<(edit: Edit<T>) => void>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #refused = new Map<string, RefusedEdit<T>[]>();
   /** Some edits wait for the connection to come back. */
   interrupted = $state(false);
 
@@ -62,12 +70,17 @@ export class Autosave<T extends {id: string}> {
     onDestroy(() => this.#refusedCallbacks.delete(callback));
   }
 
-  save(before: T, after: T): void {
+  /**
+   * An edit replaces what somebody else wrote since `before`, unless `onlyIfUnchanged`. Then theirs stays, and the own text
+   * is shown to copy, as after a lost connection. So `before` has to be what the edit began with, however old that is.
+   */
+  save(before: T, after: T, {onlyIfUnchanged = false} = {}): void {
     if (same(before, after)) return; // a field that is removed can report its change twice
     const {id} = after;
+    this.#refused.get(id)?.forEach((refused) => (refused.after = mergeEdit(before, after, refused.after).merged));
     const edits = this.#unsaved.get(id) ?? [];
     if (!isConnectionLost() && !isInterrupted(edits)) {
-      const edit: UnsavedEdit<T> = {before, after, status: 'sent'};
+      const edit: UnsavedEdit<T> = {before, after, status: 'sent', onlyIfUnchanged};
       this.#keep(id, [...edits, edit]);
       void this.#send(edit);
       return;
@@ -88,23 +101,30 @@ export class Autosave<T extends {id: string}> {
     for (const id of [...this.#unsaved.keys()]) void this.#recover(id);
   }
 
-  async #recover(id: string): Promise<void> {
+  async #recover(id: string, refused?: UnsavedEdit<T>): Promise<void> {
     let current: T | undefined;
     try {
       current = await unlessConnectionLost(() => this.options.load(id));
     } catch (error) {
-      if (error instanceof ConnectionLostError) return;
-      throw error;
+      const isLost = error instanceof ConnectionLostError;
+      const [first] = this.#unsaved.get(id) ?? [];
+      if (first?.status === 'refused' && (isLost || !refused)) {
+        first.status = 'unanswered';
+        this.#keep(id, this.#unsaved.get(id)!);
+      }
+      if (isLost) return;
+      throw error; // for a refused edit, #send gives it up
     }
     const edits = this.#unsaved.get(id);
     if (!edits || !isInterrupted(edits)) return;
+    if (refused && same(refused.before, current)) throw new Error('A save was refused, though nobody changed what it began with'); // or it would be tried for ever
     const {merged, conflicts} = mergeEdits<T | undefined>(edits, current);
     if (conflicts.length) this.options.onNotSaved(edits.at(-1)!.after, conflicts.flatMap((c) => c.texts));
     if (!current || !merged || same(current, merged)) {
       this.#settle(id, []);
       return;
     }
-    const edit: UnsavedEdit<T> = {before: current, after: merged, status: 'sent'};
+    const edit: UnsavedEdit<T> = {before: current, after: merged, status: 'sent', onlyIfUnchanged: true};
     this.#keep(id, [edit]);
     void this.#send(edit);
   }
@@ -113,23 +133,62 @@ export class Autosave<T extends {id: string}> {
     const {before, after} = edit;
     const {id} = after;
     try {
-      await unlessConnectionLost(() => this.options.save(before, after));
+      const saved = await unlessConnectionLost(() => this.options.save(before, after, !!edit.onlyIfUnchanged));
+      if (!saved) {
+        if (!this.#unsaved.get(id)?.includes(edit)) return; // redone already, with an edit before it
+        edit.status = 'refused';
+        this.#keep(id, this.#unsaved.get(id)!);
+        await this.#recover(id, edit);
+        return;
+      }
+      this.#takeBack(id, saved);
     } catch (error) {
       if (error instanceof ConnectionLostError) {
         edit.status = 'unanswered';
         this.#keep(id, this.#unsaved.get(id) ?? []);
         return;
       }
-      this.options.onNotSaved(after, changedTexts(before, after));
+      const refused = this.#refuse(edit);
+      refused.takeBack = this.options.onNotSaved(after, refused.texts) ?? undefined;
       this.#refusedCallbacks.forEach((callback) => callback({before, after}));
       logError(error); // not shown, as it would cover the message with the text
     }
     this.#settle(id, (this.#unsaved.get(id) ?? []).filter((e) => e !== edit));
   }
 
+  #refuse(edit: UnsavedEdit<T>): RefusedEdit<T> {
+    const {before, after} = edit;
+    const edits = this.#unsaved.get(after.id) ?? [];
+    const later = edits.slice(edits.indexOf(edit) + 1);
+    const refused: RefusedEdit<T> = {
+      before,
+      after: later.reduce((result, next) => mergeEdit(next.before, next.after, result).merged, after),
+      texts: changedTexts(before, after),
+    };
+    this.#refused.set(after.id, [...(this.#refused.get(after.id) ?? []), refused]);
+    return refused;
+  }
+
+  /** Takes back the messages about refused edits of which nothing is missing now, e.g. as a longer text was saved. */
+  #takeBack(id: string, saved: T): void {
+    const edits = this.#refused.get(id);
+    if (!edits) return;
+    const missing = edits.filter(({before, after}) => {
+      const {merged, conflicts} = mergeEdit(before, after, saved);
+      return conflicts.length > 0 || !same(merged, saved);
+    });
+    if (missing.length) this.#refused.set(id, missing);
+    else this.#refused.delete(id);
+    for (const edit of edits) {
+      // The same text in two fields can share a message
+      if (!missing.includes(edit) && !missing.some(({texts}) => same(texts, edit.texts))) edit.takeBack?.();
+    }
+  }
+
   #settle(id: string, left: UnsavedEdit<T>[]): void {
     this.#keep(id, left);
     if (!left.length) this.#settledCallbacks.forEach((callback) => callback(id));
+    else if (left[0].status === 'refused') void this.#recover(id); // it had to wait for the edits before it
   }
 
   // A page that lost its backend reloads by itself. Session storage survives that, but not closing the tab, so an
@@ -137,7 +196,7 @@ export class Autosave<T extends {id: string}> {
   #keep(id: string, edits: UnsavedEdit<T>[]): void {
     if (edits.length) this.#unsaved.set(id, edits);
     else this.#unsaved.delete(id);
-    this.interrupted = [...this.#unsaved.values()].some(isInterrupted);
+    this.interrupted = [...this.#unsaved.values()].some((unsaved) => isInterrupted(unsaved) && unsaved[0].status !== 'refused');
     const key = this.#storagePrefix + id;
     tryStorage((storage) => (edits.length ? storage.setItem(key, JSON.stringify(edits)) : storage.removeItem(key)));
   }

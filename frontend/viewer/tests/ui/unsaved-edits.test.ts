@@ -74,6 +74,34 @@ test.describe('Edits that could not be saved', () => {
     await expect(notSavedMessage(page)).toHaveCount(1);
   });
 
+  test('the message about a refused text goes away once the longer text is saved', async ({page}) => {
+    // Like a locked database: the first save gives up late, the next one is in time
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const updateEntry = api.updateEntry.bind(api);
+      const until = (name: string) => new Promise<void>((resolve) => window.addEventListener(name, () => resolve(), {once: true}));
+      const refused = until('test-refuse');
+      const saved = until('test-save');
+      api.updateEntry = async (before, after) => {
+        await refused;
+        if (after.lexemeForm.seh === 'typed') throw new Error('Simulated refusal');
+        await saved;
+        return updateEntry(before, after);
+      };
+    });
+    const lexeme = await projectPage.entryView.getLexemeInput();
+    await lexeme.fill('typed');
+    await lexeme.blur();
+    await lexeme.fill('typed and more');
+    await lexeme.blur();
+    await page.evaluate(() => window.dispatchEvent(new Event('test-refuse')));
+    await expect(notSavedMessage(page)).toContainText('typed');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-save')));
+    await expect.poll(() => projectPage.api.getEntryLexeme(entryId)).toBe('typed and more');
+    await expect(notSavedMessage(page)).toHaveCount(0);
+    await expect(lexeme).toHaveValue('typed and more');
+  });
+
   test('text typed in a new sense that the backend refuses is shown to copy', async ({page}) => {
     await page.evaluate(() => {
       const api = window.__PLAYWRIGHT_UTILS__.demoApi;

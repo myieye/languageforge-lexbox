@@ -25,6 +25,9 @@
     <Using Include="FluentAssertions" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\MiniLcm.Tests\UnconditionalSaves.cs" LinkBase="Linked" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\FwLiteShared\FwLiteShared.csproj" />
   </ItemGroup>
 </Project>

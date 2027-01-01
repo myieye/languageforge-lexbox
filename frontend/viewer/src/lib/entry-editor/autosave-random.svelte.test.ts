@@ -251,6 +251,10 @@ async function run(seed: number, {refusals, losses}: {refusals: boolean; losses:
       reported.add(text);
       if (fieldsOf(backend.entry).some((f) => textOf(f.read(backend.entry)).normalize('NFD') === text)) falseAlarms.push(text);
     }
+    return () => {
+      log.push(`taken back ${texts.join()}`);
+      for (const text of texts) reported.delete(text.normalize('NFD'));
+    };
   }
   let stop!: () => void;
   let screen!: Screen;
@@ -285,7 +289,8 @@ async function run(seed: number, {refusals, losses}: {refusals: boolean; losses:
             }
             log.push(`saved ${backend.written.slice(-1).map((w) => `${w.path}=${w.text}`).join()}`);
             events++;
-            answers.push(() => resolve(undefined));
+            const result = copy(backend.entry);
+            answers.push(() => resolve(result));
           });
         }),
         onNotSaved: (_, texts) => report(texts),

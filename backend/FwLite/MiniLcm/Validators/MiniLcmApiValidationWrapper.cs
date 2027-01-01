@@ -267,11 +267,11 @@ public partial class MiniLcmApiValidationWrapper(
         await _api.SubmitUpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         await validators.ValidateAndThrow(after);
         await ValidateMorphTypeChange(before, after);
-        return await _api.UpdateEntry(before, after, api ?? this);
+        return await _api.UpdateEntry(before, after, api ?? this, onlyIfStill);
     }
 
     private async Task ValidateMorphTypeChange(Guid entryId, UpdateObjectInput<Entry> update)
@@ -304,9 +304,9 @@ public partial class MiniLcmApiValidationWrapper(
             throw new ValidationException($"Cannot change the morph type to {after.MorphType} while the entry has components. Remove them first.");
     }
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
-        return _api.DeleteEntry(id);
+        return _api.DeleteEntry(id, onlyIfStill);
     }
 
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)

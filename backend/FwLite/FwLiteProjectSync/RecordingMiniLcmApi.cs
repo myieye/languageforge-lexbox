@@ -165,16 +165,16 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         return await _api.UpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
         RunRecords.Add(new RunRecord(nameof(UpdateEntry), $"Update entry {after.Headword()} ({after.Id})"));
-        return await _api.UpdateEntry(before, after, api);
+        return await _api.UpdateEntry(before, after, api, onlyIfStill);
     }
 
-    public async Task DeleteEntry(Guid id)
+    public async Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         RunRecords.Add(new RunRecord(nameof(DeleteEntry), $"Delete entry {id}"));
-        await _api.DeleteEntry(id);
+        await _api.DeleteEntry(id, onlyIfStill);
     }
 
     public async Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
