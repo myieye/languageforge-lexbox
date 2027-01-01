@@ -222,7 +222,13 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
         crdtChanges += movedSubsenses;
+        Entry[] syncedEntries, editedFwDataEntries;
+        if (config.Value.RepeatFieldWorksMergesInCrdt)
+        {
+            (syncedEntries, editedFwDataEntries, var repeatedMerges) = await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries);
             crdtChanges += repeatedMerges;
+        }
+        else (syncedEntries, editedFwDataEntries) = await mergeSync.WithWhatLiteChangedInMerged(projectSnapshot.Entries, currentFwDataEntries);
         var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
         var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);

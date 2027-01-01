@@ -112,7 +112,10 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 
 FwHeadless does this for merges made in FieldWorks only when `FwLiteProjectSync__RepeatFieldWorksMergesInCrdt` is `true`. It is off by
 default because apps from before FieldWorks Lite could merge can't read such a merge: they keep showing the merged entry, and nobody else sees
-a note typed there. While it is off, the merge reaches FieldWorks Lite as moves and a delete. Every app understands those, but they delete the
+a note typed there. While it is off, the merge reaches FieldWorks Lite as moves and a delete. Every app understands those. Texts,
+senses, examples and pictures that somebody added to the merged entry since the last sync go along: a text is written where the remaining entry has
+none, and otherwise behind that one, as FieldWorks does it. A sense that somebody moved elsewhere stays there. But comments on the merged entry are
+deleted with it, and so are new links and what a device sends later that was offline, and nobody can undo the merge in FieldWorks Lite.
 Turn it on when hardly any such app is left. It can be switched at any time: only merges that are synced from then on are affected.
 Merges made in FieldWorks Lite are always repeated in FieldWorks.
 
@@ -122,6 +125,8 @@ Merges made in FieldWorks Lite are always repeated in FieldWorks.
   When the headword is an allomorph of an entry with another headword, which only a merge does, the entry counts as merged into
   that one also if somebody moved, edited or deleted some of its senses before the sync.
 - When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
+- When FieldWorks merged an entry or sense into one that FieldWorks Lite deleted, only the deleted one goes, and the merged one is there as before in both.
+  What only FieldWorks knows of it, such as allomorphs, is lost. If the delete arrives after the merge was synced, both are gone.
 - When FieldWorks deleted an entry or sense that something was merged into in FieldWorks Lite, it is kept and created again in FieldWorks.
   If that merge only arrives after the delete was synced, it is undone instead: the entry or sense stays deleted, and the one that was merged into it is there as before.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes

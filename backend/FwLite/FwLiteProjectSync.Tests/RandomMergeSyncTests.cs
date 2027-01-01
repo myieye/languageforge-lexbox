@@ -58,12 +58,35 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     [InlineData(9)]
     public Task WhenMergesAreRepeatedOnlySometimes_BothSidesAreTheSame(int seed) => Run(seed, withKills: true, withDeletes: true, isSwitched: true);
 
-    private async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false)
+    /// <summary>While merges of FieldWorks reach Lite as moves and a delete. Comments are deleted with the word then, so this doesn't look for them</summary>
+    [Theory]
+    [InlineData(10)]
+    [InlineData(11)]
+    public Task WhenMergesAreNotRepeated_NothingButCommentsIsLost(int seed) => Run(seed, withKills: true, withDeletes: false, isOff: true);
+
+    /// <summary>
+    /// The same, and each side only adds words to notes and glosses, never to the same one in one round. So all of them must be there in the end.
+    /// Lite doesn't merge here, because then it chooses which texts stay
+    /// </summary>
+    [Theory]
+    [InlineData(12, false)]
+    [InlineData(13, true)]
+    [InlineData(14, true)]
+    public Task WhenMergesAreNotRepeated_NoTextIsLost(int seed, bool withKills) => Run(seed, withKills, withDeletes: false, isOff: true, onlyAddsTexts: true);
+
+    private bool _isOff;
+    private bool _onlyAddsTexts;
+    private readonly List<string> _typed = [];
+    private readonly Dictionary<Guid, string> _typedBy = [];
+
+    private async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false, bool isOff = false, bool onlyAddsTexts = false)
     {
+        (_isOff, _onlyAddsTexts) = (isOff, onlyAddsTexts);
+        if (isOff) Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
         for (var i = 0; i < Histories; i++)
         {
             _random = new Random(seed * 10_000 + i);
-            foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced }) collection.Clear();
+            foreach (var collection in new ICollection<string>[] { _log, _undoable, _synced, _typed }) collection.Clear();
             _combinedInFieldWorks.Clear();
             Names.Clear();
             try
@@ -86,6 +109,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         await Synced();
         for (var round = 0; round < Rounds; round++)
         {
+            _typedBy.Clear();
             for (var i = _random.Next(2, 7); i > 0; i--)
             {
                 if (_random.Next(2) == 0) await LiteDoesSomething(withDeletes);
@@ -154,7 +178,8 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         // As an app does it, which refuses some merges
         var api = TestMiniLcmWrappers.CreateValidationFactory().Create(Crdt);
         var action = _random.Next(withDeletes ? 12 : 10);
-        if (action < 4)
+        if (_onlyAddsTexts && action < 5) await Edit(Crdt, api, "Lite", delete: false);
+        else if (action < 4)
         {
             if (await PickMerge(Crdt) is not var (source, into, combine)) return;
             var target = await Entry(Crdt, into);
@@ -277,6 +302,11 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
                 Log($"{who} adds {example} to {Names[into]}");
                 break;
             case 3:
+                if (_onlyAddsTexts)
+                {
+                    await AddTexts(entry, api, who);
+                    break;
+                }
                 var text = NextName("edit");
                 await Edit(api, name, e =>
                 {
@@ -303,6 +333,24 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
                 Log($"{who} links {name}{(isVariant ? "~" : ">")}{toSense ?? Names[other.Id]}");
                 break;
         }
+    }
+
+    private async Task AddTexts(Entry entry, IMiniLcmApi api, string who)
+    {
+        var note = _random.Next(2) == 0;
+        var sense = entry.Senses.FirstOrDefault();
+        if (!note && sense is null) return;
+        var id = note ? entry.Id : sense!.Id;
+        if (_typedBy.TryGetValue(id, out var other) && other != who) return;
+        _typedBy[id] = who;
+        var text = NextName("text") + ".";
+        await Edit(api, Names[entry.Id], e =>
+        {
+            if (note) e.Note["en"] = new RichString(e.Note.TryGetValue("en", out var old) ? old.GetPlainText() + ", " + text : text, "en");
+            else e.Senses[0].Gloss["en"] += ", " + text;
+        });
+        _typed.Add(text);
+        Log($"{who} types {text} in {Names[id]}");
     }
 
     /// <summary>
@@ -368,9 +416,12 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         List<string> lost = [];
         foreach (var name in Names.Values.Where(n => n[0] is not 'W' && !there.Contains(n)))
         {
+            if (name[0] == 't' && (_isOff || name.StartsWith("text"))) continue;
             if (name[0] == 't' ? await SubjectOf(name) is { } subject && there.Contains(subject) : name[0] == 's' && await IsPartOfAnother(name)) continue;
             lost.Add(name);
         }
+        var texts = string.Join('\n', entries.SelectMany(e => e.Senses.Select(s => s.Gloss["en"]).Append(e.Note.TryGetValue("en", out var note) ? note.GetPlainText() : "")));
+        lost.AddRange(_typed.Where(text => !texts.Contains(text, StringComparison.Ordinal)));
         lost.Should().BeEmpty();
 
         async Task<bool> IsPartOfAnother(string sense)
