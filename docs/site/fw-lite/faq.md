@@ -87,6 +87,7 @@ you yet. It comes back when your device or theirs syncs.
 
 If someone removed a meaning, an example sentence or a link to another word, or moved a meaning or example sentence
 to another word, and that reaches you only after the word was restored, it is back in the word. Remove or move it again.
+If the word or meaning that it was moved to was deleted too, it is back where it was before.
 
 If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
 You can only choose **Restore** while the deleted word is still open, or in the message after you
