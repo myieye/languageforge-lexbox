@@ -102,8 +102,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         foreach (var id in ids)
         {
             if (existing.Contains(id)) continue;
-            var intoId = id;
-            while (await dataModel.GetLatest<IObjectWithId>(intoId) is IMergeable { Merged: { } next }) intoId = next.IntoId;
+            var intoId = await Changes.Merging.Merges.Follow(id, async current => (await dataModel.GetLatest<IObjectWithId>(current) as IMergeable)?.Merged?.IntoId);
             if (intoId != id) merged[id] = intoId;
         }
         return merged;
