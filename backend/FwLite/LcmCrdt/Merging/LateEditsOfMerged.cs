@@ -85,7 +85,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             var id = obj.Id;
             var isMergeSent = sentIds.Contains(merge.Id);
             Commit[] exchanged = [.. sentById[id], .. receivedNow[id], .. receivedBefore[id]];
-            var seen = SeenBy([merge, .. exchanged, .. stored[id]]);
+            // Not by another merge of it, which did nothing: then the texts that one chose aren't there either
+            var seen = SeenBy(merge);
             // Otherwise whoever sends the edit does it. An older app leaves this to whoever merged the two
             Commit[] commits = [.. exchanged.Concat(stored[id]).Where(c => c.Id != merge.Id && !seen.Contains(c.Id) && (isMergeSent || sentIds.Contains(c.Id) || (merge.ClientId == clientId && IsFromOldApp(c))))
                 .DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
@@ -114,9 +115,9 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         {
             if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable into || into is not ({ DeletedAt: null } or { Merged.IsDeletedToo: false })) continue;
             var (own, others) = (sentById[id].OrderBy(c => c.CompareKey).ToArray(), receivedById[id].ToArray());
-            var seen = SeenBy(others);
+            var seen = others.Where(IsMerge).Select(SeenBy).ToArray();
             // The author of a later edit can have got an own one nearby
-            Commit[] unseen = [.. own.Where(c => !seen.Contains(c.Id) && (sentNowIds.Contains(c.Id) || others.All(o => IsMerge(o) || c.CompareKey.CompareTo(o.CompareKey) > 0)))];
+            Commit[] unseen = [.. own.Where(c => (seen.Length == 0 || seen.Any(s => !s.Contains(c.Id))) && (sentNowIds.Contains(c.Id) || others.All(o => IsMerge(o) || c.CompareKey.CompareTo(o.CompareKey) > 0)))];
             var changedId = into switch
             {
                 Entry entry => await KeepBesideTakenAlong(entry, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(entry, unseen, others),
@@ -131,8 +132,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             sentById[id].MaxBy(c => c.CompareKey) is { } own ? receivedBefore[id].Where(c => arrival[c.Id] > arrival[own.Id]) : [];
     }
 
-    /// <summary>What the authors of the merges among these had seen of the words and senses that they brought together. Anybody who merged them has decided about it</summary>
-    private static HashSet<Guid> SeenBy(IEnumerable<Commit> commits) => [.. commits.SelectMany(c => c.ChangeEntities).SelectMany(e => e.Change switch
+    /// <summary>What the author of a merge had seen of the words and senses that it brings together</summary>
+    private static HashSet<Guid> SeenBy(Commit merge) => [.. merge.ChangeEntities.SelectMany(e => e.Change switch
     {
         MergeChange<Entry> merge => merge.SeenCommits,
         MergeChange<Sense> merge => merge.SeenCommits,
