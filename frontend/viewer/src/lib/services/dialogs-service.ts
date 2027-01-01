@@ -2,7 +2,7 @@ import {useProjectContext} from '$project/project-context.svelte';
 import type {IEntry} from '$lib/dotnet-types';
 import {useWritingSystemService, type WritingSystemService} from '$project/data';
 import type {DeleteDialogOptions} from '$lib/entry-editor/DeleteDialog.svelte';
-import type {EntryTemplate, SenseTemplate} from '$lib/entry-editor/NewEntryDialog.svelte';
+import type {EntryTemplate, NewEntryOptions, SenseTemplate} from '$lib/entry-editor/NewEntryDialog.svelte';
 
 const symbol = Symbol.for('fw-lite-dialogs');
 
@@ -20,8 +20,8 @@ export class DialogsService {
   set invokeDeleteDialog(dialog: ((subject: string, subjectDescription?: string, options?: DeleteDialogOptions) => Promise<boolean>) | undefined) {
     this.#invokeDeleteDialog = dialog;
   }
-  #invokeNewEntryDialog: undefined | ((newEntry: Partial<IEntry>, newSense?: SenseTemplate) => Promise<IEntry | undefined>);
-  set invokeNewEntryDialog(dialog: ((newEntry: Partial<IEntry>, newSense?: SenseTemplate) => Promise<IEntry | undefined>)) {
+  #invokeNewEntryDialog: undefined | ((newEntry: Partial<IEntry>, newSense?: SenseTemplate, options?: NewEntryOptions) => Promise<IEntry | undefined>);
+  set invokeNewEntryDialog(dialog: ((newEntry: Partial<IEntry>, newSense?: SenseTemplate, options?: NewEntryOptions) => Promise<IEntry | undefined>)) {
     this.#invokeNewEntryDialog = dialog;
   }
 
@@ -30,8 +30,11 @@ export class DialogsService {
     this.#invokeManageCustomViews = dialog;
   }
 
+  /** The new word that is about to open. Its fields don't get the focus: the user may still be typing for the dialog. */
+  addedEntryId: string | undefined;
+
   /** `search.wsId` is the writing system the search text was typed in; it defaults to the project's default vernacular. */
-  async createNewEntry(search?: {text: string, wsId?: string}, newEntry?: EntryTemplate, newSense?: SenseTemplate): Promise<IEntry | undefined> {
+  async createNewEntry(search?: {text: string, wsId?: string}, newEntry?: EntryTemplate, newSense?: SenseTemplate, options?: NewEntryOptions): Promise<IEntry | undefined> {
     if (!this.#invokeNewEntryDialog) throw new Error('No new entry dialog');
     const partialEntry: Partial<IEntry> = {};
     Object.assign(partialEntry, newEntry);
@@ -40,7 +43,7 @@ export class DialogsService {
       if (wsId === undefined) throw new Error('No default vernacular');
       partialEntry.lexemeForm = {[wsId]: search.text};
     }
-    const entry = await this.#invokeNewEntryDialog(partialEntry, newSense);
+    const entry = await this.#invokeNewEntryDialog(partialEntry, newSense, options);
     return entry;
   }
   async promptDelete(subject: string, subjectDescription?: string, options?: DeleteDialogOptions): Promise<boolean> {

@@ -2,6 +2,10 @@
   export type EntryTemplate = Partial<Pick<IEntry, 'publishIn'>>;
   // should not include partOfSpeechId, because the editor doesn't read that it only sets it
   export type SenseTemplate = Partial<Pick<ISense, 'partOfSpeech' | 'semanticDomains'>>;
+  export type NewEntryOptions = {
+    /** The caller opens the new word */
+    opensEntry?: boolean;
+  };
 </script>
 
 <script lang="ts">
@@ -36,6 +40,8 @@
   import {newEntryFields} from './new-entry-fields';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
+  import {useEntryAutosave} from './entry-autosave.svelte';
+  import {mergeEdit, same} from './merge-edit';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useMergeLabels} from '$lib/merge/merge-labels';
   import {useFeatures} from '$lib/services/feature-service';
@@ -57,12 +63,14 @@
   dialogsService.invokeNewEntryDialog = openWithValue;
   const api = useMiniLcmApi();
   const saveHandler = useSaveHandler();
+  const autosave = useEntryAutosave();
   const features = useFeatures();
   const labels = useMergeLabels();
   const addedMeanings = useAddedMeanings();
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let opensEntry = false;
   let addMainPublicationPromise: Promise<void> | undefined;
 
   // Watch for changes in the open state to detect when the dialog is closed
@@ -146,6 +154,7 @@
       const entrySnapshot = $state.snapshot(storedEntry);
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       await saveHandler.handleSave(() => api.createEntry(entrySnapshot, createEntryOptions.asIs));
+      if (opensEntry) dialogsService.addedEntryId = entrySnapshot.id;
       requester.resolve(entrySnapshot);
       requester = undefined;
       open = false;
@@ -182,22 +191,38 @@
           description: [typedForm, writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed)].filter(Boolean).join(': ')});
         return;
       }
-      offerToUndoMeaning(result.entry, result.sense);
       if ('elsewhere' in result) {
+        offerToUndoMeaning(result.entry, result.sense);
         if (requester !== request) return;
         errors = [pt(
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the sense to ${labels.word(result.entry)}.`,
           $t`Nothing was added to ${labels.word(target)}, because the first try did add the meaning to ${labels.word(result.entry)}.`, viewService.currentView)];
         return;
       }
-      if (requester !== request) return; // closed meanwhile
+      if (requester === request) await editor?.commit();
+      const isClosed = requester !== request;
+      offerToUndoMeaning(result.entry, isClosed ? result.sense : saveMeaningTypedSince(typed, result));
+      if (isClosed) return;
       addedMeanings.toShow = {entryId: result.entry.id, senseId: result.sense.id};
+      if (opensEntry) dialogsService.addedEntryId = result.entry.id;
       request.resolve(result.entry);
       requester = undefined;
       open = false;
     } finally {
       loading = false;
     }
+  }
+
+  /** What was typed while the meaning was being added */
+  function saveMeaningTypedSince(sent: ISense, {entry: target, sense: added}: {entry: IEntry, sense: ISense}): ISense {
+    const typed = $state.snapshot(sense);
+    if (!typed || same(sent, typed) || !(writingSystemService.firstGloss(typed) || writingSystemService.firstDef(typed))) return added; // removed, unchanged or emptied
+    const {id, entryId, exampleSentences} = added;
+    const [before, after] = [sent, typed].map(meaning => ({...meaning, id, entryId, exampleSentences}));
+    const withMeaning = (meaning: ISense) => ({...target, senses: target.senses.map(other => other.id === id ? meaning : other)});
+    // Compared with what was sent, not with what is stored: somebody else may have changed that since
+    autosave.save(withMeaning(before), withMeaning(after));
+    return mergeEdit<ISense>(before, after, added).merged;
   }
 
   function goneMessage(mergedInto?: IEntry): string {
@@ -261,10 +286,12 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Partial<Omit<ISense, 'partOfSpeechId'>>, options?: NewEntryOptions): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
+      opensEntry = !!options?.opensEntry;
+      dialogsService.addedEntryId = undefined;
 
       view = viewService.currentView;
       entryTemplate = newEntry;
@@ -335,6 +362,7 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
+    onCloseAutoFocus={(event) => { if (dialogsService.addedEntryId) event.preventDefault(); }}
     class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
