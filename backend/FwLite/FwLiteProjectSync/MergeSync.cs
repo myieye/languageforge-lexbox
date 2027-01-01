@@ -20,6 +20,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <summary>What was below the senses that <see cref="RepeatInFwData"/> merged</summary>
     private HashSet<Guid> _subsensesOfMerged = [];
 
+    /// <summary>Those since the last sync that <see cref="WithWhatLiteChangedInMerged"/> has found</summary>
+    public MergedEntries MergesInFieldWorks { get; private set; } = _none;
+
     /// <summary>A dry run writes to a copy of the CRDT, but not to FieldWorks</summary>
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
 
@@ -109,7 +112,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// </summary>
     public async Task<(Entry[] Snapshot, Entry[] FwData)> WithWhatLiteChangedInMerged(Entry[] snapshot, Entry[] fwData)
     {
-        var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
+        var merges = MergesInFieldWorks = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
         if (merges.IsEmpty) return (snapshot, fwData);
         var now = await crdtApi.GetAllEntries().ToArrayAsync();
         var mergedInLite = await crdt.Merges.GetMergedInto(Ids(snapshot));
