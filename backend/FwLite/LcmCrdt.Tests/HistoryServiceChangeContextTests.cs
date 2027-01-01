@@ -45,6 +45,17 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         context.Snapshot.Should().BeNull();
         context.AffectedEntries.Select(e => e.LexemeForm["en"]).Should().Equal(arrivesLater ? ["created"] : []);
         (await Service.ProjectActivity(0, 10)).Should().Contain(a => a.CommitId == edit.Id);
+        (await Fixture.GetService<VersionRestoreService>().GetVersionRestores(edit.Id, id)).Should().Be(new VersionRestores(null, null));
+    }
+
+    [Fact]
+    public async Task TheActivity_ToleratesAnUndoneMergeOfAnEntryThatWasntThere()
+    {
+        var id = Guid.NewGuid();
+        var undo = SyncedCommit.Create(DateTimeOffset.UtcNow, new UndoMergeChange<Entry>(id));
+        await ((ISyncable)DataModel).AddRangeFromSync([undo, SyncedCommit.Create(DateTimeOffset.UtcNow.AddMinutes(1), new CreateEntryChange(new Entry { Id = id, LexemeForm = { ["en"] = "created" } }))]);
+
+        (await Service.ProjectActivity(0, 10)).Should().Contain(a => a.CommitId == undo.Id);
     }
 
     [Fact]
