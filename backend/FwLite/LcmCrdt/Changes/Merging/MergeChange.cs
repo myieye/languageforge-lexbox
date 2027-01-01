@@ -27,7 +27,8 @@ namespace LcmCrdt.Changes.Merging;
 /// </param>
 /// <param name="seenCommits">
 /// the commits that edited any of those entries and senses, as far as the author had them. The merge itself doesn't need them:
-/// they tell a text that the author left out from one that arrived too late for them
+/// they tell a text that the author left out from one that arrived too late for them. They say nothing about any other entry or sense.
+/// Without them, or for a commit that isn't among them, the author hadn't seen it
 /// </param>
 public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combinedSenses = null, Guid[]? included = null, IChange[]? edits = null, Guid[]? seenCommits = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
