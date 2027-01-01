@@ -628,6 +628,8 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     {
         var copy = picture.Copy();
         copy.Caption = StringNormalizer.Normalize(picture.Caption);
+        // No validator refuses them, and FieldWorks stores none
+        foreach (var (ws, _) in picture.Caption.Where(c => c.Value.IsEmpty)) copy.Caption.Remove(ws);
         // Normalizing MediaUri might change the filename, we want to accept whatever FW Classic gives us even if it's wrong
         return copy;
     }

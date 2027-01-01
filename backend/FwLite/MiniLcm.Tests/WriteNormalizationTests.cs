@@ -460,6 +460,18 @@ public class WriteNormalizationTests
         written.SelectMany(e => e.Senses).Should().OnlyContain(s => s.Gloss.Values.Count == 0, "only what differs is written");
     }
 
+    [Fact]
+    public async Task CaptionsWithoutText_AreNone()
+    {
+        Picture? written = null;
+        Mock.Get(_mockApi).Setup(api => api.CreatePicture(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Picture>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, Picture, BetweenPosition?>((_, _, picture, _) => written = picture);
+
+        await _normalizingApi.CreatePicture(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Caption = { ["en"] = new([_noText]), ["fr"] = new([_text]) } });
+
+        written!.Caption.Keys.Should().Equal("fr");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
