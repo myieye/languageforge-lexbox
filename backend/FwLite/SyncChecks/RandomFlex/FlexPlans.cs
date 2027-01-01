@@ -15,6 +15,10 @@ public static class FlexPlans
         [
             "in full", "put LexEntryType5 in LexEntryRef5.ComplexEntryTypes", "sync", "put LexEntryType3 in LexEntryRef5.ComplexEntryTypes before LexEntryType5", "sync",
         ],
-        ["Second translation"] = ["in untidy", "add CmTranslation o2 to LexExampleSentence18.Translations", "sync"],
+["FwLite edits the same words"] =
+        [
+            "in full", "text LexSense1.Gloss en z", "lite text LexSense1.Gloss fr b", "lite text LexSense1.Definition en ab", "lite sense m1 to LexEntry1 a", "lite pos LexSense2 none",
+            "lite word w1 abc", "sync", "text w1.Comment en b", "text m1.SemanticsNote en a", "lite move m1 to w1", "sync",
+        ],
     };
 }

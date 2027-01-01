@@ -36,6 +36,16 @@ public class FlexObjects
 
     public void Name(ICmObject obj, string name) => (_ids[name], _names[obj.Guid]) = (obj.Guid, name);
 
+    public Guid Id(string name) => _ids.TryGetValue(name, out var id) ? id : throw new StepNotPossible($"no {name}");
+
+    /// <summary>For something that FwLite creates. It has the name in FieldWorks too, once it is synced.</summary>
+    public Guid NewId(string name)
+    {
+        var id = Guid.NewGuid();
+        (_ids[name], _names[id]) = (id, name);
+        return id;
+    }
+
     public string? NameOf(ICmObject obj) => _names.GetValueOrDefault(obj.Guid);
 
     public ICmObject? Find(string name) => _ids.TryGetValue(name, out var id) && _cache.ServiceLocator.ObjectRepository.TryGetObject(id, out var obj) && obj.IsValidObject ? obj : null;

@@ -30,6 +30,8 @@ public class FlexGenerator
     private readonly int _edits;
     private readonly int _editsPerSync;
     private readonly bool _isNasty;
+    private readonly int _fwLite;
+    private readonly bool _inSameWords;
     private readonly List<string> _recent = [];
     private bool _isPrepared;
     private int _created;
@@ -45,6 +47,9 @@ public class FlexGenerator
         _edits = _random.Next(8, 40);
         _editsPerSync = _random.Next(2, 12);
         _isNasty = Chance(30);
+        // None, in other words than FieldWorks, or in the same ones
+        _fwLite = _random.Next(4) switch { 0 => 15, 1 => 30, _ => 0 };
+        _inSameWords = Chance(60);
     }
 
     public string? Next(FlexObjects objects, LcmCache cache, int _)
@@ -58,9 +63,11 @@ public class FlexGenerator
         }
         for (var i = 0; i < 200; i++)
         {
-            if (Choose(objects) is not { } step) continue;
+            var isInFwLite = Chance(_fwLite);
+            if ((isInFwLite ? InFwLite(objects) : Choose(objects)) is not { } step) continue;
             _given++;
             _justSynced = false;
+            if (isInFwLite && !_inSameWords) return step;
             foreach (var word in step.Split(' ').Skip(1).Select(w => w.Split('.')[0]).Where(w => objects.Find(w) is not null)) Remember(word);
             return step;
         }
@@ -110,6 +117,33 @@ public class FlexGenerator
             ["ws"] => $"ws {Pick(["hide", "show", "first", "abbreviate"])} {Pick(["en", "fr", "pt", "qaa-x-alpha", "qaa-x-beta", "es"])} {(Chance(50) ? "vernacular" : "analysis")} {Pick(["ab", "cd"])}",
             _ => throw new ArgumentException($"No such kind: {kind}"),
         } is { } step && !step.Contains("  ") && !step.EndsWith(' ') ? step : null;
+    }
+
+    private string? InFwLite(FlexObjects objects)
+    {
+        var step = _random.Next(20) switch
+        {
+            < 5 => $"text {Entry()}.{Pick(["LiteralMeaning", "Comment"])} {Ws(objects, "Comment")} {(Chance(20) ? TwinTexts.None : Text(false))}",
+            < 7 => $"text {Entry()}.CitationForm {Ws(objects, "Form")} {(Chance(20) ? TwinTexts.None : Text(false))}",
+            < 12 => $"text {Sense()}.{Pick(["Gloss", "Definition"])} {Ws(objects, "Gloss")} {(Chance(20) ? TwinTexts.None : Text(false))}",
+            < 14 => $"pos {Sense()} {(Chance(15) ? "none" : One<IPartOfSpeech>(objects))}",
+            14 => $"word {New("w")} {Text(false)}",
+            < 17 => $"sense {New("m")} to {Entry()} {Text(false)}",
+            17 => $"move {Sense()} to {Entry()}",
+            _ => $"delete {(Chance(50) ? Entry() : Sense())}",
+        };
+        return step.Contains("  ") || step.EndsWith(' ') ? null : $"lite {step}";
+
+        // For edits in other words, never one that FieldWorks just edited
+        string? Entry() => Elsewhere<ILexEntry>();
+        string? Sense() => Elsewhere<ILexSense>();
+        string? Elsewhere<T>() where T : class, ICmObject
+        {
+            if (_inSameWords) return One<T>(objects);
+            var roots = _recent.Select(objects.Find).OfType<ICmObject>().Select(FlexObjects.Root).ToHashSet();
+            var others = objects.Living().Where(o => o.Object is T && !roots.Contains(FlexObjects.Root(o.Object))).ToArray();
+            return others.Length > 0 ? Pick(others).Name : null;
+        }
     }
 
     private string? EditField(FlexObjects objects, string name)

@@ -25,10 +25,15 @@ public class FlexSteps(FlexObjects objects, LcmCache cache)
     private ILexDb LexDb => cache.LangProject.LexDbOA;
     private readonly List<DoneEdit> _done = [];
 
+    /// <summary>What was typed in FieldWorks since the last sync</summary>
+    public List<Typed> Texts { get; } = [];
+
     public IReadOnlyList<DoneEdit> Do(string step)
     {
         _done.Clear();
         var words = step.Split(' ');
+        // These take typed texts away or join them
+        if (words[0] is "undo" or "redo" or "merge" or "morphtype") Texts.Clear();
         var actions = cache.ActionHandlerAccessor;
         if (words[0] == "undo")
         {
@@ -96,6 +101,7 @@ public class FlexSteps(FlexObjects objects, LcmCache cache)
         if (after.Equals(before) || (after.Length == 0 && (before?.Length ?? 0) == 0)) throw new StepNotPossible("no change");
         if (multi) Data.SetMultiStringAlt(obj.Hvo, field.Id, handle, after);
         else Data.SetString(obj.Hvo, field.Id, after);
+        Texts.Add(new(obj.Guid, field.IsCustom ? $"{RawFwData.PropertyPart.CustomFieldPrefix}{field.Name}" : field.Name, multi ? ws : null, after.Text ?? ""));
         Done(obj, field, after.Length == 0 ? "cleared" : before?.Length > 0 ? "changed" : "set");
     }
 

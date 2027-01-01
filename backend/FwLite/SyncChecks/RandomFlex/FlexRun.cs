@@ -53,6 +53,8 @@ public static partial class FlexRun
         while (!atEnd)
         {
             var done = new List<DoneEdit>();
+            var typed = new List<Typed>();
+            var inFwLite = new FwLiteSteps(objects, fwLite.UserApi);
             try
             {
                 await Timed("edit", async () =>
@@ -71,7 +73,8 @@ public static partial class FlexRun
                             if (step is null or Sync) break;
                             try
                             {
-                                done.AddRange(editor.Do(step));
+                                if (step.StartsWith("lite ")) done.Add(await inFwLite.Do(step));
+                                else done.AddRange(editor.Do(step));
                                 steps.Add(step);
                             }
                             catch (StepNotPossible) { tried++; }
@@ -82,6 +85,7 @@ public static partial class FlexRun
                                 lock (Refused) Refused[$"{Digits().Replace(step, "")}: {e.GetBaseException().GetType().Name}"] = e.GetBaseException().Message;
                             }
                         }
+                        typed = editor.Texts;
                         api.Cache.ServiceLocator.WritingSystemManager.Save();
                         api.Save();
                     }
@@ -96,7 +100,7 @@ public static partial class FlexRun
             if (done.Count == 0 && atEnd && steps.Count > 0) break;
             parts.Add([.. done]);
             steps.Add(Sync);
-            var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown);
+            var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, inFwLite);
             if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
         }
         return new(new(steps, [], "no findings"), parts, details);
@@ -114,7 +118,7 @@ public static partial class FlexRun
         return result with { Result = result.Result with { Steps = [steps[0], .. result.Result.Steps] } };
     }
 
-    private static async Task<IReadOnlyList<Finding>> SyncAndJudge(Workspace workspace, FwLiteProject fwLite, FlexProject flex, List<string> details, bool compareWithImport, bool passKnown)
+    private static async Task<IReadOnlyList<Finding>> SyncAndJudge(Workspace workspace, FwLiteProject fwLite, FlexProject flex, List<string> details, bool compareWithImport, bool passKnown, IReadOnlyList<Typed> typed, FwLiteSteps inFwLite)
     {
         var findings = new List<Finding>();
         var step = "Sync";
@@ -124,10 +128,14 @@ public static partial class FlexRun
             findings.AddRange(first.Findings);
             var differences = SnapshotComparison.Compare(FindingKind.SidesDiffer, first.FlexRead, first.FwLiteRead);
             findings.AddRange(differences);
-            var damage = RawComparison.FindDamage(first.FlexBefore, first.FlexAfter, details, out var onlyCorrectsHomographNumbers);
-            // As in a replay: FieldWorks can leave wrong numbers, which the sync puts right. Both sides have to agree then.
-            findings.AddRange(onlyCorrectsHomographNumbers ? damage.Where(f => f.Subject != RawComparison.CorrectedHomographNumber) : damage);
-            if (first.ChangedFlex && !onlyCorrectsHomographNumbers) findings.Add(new(FindingKind.Echo, "FLEx files"));
+            if (inFwLite.Entries.Count > 0) findings.AddRange(JudgeBothSides(first, typed, inFwLite, details));
+            else
+            {
+                var damage = RawComparison.FindDamage(first.FlexBefore, first.FlexAfter, details, out var onlyCorrectsHomographNumbers);
+                // As in a replay: FieldWorks can leave wrong numbers, which the sync puts right. Both sides have to agree then.
+                findings.AddRange(onlyCorrectsHomographNumbers ? damage.Where(f => f.Subject != RawComparison.CorrectedHomographNumber) : damage);
+                if (first.ChangedFlex && !onlyCorrectsHomographNumbers) findings.Add(new(FindingKind.Echo, "FLEx files"));
+            }
             if (New().Count > 0) return New();
 
             if (compareWithImport)
@@ -153,8 +161,42 @@ public static partial class FlexRun
         }
         return New();
 
-        IReadOnlyList<Finding> New() => [.. Finding.Sum(findings).Where(f => !passKnown || !FlexKnownFailures.IsKnown(f))];
+        IReadOnlyList<Finding> New() => [.. Finding.Sum(findings).Where(f => !FlexKnownFailures.IsAllowed(f) && (!passKnown || !FlexKnownFailures.IsKnown(f)))];
     }
+
+    /// <summary>What FwLite knows may have changed where somebody edited in FwLite, and everything else has to be as FieldWorks left it.</summary>
+    private static IEnumerable<Finding> JudgeBothSides(SyncStepResult sync, IReadOnlyList<Typed> typed, FwLiteSteps inFwLite, List<string> details)
+    {
+        foreach (var lost in FwLiteSteps.FindLost(typed, inFwLite.Texts, sync.FlexAfter)) yield return lost;
+        // What was deleted takes links in any other word along, so there is nothing to compare with
+        if (inFwLite.Deleted.Count > 0) yield break;
+        var comparison = new List<string>();
+        RawComparison.FindDamage(sync.FlexBefore, sync.FlexAfter, comparison);
+        foreach (var change in comparison)
+        {
+            // "Kind: Class.Property, id of owner: ..."
+            if (ChangeDetail().Match(change) is not { Success: true } match) continue;
+            var (kind, subject, id) = (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);
+            var isEdited = inFwLite.Entries.Contains(RootOf(sync.FlexAfter, id)) || inFwLite.Entries.Contains(RootOf(sync.FlexBefore, id));
+            if (isEdited && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."))) continue;
+            // A new word or another form can be a homograph of any other
+            if (subject.StartsWith("LexEntry.HomographNumber")) continue;
+            details.Add(change);
+            yield return new(Enum.Parse<FindingKind>(kind), subject);
+        }
+
+        static string RootOf(RawProject project, string id)
+        {
+            while (project.Objects.GetValueOrDefault(id) is { } obj && obj.Class != "LexEntry" && obj.OwnerId is { } owner) id = owner;
+            return id;
+        }
+    }
+
+    /// <summary>What LibLCM changes together with a field that FwLite knows</summary>
+    private static readonly string[] MayFollow = ["MorphoSyntaxAnalysis", "MorphoSyntaxAnalyses", "PrimaryLexemes", "ShowComplexFormsIn", "EntryRefs", "DateModified"];
+
+    [GeneratedRegex(@"^(\w+): (.+?), ([0-9a-f-]{36})")]
+    private static partial Regex ChangeDetail();
 
     private static async Task<T> Timed<T>(string what, Func<Task<T>> action)
     {
