@@ -84,6 +84,54 @@ public class ComplexFormComponentTests(ProjectLoaderFixture fixture): ComplexFor
 
     private FwDataMiniLcmApi FwDataApi => (FwDataMiniLcmApi)BaseApi;
 
+    [Fact]
+    public async Task AddComplexFormType_Again_ChangesNothing()
+    {
+        var type = CreateLcmComplexFormType("type").Guid;
+        var entry = await CreateEntryWithSense("entry");
+
+        await Api.AddComplexFormType(entry.Id, type);
+        await Api.AddComplexFormType(entry.Id, type);
+
+        FwDataApi.EntriesRepository.GetObject(entry.Id).ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS).Should().ContainSingle();
+    }
+
+    /// <summary>Projects can have that from FLEx or from earlier versions</summary>
+    [Fact]
+    public async Task ATypeThatIsThereTwice_IsShownOnceAndCanBeTakenOff()
+    {
+        var type = CreateLcmComplexFormType("type");
+        var entry = await CreateEntryWithSense("entry");
+        await Api.AddComplexFormType(entry.Id, type.Guid);
+        var types = FwDataApi.EntriesRepository.GetObject(entry.Id).ComplexFormEntryRefs.Single().ComplexEntryTypesRS;
+        FwDataApi.Do(() => types.Add(type));
+        types.Should().HaveCount(2);
+        (await Api.GetEntry(entry.Id))!.ComplexFormTypes.Should().ContainSingle();
+
+        await Api.RemoveComplexFormType(entry.Id, type.Guid);
+
+        types.Should().BeEmpty();
+    }
+
+    /// <summary>The list shows each at its first place, so one that stays there would undo the move, and each sync would try it again</summary>
+    [Fact]
+    public async Task AComponentThatIsThereTwice_CanBeMoved()
+    {
+        var (complexForm, a, b) = (await CreateEntryWithSense("complex form"), await CreateEntryWithSense("a"), await CreateEntryWithSense("b"));
+        var (toA, toB) = (ComplexFormComponent.FromEntries(complexForm, a), ComplexFormComponent.FromEntries(complexForm, b));
+        await Api.CreateComplexFormComponent(toA);
+        var (lexEntry, lexA) = (FwDataApi.EntriesRepository.GetObject(complexForm.Id), FwDataApi.EntriesRepository.GetObject(a.Id));
+        FwDataApi.Do(() =>
+        {
+            lexEntry.ComplexFormEntryRefs.Single().ComponentLexemesRS.Add(lexA);
+            FwDataApi.AddComplexFormLexEntryRef(lexEntry).ComponentLexemesRS.Add(FwDataApi.EntriesRepository.GetObject(b.Id));
+        });
+
+        await Api.MoveComplexFormComponent(toA, new(toB, null));
+
+        (await Api.GetEntry(complexForm.Id))!.Components.Select(c => c.ComponentEntryId).Should().Equal(b.Id, a.Id);
+    }
+
     private async Task<Entry> CreateEntryWithSense(string headword) => await Api.CreateEntry(new()
     {
         LexemeForm = { { "en", headword } },

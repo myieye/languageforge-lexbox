@@ -2092,7 +2092,8 @@ public partial class FwDataMiniLcmApi(
         var isShownNow = newRef.ShowComplexFormsInRS.Contains(component);
         if (isShown && !isShownNow) newRef.ShowComplexFormsInRS.Add(component);
         if (!isShown && isShownNow) newRef.ShowComplexFormsInRS.Remove(component);
-        currentRef.ComponentLexemesRS.Remove(component);
+        // Any that is left before the new place would still be the first one
+        foreach (var entryRef in lexComplexForm.ComplexFormEntryRefs.Where(r => r != newRef)) RemoveAll(entryRef.ComponentLexemesRS, component);
 
         ILexEntryRef? FirstReferenceWith(Guid? id) => lexComplexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Any(c => c.Guid == id));
         int IndexOf(Guid? id) => components.IndexOf(components.First(c => c.Guid == id));
@@ -2293,6 +2294,8 @@ public partial class FwDataMiniLcmApi(
 
     internal void AddComplexFormType(ILexEntry lexEntry, Guid complexFormTypeId)
     {
+        // Add would put it in the list a second time
+        if (lexEntry.ComplexFormEntryRefs.Any(r => r.ComplexEntryTypesRS.Any(t => t.Guid == complexFormTypeId))) return;
         //do the same thing as LCM, use the first when adding if there's more than one
         var entryRef = lexEntry.ComplexFormEntryRefs.FirstOrDefault()
             ?? AddComplexFormLexEntryRef(lexEntry);
@@ -2324,9 +2327,9 @@ public partial class FwDataMiniLcmApi(
     {
         foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
         {
-            var lexEntryType = entryRef.ComplexEntryTypesRS.SingleOrDefault(c => c.Guid == complexFormTypeId);
+            var lexEntryType = entryRef.ComplexEntryTypesRS.FirstOrDefault(c => c.Guid == complexFormTypeId);
             if (lexEntryType is null) continue;
-            entryRef.ComplexEntryTypesRS.Remove(lexEntryType);
+            RemoveAll(entryRef.ComplexEntryTypesRS, lexEntryType);
         }
     }
 

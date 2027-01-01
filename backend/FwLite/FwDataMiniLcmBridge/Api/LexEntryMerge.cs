@@ -40,6 +40,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         var complexFormTypes = target.ComplexFormEntryRefs.Concat(source.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
         RemoveRepeatedComponents(source, target);
+        RemoveComponentsOfBoth(source, target);
         KeepInfoOfWords([.. source.MorphoSyntaxAnalysesOC, .. target.MorphoSyntaxAnalysesOC], () => target.MergeObject(source, true));
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
@@ -237,6 +238,36 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
                 FwDataMiniLcmApi.RemoveAll(list, from);
             }
         }
+        // FLEx can have several refs for one complex form
+        foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().Where(r => r.RefType == LexEntryRefTags.krtComplexForm && r.ComponentLexemesRS.Contains(from)).ToArray())
+        {
+            if (ComplexFormRefWith(link.OwningEntry, into) is { } kept) RemoveRepeated(link, from, kept);
+        }
+    }
+
+    /// <summary>MergeObject keeps the refs of both entries, so a component of both would be there twice</summary>
+    private static void RemoveComponentsOfBoth(ILexEntry source, ILexEntry target)
+    {
+        foreach (var link in source.ComplexFormEntryRefs.ToArray())
+        {
+            foreach (var component in link.ComponentLexemesRS.Distinct().ToArray())
+            {
+                if (ComplexFormRefWith(target, component) is { } kept) RemoveRepeated(link, component, kept);
+            }
+        }
+    }
+
+    private static ILexEntryRef? ComplexFormRefWith(ILexEntry complexForm, ICmObject component) =>
+        complexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(component));
+
+    /// <summary>A ref that has no other component left goes, so its types and comment go to the one that stays</summary>
+    private static void RemoveRepeated(ILexEntryRef link, ICmObject component, ILexEntryRef kept)
+    {
+        FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
+        if (link.ComponentLexemesRS.Count > 0) return;
+        foreach (var type in link.ComplexEntryTypesRS.Except(kept.ComplexEntryTypesRS).ToArray()) kept.ComplexEntryTypesRS.Add(type);
+        kept.Summary.MergeAlternatives(link.Summary, true, "; ");
+        FwDataMiniLcmApi.DeleteIfEmpty(link);
     }
 
     /// <summary>As with components</summary>
