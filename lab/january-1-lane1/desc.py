@@ -14,7 +14,7 @@ for l in chg.split('\n'):
     if len(ls)!=1: miss.append((k,len(ls))); continue
     p=ls[0].split('|'); p[-2]=f' {c} '; s=s.replace(ls[0],'|'.join(p),1)
 a=f'| none | `claude/lab-batch{prev}`'
-ls=[l for l in s.split('\n') if l.startswith(sys.argv[6] if len(sys.argv)>6 else a) and 'lane' not in l and 'parts' not in l]; assert len(ls)==1,ls
+ls=[l for l in s.split('\n') if l.startswith(sys.argv[6] if len(sys.argv)>6 else a) and (len(sys.argv)>6 or ('lane' not in l and 'parts' not in l))]; assert len(ls)==1,ls
 s=s.replace(ls[0],ls[0].replace(' (this state)','')+'\n'+'\n'.join(new),1)
 a='**The sync checks have far fewer known failures now.**'; assert s.count(a)==1
 s=s.replace(a,open(f'{r}b{n}-section.md').read().strip()+'\n\n'+a)
