@@ -419,7 +419,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
                     // The history of the one that stays is where people look for a merge and its undo, which are changes of the one that goes
                     // The types let SQLite find them in IX_ChangeEntities_Type, or it would read every change of the project
                     || (ReviewQueries.MergeChanges.Contains(Sql.Expr<string>("json_extract({0}, '$.\"$type\"')", c.Change))
-                        && Sql.Expr<string>("coalesce(json_extract({0}, '$.IntoId'), json_extract({0}, '$.intoId'))", c.Change) == mergedInto)))
+                        && (Sql.Expr<string>("coalesce(json_extract({0}, '$.IntoId'), json_extract({0}, '$.intoId'))", c.Change) == mergedInto
+                            // The merge of two entries combines senses too
+                            || Sql.Expr<int>("instr(json_extract({0}, '$.CombinedSenses'), {1})", c.Change, mergedInto) > 0))))
             from snapshot in dbContext.Snapshots.LeftJoin(
                 s => s.CommitId == commit.Id && s.EntityId == change.EntityId)
             // Harmony's DefaultOrder, then the order within the commit

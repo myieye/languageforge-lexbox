@@ -36,6 +36,7 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         context.Others.Should().AllSatisfy(o => o.AffectedEntries.Should().ContainSingle().Which.Id.Should().Be(targetId));
         // A person looks for it in the word that is still there
         (await Service.GetHistory(targetId))[^1].ChangeName.Should().Be("Merge entry");
+        (await Service.GetHistory(intoId))[^1].ChangeName.Should().Be("Merge entry");
 
         await Fixture.Api.UndoMergeEntries(sourceId);
 
@@ -44,6 +45,7 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         context = await Service.LoadChangeContext(activity.CommitId, 0);
         ((Entry)context.Others.Should().ContainSingle().Subject.Snapshot!).Note.Should().BeEmpty();
         (await Service.GetHistory(targetId))[^1].ChangeName.Should().Be("Undo merge of entry");
+        (await Service.GetHistory(intoId))[^1].ChangeName.Should().Be("Undo merge of sense");
     }
 
     [Fact]
