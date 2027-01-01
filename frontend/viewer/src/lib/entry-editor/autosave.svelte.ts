@@ -42,6 +42,7 @@ export class Autosave<T extends {id: string}> {
   readonly #refusedCallbacks = new Set<(edit: Edit<T>) => void>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #refused = new Map<string, RefusedEdit<T>[]>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only read while the page closes
   readonly #left = new Map<string, Edit<T>[]>();
   /** Refused so shortly ago that a page that closes now took the message with it before anybody could read it. */
   #justRefused: Edit<T>[] = [];

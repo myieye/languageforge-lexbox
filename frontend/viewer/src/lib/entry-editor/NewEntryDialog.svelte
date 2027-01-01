@@ -40,9 +40,7 @@
   import {newEntryFields} from './new-entry-fields';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
   import {useEntryAutosave} from './entry-autosave.svelte';
-  import {changedTexts, mergeEdit, same} from './merge-edit';
-  import {useIdleService} from '$lib/services/idle-service.svelte';
-  import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {mergeEdit, same} from './merge-edit';
   import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useMergeLabels} from '$lib/merge/merge-labels';
