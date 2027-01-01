@@ -312,6 +312,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await crdt.CollectCustomFieldTexts(() => EntrySync.SyncFull(
             HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi, treeIsArrangedLater: true));
+        crdtChanges += await new NewInMerged(crdt, crdtApi, customFields.SingleTextFields).TakeAlong(projectSnapshot.Entries, mergeSync.MergesInFieldWorks);
         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
             fwdata.HomographWritingSystem, crdtApi);
         crdtChanges += numberChanges;
