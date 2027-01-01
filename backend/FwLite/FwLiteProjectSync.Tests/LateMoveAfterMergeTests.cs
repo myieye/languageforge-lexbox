@@ -163,10 +163,4 @@ public class LateMoveAfterMergeTests(SyncFixture fixture) : MergeSyncTestsBase(f
     }
 
     private Task Receive(DateTimeOffset time, params (Guid EntityId, IChange Change)[] changes) => LateMoveSyncTests.Receive(Fixture, time, changes);
-
-    protected override async Task<SyncResult> Sync()
-    {
-        using var stamp = Fixture.Services.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
-        return await base.Sync();
-    }
 }

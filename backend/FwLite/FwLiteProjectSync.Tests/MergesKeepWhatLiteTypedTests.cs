@@ -344,12 +344,12 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
     }
 
     /// <summary>
-    /// From a device that was offline and typed before the sync that brought the merge. Everybody has the same, but what it did to A stays with A, as before:
-    /// nothing says any more where that went. And what it wrote in the text that got A's is older than that, so it loses, as with any two edits of one text.
+    /// From a device that was offline and typed before the sync that brought the merge. Everybody has the same, and a new meaning goes along, see <see cref="NewInMergedTests"/>.
+    /// What it wrote in the text that got A's is older than that, so it loses, as with any two edits of one text.
     /// </summary>
     [Theory]
     [InlineData("types in A", Merged, "typed")]
-    [InlineData("adds a meaning to A", Merged, "typed")]
+    [InlineData("adds a meaning to A", "B(b1:eb:ea a2 late) C(c1)", "typed")]
     [InlineData("adds an example to the meaning that moved", "B(b1:eb:ea a2:late) C(c1)", "typed")]
     [InlineData("adds a meaning to B", "B(b1:eb:ea late a2) C(c1)", "typed")]
     [InlineData("types in B", Merged, "typed")]

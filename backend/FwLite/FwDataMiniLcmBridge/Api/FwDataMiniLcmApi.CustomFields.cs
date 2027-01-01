@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.LcmUtils;
 using System.Runtime.CompilerServices;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using MiniLcm.Exceptions;
@@ -34,9 +35,8 @@ public partial class FwDataMiniLcmApi
     {
         if (!Cache.ServiceLocator.ObjectRepository.TryGetObject(objectId, out var obj) || obj.ClassName != CustomFieldClass.Of<T>())
             throw NotFoundException.ForType<T>(objectId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set Custom Fields",
+        Cache.DoUsingNewOrCurrentUOW("Set Custom Fields",
             "Revert Custom Fields",
-            Cache.ServiceLocator.ActionHandler,
             () => WriteCustomFieldTexts(obj, texts));
         return Task.CompletedTask;
     }
