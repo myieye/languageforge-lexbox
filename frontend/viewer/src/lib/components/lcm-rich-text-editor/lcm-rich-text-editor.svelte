@@ -26,6 +26,7 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {findNextTabbable} from '$lib/utils/tabbable';
   import {inputVariants} from '../ui/input/input.svelte';
+  import {INSERT_TEXT_EVENT} from '$lib/special-letters/insert-text';
 
   let {
     value = $bindable(),
@@ -137,6 +138,10 @@
         // Removing the focused editor from the DOM fires blur synchronously (in Chromium), inside the
         // {#if}/{#each} update that removed it. Svelte forbids writing state there unless untracked.
         blur: (view) => untrack(() => onblur(view)),
+        [INSERT_TEXT_EVENT](view: EditorView, event: Event) {
+          view.dispatch(view.state.tr.insertText((event as CustomEvent<string>).detail).scrollIntoView());
+          event.preventDefault();
+        },
         keydown(_view, event) {
           if (event.key === 'Enter') {
             onEnterKey();

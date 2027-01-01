@@ -20,6 +20,7 @@ import {
   type ISemanticDomain,
   type ISense,
   type IServerProjects,
+  type IWordLetters,
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
@@ -35,6 +36,7 @@ import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writin
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {countLetters} from './count-letters';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
@@ -479,6 +481,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     await delay(100);
     const entries = this.getFilteredSortedEntries(query, options);
     return entries.findIndex(e => e.id === entryId);
+  }
+
+  getWordLetters(): Promise<IWordLetters[]> {
+    return Promise.resolve(countLetters(this._entries));
   }
 
   getWritingSystems(): Promise<IWritingSystems> {

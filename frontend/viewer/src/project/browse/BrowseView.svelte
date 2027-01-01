@@ -3,6 +3,7 @@
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import EntryView from './EntryView.svelte';
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import SearchFilter from './SearchFilter.svelte';
   import EntriesList from './EntriesList.svelte';
   import {t} from 'svelte-i18n-lingui';
@@ -105,32 +106,36 @@
     onClose={onClose}
   >
     {#snippet master({selectedId: masterSelectedId, select})}
-      <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">
-        <div class="md:mr-3">
-          <SearchFilter bind:search bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:gridifyFilter bind:publication bind:semanticDomain bind:partOfSpeech bind:unreadComments />
-          <div class="my-2 flex items-center gap-2">
-            <SortMenu bind:value={sort}
-              autoSelector={() => search ? SortField.SearchRelevance : SortField.Headword} />
-            <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => sortWs = v} />
-            {#if features.comments}
-              <UnreadCommentBadge bind:unreadComments/>
-            {/if}
-            <div class="ms-auto">
-              <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+      <div class="flex flex-col h-full">
+        <!-- relative: the button for a new word stays above the row of letters -->
+        <div class="relative flex min-h-0 flex-1 flex-col p-2 md:p-4 md:pr-0">
+          <div class="md:mr-3">
+            <SearchFilter bind:search bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics} bind:gridifyFilter bind:publication bind:semanticDomain bind:partOfSpeech bind:unreadComments />
+            <div class="my-2 flex items-center gap-2">
+              <SortMenu bind:value={sort}
+                autoSelector={() => search ? SortField.SearchRelevance : SortField.Headword} />
+              <SortWritingSystemMenu bind:value={() => effectiveSortWs, (v) => sortWs = v} />
+              {#if features.comments}
+                <UnreadCommentBadge bind:unreadComments/>
+              {/if}
+              <div class="ms-auto">
+                <EntryListViewOptions bind:entryMode={() => entryMode, (v) => void entryListViewMode.set(v)} />
+              </div>
             </div>
           </div>
+          <EntriesList bind:this={entriesList}
+                       {search}
+                       selectedEntryId={masterSelectedId}
+                       sort={sortWithWs}
+                       {gridifyFilter}
+                       bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
+                       {publication}
+                       {partOfSpeech}
+                       {semanticDomain}
+                       onSelectEntry={(e) => select(e?.id ?? '')}
+                       previewDictionary={entryMode === 'preview'}/>
         </div>
-        <EntriesList bind:this={entriesList}
-                     {search}
-                     selectedEntryId={masterSelectedId}
-                     sort={sortWithWs}
-                     {gridifyFilter}
-                     bind:matchDiacritics={() => matchDiacritics, setMatchDiacritics}
-                     {publication}
-                     {partOfSpeech}
-                     {semanticDomain}
-                     onSelectEntry={(e) => select(e?.id ?? '')}
-                     previewDictionary={entryMode === 'preview'}/>
+        <SpecialLetterRow class="mx-2 md:mr-3 md:ml-4" />
       </div>
     {/snippet}
     {#snippet detail({selectedId: detailSelectedId, close, showClose})}

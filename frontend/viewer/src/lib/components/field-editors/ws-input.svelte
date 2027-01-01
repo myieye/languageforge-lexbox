@@ -2,6 +2,7 @@
   import type {IWritingSystem} from '$lib/dotnet-types';
   import type {ReadonlyDeep} from 'type-fest';
   import {tryUseFieldBody} from '../editor/field/field-root.svelte';
+  import {lettersAttribute} from '$lib/special-letters/special-letters-service.svelte';
   import StompSafeInput from '../stomp/stomp-safe-input.svelte';
 
   const fieldBodyProps = tryUseFieldBody();
@@ -24,6 +25,7 @@
 
 <StompSafeInput
   {readonly}
+  {...lettersAttribute(ws, readonly)}
   bind:value
   title={`${ws.name} (${ws.wsId})`}
   placeholder={ws.abbreviation}

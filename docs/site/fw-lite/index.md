@@ -25,6 +25,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 
 - [Getting started](/fw-lite/getting-started): install the app, download a project and
   make your first edit.
+- [Type special letters](/fw-lite/special-letters): the buttons for letters that your
+  keyboard doesn't have.
 - [How sync works](/fw-lite/how-sync-works): what happens to your changes, and how they
   reach the rest of your team.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.

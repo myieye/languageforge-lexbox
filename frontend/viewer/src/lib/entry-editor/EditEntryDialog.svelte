@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {resource} from 'runed';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
@@ -67,9 +68,12 @@
       RootFields, so that the user is not limited to the fields of a potentially selected custom-view.
       Custom-views should perhaps be scoped to the browse-view. I'm not sure.
       -->
-      <RootFields>
-        <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view'} bind:entry canAddSense={false} canAddExample={false}/>
-      </RootFields>
+      <div class="min-w-0">
+        <RootFields>
+          <EntryEditor bind:this={editor} autofocus={currentMode === 'edit'} modalMode readonly={currentMode === 'view'} bind:entry canAddSense={false} canAddExample={false}/>
+        </RootFields>
+        <SpecialLetterRow class="sticky -bottom-6" />
+      </div>
     {/if}
     <Dialog.DialogFooter>
       {#if currentMode === 'view'}
