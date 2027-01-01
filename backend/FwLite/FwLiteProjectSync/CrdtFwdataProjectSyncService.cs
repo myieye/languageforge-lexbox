@@ -265,7 +265,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
         UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
-        var lateMoves = await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi);
+        var lateMoves = await LateMoves.Restore(projectSnapshot.Entries, currentFwDataEntries, crdt, crdtApi, customFields.SingleTextFields);
         crdtChanges += lateMoves.Changes;
         var mergeSync = new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger, customFields.SingleTextFields);
         crdtChanges += await mergeSync.TakeCustomTextsAlong(projectSnapshot.Entries);
