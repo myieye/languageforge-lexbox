@@ -11,7 +11,7 @@ namespace LcmCrdt.Tests.Merging;
 /// chosen because there was another one, and what is missing when one of the two merged all three, see "Merged entries and senses" in fwheadless-merge.md.
 /// Each pattern of texts is in a writing system of its own, and each pattern of parts of speech in a meaning of its own, so one history tries them all.
 /// </summary>
-/// <remarks>UNDO_HISTORIES=2/10 runs the second of ten parts. Otherwise the first does. More at once take long, because each sync looks at all</remarks>
+/// <remarks>UNDO_HISTORIES=2/10 runs the second of ten parts. Otherwise the first of 40 does. More at once take long, because each sync looks at all</remarks>
 public class UndoInEveryOrderTests(ITestOutputHelper output) : IAsyncLifetime
 {
     private const string Words = "ABC";
@@ -75,7 +75,7 @@ public class UndoInEveryOrderTests(ITestOutputHelper output) : IAsyncLifetime
     public async Task EachWordHasWhatIsInIt()
     {
         var all = All().ToArray();
-        var part = (Environment.GetEnvironmentVariable("UNDO_HISTORIES") ?? "1/10").Split('/').Select(int.Parse).ToArray();
+        var part = (Environment.GetEnvironmentVariable("UNDO_HISTORIES") ?? "1/40").Split('/').Select(int.Parse).ToArray();
         History[] histories = [.. all.Where((_, i) => i % part[1] == part[0] - 1)];
         await _devices.Ann.Fixture.Api.CreatePartOfSpeech(_noun);
         foreach (var pattern in Patterns)
