@@ -1,0 +1,31 @@
+name: Upload the kind cluster's logs
+description: Fork only. Pod status, events and logs. Reads no Secret objects.
+inputs:
+  name:
+    description: 'The artifact name'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Collect
+      shell: bash
+      run: |
+        # Keep collecting when one command fails (e.g. a container still waiting for its image)
+        set +e
+        mkdir -p k8s-logs
+        kubectl config current-context | grep -x kind-lexbox || exit 0
+        kubectl get pods -n languagedepot -o wide > k8s-logs/pods.txt
+        kubectl get events -n languagedepot --sort-by=.lastTimestamp > k8s-logs/events.txt
+        for app in lexbox ui hg db fw-headless; do
+          kubectl describe pods -l "app=${app}" -n languagedepot > k8s-logs/describe-${app}.txt
+          kubectl logs -l "app=${app}" -n languagedepot --prefix --all-containers --tail=-1 > k8s-logs/logs-${app}.txt
+        done
+        kubectl logs -l 'app.kubernetes.io/name=ingress-nginx' -n languagedepot --prefix --all-containers --tail=-1 > k8s-logs/logs-ingress.txt
+        exit 0
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        if-no-files-found: ignore
+        retention-days: 7
+        path: k8s-logs/*.txt

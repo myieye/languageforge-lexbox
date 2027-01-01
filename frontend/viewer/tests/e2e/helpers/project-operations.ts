@@ -16,6 +16,14 @@ const SEEDED_PROJECT_IDS: Record<string, string> = {
   'empty-dev-flex': '762b50e8-2e09-4ed4-a48d-775e1ada78e8',
 };
 
+function seededProjectId(projectCode: string): string {
+  const projectId = SEEDED_PROJECT_IDS[projectCode];
+  if (!projectId) {
+    throw new Error(`Unknown project code "${projectCode}". Add to SEEDED_PROJECT_IDS or use a project with existing CRDT commits.`);
+  }
+  return projectId;
+}
+
 /**
  * Ensures the specified FieldWorks project has been made available in FieldWorks Lite.
  * Triggers the initial sync if necessary, which can take some time.
@@ -28,10 +36,7 @@ export async function ensureProjectCrdtReady(
   server: Server,
   projectCode: string,
 ): Promise<void> {
-  const projectId = SEEDED_PROJECT_IDS[projectCode];
-  if (!projectId) {
-    throw new Error(`Unknown project code "${projectCode}". Add to SEEDED_PROJECT_IDS or use a project with existing CRDT commits.`);
-  }
+  const projectId = seededProjectId(projectCode);
   const base = serverUrl(server);
 
   const trigger = await page.request.post(`${base}/api/fw-lite/sync/trigger/${projectId}`);
@@ -39,4 +44,24 @@ export async function ensureProjectCrdtReady(
 
   const finish = await page.request.get(`${base}/api/fw-lite/sync/await-sync-finished/${projectId}`, {timeout: 120_000});
   if (!finish.ok()) throw new Error(`Await sync finished for "${projectCode}" failed: ${finish.status()} ${await finish.text()}`);
+}
+
+/** The number of FieldWorks Lite commits on the server that aren't in the FieldWorks project yet. */
+export async function getPendingCrdtChanges(page: Page, server: Server, projectCode: string): Promise<number> {
+  const response = await page.request.get(`${serverUrl(server)}/api/fw-lite/sync/status/${seededProjectId(projectCode)}`);
+  if (!response.ok()) throw new Error(`Sync status for "${projectCode}" failed: ${response.status()} ${await response.text()}`);
+  const status = await response.json() as {pendingCrdtChanges: number};
+  return status.pendingCrdtChanges;
+}
+
+/** Has Lexbox sync the project with FieldWorks, including the Send/Receive, and fails unless that works */
+export async function syncWithFieldWorks(page: Page, server: Server, projectCode: string): Promise<{fwdataChanges: number, crdtChanges: number}> {
+  const projectId = seededProjectId(projectCode);
+  const base = `${serverUrl(server)}/api/fw-lite/sync`;
+  const trigger = await page.request.post(`${base}/trigger/${projectId}`);
+  if (!trigger.ok()) throw new Error(`Trigger sync for "${projectCode}" failed: ${trigger.status()} ${await trigger.text()}`);
+  const finish = await page.request.get(`${base}/await-sync-finished/${projectId}`, {timeout: 120_000});
+  const result = await finish.json() as {status: string, error?: string, syncResult?: {fwdataChanges: number, crdtChanges: number}};
+  if (!result.syncResult) throw new Error(`Sync of "${projectCode}" failed: ${JSON.stringify(result)}`);
+  return result.syncResult;
 }

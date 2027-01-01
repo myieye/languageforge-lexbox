@@ -88,4 +88,13 @@ export class HomePage {
   async openLocalProject(projectCode: string) {
     await this.localProjectLink(projectCode).click();
   }
+
+  async deleteLocalProject(projectCode: string) {
+    await this.localProjectLink(projectCode).click({button: 'right'});
+    await this.page.getByRole('menuitem', {name: 'Delete'}).click();
+    const dialog = this.page.getByRole('alertdialog');
+    await dialog.getByRole('switch', {name: "I understand that this can't be undone"}).click();
+    await dialog.getByRole('button', {name: 'Delete Project'}).click();
+    await expect(this.localProjectLink(projectCode)).toHaveCount(0);
+  }
 }
