@@ -14,9 +14,9 @@ internal static class LateMoves
 {
     /// <summary>
     /// Creates what was lost that way again in the CRDT where it was at the last sync, with what FW Lite changed in it since, so that the sync has nothing special to do.
-    /// If its old place is gone too, it is taken out of the snapshot instead, and the sync creates it where FieldWorks has it.
+    /// If its old place is gone too, it is taken out of the snapshot instead, and the sync creates it where FieldWorks has it, with what FW Lite changed in it.
     /// </summary>
-    /// <returns>also what the CRDT gets from FieldWorks: without examples that FW Lite deleted, which it would create along with those</returns>
+    /// <returns>also what the CRDT gets from FieldWorks: without examples that FW Lite deleted, which it would create along with those, and with what FW Lite wrote in them</returns>
     public static async Task<(int Changes, Entry[] FwData)> Restore(Entry[] snapshot, Entry[] fwData, CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi)
     {
         var inFwData = Parts(fwData).ToHashSet();
@@ -27,6 +27,8 @@ internal static class LateMoves
 
         var changes = 0;
         HashSet<Guid> toLeaveOut = [];
+        Dictionary<Guid, (Sense Before, Sense Lite)> createdAnew = [];
+        Dictionary<Guid, (ExampleSentence Before, ExampleSentence Lite)> examplesCreatedAnew = [];
         var inSnapshot = Parts(snapshot).ToHashSet();
         // Not what FieldWorks deleted in the meantime
         var examples = lost.Values.OfType<ExampleSentence>().Where(example => inFwData.Contains(example.Id) || !inSnapshot.Contains(example.Id)).ToDictionary(example => example.Id);
@@ -37,6 +39,10 @@ internal static class LateMoves
             if (await crdt.GetEntry(entry.Id) is not { } current)
             {
                 entry.Senses.Remove(sense);
+                lostSense.ExampleSentences = [.. examples.Values.Where(example => example.SenseId == sense.Id).OrderBy(example => example.Order)];
+                createdAnew[sense.Id] = (sense, lostSense);
+                foreach (var example in sense.ExampleSentences)
+                    if (examples.TryGetValue(example.Id, out var ofDeletedEntry)) examplesCreatedAnew[example.Id] = (example, ofDeletedEntry);
                 toLeaveOut.UnionWith(sense.ExampleSentences.Select(example => example.Id).Where(deleted.Contains));
                 continue;
             }
@@ -64,6 +70,7 @@ internal static class LateMoves
             if (await crdt.GetSense(sense.Id) is not { } current)
             {
                 sense.ExampleSentences.Remove(example);
+                examplesCreatedAnew[example.Id] = (example, lostExample);
                 continue;
             }
             await crdtApi.SubmitCreateExampleSentence(entry.Id, sense.Id, BackIn(sense, lostExample), Between(example, sense.ExampleSentences, current.ExampleSentences));
@@ -72,12 +79,20 @@ internal static class LateMoves
 
         // They were deleted along with their sense. The sync creates those that FieldWorks still has
         foreach (var entry in snapshot) entry.Components.RemoveAll(component => component.MaybeId is { } id && lost.ContainsKey(id));
-        return (changes, toLeaveOut.Count == 0 ? fwData : [.. fwData.Select(WithoutThose)]);
+        return (changes, createdAnew.Count + examplesCreatedAnew.Count == 0 ? fwData : [.. fwData.Select(AsCreatedAnew)]);
 
-        Entry WithoutThose(Entry entry)
+        Entry AsCreatedAnew(Entry entry)
         {
+            if (!entry.Senses.Any(sense => createdAnew.ContainsKey(sense.Id)
+                || sense.ExampleSentences.Any(example => toLeaveOut.Contains(example.Id) || examplesCreatedAnew.ContainsKey(example.Id)))) return entry;
             var copy = entry.Copy();
-            foreach (var sense in copy.Senses) sense.ExampleSentences.RemoveAll(example => toLeaveOut.Contains(example.Id));
+            foreach (var sense in copy.Senses)
+            {
+                sense.ExampleSentences.RemoveAll(example => toLeaveOut.Contains(example.Id));
+                if (createdAnew.TryGetValue(sense.Id, out var old)) TakeLiteChangesAlong(old.Before, old.Lite, sense);
+                foreach (var example in sense.ExampleSentences)
+                    if (examplesCreatedAnew.TryGetValue(example.Id, out var oldExample)) TakeLiteChangesAlong(oldExample.Before, oldExample.Lite, example);
+            }
             return copy;
         }
 
@@ -86,6 +101,51 @@ internal static class LateMoves
             example.SenseId = sense.Id;
             example.DeletedAt = null;
             return example;
+        }
+    }
+
+    /// <summary>Where both changed the same, FieldWorks wins, as in the rest of the sync</summary>
+    private static void TakeLiteChangesAlong(Sense before, Sense lite, Sense fwData)
+    {
+        if (lite.PartOfSpeechId != before.PartOfSpeechId && fwData.PartOfSpeechId == before.PartOfSpeechId) (fwData.PartOfSpeechId, fwData.PartOfSpeech) = (lite.PartOfSpeechId, lite.PartOfSpeech);
+        Apply(SenseSync.SenseDiffToUpdate(before, lite), SenseSync.SenseDiffToUpdate(before, fwData), fwData);
+        TakeItemsAlong(before.SemanticDomains, lite.SemanticDomains, fwData.SemanticDomains, domain => domain.Id);
+        TakeItemsAlong(before.Pictures, lite.Pictures, fwData.Pictures, picture => picture.Id, PictureSync.DiffToUpdate);
+        foreach (var example in lite.ExampleSentences.Where(e => !before.ExampleSentences.Exists(old => old.Id == e.Id) && !fwData.ExampleSentences.Exists(other => other.Id == e.Id)))
+        {
+            var added = example.Copy();
+            added.DeletedAt = null;
+            fwData.ExampleSentences.Add(added);
+        }
+    }
+
+    private static void TakeLiteChangesAlong(ExampleSentence before, ExampleSentence lite, ExampleSentence fwData)
+    {
+        Apply(ExampleSentenceSync.DiffToUpdate(before, lite), ExampleSentenceSync.DiffToUpdate(before, fwData), fwData);
+        TakeItemsAlong(before.Translations, lite.Translations, fwData.Translations, translation => translation.Id, ExampleSentenceSync.DiffToUpdate);
+    }
+
+    private static void Apply<T>(UpdateObjectInput<T>? liteChanges, UpdateObjectInput<T>? fwDataChanges, T target) where T : class
+    {
+        if (liteChanges is null) return;
+        var changedInFwData = fwDataChanges?.Patch.Operations.Select(o => o.Path).ToHashSet() ?? [];
+        liteChanges.Patch.Operations.RemoveAll(o => changedInFwData.Contains(o.Path));
+        liteChanges.Patch.ApplyTo(target);
+    }
+
+    /// <summary>What FW Lite added, removed and changed. An item that FieldWorks deleted stays deleted</summary>
+    private static void TakeItemsAlong<T>(IList<T> before, IList<T> lite, IList<T> fwData, Func<T, Guid> id, Func<T, T, UpdateObjectInput<T>?>? diff = null) where T : class
+    {
+        foreach (var removed in before.Where(item => lite.All(other => id(other) != id(item))))
+        {
+            if (fwData.FirstOrDefault(item => id(item) == id(removed)) is { } inFwData) fwData.Remove(inFwData);
+        }
+        foreach (var item in lite)
+        {
+            var itemBefore = before.FirstOrDefault(other => id(other) == id(item));
+            var inFwData = fwData.FirstOrDefault(other => id(other) == id(item));
+            if (itemBefore is null && inFwData is null) fwData.Add(item);
+            else if (diff is not null && itemBefore is not null && inFwData is not null) Apply(diff(itemBefore, item), diff(itemBefore, inFwData), inFwData);
         }
     }
 
