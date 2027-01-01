@@ -1,0 +1,17 @@
+Made up: a late commit takes back what a later one did, and the tables that the app reads keep it. The snapshots are right. Only a device that gets the commits in this order is wrong.
+Test: FullyQualifiedName~DevicesWithTheSameCommits_AreEqual
+Finding: DevicesDiffer: Table
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs b/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs
+index 790335d42..59c7622b6 100644
+--- a/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs
++++ b/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs
+@@ -84,7 +84,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
+         await PreloadTouched(baseline, commitsToApply);
+         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
+         var staleRows = await RowsTheReplayLeftStale(baseline, rewoundIds, rewoundRoots, replay);
+-        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, staleRows, PreBatchSnapshots(replay, rewound));
++        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, staleRows: null, PreBatchSnapshots(replay, rewound));
+         await repo.RememberSkipped(replay.FirstSkipped);
+     }
+ 

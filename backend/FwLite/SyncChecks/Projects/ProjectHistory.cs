@@ -30,4 +30,26 @@ public class ProjectHistory(string repository)
             .Select(ids => (ids[0], ids[1]))
             // The first commit after the empty one brings in the whole project
             .Skip(1);
+
+    /// <summary>
+    /// The longest line of commits up to the newest one, oldest first, in which each commit has the one before it as a parent.
+    /// Somebody who sends and receives now and then sees a project change like this.
+    /// </summary>
+    public IReadOnlyList<string> LongestLine()
+    {
+        var best = new Dictionary<string, (int Length, string? Parent)>();
+        var last = "";
+        // Without the empty commit that every project starts with
+        foreach (var line in MercurialTestHelper.HgLog(repository, "1:tip", "{node|short} {p1node|short} {p2node|short}\\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var ids = line.Split(' ');
+            last = ids[0];
+            var parent = ids[1..].Where(best.ContainsKey).MaxBy(p => best[p].Length);
+            best[last] = (parent is null ? 1 : best[parent].Length + 1, parent);
+        }
+        var commits = new List<string>();
+        for (var commit = last; commit is not null; commit = best[commit].Parent) commits.Add(commit);
+        commits.Reverse();
+        return commits;
+    }
 }

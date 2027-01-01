@@ -43,6 +43,26 @@ Sometimes FLEx and the sync rightly differ. Then the replay demands what has to 
 - FwLite can't edit sorting rules, so on the way back it has to take over those of the older FLEx project.
 - A complex form reference without a type, components or a comment, and a variant reference without a main entry, aren't in FwLite. They have to stay as they were.
 
+### Chains
+
+Two commits can't show damage that builds up, or that comes from the order of things. `ChainRun` syncs a whole line of commits, one after another, into one FwLite project, and passes on the synced state as FwHeadless does.
+
+- **After each step:** both sides must be equal, and the FLEx files unchanged. A difference that stays is reported once, at its first commit.
+- **Every 20 steps, and when the sides differ in a new way:** FwLite must equal a fresh import, and a second sync must write nothing. The stored tables, and those after a replay of the history, must be as on a new device that gets everything at once and keeps every snapshot (`ProjectTables`). If something is wrong, it goes back and checks each step since the last full check.
+- **`ChainDetours`:** skips from one kept state to a later commit, or takes the FwLite commits back to FLEx in portions. What the way back may find is in `chain-back.tsv`, by object.
+- **`Simulator/ManyDevices`:** gives the FwLite commits to several devices in any order, with edits in between and clocks that often show the same time. The device to compare with gets them one after another, in an order that the test states itself.
+
+A normal run syncs five stretches of the line, which together have every kind of change. The whole line has 511 commits and takes about 1.5 hours. It is kept in the cache, and each run goes on where the last one stopped:
+
+```sh
+SYNC_CHECKS_CHAIN_MINUTES=35 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~TheWholeChain_StaysEqualToFlex"  # progress in chain-elawa-dev-flex/steps.txt in the cache
+SYNC_CHECKS_CHAIN_BACK="every 20" dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~TurnedRound"                # back to FLEx, writes back-every-20.txt
+SYNC_CHECKS_CHAIN_BACK="seed 7 upto 12" dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~TurnedRound"          # the same in portions of random size
+SYNC_CHECKS_CHAIN_CHECK_AGAIN=0-511 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~KeptStates"              # compares the kept states again, writes checked-again.txt
+SYNC_CHECKS_CHAIN_SKIPS=1-20 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~WithStepsLeftOut"               # writes skips.txt
+SYNC_CHECKS_DEVICE_CHAIN_STEP=511 SYNC_CHECKS_DEVICE_SEEDS=1000-1999 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~DevicesWithTheSameCommits"
+```
+
 ## Footprint
 
 Each test makes one edit, in FW Lite or in FLEx, and states exactly which objects and properties may change on the other side, and to what.
