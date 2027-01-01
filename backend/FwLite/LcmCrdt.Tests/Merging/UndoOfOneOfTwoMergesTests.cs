@@ -40,7 +40,7 @@ public class UndoOfOneOfTwoMergesTests(MiniLcmApiFixture fixture) : IClassFixtur
         var expected = string.Join("; ", new[] { own, isJoinedLater ? a : "", left }.Where(text => text != ""));
         var now = (await Api.GetEntry(into.Id))!;
         Plain(now.Note).Should().Be(expected);
-        now.CitationForm["en"].Should().Be(own == "" ? left : own);
+        now.CitationForm["en"].Should().Be(own != "" ? own : isJoinedLater ? "" : left, "this one isn't joined, and the second merge chose that of A");
         now.Senses[0].Gloss["en"].Should().Be(expected);
         Plain(now.Senses[0].Definition).Should().Be(expected);
         now.Senses[0].PartOfSpeechId.Should().Be(expected == "" ? null : noun.Id);
