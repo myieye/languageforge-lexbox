@@ -139,8 +139,10 @@ public static class ReplacedValues
         {
             foreach (var (id, texts) in fields.CustomFields?.Texts ?? [])
             {
-                if (singleTexts?.Contains(id) is true) AddRichText(new(part, id.ToString()), texts.Values.FirstOrDefault());
-                else AddRich(part, id.ToString(), texts);
+                // One of only space is left out of what the app saves, so it isn't somebody else's change
+                var shown = texts.Where(t => !StringNormalizer.IsOnlySpace(t.Value.GetPlainText()));
+                if (singleTexts?.Contains(id) is true) AddRichText(new(part, id.ToString()), shown.FirstOrDefault().Value);
+                else foreach (var (ws, text) in shown) AddRichText(new(part, id.ToString(), ws.Code), text);
             }
         }
     }
