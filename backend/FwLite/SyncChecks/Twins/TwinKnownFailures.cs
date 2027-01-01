@@ -8,8 +8,6 @@ public static class TwinKnownFailures
 {
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
-        .. Bug("Empty text after the last one", "A formatted text ends with a piece that has no text. FwLite stores that piece, FieldWorks leaves it out, so the next sync sees a difference.",
-            [new(TwinsDiffer, "add e: Entries.Note")]),
         .. Bug("Reference with an empty text", "ExampleSentenceValidator doesn't look at the reference, so FwLite stores an empty one. FieldWorks stores none.",
             [new(TwinsDiffer, "set : Entries.Senses.ExampleSentences.Reference")]),
         .. Bug("Word without a morph type merged", "In FieldWorks a word without a morph type takes that of the word that is merged into it (MergeObject). In FwLite it stays without one until the next sync.",
