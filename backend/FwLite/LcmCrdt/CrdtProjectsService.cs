@@ -295,12 +295,8 @@ public partial class CrdtProjectsService(
         // the default location must also check the other layout, otherwise the same code could exist twice
         var existsInOtherLayout = request is { DbPath: null, Path: null } && ProjectExists(code);
         var unfinishedMarker = sqliteFile + UnfinishedExtension;
-        if (File.Exists(unfinishedMarker) && !StartsInProgress.ContainsKey(sqliteFile) && !existsInOtherLayout)
-        {
-            await EnsureDeleteProject(sqliteFile);
-            File.Delete(unfinishedMarker);
-        }
-        if (File.Exists(sqliteFile) || existsInOtherLayout)
+        var leftUnfinished = !existsInOtherLayout && File.Exists(unfinishedMarker);
+        if (!leftUnfinished && (File.Exists(sqliteFile) || existsInOtherLayout))
         {
             var alreadyExists = $"Project already exists at '{sqliteFile}'";
             activity?.SetStatus(ActivityStatusCode.Error, alreadyExists);
@@ -310,10 +306,12 @@ public partial class CrdtProjectsService(
         if (request is { DbPath: null, Path: null } && config.Value.UseProjectFolders)
             Directory.CreateDirectory(Path.GetDirectoryName(sqliteFile)!);
 
-        if (request.HideUntilFinished)
+        // Until the project is finished or deleted again
+        await using var heldMarker = leftUnfinished || request.HideUntilFinished ? HoldMarker(unfinishedMarker, leftUnfinished, sqliteFile) : null;
+        if (leftUnfinished)
         {
-            StartsInProgress.TryAdd(sqliteFile, default);
-            await File.Create(unfinishedMarker).DisposeAsync();
+            await EnsureDeleteProject(sqliteFile);
+            if (!request.HideUntilFinished) File.Delete(unfinishedMarker);
         }
 
         var crdtProject = new CrdtProject(code, sqliteFile);
@@ -354,10 +352,6 @@ public partial class CrdtProjectsService(
 
             if (request.HideUntilFinished && !File.Exists(sqliteFile)) File.Delete(unfinishedMarker);
             throw;
-        }
-        finally
-        {
-            StartsInProgress.TryRemove(sqliteFile, out _);
         }
 
         return crdtProject;
@@ -493,10 +487,31 @@ public partial class CrdtProjectsService(
 
     internal const string UnfinishedExtension = ".unfinished";
 
-    // Their marker is not left over from a start that was cut off
-    private static readonly ConcurrentDictionary<string, byte> StartsInProgress = new();
-
     private static bool IsUnfinished(string dbPath) => File.Exists(dbPath + UnfinishedExtension);
+
+    /// <summary>
+    /// Keeps the marker open. A marker that nobody holds was left over when the app was stopped; one that is held belongs to
+    /// another window or another running app, whose files must not be replaced.
+    /// </summary>
+    private static FileStream HoldMarker(string marker, bool leftUnfinished, string sqliteFile)
+    {
+        FileStream? held = null;
+        try
+        {
+            // Only None locks the file on Linux and Mac. On Windows, None would also stop us from deleting it while it's open
+            held = new FileStream(marker, leftUnfinished ? FileMode.Open : FileMode.CreateNew, FileAccess.ReadWrite,
+                OperatingSystem.IsWindows() ? FileShare.Delete : FileShare.None);
+            // The other one may have finished just now
+            if (leftUnfinished ? File.Exists(marker) : !File.Exists(sqliteFile)) return held;
+            if (!leftUnfinished) File.Delete(marker);
+        }
+        catch (IOException e)
+        {
+            throw new InvalidOperationException($"Project at '{sqliteFile}' is already being created", e);
+        }
+        held.Dispose();
+        throw new InvalidOperationException($"Project already exists at '{sqliteFile}'");
+    }
 
     private const int MaxCodeLengthFromName = 40;
 

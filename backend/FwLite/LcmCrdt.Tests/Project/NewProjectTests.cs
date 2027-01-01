@@ -85,7 +85,13 @@ public class NewProjectTests : IAsyncLifetime
         await Projects.CreateProjectFromTemplate(new("Sena", "sena-seh", AfterCreate: (_, _) =>
         {
             // what is on the disk if the app stops here
-            foreach (var file in Directory.GetFiles(_projectPath)) File.Copy(file, Path.Join(killed, Path.GetFileName(file)));
+            foreach (var file in Directory.GetFiles(_projectPath))
+            {
+                var copy = Path.Join(killed, Path.GetFileName(file));
+                // can't be read while the start is running
+                if (file.EndsWith(CrdtProjectsService.UnfinishedExtension)) File.WriteAllText(copy, "");
+                else File.Copy(file, copy);
+            }
             return Task.CompletedTask;
         }), "seh");
         await using var restarted = new ServiceCollection()
