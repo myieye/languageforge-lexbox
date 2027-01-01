@@ -397,6 +397,45 @@ public class VersionRestoreTests : IAsyncLifetime
         (await Get(entry.Id)).Senses[0].ExampleSentences[0].Translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo("new", "old");
     }
 
+    /// <summary>Links stay when a version is restored. In an edit, a word with components can't become a root or lose its last type either</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVersionWithoutComponents_DoesntMakeTheWordARootWithComponents(bool undo)
+    {
+        var unspecified = MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId;
+        await Api.CreateComplexFormType(new() { Id = unspecified, Name = new() { ["en"] = "Unspecified Complex Form" } });
+        var type = (await NewListItems("type")).Type;
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "old" }, MorphType = MorphTypeKind.BoundRoot });
+        var component = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "component" } });
+        await Edit(entry.Id, e => (e.LexemeForm["en"], e.MorphType, e.ComplexFormTypes) = ("new", MorphTypeKind.Stem, [type]));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, component));
+        var commits = await Commits(entry.Id);
+
+        if (!undo) await Restore(commits[0], entry.Id);
+        // The one that added the component changed nothing in the entry itself
+        else foreach (var commit in commits[1..]) if (await GetUndo(commit, entry.Id) is not null) await Undo(commit, entry.Id);
+
+        var now = await Get(entry.Id);
+        now.LexemeForm["en"].Should().Be("old");
+        now.Components.Should().ContainSingle();
+        now.MorphType.Should().Be(MorphTypeKind.BoundStem);
+        now.ComplexFormTypes.Select(t => t.Id).Should().Equal(unspecified);
+    }
+
+    /// <summary>FieldWorks refuses it, so the next sync would take it back</summary>
+    [Fact]
+    public async Task AVersionFromBeforeAStemBecameAnAffix_DoesntChangeThatBack()
+    {
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "old" }, MorphType = MorphTypeKind.Stem });
+        await Edit(entry.Id, e => (e.LexemeForm["en"], e.MorphType) = ("new", MorphTypeKind.Suffix));
+
+        await Restore((await Commits(entry.Id))[0], entry.Id);
+
+        var now = await Get(entry.Id);
+        (now.LexemeForm["en"], now.MorphType).Should().Be(("old", MorphTypeKind.Suffix));
+    }
+
     [Fact]
     public async Task ThingsDeletedMeanwhile_AreLeftOutAndNamed()
     {
