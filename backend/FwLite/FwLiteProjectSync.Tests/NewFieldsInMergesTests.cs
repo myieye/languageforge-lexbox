@@ -6,6 +6,7 @@ using LcmCrdt;
 using MiniLcm;
 using MiniLcm.Attributes;
 using MiniLcm.Models;
+using static FwLiteProjectSync.Tests.NewFieldsInMergedEntriesTests;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -13,58 +14,26 @@ namespace FwLiteProjectSync.Tests;
 /// What entries and senses have, found by reflection: a new text or a new kind of object fails here until the sync of merges knows it.
 /// LcmCrdt.Tests has the other half, TextsInMergesTests.
 /// </summary>
-public class NewFieldsInMergesTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
+public class NewFieldsInMergedEntriesTests
 {
-    private static PropertyInfo[] TextsOf(Type type) =>
+    internal static PropertyInfo[] TextsOf(Type type) =>
         [.. type.GetProperties().Where(p => p.PropertyType == typeof(MultiString) || p.PropertyType == typeof(RichMultiString))];
 
     /// <summary>Two words never have the same form, so they aren't joined: MergeSyncTests</summary>
-    private static readonly PropertyInfo[] EntryTexts = [.. TextsOf(typeof(Entry)).Where(p => p.Name != nameof(MiniLcm.Models.Entry.LexemeForm))];
+    internal static readonly PropertyInfo[] EntryTexts = [.. TextsOf(typeof(Entry)).Where(p => p.Name != nameof(MiniLcm.Models.Entry.LexemeForm))];
 
-    private static void Write(object owner, PropertyInfo text, string value)
+    internal static void Write(object owner, PropertyInfo text, string value)
     {
         if (text.GetValue(owner) is MultiString plain) plain["en"] = value;
         else ((RichMultiString)text.GetValue(owner)!)["en"] = new RichString(value, "en");
     }
 
-    private static string? Read(object owner, PropertyInfo text) => text.GetValue(owner) switch
+    internal static string? Read(object owner, PropertyInfo text) => text.GetValue(owner) switch
     {
         MultiString plain => plain.Values.TryGetValue("en", out var value) ? value : null,
         RichMultiString rich => rich.TryGetValue("en", out var value) ? value.GetPlainText() : null,
         _ => throw new InvalidOperationException()
     };
-
-    /// <summary>One side merges a word and a meaning, and on the other side somebody writes every text of them. Nothing of it is lost</summary>
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    public async Task EveryTextTypedInTheMergedOne_GoesAlong(bool mergedInLite, bool repeatInCrdt)
-    {
-        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = repeatInCrdt;
-        await CreateEntry(FwData, "A", Sense("a1", "e"));
-        await CreateEntry(FwData, "B", Sense("b1"));
-        await Import();
-        if (mergedInLite) await MergeInLite("A", "B", ("a1", "b1"));
-        else MergeInFieldWorks("A", "B", ("a1", "b1"));
-        await Edit(mergedInLite ? FwData : Crdt, "A", a =>
-        {
-            foreach (var text in EntryTexts) Write(a, text, "typed " + text.Name);
-            foreach (var text in TextsOf(typeof(Sense))) Write(a.Senses[0], text, "typed " + text.Name);
-        });
-
-        await SyncTwice();
-
-        // It can be what the other word is listed under, so the sync only takes it along when the first diff would delete it otherwise: fwheadless-merge.md
-        var citationForm = mergedInLite || repeatInCrdt ? typeof(Entry).GetProperty(nameof(MiniLcm.Models.Entry.CitationForm)) : null;
-        using var _ = new AssertionScope();
-        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
-        {
-            var into = await Entry(api, "B");
-            foreach (var text in EntryTexts.Where(t => t != citationForm)) Read(into, text).Should().Contain("typed " + text.Name);
-            foreach (var text in TextsOf(typeof(Sense))) Read(into.Senses.Single(), text).Should().Contain("typed " + text.Name);
-        }
-    }
 
     /// <summary>A word is only taken for merged when its texts are in the other one, or what FW Lite typed in it since would go to a word where nobody wrote it</summary>
     [Fact]
@@ -189,6 +158,42 @@ public class NewFieldsInMergesTests(SyncFixture fixture) : MergeSyncTestsBase(fi
 
             var only = ((IList)list.GetValue(after)!).Cast<object>().Should().ContainSingle(list.Name).Subject;
             reference.GetValue(only).Should().Be(isMeaning ? b1.Id : b.Id, $"{list.Name}.{reference.Name} follows the merge: WithLinks");
+        }
+    }
+}
+
+/// <summary>The same with both sides</summary>
+public class NewFieldsInMergesTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
+{
+    /// <summary>One side merges a word and a meaning, and on the other side somebody writes every text of them. Nothing of it is lost</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task EveryTextTypedInTheMergedOne_GoesAlong(bool mergedInLite, bool repeatInCrdt)
+    {
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = repeatInCrdt;
+        await CreateEntry(FwData, "A", Sense("a1", "e"));
+        await CreateEntry(FwData, "B", Sense("b1"));
+        await Import();
+        if (mergedInLite) await MergeInLite("A", "B", ("a1", "b1"));
+        else MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Edit(mergedInLite ? FwData : Crdt, "A", a =>
+        {
+            foreach (var text in EntryTexts) Write(a, text, "typed " + text.Name);
+            foreach (var text in TextsOf(typeof(Sense))) Write(a.Senses[0], text, "typed " + text.Name);
+        });
+
+        await SyncTwice();
+
+        // It can be what the other word is listed under, so the sync only takes it along when the first diff would delete it otherwise: fwheadless-merge.md
+        var citationForm = mergedInLite || repeatInCrdt ? typeof(Entry).GetProperty(nameof(MiniLcm.Models.Entry.CitationForm)) : null;
+        using var _ = new AssertionScope();
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var into = await Entry(api, "B");
+            foreach (var text in EntryTexts.Where(t => t != citationForm)) Read(into, text).Should().Contain("typed " + text.Name);
+            foreach (var text in TextsOf(typeof(Sense))) Read(into.Senses.Single(), text).Should().Contain("typed " + text.Name);
         }
     }
 }
