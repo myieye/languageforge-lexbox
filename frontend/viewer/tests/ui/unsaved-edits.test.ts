@@ -117,7 +117,7 @@ test.describe('Edits that could not be saved', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('test-save')));
 
     await expect(page.locator('[data-field-id="gloss"]')).toHaveCount(senses);
-    await expect(notSavedMessage(page).filter({hasText: 'typed later'})).toHaveCount(1);
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: /Part of ".+" was removed or moved while you were changing it/}).filter({hasText: 'typed later'})).toHaveCount(1);
     await expect(notSavedMessage(page).filter({hasText: 'added'})).toHaveCount(1);
   });
 
@@ -249,7 +249,8 @@ test.describe('Edits that could not be saved', () => {
       window.__PLAYWRIGHT_UTILS__.demoApi.getEntry = () => Promise.resolve(undefined as unknown as IEntry);
     });
     await connection(page, 'restored');
-    await expect(notSavedMessage(page)).toContainText('typed-offline');
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: /".+" was deleted while you were changing it/}))
+      .toContainText('typed-offline');
     await expect(unsavedAlert(page, DISCONNECTED)).toBeHidden();
   });
 
@@ -565,7 +566,7 @@ test.describe('A deletion elsewhere', () => {
     await lexeme.fill('typed');
     await projectPage.api.deleteEntry(entryId);
     await lexeme.blur();
-    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'were not saved'})).toContainText('typed');
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: 'was deleted while you were changing it'})).toContainText('typed');
     await page.waitForTimeout(600);
     await expect(lexeme).toHaveValue('typed');
     await page.getByRole('button', {name: 'Restore'}).click();

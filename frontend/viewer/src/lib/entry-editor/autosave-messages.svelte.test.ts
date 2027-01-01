@@ -167,7 +167,7 @@ describe('The messages about texts that were not saved', () => {
       await refreshed();
       edit((w) => void w.senses.push({id: 's4', gloss: {en: 'typed'}, definition: {}}));
     }],
-    ['a new meaning is refused, and the backend drops what is typed in it next', [['typed']], () => {
+    ['a new meaning is refused, and the backend drops what is typed in it next', [['typed and more'], ['typed']], () => {
       refused(addSense('typed'));
       edit(gloss('typed and more', 2));
     }],

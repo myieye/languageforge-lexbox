@@ -69,12 +69,12 @@ public class ProjectServicesProviderTests : IDisposable
         var api = scope!.MiniLcm.Value;
         var before = (await api.GetEntries())[0];
 
-        var refused = api.UpdateEntry(before, new Entry { Id = Guid.NewGuid() });
+        var refused = api.UpdateEntryOverNewer(before, new Entry { Id = Guid.NewGuid() });
         var saves = new List<Task>();
         for (var i = 1; i <= 8; i++)
         {
             var after = WithCitationForm(before, $"typed {i}");
-            saves.Add(api.UpdateEntry(before, after));
+            saves.Add(api.UpdateEntryOverNewer(before, after));
             before = after;
         }
         await scope.CleanupAsync();
@@ -97,7 +97,7 @@ public class ProjectServicesProviderTests : IDisposable
         var api = scope!.MiniLcm.Value;
         var before = (await api.GetEntries())[0];
 
-        var save = api.UpdateEntry(before, WithCitationForm(before, "typed just before leaving the project"));
+        var save = api.UpdateEntryOverNewer(before, WithCitationForm(before, "typed just before leaving the project"));
         var leavingTheProject = scope.CleanupAsync();
         await provider.DisposeAsync();
 
@@ -117,7 +117,7 @@ public class ProjectServicesProviderTests : IDisposable
         for (var i = 1; i <= 8; i++)
         {
             var after = WithCitationForm(before, $"typed {i}");
-            saves.Add(closed.MiniLcm.Value.UpdateEntry(before, after));
+            saves.Add(closed.MiniLcm.Value.UpdateEntryOverNewer(before, after));
             before = after;
         }
 
@@ -142,7 +142,7 @@ public class ProjectServicesProviderTests : IDisposable
         for (var i = 1; i <= 8; i++)
         {
             var after = WithCitationForm(before, $"typed {i}");
-            saves.Add(api.UpdateEntry(before, after));
+            saves.Add(api.UpdateEntryOverNewer(before, after));
             before = after;
         }
         saves.Add(api.DeleteEntry(before.Id));
@@ -164,7 +164,7 @@ public class ProjectServicesProviderTests : IDisposable
         var before = (await api.GetEntries())[0];
         var sync = HoldUpSaves(services);
 
-        var save = api.UpdateEntry(before, WithCitationForm(before, "typed during a sync"));
+        var save = api.UpdateEntryOverNewer(before, WithCitationForm(before, "typed during a sync"));
         var closing = circuit.DisposeAsync().AsTask();
         _time.Advance(TimeSpan.FromHours(1));
         await Task.WhenAny(closing, Task.Delay(200));
@@ -190,14 +190,14 @@ public class ProjectServicesProviderTests : IDisposable
         deleted.Id = Guid.NewGuid();
         var sync = HoldUpSaves(services);
 
-        var refused = api.UpdateEntry(deleted, WithCitationForm(deleted, "refused"));
-        var saved = api.UpdateEntry(before, WithCitationForm(before, "typed next"));
-        var refusedLast = api.UpdateEntry(deleted, WithCitationForm(deleted, "refused last"));
+        var refused = api.UpdateEntryOverNewer(deleted, WithCitationForm(deleted, "refused"));
+        var saved = api.UpdateEntryOverNewer(before, WithCitationForm(before, "typed next"));
+        var refusedLast = api.UpdateEntryOverNewer(deleted, WithCitationForm(deleted, "refused last"));
         var closing = circuit.DisposeAsync().AsTask();
         sync.SetResult(true);
         await closing;
 
-        (await saved).CitationForm["de"].Should().Be("typed next");
+        (await saved).Saved.CitationForm["de"].Should().Be("typed next");
         _queueLog.Errors.Should().Equal(refused.Exception!.InnerException, refusedLast.Exception!.InnerException);
     }
 
@@ -229,7 +229,7 @@ public class ProjectServicesProviderTests : IDisposable
         var api = scope!.MiniLcm.Value;
         var before = (await api.GetEntries())[0];
         var sync = HoldUpSaves(services);
-        var save = api.UpdateEntry(before, WithCitationForm(before, "typed just before quitting"));
+        var save = api.UpdateEntryOverNewer(before, WithCitationForm(before, "typed just before quitting"));
 
         // the web host cancels the token when it has waited long enough
         var quitting = StopHostedServices(services, new CancellationToken(canceled: true));
@@ -271,7 +271,7 @@ public class ProjectServicesProviderTests : IDisposable
 
         var testContext = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new ClosedWindow());
-        Task[] saves = [api.UpdateEntry(before, first), api.UpdateEntry(first, WithCitationForm(first, "typed 2"))];
+        Task[] saves = [api.UpdateEntryOverNewer(before, first), api.UpdateEntryOverNewer(first, WithCitationForm(first, "typed 2"))];
         SynchronizationContext.SetSynchronizationContext(testContext);
 
         await Task.WhenAll(saves).WaitAsync(TimeSpan.FromSeconds(30));

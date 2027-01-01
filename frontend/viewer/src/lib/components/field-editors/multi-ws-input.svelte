@@ -49,6 +49,7 @@
       {#if !ws.isAudio}
         <StompSafeInput
           bind:value={value[ws.wsId]}
+          wsId={ws.wsId}
           id={inputId}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}

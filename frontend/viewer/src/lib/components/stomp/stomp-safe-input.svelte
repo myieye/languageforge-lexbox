@@ -1,20 +1,24 @@
 <script lang="ts">
   import {onDestroy, untrack, type ComponentProps} from 'svelte';
   import {Input} from '../ui/input';
+  import {onEntering} from './entering';
+  import ReplacedTextNote from './replaced-text-note.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {onEditorCommit} from '../editor/editor-root.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {isKeepingFocus, onceMoved} from '$lib/utils/keep-focus';
 
-  type Props = ComponentProps<typeof Input> & {onchange: () => void};
+  type Props = ComponentProps<typeof Input> & {onchange: () => void; wsId?: string};
 
-  let {value = $bindable(), onchange, ...rest}: Props = $props();
+  let {value = $bindable(), onchange, wsId, ...rest}: Props = $props();
 
   const guard = new StompGuard(
     () => value,
     (newValue) => (value = newValue),
   );
+
+  const entering = onEntering(() => guard.enter());
 
   function commitAnyChanges() {
     if (guard.isDirty) {
@@ -57,6 +61,8 @@
       // Untracked, because removing a focused input fires blur inside the Svelte update that removes it.
       onblur: () => untrack(onLeavingField),
     },
+    entering,
     rest,
   )}
 />
+<ReplacedTextNote {guard} {wsId} />

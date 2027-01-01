@@ -16,7 +16,7 @@
   import {useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {copy} from '$lib/entry-editor/copy';
-  import {mergeEdit, mergeEdits, type Edit} from '$lib/entry-editor/merge-edit';
+  import {mergeEdit} from '$lib/entry-editor/merge-edit';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {onConnectionRestored} from '$lib/services/backend-connection';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -79,11 +79,6 @@
   const autosave = useEntryAutosave();
   autosave.onSettled((id) => {
     if (id === entryId) void refresh();
-  });
-  /** What the backend refused, and the user was told about, but an entry on screen still has. */
-  const refused = new WeakMap<IEntry, Edit<ReadonlyDeep<IEntry>>[]>();
-  autosave.onRefused((edit) => {
-    if (entry?.id === edit.after.id) refused.set(entry, [...refused.get(entry) ?? [], edit]);
   });
 
   function save(edited: IEntry) {
@@ -174,12 +169,10 @@
       if (thisLoad <= lastLoadBeforeDeletion) deleted = true;
     });
     if (shown?.id !== id || edited?.id !== id) return; // was still switching to another entry
-    // Only now, because a removed first translation joins its example on blur
-    // With what was refused, so that text typed in e.g. a sense that couldn't be added counts as typed in a removed one
-    const {merged: known} = mergeEdits(refused.get(edited) ?? [], shown);
-    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(known, edited, shownSnapshot);
+    // Only what isn't sent yet: autosave reports the rest. Only now, because a removed first translation joins its example on blur
+    const {conflicts} = mergeEdit<ReadonlyDeep<IEntry> | undefined>(bases.get(edited) ?? shown, edited, shownSnapshot);
     const deletedTexts = conflicts.flatMap(c => c.deleted ? c.texts : []);
-    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts);
+    if (deletedTexts.length) notifyNotSaved(refreshed, deletedTexts, 'part');
   }
 
   eventBus.onEntryDeleted(id => {

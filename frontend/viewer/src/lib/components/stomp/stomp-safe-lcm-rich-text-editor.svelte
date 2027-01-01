@@ -1,5 +1,7 @@
 <script lang="ts">
   import {onDestroy, onMount, type ComponentProps} from 'svelte';
+  import {onEntering} from './entering';
+  import ReplacedTextNote from './replaced-text-note.svelte';
   import {StompGuard} from './stomp-guard.svelte';
   import {mergeProps} from 'bits-ui';
   import {onEditorCommit} from '../editor/editor-root.svelte';
@@ -18,6 +20,8 @@
     () => value,
     (newValue) => (value = newValue),
   );
+
+  const entering = onEntering(() => guard.enter());
 
   function commitAnyChanges() {
     if (guard.isDirty) {
@@ -44,6 +48,8 @@
     {
       onchange: () => onceMoved(commitAnyChanges),
     },
+    entering,
     rest,
   )}
 />
+<ReplacedTextNote {guard} wsId={rest.normalWs} />

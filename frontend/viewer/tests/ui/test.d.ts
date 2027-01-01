@@ -1,3 +1,4 @@
+import type {IEntry} from '$lib/dotnet-types';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
@@ -8,7 +9,10 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     __PLAYWRIGHT_UTILS__: {
-      demoApi: IMiniLcmJsInvokable;
+      demoApi: IMiniLcmJsInvokable & {
+        /** What every save of the app goes through in the demo, and what stands for somebody else's edit. The backend has no such method. */
+        updateEntry: (before: IEntry, after: IEntry) => Promise<IEntry>;
+      };
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
       /** Turns comments on (they are off by default) and signs a user in to write them. */
