@@ -5,7 +5,7 @@
   import {isAudioWs} from '$lib/utils/media-filename';
   import {t} from 'svelte-i18n-lingui';
   import type {Keep, MergeConflict} from './merge-plan';
-  import {useMergeLabels} from './merge-labels';
+  import {useMergeLabels, wsIdOf} from './merge-labels';
 
   const {conflict, targetName, sourceName, keptAsAllomorph = false, onchoose}: {
     conflict: MergeConflict;
@@ -19,7 +19,10 @@
 
   const labels = useMergeLabels();
   const id = $props.id();
-  const audio = $derived(!!conflict.wsId && isAudioWs(conflict.wsId));
+  function isRecording(keep: Keep): boolean {
+    const wsId = wsIdOf(conflict, keep);
+    return !!wsId && isAudioWs(wsId);
+  }
   const options = $derived([
     ...conflict.both === undefined ? [] : [{keep: 'both' as const, text: conflict.both, from: $t`Keep both`}],
     {keep: 'target' as const, text: labels.value(conflict, 'target'), from: targetName},
@@ -33,7 +36,7 @@
 <div class="space-y-1.5" data-testid="merge-choice" data-merge-choice={conflict.key}>
   <p id="{id}-label" class="text-sm font-medium">
     {labels.field(conflict)}
-    {#if conflict.wsId}<span class="font-normal text-muted-foreground">{labels.writingSystem(conflict.wsId)}</span>{/if}
+    {#if conflict.wsId && conflict.wsId === wsIdOf(conflict, 'source')}<span class="font-normal text-muted-foreground">{labels.writingSystem(conflict.wsId)}</span>{/if}
   </p>
   <RadioGroup.Root aria-labelledby="{id}-label" class="@container"
     bind:value={() => conflict.keep, (keep) => onchoose(conflict.key, keep)}>
@@ -55,7 +58,7 @@
               </span>
             </span>
           </label>
-          {#if audio && keep !== 'both' && conflict[keep]}
+          {#if isRecording(keep) && keep !== 'both' && conflict[keep]}
             <!-- Two recordings can only be told apart by listening -->
             <div class="px-3 pb-2"><AudioInput audioId={conflict[keep]} readonly wsId={conflict.wsId} /></div>
           {/if}

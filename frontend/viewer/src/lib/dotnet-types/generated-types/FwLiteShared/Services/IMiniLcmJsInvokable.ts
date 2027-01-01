@@ -46,6 +46,7 @@ export interface IMiniLcmJsInvokable
 	getComplexFormTypes() : Promise<IComplexFormType[]>;
 	getVariantTypes() : Promise<IVariantType[]>;
 	getCustomFieldDefinitions() : Promise<ICustomFieldDefinition[]>;
+	getCustomViews() : Promise<ICustomView[]>;
 	getCustomView(id: string) : Promise<ICustomView | undefined>;
 	getComplexFormType(id: string) : Promise<IComplexFormType | undefined>;
 	getMorphTypes() : Promise<IMorphTypeWithEntryCount[]>;

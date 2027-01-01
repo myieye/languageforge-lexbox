@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type View = 'dashboard' | 'browse' | 'reversal' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
+  export type View = 'add-words' | 'dashboard' | 'browse' | 'reversal' | 'tasks' | 'duplicates' | 'activity' | 'plugins' | 'media-manager';
 </script>
 
 <script lang="ts">

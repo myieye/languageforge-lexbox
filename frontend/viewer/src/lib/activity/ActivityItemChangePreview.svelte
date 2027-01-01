@@ -33,10 +33,12 @@
     /** For entry history inside the entry editor, where the change's entry is already open */
     hideEntryActions?: boolean,
     /** The commit merged this into another one, rather than only deleting it */
-    merged?: boolean,
+    isMerged?: boolean,
+    /** Whether the change has left this device */
+    synced?: boolean,
   }
 
-  const { context, change, info, since, hideEntryActions = false, merged = false }: Props = $props();
+  const { context, change, info, since, hideEntryActions = false, isMerged = false, synced = false }: Props = $props();
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -66,7 +68,11 @@
   const ownBadge = $derived(anySnapshot && changeBadge(kind, {before, after, reorder, wasDeleted: !!context.previousSnapshot?.deletedAt}));
   const badge = $derived(since
     ? (since.status === 'deleted' ? 'deleted' : undefined)
-    : ownBadge === 'deleted' && merged ? 'merged' : ownBadge);
+    : ownBadge === 'deleted' && isMerged ? 'merged' : ownBadge);
+
+  function sameName(name: string): AnchorText {
+    return {before: name, after: name};
+  }
 
   // The identity across the same span the diff shows
   const anchor = $derived.by((): AnchorText | undefined => {

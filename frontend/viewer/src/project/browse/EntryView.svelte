@@ -126,7 +126,7 @@
   let unsent = $state.raw<Edit<ReadonlyDeep<IEntry>>[]>([]);
   const unsentTexts = $derived(unsent.length ? changedTexts(unsent[0].before, mergeEdits(unsent, unsent[0].before).merged) : undefined);
   function sendUnsent(isBack = false) {
-    // undoMerge brings them back itself. While it does, the word isn't merged any more, but not on screen again either
+    // bringBack does it itself. Meanwhile the entry isn't merged any more, but not on screen again either
     if (bringingBack.has(entryId) || (merged.state === 'merged' && !isBack)) return;
     const edits = unsent;
     unsent = [];
@@ -290,7 +290,7 @@
       });
     } catch (error) {
       if (error instanceof ConnectionLostError) return; // the app shows that, and refreshes afterwards
-      // The word can be back without what was typed. Then that is saved like any other edit, which also says so if it fails again
+      // The entry can be back without what was typed. Then that is saved like any other edit, which also says so if it fails again
       bringingBack.delete(id);
       if (id === entryId) void refresh();
       throw error;

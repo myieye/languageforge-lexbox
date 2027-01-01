@@ -14,20 +14,29 @@ export function useCustomFieldService(): CustomFieldService {
 
 /** The project's custom fields. Only a sync changes them, because FieldWorks owns them. */
 export class CustomFieldService {
-  #definitions: DetachedResourceReturn<ICustomFieldDefinition[]>;
+  readonly definitions: DetachedResourceReturn<ICustomFieldDefinition[]>;
   #latestIds: string[] = [];
 
   constructor(projectContext: ProjectContext, eventBus: EventBus) {
-    this.#definitions = projectContext.apiResource([], async (api) => {
+    this.definitions = projectContext.apiResource([], async (api) => {
       const definitions = await api.getCustomFieldDefinitions();
       this.#latestIds = definitions.map(({id}) => customFieldId(id));
       return definitions;
     });
-    $effect(() => eventBus.onCustomFieldsChanged(projectContext.projectCode, () => void this.#definitions.refetch()));
+    $effect(() => eventBus.onCustomFieldsChanged(projectContext.projectCode, () => void this.definitions.refetch()));
   }
 
   /** The text fields, by label */
-  current: CustomField[] = $derived.by(() => toCustomFields(this.#definitions.current));
+  current: CustomField[] = $derived.by(() => toCustomFields(this.definitions.current));
+
+  /** Those a search and a filter can use: what the others hold is only known in FieldWorks */
+  searchable: CustomField[] = $derived(this.current.filter((field) => field.valuesAreSynced));
+
+  /** Whether they have arrived, or loading them failed */
+  settled: boolean = $derived.by(() => {
+    void this.definitions.current; // starts loading them
+    return this.definitions.loaded || !!this.definitions.error;
+  });
 
   find(fieldId: string): CustomField | undefined {
     return this.current.find((field) => field.fieldId === fieldId);
@@ -39,6 +48,6 @@ export class CustomFieldService {
   }
 
   onlyInFieldWorks(entity: EntityType): string[] {
-    return onlyInFieldWorks(this.#definitions.current, entity);
+    return onlyInFieldWorks(this.definitions.current, entity);
   }
 }

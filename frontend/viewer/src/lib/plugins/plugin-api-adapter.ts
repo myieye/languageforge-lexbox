@@ -474,7 +474,7 @@ export class PluginApiAdapter implements PluginApiMethods {
   }
 }
 
-/** Plugins from before custom fields rebuild an entry without them: left out means unchanged, not removed. */
+/** Plugins from before variants and custom fields rebuild an entry without them: left out means unchanged, not removed. */
 function withUnmentionedFields(entry: IEntry, current: IEntry): IEntry {
   const currentObjects = [current, ...current.senses, ...current.senses.flatMap(sense => sense.exampleSentences)];
   const currentCustomFields = new Map(currentObjects.map(object => [object.id, object.customFields]));
@@ -485,6 +485,8 @@ function withUnmentionedFields(entry: IEntry, current: IEntry): IEntry {
   }
   return {
     ...withCustomFields(entry),
+    variantOf: entry.variantOf ?? current.variantOf,
+    variants: entry.variants ?? current.variants,
     ...Array.isArray(entry.senses) && {
       senses: entry.senses.map(sense => {
         const filled = withCustomFields(sense);

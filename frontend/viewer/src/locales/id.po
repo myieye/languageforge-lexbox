@@ -268,7 +268,6 @@ msgstr "{num, plural, one {# sisa entri} other {# sisa entri}}"
 msgid "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
 msgstr ""
 
-#. How many example sentences a word or meaning has
 #: src/lib/merge/MeaningSummary.svelte
 #: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# example} other {# examples}}"
@@ -278,11 +277,19 @@ msgstr ""
 msgid "{num, plural, one {# joined} other {# joined}}"
 msgstr ""
 
-#. In the list of words to merge with: how many other words it is linked to
 #: src/lib/merge/merge-labels.ts
 msgid "{num, plural, one {# linked word} other {# linked words}}"
 msgstr ""
 
+#: src/lib/merge/merge-labels.ts
+msgid "{num, plural, one {# meaning} other {# meanings}}"
+msgstr ""
+
+#. Added after "Sync complete. ..." when FieldWorks Classic refused merges that someone made in FieldWorks Lite.
+#. Merge: two entries (words) or senses (meanings) combined into one. "What was merged away" is the one that should have disappeared.
+#. # is the number of merges.
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "{num, plural, one {# merge could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.} other {# merges could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.}}"
 msgstr ""
 
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
@@ -1337,7 +1344,7 @@ msgstr "jelas"
 
 #: src/project/reversal/ReversalView.svelte
 msgid "Clear"
-msgstr ""
+msgstr "jelas"
 
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -1435,7 +1442,7 @@ msgstr ""
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Complex form"
-msgstr ""
+msgstr "Bentuk Kompleks"
 
 #. Field label
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
@@ -1716,6 +1723,11 @@ msgstr "Kustom"
 msgid "custom field"
 msgstr ""
 
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+#: src/lib/merge/merge-labels.ts
+msgid "Custom field"
+msgstr ""
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom fields"
 msgstr ""
@@ -1728,7 +1740,7 @@ msgstr ""
 #. Standalone noun used as {0} in activity-log strings (e.g. "Created custom view"). A custom view is a user-defined configuration of which dictionary fields and writing systems are visible.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom view"
-msgstr ""
+msgstr "Tampilan khusus"
 
 #. Label used in delete confirmation prompt for a custom view.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
@@ -2322,7 +2334,7 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "example"
-msgstr ""
+msgstr "Contoh"
 
 #. Section header
 #. Labels example sentence/phrase section in entry editor
@@ -2696,6 +2708,10 @@ msgstr "Untuk pertanyaan lainnya, silakan kirimkan email kepada kami."
 msgid "For morph type {0}, type \"{1}\"."
 msgstr ""
 
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgid "Form"
+msgstr ""
+
 #. Merge page (two dictionary words become one). {0} = the word that a meaning belonged to
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/merge/MergeResult.svelte
@@ -3036,6 +3052,14 @@ msgstr ""
 msgid "Join them"
 msgstr ""
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another meaning"
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another sense"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Joined"
 msgstr ""
@@ -3088,9 +3112,13 @@ msgstr ""
 msgid "Kept as an allomorph: {0}"
 msgstr ""
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Kept, but not shown here: {0}"
+msgstr ""
+
 #: src/project/reversal/ReversalView.svelte
 msgid "Language: {0}"
-msgstr ""
+msgstr "Bahasa: {0}"
 
 #. Label showing the date of the last change in the FwLite↔Classic sync panel. # is replaced by a formatted relative date component (e.g., "3 days ago").
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3394,7 +3422,7 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "meaning"
-msgstr ""
+msgstr "Arti"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Sense"
@@ -4040,6 +4068,10 @@ msgstr ""
 
 #: src/project/browse/EntryView.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -4820,6 +4852,7 @@ msgstr "Rekam Kata atau Tampilkan sebagai"
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
+#: src/lib/merge/merge-labels.ts
 msgid "Recording"
 msgstr ""
 
@@ -5125,21 +5158,11 @@ msgstr "Bentuk leksem yang sama"
 msgid "Same meaning"
 msgstr ""
 
-#. Merge page (two dictionary words become one). Button on a meaning. Opens a list of the other meanings, to say that two of them are the same
-#: src/lib/merge/MergeResult.svelte
-msgid "Same meaning as..."
-msgstr ""
-
 #. Relevant view: Lite
 #. Classic view equivalent: "Same gloss, but different grammatical info"
 #. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Same meaning, but another part of speech"
-msgstr ""
-
-#. Classic view of "Same meaning as..."
-#: src/lib/merge/MergeResult.svelte
-msgid "Same sense as..."
 msgstr ""
 
 #. Relevant view: Lite
@@ -5311,7 +5334,7 @@ msgstr "Kirimkan pesan kepada kami"
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
 msgid "sense"
-msgstr ""
+msgstr "Pengertian"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Meaning"
@@ -5467,7 +5490,7 @@ msgstr "Tampilkan"
 
 #: src/project/reversal/ReversalItem.svelte
 msgid "Show {0} more"
-msgstr ""
+msgstr "Tampilkan {0} lainnya"
 
 #. Expand button with count
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
@@ -5890,6 +5913,7 @@ msgid "The entry's main form, for entries that have none yet"
 msgstr ""
 
 #: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
 msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
@@ -6490,7 +6514,7 @@ msgstr ""
 #: src/lib/merge/DuplicatesView.svelte
 #: src/lib/merge/merge-undo.svelte.ts
 msgid "Undo"
-msgstr ""
+msgstr "Urungkan"
 
 #. Button in a word's history, and on a word that was merged away: both words come back
 #: src/lib/merge/MergedEntryAlert.svelte

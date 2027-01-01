@@ -259,14 +259,33 @@ msgstr "{num, plural, one {# component} other {# components}}"
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# entry to go} other {# entries to go}}"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
+msgstr "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
+
+#: src/lib/merge/MeaningSummary.svelte
+#: src/lib/merge/merge-labels.ts
+msgid "{num, plural, one {# example} other {# examples}}"
+msgstr "{num, plural, one {# example} other {# examples}}"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# joined} other {# joined}}"
+msgstr "{num, plural, one {# joined} other {# joined}}"
+
+#: src/lib/merge/merge-labels.ts
+msgid "{num, plural, one {# linked word} other {# linked words}}"
+msgstr "{num, plural, one {# linked word} other {# linked words}}"
+
+#: src/lib/merge/merge-labels.ts
+msgid "{num, plural, one {# meaning} other {# meanings}}"
+msgstr "{num, plural, one {# meaning} other {# meanings}}"
+
 #. Added after "Sync complete. ..." when FieldWorks Classic refused merges that someone made in FieldWorks Lite.
 #. Merge: two entries (words) or senses (meanings) combined into one. "What was merged away" is the one that should have disappeared.
 #. # is the number of merges.
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "{num, plural, one {# merge could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.} other {# merges could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.}}"
 msgstr "{num, plural, one {# merge could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.} other {# merges could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.}}"
-
-
 
 #. Text on the morph type filter dropdown trigger, summarizing the selection. # is the number of selected morph types.
 #. Morph type: linguistic category of an entry (e.g. stem, prefix, clitic).
@@ -1699,6 +1718,11 @@ msgstr "Custom"
 msgid "custom field"
 msgstr "custom field"
 
+#: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
+#: src/lib/merge/merge-labels.ts
+msgid "Custom field"
+msgstr "Custom field"
+
 #: src/lib/activity/ChangeSummary.svelte
 msgid "custom fields"
 msgstr "custom fields"
@@ -2679,6 +2703,10 @@ msgstr "For any other inquiries, feel free to send us an email."
 msgid "For morph type {0}, type \"{1}\"."
 msgstr "For morph type {0}, type \"{1}\"."
 
+#: src/lib/entry-editor/diff-view/diff-fields.ts
+msgid "Form"
+msgstr "Form"
+
 #. Merge page (two dictionary words become one). {0} = the word that a meaning belonged to
 #: src/lib/merge/MergeResult.svelte
 #: src/lib/merge/MergeResult.svelte
@@ -3019,6 +3047,14 @@ msgstr "Join"
 msgid "Join them"
 msgstr "Join them"
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another meaning"
+msgstr "Join with another meaning"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Join with another sense"
+msgstr "Join with another sense"
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Joined"
 msgstr "Joined"
@@ -3070,6 +3106,10 @@ msgstr "Kept as an allomorph"
 #: src/lib/merge/MergeResult.svelte
 msgid "Kept as an allomorph: {0}"
 msgstr "Kept as an allomorph: {0}"
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Kept, but not shown here: {0}"
+msgstr "Kept, but not shown here: {0}"
 
 #: src/project/reversal/ReversalView.svelte
 msgid "Language: {0}"
@@ -4025,6 +4065,10 @@ msgstr "Not merged: # into #"
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr "Not saved yet: your last changes will be saved when the connection is back."
 
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
+msgstr "Not shown here: {0}. If both have a value, only that of {1} is kept."
+
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte
 msgid "Not synced"
@@ -4803,6 +4847,7 @@ msgstr "Record Word or Display as"
 #. Merge page (two dictionary words become one). Stands for a sound recording, above its play button
 #: src/lib/entry-editor/duplicate-check/AddMeaningNotice.svelte
 #: src/lib/merge/merge-labels.ts
+#: src/lib/merge/merge-labels.ts
 msgid "Recording"
 msgstr "Recording"
 
@@ -5108,22 +5153,12 @@ msgstr "Same lexeme form"
 msgid "Same meaning"
 msgstr "Same meaning"
 
-#. Merge page (two dictionary words become one). Button on a meaning. Opens a list of the other meanings, to say that two of them are the same
-#: src/lib/merge/MergeResult.svelte
-msgid "Same meaning as..."
-msgstr "Same meaning as..."
-
 #. Relevant view: Lite
 #. Classic view equivalent: "Same gloss, but different grammatical info"
 #. List of possible duplicates: says about one set of words that they have the same gloss, but one is for example a noun and the other a verb
 #: src/lib/merge/DuplicateSetCard.svelte
 msgid "Same meaning, but another part of speech"
 msgstr "Same meaning, but another part of speech"
-
-#. Classic view of "Same meaning as..."
-#: src/lib/merge/MergeResult.svelte
-msgid "Same sense as..."
-msgstr "Same sense as..."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Same headword"
@@ -5873,6 +5908,8 @@ msgid "The entry's main form, for entries that have none yet"
 msgstr "The entry's main form, for entries that have none yet"
 
 #: src/lib/entry-editor/object-editors/CustomFieldEditor.svelte
+msgid "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
+msgstr "The field \"{0}\" was deleted in FieldWorks. What you typed in it can't be saved."
 
 #: src/lib/merge/MergeResult.svelte
 msgid "The formatting of \"{0}\", such as bold or color"

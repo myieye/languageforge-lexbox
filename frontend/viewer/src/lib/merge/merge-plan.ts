@@ -1,6 +1,8 @@
-import {MorphTypeKind, type IComplexFormComponent, type IEntry, type IMultiString, type IRichString, type ISense, type IVariant} from '$lib/dotnet-types';
+import {MorphTypeKind, type IComplexFormComponent, type ICustomFieldDefinition, type IEntry, type IMultiString, type IRichString, type ISense, type IVariant} from '$lib/dotnet-types';
+import type {IRichMultiString} from '$lib/dotnet-types/i-multi-string';
 import type {ReadonlyDeep} from 'type-fest';
 import {asString} from '$project/data/writing-system-service.svelte';
+import {isSingleText, isTextField} from '$project/data/custom-fields';
 import {AFFIXES} from '$project/data/morph-type-groups';
 import {isAudioWs} from '$lib/utils/media-filename';
 import {foldText} from '$lib/utils/text-match';
@@ -10,7 +12,7 @@ import {copy} from '$lib/entry-editor/copy';
 export type Keep = 'target' | 'source' | 'both';
 export type MergeChoices = Readonly<Record<string, Keep>>;
 
-export type MergeFieldId = 'lexemeForm' | 'citationForm' | 'literalMeaning' | 'note' | 'morphType' | 'gloss' | 'definition' | 'partOfSpeechId';
+export type MergeFieldId = 'lexemeForm' | 'citationForm' | 'literalMeaning' | 'note' | 'morphType' | 'gloss' | 'definition' | 'partOfSpeechId' | 'customField';
 
 /** A place where the two hold different values, so something has to be chosen. */
 export interface MergeConflict {
@@ -19,6 +21,10 @@ export interface MergeConflict {
   /** The meaning that both values end up in. Not set for the word's own fields. */
   senseId?: string;
   wsId?: string;
+  /** Which one, for the field 'customField' */
+  customFieldId?: string;
+  /** The writing system of the source's text, where that can be another one */
+  sourceWsId?: string;
   /** Text, or the id of a part of speech or morph type. Empty: this side has nothing, but filling it in would change the headword. */
   target: string;
   source: string;
@@ -28,7 +34,7 @@ export interface MergeConflict {
 }
 
 /** The text itself is kept, but the other word had it without this formatting, or with another */
-export interface LostFormatting extends Pick<MergeConflict, 'field' | 'senseId'> {
+export interface LostFormatting extends Pick<MergeConflict, 'field' | 'senseId' | 'customFieldId'> {
   key: string;
   wsId: string;
   text: string;
@@ -48,6 +54,8 @@ export interface MergeOptions {
   choices?: MergeChoices;
   /** Meanings to combine, by id. The first of each group is the one that stays. */
   groups?: ReadonlyDeep<string[][]>;
+  /** The custom fields of the project */
+  customFields?: readonly ICustomFieldDefinition[];
   /** The writing system that FieldWorks compares lexeme forms in. Only for projects where it merges the words: there the other form becomes an allomorph. */
   headwordWsId?: string;
 }
@@ -67,7 +75,16 @@ export interface MergePlan {
   linksBetween: number;
   /** What comes over from the source word, besides its meanings */
   added: MergeCounts;
+  notShown: FieldsNotShown;
   problem?: MergeProblem;
+}
+
+/** Custom fields that only FieldWorks has the values of, so nobody can tell here whether the two have any */
+export interface FieldsNotShown {
+  /** The values of both stay */
+  joined: ICustomFieldDefinition[];
+  /** For one value, for example a date. If both have one, that of the target stays */
+  single: ICustomFieldDefinition[];
 }
 
 const JOINER = '; ';
@@ -166,7 +183,7 @@ function formattedParts(text: string | ReadonlyDeep<IRichString> | undefined): {
 class Merger {
   readonly conflicts: MergeConflict[] = [];
   readonly lostFormatting: LostFormatting[] = [];
-  constructor(private choices: MergeChoices) {}
+  constructor(private choices: MergeChoices, private singleTextFields: ReadonlySet<string>) {}
 
   hasChoice(key: string): boolean {
     return key in this.choices;
@@ -182,25 +199,25 @@ class Merger {
 
   text<T extends string | IRichString>(
     into: Record<string, T>, from: ReadonlyDeep<Record<string, T>> | undefined,
-    where: Pick<MergeConflict, 'field' | 'senseId'> & {prefix: string; joinable: boolean},
+    where: Pick<MergeConflict, 'field' | 'senseId' | 'customFieldId' | 'sourceWsId'> & {prefix: string; key?: string; joinable: boolean},
   ): void {
     const before = {...into};
     this.#mergeText(into, from, where);
-    const {prefix, field, senseId} = where;
+    const {field, senseId, customFieldId} = where;
     for (const [wsId, value] of Object.entries(from ?? {}) as [string, T][]) {
-      const key = `${prefix}|${wsId}`;
+      const key = where.key ?? `${where.prefix}|${wsId}`;
       const keep = this.conflicts.find(conflict => conflict.key === key)?.keep;
       const kept = formattedParts(into[wsId]).map(part => part.formatting);
       // A whole text that goes is a conflict already
       const parts = [...keep === 'source' ? [] : formattedParts(before[wsId]), ...keep === 'target' ? [] : formattedParts(value)];
       const lost = parts.filter(part => !kept.includes(part.formatting)).map(part => part.text);
-      if (lost.length) this.lostFormatting.push({key, field, senseId, wsId, text: [...new Set(lost)].join(JOINER)});
+      if (lost.length) this.lostFormatting.push({key, field, senseId, customFieldId, wsId, text: [...new Set(lost)].join(JOINER)});
     }
   }
 
   #mergeText<T extends string | IRichString>(
     into: Record<string, T>, from: ReadonlyDeep<Record<string, T>> | undefined,
-    where: Pick<MergeConflict, 'field' | 'senseId'> & {prefix: string; joinable: boolean},
+    where: Pick<MergeConflict, 'field' | 'senseId' | 'customFieldId' | 'sourceWsId'> & {prefix: string; key?: string; joinable: boolean},
   ): void {
     for (const [wsId, value] of Object.entries(from ?? {}) as [string, T][]) {
       const source = exact(asString(value));
@@ -211,7 +228,7 @@ class Merger {
         into[wsId] = copy(value) as T;
         continue;
       }
-      const {prefix, joinable, ...rest} = where;
+      const {prefix, key = `${prefix}|${wsId}`, joinable, ...rest} = where;
       // Text that isn't a name can be joined, and nothing is lost when one already says all that the other does
       const canJoin = joinable && !isAudioWs(wsId);
       const hasAll = canJoin && containsAll(target, source);
@@ -225,7 +242,7 @@ class Merger {
       const joined = joinTexts(target, source);
       const both = canJoin && joined !== target ? joined : undefined;
       const byDefault: Keep = both === undefined || isAlmostSameText(target, source) ? 'target' : 'both';
-      const keep = this.choose({key: `${prefix}|${wsId}`, wsId, target, source, both, ...rest}, byDefault);
+      const keep = this.choose({key, wsId, target, source, both, ...rest}, byDefault);
       if (keep === 'source') into[wsId] = copy(value) as T;
       else if (keep === 'both') {
         into[wsId] = (typeof value === 'string'
@@ -235,11 +252,50 @@ class Merger {
     }
   }
 
+  customTexts(into: Pick<ISense, 'customFields'>, from: ReadonlyDeep<Pick<ISense, 'customFields'>>, prefix: string, senseId?: string): void {
+    if (!from.customFields) return;
+    into.customFields ??= {texts: {}};
+    const own = into.customFields.texts;
+    for (const [customFieldId, texts] of Object.entries(from.customFields.texts)) {
+      const where = {field: 'customField', customFieldId, senseId, prefix: `${prefix}|custom:${customFieldId}`} as const;
+      if (this.singleTextFields.has(customFieldId)) own[customFieldId] = this.singleText(own[customFieldId] ?? {}, texts, where);
+      else this.text(own[customFieldId] ??= {}, texts, {...where, joinable: true});
+      if (!Object.keys(own[customFieldId]).length) delete own[customFieldId];
+    }
+  }
+
+  /** There is room for only one text, whatever its language */
+  private singleText(
+    own: IRichMultiString, from: ReadonlyDeep<IRichMultiString>, where: Pick<MergeConflict, 'field' | 'senseId' | 'customFieldId'> & {prefix: string},
+  ): IRichMultiString {
+    const other = Object.entries(from).find(([, text]) => exact(asString(text)));
+    const mine = Object.entries(own).find(([, text]) => exact(asString(text)));
+    if (!other) return own;
+    const [sourceWsId, sourceText] = other;
+    if (!mine) return {[sourceWsId]: copy(sourceText)};
+    const [wsId, text] = mine;
+    const isRecording = isAudioWs(wsId);
+    if (!isRecording && !isAudioWs(sourceWsId)) {
+      const joined = {[wsId]: text};
+      this.text(joined, {[wsId]: sourceText}, {...where, sourceWsId, key: where.prefix, joinable: true});
+      // It is in the language of its first part, as the backend has it
+      return {[joined[wsId].spans.find(span => span.text)?.ws ?? wsId]: joined[wsId]};
+    }
+    const [target, source] = [exact(asString(text)), exact(asString(sourceText))];
+    if (target === source) return own;
+    const {prefix, ...rest} = where;
+    // The file of a recording is still there without it, but a text would be gone
+    const byDefault = isRecording && !isAudioWs(sourceWsId) ? 'source' : 'target';
+    const keep = this.choose({key: prefix, wsId, sourceWsId, target, source, both: undefined, ...rest}, byDefault);
+    return keep === 'source' ? {[sourceWsId]: copy(sourceText)} : own;
+  }
+
   sense(into: ISense, from: ReadonlyDeep<ISense>): void {
     const prefix = `sense:${from.id}`;
     const senseId = into.id;
     this.text(into.gloss, from.gloss, {prefix: `${prefix}|gloss`, field: 'gloss', senseId, joinable: true});
     this.text(into.definition, from.definition, {prefix: `${prefix}|definition`, field: 'definition', senseId, joinable: true});
+    this.customTexts(into, from, prefix, senseId);
     if (from.partOfSpeechId && from.partOfSpeechId !== into.partOfSpeechId) {
       const keep = into.partOfSpeechId
         ? this.choose({key: `${prefix}|partOfSpeechId`, field: 'partOfSpeechId', senseId, target: into.partOfSpeechId, source: from.partOfSpeechId}, 'target')
@@ -294,8 +350,8 @@ function normalizeGroups(groups: ReadonlyDeep<string[][]>, exists: (id: string) 
  */
 export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEntry>, options: MergeOptions = {}): MergePlan {
   if (target.id === source.id) throw new Error('An entry can not be merged into itself');
-  const {choices = {}, groups = [], headwordWsId} = options;
-  const merger = new Merger(choices);
+  const {choices = {}, groups = [], customFields = [], headwordWsId} = options;
+  const merger = new Merger(choices, new Set(customFields.filter(isSingleText).map(({id}) => id)));
   const result = copy(target) as IEntry;
   const added: MergeCounts = {components: 0, complexForms: 0, variantOf: 0, variants: 0, publications: 0};
   let problem: MergeProblem | undefined;
@@ -309,6 +365,7 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
   mergeForms(merger, result, target, source);
   merger.text(result.literalMeaning, source.literalMeaning, {prefix: 'entry|literalMeaning', field: 'literalMeaning', joinable: true});
   merger.text(result.note, source.note, {prefix: 'entry|note', field: 'note', joinable: true});
+  merger.customTexts(result, source, 'entry');
   added.publications = addMissing(result.publishIn, copy(source.publishIn) as IEntry['publishIn'], publication => publication.id);
   addMissing(result.complexFormTypes, copy(source.complexFormTypes) as IEntry['complexFormTypes'], type => type.id);
   const linksBetween = mergeLinks(result, source, added);
@@ -349,8 +406,16 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
     groups: remaining,
     linksBetween,
     added,
+    notShown: fieldsNotShown(customFields, combined.length > 0),
     problem,
   };
+}
+
+function fieldsNotShown(fields: readonly ICustomFieldDefinition[], combinesMeanings: boolean): FieldsNotShown {
+  const merged = fields.filter(field => (field.class === 'LexEntry' || (combinesMeanings && field.class === 'LexSense')) && !(isTextField(field) && field.valuesAreSynced));
+  // Texts are joined, and lists and paragraphs (RC, RS, OA, OC, OS) added to those of the target
+  const isJoined = (field: ICustomFieldDefinition) => isTextField(field) || /^(R[CS]|O[ACS])$/.test(field.type);
+  return {joined: merged.filter(isJoined), single: merged.filter(field => !isJoined(field))};
 }
 
 /** The arguments of MergeEntries. It moves the links and lists itself, so the word is sent with its own ones. */
@@ -410,7 +475,8 @@ function hasText(value: string | ReadonlyDeep<IRichString>): boolean {
 function filledFields(entry: ReadonlyDeep<IEntry>): number {
   const names = [entry.lexemeForm, entry.citationForm].flatMap(text => Object.values<string>(text));
   const richTexts = [entry.note, entry.literalMeaning].flatMap(text => Object.values<ReadonlyDeep<IRichString>>(text));
-  return names.filter(hasText).length + richTexts.filter(hasText).length
+  const customTexts = Object.values(entry.customFields?.texts ?? {}).flatMap(texts => Object.values<ReadonlyDeep<IRichString>>(texts));
+  return names.filter(hasText).length + [...richTexts, ...customTexts].filter(hasText).length
     + entry.components.length + entry.complexForms.length + entry.variants.length + entry.publishIn.length;
 }
 

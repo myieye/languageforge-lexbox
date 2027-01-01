@@ -32,6 +32,14 @@ describe('leftOut', () => {
     ]);
   });
 
+  it('lists texts in custom fields that the existing word does not have', () => {
+    const customFields = (texts: Record<string, string>) => ({texts: {region: Object.fromEntries(Object.entries(texts).map(([ws, text]) => [ws, rich(text)]))}});
+    expect(lost({customFields: customFields({en: 'river', pt: 'rio'})}, {customFields: customFields({en: 'river'})})).toEqual([
+      {field: 'customField', fieldId: 'custom-region', wsId: 'pt', text: 'rio'},
+    ]);
+    expect(lost({customFields: customFields({en: 'river'})}, {customFields: undefined})).toHaveLength(1);
+  });
+
   it('lists Display as, literal meaning, note and recordings, also where the existing word has something else', () => {
     expect(lost(
       {citationForm: {seh: 'nyumbani'}, literalMeaning: {en: rich('shelter')}, note: {en: rich('ask')}, lexemeForm: {[AUDIO]: 'sil-media://2'}},

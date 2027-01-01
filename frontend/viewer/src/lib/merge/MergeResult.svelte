@@ -5,7 +5,7 @@
   import * as Collapsible from '$lib/components/ui/collapsible';
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import {Icon} from '$lib/components/ui/icon';
-  import type {ISense} from '$lib/dotnet-types';
+  import type {ICustomFieldDefinition, ISense} from '$lib/dotnet-types';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {asString, useWritingSystemService} from '$project/data';
@@ -44,6 +44,10 @@
     return merge.source.senses.some(sense => sense.id === id) ? sourceName : targetName;
   }
 
+  function labelsOf(fields: ICustomFieldDefinition[]): string {
+    return fields.map(({label}) => label).join(', ');
+  }
+
   /** What to call the two values of a combined meaning */
   function names(conflict: MergeConflict, group: string[]): {targetName: string; sourceName: string} {
     const goes = conflict.key.slice('sense:'.length, conflict.key.indexOf('|'));
@@ -56,8 +60,11 @@
   }
 
   /** The texts that the dictionary preview leaves out */
-  const otherTexts = $derived((['literalMeaning', 'note'] as const).flatMap(field =>
-    Object.entries(plan.result[field]).map(([wsId, text]) => ({field, wsId, text: asString(text)})).filter(({text}) => text)));
+  const otherTexts = $derived([
+    ...(['literalMeaning', 'note'] as const).flatMap(field =>
+      Object.entries(plan.result[field]).map(([wsId, text]) => ({field, customFieldId: undefined, wsId, text: asString(text)})).filter(({text}) => text)),
+    ...labels.customTexts(plan.result),
+  ]);
 
   function showChoice(key: string) {
     const choice = document.querySelector(`[data-merge-choice="${CSS.escape(key)}"]`);
@@ -108,8 +115,8 @@
     <h2 id="merge-result" class="mb-2 text-sm font-medium text-muted-foreground">{$t`After the merge`}</h2>
     <div class="space-y-2 rounded bg-muted/80 p-4 wrap-anywhere dark:bg-muted/50" data-testid="merge-preview">
       <DictionaryEntry entry={plan.result} respectView={false} />
-      {#each otherTexts as {field, wsId, text} (field + wsId)}
-        <p class="text-sm"><span class="text-muted-foreground">{labels.field({field})}</span> <span lang={wsId} data-ws={wsId}>{text}</span></p>
+      {#each otherTexts as {field, customFieldId, wsId, text} (`${field}|${customFieldId}|${wsId}`)}
+        <p class="text-sm"><span class="text-muted-foreground">{labels.field({field, customFieldId})}</span> <span lang={wsId} dir="auto" data-ws={wsId}>{text}</span></p>
       {/each}
     </div>
   </section>
@@ -178,7 +185,7 @@
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 {#snippet child({props})}
-                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 max-md:min-h-11 text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Same sense as...`, $t`Same meaning as...`, view)}</Button>
+                  <Button variant="ghost" size="sm" class="mt-2 -ms-2 h-auto min-h-9 max-md:min-h-11 whitespace-normal text-start text-muted-foreground" icon="i-mdi-link-plus" {...props}>{pt($t`Join with another sense`, $t`Join with another meaning`, view)}</Button>
                 {/snippet}
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start" class="max-w-[min(24rem,90vw)]">
@@ -206,8 +213,19 @@
     </Collapsible.Root>
   {/if}
 
+  {#if plan.notShown.joined.length || plan.notShown.single.length}
+    <div class="space-y-1 text-sm text-muted-foreground wrap-anywhere" data-testid="merge-not-shown">
+      {#if plan.notShown.joined.length}
+        <p>{$t`Kept, but not shown here: ${labelsOf(plan.notShown.joined)}`}</p>
+      {/if}
+      {#if plan.notShown.single.length}
+        <p>{$t`Not shown here: ${labelsOf(plan.notShown.single)}. If both have a value, only that of ${targetName} is kept.`}</p>
+      {/if}
+    </div>
+  {/if}
+
   {#if plan.keptAsAllomorph.length}
-    <p class="text-sm text-muted-foreground wrap-anywhere" data-testid="merge-allomorph">{$t`Kept as an allomorph: ${plan.keptAsAllomorph.map(conflict => labels.notChosen(conflict)).join(' / ')}`}</p>
+    <p class="text-sm text-muted-foreground wrap-anywhere" data-testid="merge-allomorph">{$t`Kept as an allomorph: ${plan.keptAsAllomorph.map(conflict => labels.notChosen(conflict).text).join(' / ')}`}</p>
   {/if}
 
   {#if plan.dropped.length || plan.lostFormatting.length || plan.linksBetween}
@@ -215,17 +233,18 @@
       <h2 id="merge-lost" tabindex="-1" class="mb-2 rounded text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{$t`Will be lost`}</h2>
       <ul class="divide-y rounded-lg border text-sm" data-testid="merge-lost">
         {#each plan.dropped as conflict (conflict.key)}
+          {@const lost = labels.notChosen(conflict)}
           <li class="flex items-center gap-2 px-3 py-2">
             <span class="min-w-0 grow wrap-anywhere">
-              <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(conflict.wsId)].filter(Boolean).join(' · ')}</span>
-              <span class="line-through decoration-destructive" lang={conflict.wsId} data-ws={conflict.wsId}>{labels.notChosen(conflict)}</span>
+              <span class="text-muted-foreground">{[labels.field(conflict), labels.writingSystem(lost.wsId)].filter(Boolean).join(' · ')}</span>
+              <span class="line-through decoration-destructive" lang={lost.wsId} dir="auto" data-ws={lost.wsId}>{lost.text}</span>
             </span>
             <Button variant="ghost" size="sm" class="max-md:min-h-11" onclick={() => showChoice(conflict.key)} aria-label={$t`Change ${labels.field(conflict)}`}>{$t`Change`}</Button>
           </li>
         {/each}
-        {#each plan.lostFormatting as {key, field, wsId, text} (key)}
+        {#each plan.lostFormatting as {key, field, customFieldId, wsId, text} (key)}
           <li class="px-3 py-2 wrap-anywhere" data-testid="merge-lost-formatting">
-            <span class="text-muted-foreground">{[labels.field({field}), labels.writingSystem(wsId)].join(' · ')}</span>
+            <span class="text-muted-foreground">{[labels.field({field, customFieldId}), labels.writingSystem(wsId)].join(' · ')}</span>
             {$t`The formatting of "${text}", such as bold or color`}
           </li>
         {/each}
