@@ -190,7 +190,7 @@ export async function changeFieldsInFieldWorks(project: Rehearsed): Promise<void
   ledger.write(word, `${inRelease2}Dialect`, text);
 }
 
-/** FieldWorks merges a word into another, like its "Merge with entry": the meanings go over with their ids */
+/** FieldWorks merges a word into another, like its "Merge with entry": the meanings go over with their ids, the headword and the note too */
 export async function mergeInFieldWorks(project: Rehearsed, source: string, target: string): Promise<void> {
   const {ledger, fieldWorks} = project;
   await fieldWorks.pull();
@@ -204,10 +204,15 @@ export async function mergeInFieldWorks(project: Rehearsed, source: string, targ
         if (end < 0) entry = entry.replace('</LexEntry>', () => `<${name}>${inside(name)}</${name}></LexEntry>`);
         else entry = entry.slice(0, end) + inside(name) + entry.slice(end);
       }
-      return entry;
+      // FieldWorks keeps the headword as an allomorph, which is the only sign that this was a merge
+      const forms = inside('LexemeForm') + inside('AlternateForms');
+      entry = /<AlternateForms>/.test(entry)
+        ? entry.replace('</AlternateForms>', end => forms + end)
+        : entry.replace(/<LexEntry\s[^>]*>/, start => `${start}<AlternateForms>${forms}</AlternateForms>`);
+      return entry.replace(ledger.get(target, 'n'), text => `${text}; ${/<Note>\s*<AStr\s[^>]*>\s*<Run\s[^>]*>([^<]*)</.exec(from)![1]}`);
     }));
   project.made = project.made.filter(id => id !== source);
-  ledger.merge(source, target, ['g', 'p', 'd', 's']);
+  ledger.merge(source, target, ['g', 'p', 'd', 's', 'n']);
 }
 
 /**
