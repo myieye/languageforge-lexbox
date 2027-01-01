@@ -24,7 +24,7 @@
   import WordListDialog from './WordListDialog.svelte';
   import WordListPrompt from './WordListPrompt.svelte';
 
-  const words = useAddedWords();
+  const words = useAddedWords().current;
   const list = useWordList();
   const features = useFeatures();
   const platform = usePlatformFeaturesService();

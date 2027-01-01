@@ -2,8 +2,9 @@ import {MorphTypeKind, type IEntry, type IEntryOutline, type IMiniLcmJsInvokable
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {StoredWordList} from '$lib/storage/stored-word-list';
+import {flushSync} from 'svelte';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {AddedWords} from './added-words.svelte';
+import {AddedWords, WordsByUser} from './added-words.svelte';
 import {isSaved, type StoredWord, type WordStore} from './word-store';
 import {WordList} from './word-list.svelte';
 
@@ -12,7 +13,7 @@ let values: Map<string, string>;
 let stored: Map<string, StoredWord>;
 let failing: string | undefined;
 let reads: string[];
-let user: string | undefined;
+let user = $state<string>();
 
 function call<T>(name: string, action: () => T): Promise<T> {
   reads.push(name);
@@ -47,10 +48,10 @@ const store: WordStore = {
 let find: () => Promise<IEntry[]>;
 
 function open() {
-  let words!: AddedWords;
+  let page!: WordsByUser;
   let list!: WordList;
   $effect.root(() => {
-    words = new AddedWords({
+    page = new WordsByUser(() => new AddedWords({
       api: () => api,
       find: () => find(),
       project: 'crdt:demo',
@@ -60,10 +61,10 @@ function open() {
       store,
       saveHandler: new SaveHandler(),
       toFlac: file => Promise.resolve(file),
-    });
-    list = new WordList(() => api, words, new StoredWordList('list', preferences));
+    }));
+    list = new WordList(() => api, () => page.current, new StoredWordList('list', preferences));
   });
-  return {words, list};
+  return {words: page.current, list};
 }
 
 async function start(prompts: string[], language = 'en') {
@@ -481,12 +482,16 @@ describe('a photo of an earlier visit waits for its word', () => {
     list.back();
     expect(words.current?.id).toBe(id);
     user = 'two';
-    const word = say(words);
+    flushSync();
+    await list.visit();
+    expect(list.words).not.toBe(words);
+    expect(list.words.words).toEqual([]);
+    const word = say(list.words);
     expect(word.id).not.toBe(id);
     list.next();
-    words.remove(word);
+    list.words.remove(word);
     list.back();
-    expect(words.current).toBeUndefined();
+    expect(list.words.current).toBeUndefined();
     await vi.waitFor(() => expect(entries.size).toBe(1));
   });
 
