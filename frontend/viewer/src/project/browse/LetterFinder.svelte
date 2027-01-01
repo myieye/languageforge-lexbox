@@ -55,7 +55,7 @@
   }
 
   watch(() => letters, () => {
-    if (!open || !openedWithOld || old) return;
+    if (!open || !openedWithOld || old || !letters.length) return;
     openedWithOld = false;
     const hadFocus = gridElem?.contains(document.activeElement);
     showCells();
