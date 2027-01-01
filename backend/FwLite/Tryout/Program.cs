@@ -64,6 +64,8 @@ switch (args[0])
     case "history": await History(args[1], args[2], args[3], int.Parse(args[4]), int.Parse(args[5]), double.Parse(args[6]), double.Parse(args[7])); break; // crdtDir code person seed count, from how many days ago, to
 
     case "seed29": WithCache(args[1], c => Seed29.Seed(c, root), create: true); break;
+    case "hour-seed": WithCache(args[1], c => { Seed29.Seed(c, root); HourLab.Words(c, root, int.Parse(args[2])); }, create: true); break;
+    case "hour": await HourLab.Run(args[1], args[2..], new World(root, args[1], Services)); break; // world step
     case "seed-links": Seed(args[1]); WithCache(args[1], World.LabSeed); break;
     case "http": await Http(args[1], args[2], args[3]); break;       // crdtDir code url
     case "join": await Join(args[1], args[2], args[3]); break;       // new dir, dir of the server, code

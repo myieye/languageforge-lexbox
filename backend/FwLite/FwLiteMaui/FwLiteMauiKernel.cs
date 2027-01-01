@@ -29,6 +29,8 @@ public static class FwLiteMauiKernel
         //MSAL is chatty at Information; Warning still surfaces listener and token failures
         ["Logging:LogLevel:FwLiteShared.Auth.LoggerAdapter"] = "Warning",
         ["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database"] = "Warning",
+        //at Information it logs every statement with the texts of the words
+        ["Logging:LogLevel:LinqToDB"] = "Warning",
     };
 
     public static void AddFwLiteMauiServices(this IServiceCollection services,

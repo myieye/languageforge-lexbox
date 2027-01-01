@@ -16,14 +16,17 @@ public static class LabServer
         await using var db = NpgsqlDataSource.Create(pg);
         await using (var c = db.CreateCommand("CREATE TABLE IF NOT EXISTS crdt(id uuid primary key, client uuid, dt timestamptz, counter bigint, meta text, changes jsonb)")) await c.ExecuteNonQueryAsync();
         var b = WebApplication.CreateSlimBuilder(); b.Logging.ClearProviders(); b.WebHost.UseUrls(url).ConfigureKestrel(o => o.Limits.MaxRequestBodySize = null); var app = b.Build();
-        List<ServerCommit> known = null;
-        async Task<List<ServerCommit>> All()
+        // Kept in memory: with a large project, reading every commit for every sync would be the slowest part of the whole try-out
+        var known = new Dictionary<Guid, ServerCommit>(); ServerCommit[] sorted = null; var gate = new SemaphoreSlim(1);
+        async Task Load(Guid[] ids)
         {
-            if (known is not null) return known;
-            var l = new List<ServerCommit>(); await using var c = db.CreateCommand("SELECT id,client,dt,counter,meta,changes::text FROM crdt"); await using var r = await c.ExecuteReaderAsync();
-            while (await r.ReadAsync()) l.Add(new ServerCommit(r.GetGuid(0)) { ClientId = r.GetGuid(1), HybridDateTime = new(r.GetFieldValue<DateTimeOffset>(2), r.GetInt64(3)), Metadata = JsonSerializer.Deserialize<CommitMetadata>(r.GetString(4)), ChangeEntities = JsonSerializer.Deserialize<List<ChangeEntity<ServerJsonChange>>>(r.GetString(5)) });
-            return known = [.. l.DefaultOrder()];
+            await using var c = db.CreateCommand("SELECT id,client,dt,counter,meta,changes::text FROM crdt" + (ids is null ? "" : " WHERE id = ANY($1)")); if (ids is not null) c.Parameters.AddWithValue(ids);
+            await using var r = await c.ExecuteReaderAsync();
+            while (await r.ReadAsync()) known[r.GetGuid(0)] = new ServerCommit(r.GetGuid(0)) { ClientId = r.GetGuid(1), HybridDateTime = new(r.GetFieldValue<DateTimeOffset>(2), r.GetInt64(3)), Metadata = JsonSerializer.Deserialize<CommitMetadata>(r.GetString(4)), ChangeEntities = JsonSerializer.Deserialize<List<ChangeEntity<ServerJsonChange>>>(r.GetString(5)) };
+            sorted = null;
         }
+        await Load(null);
+        async Task<ServerCommit[]> All() { await gate.WaitAsync(); try { return sorted ??= [.. known.Values.DefaultOrder()]; } finally { gate.Release(); } }
         async Task<SyncState> State() => new(await SIL.Harmony.Core.QueryHelpers.BuildSyncState((await All()).Select(c => new SimpleCommit(c.ClientId, c.Id, c.DateTime)).ToAsyncEnumerable()));
         app.MapGet("/api/crdt/checkConnection", () => Results.Ok());
         app.MapGet("/api/crdt/{id}/get", (Guid id) => State());
@@ -37,7 +40,7 @@ public static class LabServer
                 c.Parameters.AddWithValue(x.Id); c.Parameters.AddWithValue(x.ClientId); c.Parameters.AddWithValue(x.DateTime.ToUniversalTime()); c.Parameters.AddWithValue(x.HybridDateTime.Counter);
                 c.Parameters.AddWithValue(JsonSerializer.Serialize(x.Metadata)); c.Parameters.AddWithValue(JsonSerializer.Serialize(x.ChangeEntities)); await c.ExecuteNonQueryAsync();
             }
-            known = null;
+            await gate.WaitAsync(); try { await Load([.. added.Select(x => x.Id).Where(x => !known.ContainsKey(x))]); } finally { gate.Release(); }
         });
         // files, as FwHeadless keeps them: in the folder of the FieldWorks project, with a row in a table
         var fw = Environment.GetEnvironmentVariable("LAB_FW");

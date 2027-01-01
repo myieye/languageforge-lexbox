@@ -118,6 +118,21 @@ public class World(string root, string name, Func<string, ServiceProvider> servi
         return await Crdt("replay");
     }
 
+    public async Task Replayed(string device, Func<int, Task> then) { _ = await Replay(device); await then(0); }
+    private async Task<int> Replay(string device)
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var dir = Path.Combine(_dir, "replay"); if (Directory.Exists(dir)) Directory.Delete(dir, true); Directory.CreateDirectory(dir);
+        foreach (var f in Directory.GetFiles(Path.Combine(_dir, device))) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)));
+        return await Lite("replay", async (_, sp) => { await sp.GetRequiredService<DataModel>().RegenerateSnapshots(); return 0; });
+    }
+    /// <summary>The FieldWorks project as it is, without changing it</summary>
+    public async Task Read(Func<IMiniLcmApi, Task> act)
+    {
+        Use(); System.Diagnostics.Trace.Listeners.Clear(); using var sp = services(Path.Combine(root, "none"));
+        using var api = sp.GetRequiredService<FwDataFactory>().GetFwDataMiniLcmApi(Project, false); sp.GetRequiredService<TableMedia>().Scan(api.Cache); await act(api);
+    }
+
     public Task Lite(string device, Func<CrdtMiniLcmApi, Task> act) => Lite(device, async (api, _) => { await act(api); return 0; });
 
     public void Fw(Action<LcmCache> act)
