@@ -359,8 +359,8 @@ public class MiniLcmRepository(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
     /// <summary>For <see cref="MergeChange{T}.SeenCommits"/>. Another merge, or an undo, can have edits of them inside it</summary>
-    public async Task<Guid[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds) =>
-        await EntityFrameworkQueryableExtensions.ToArrayAsync(ChangesThatEdited(entryAndSenseIds).Select(c => c.CommitId).Distinct());
+    public async Task<(Guid CommitId, int ModelVersion)[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds) =>
+        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(ChangesThatEdited(entryAndSenseIds).Select(c => new { c.CommitId, c.AuthoredModelVersion }).Distinct())).Select(c => (c.CommitId, c.AuthoredModelVersion))];
 
     /// <summary>Those of <see cref="GetCommitsThatEdited"/> that a newer app wrote</summary>
     public async Task<ChangeEntity<IChange>[]> GetEditsByNewerApps(IEnumerable<Guid> entryAndSenseIds, int modelVersion) =>
