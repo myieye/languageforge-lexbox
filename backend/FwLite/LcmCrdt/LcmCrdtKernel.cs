@@ -59,10 +59,14 @@ public static class LcmCrdtKernel
     /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
     public const int HomographsModelVersion = LinksModelVersion;
 
-    public const int CustomFieldsModelVersion = 4;
-    public const int ReversalEntriesModelVersion = 4;
-    /// <summary>The next free number on this branch. Planned to be released as 5, after the links between entries.</summary>
-    /// <summary>The next free number on this branch. Planned to be released as 6, after the links between entries and custom fields.</summary>
+    /// <summary>
+    /// Apps from this version on take along what they wrote in an entry that was merged meanwhile, see <see cref="Merging.LateEditsOfMerged"/>.
+    /// For an older one, the app that merged does it. If merges are released without that step, this has to be the later version that brings it.
+    /// </summary>
+    public const int LateEditsModelVersion = LinksModelVersion;
+    public const int CustomFieldsModelVersion = 5;
+    public const int ReversalEntriesModelVersion = 6;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -583,7 +587,7 @@ public static class LcmCrdtKernel
                 .Change<SetReversalEntryParentChange>()
                 .Change<Changes.SetOrderChange<ReversalEntry>>()
                 .Change<AddReversalSenseChange>()
-                .Change<RemoveReversalSenseChange>())
+                .Change<RemoveReversalSenseChange>());
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

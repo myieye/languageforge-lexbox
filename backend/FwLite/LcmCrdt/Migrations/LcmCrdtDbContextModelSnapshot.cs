@@ -16,10 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225063426_AddReversalEntries";
     public override string LastMigrationId => "20261229211016_AddCustomFieldTargets";
-    public override string LastMigrationId => "20261228215448_IndexSnapshotLookups";
-    public override string LastMigrationId => "20261227142704_ComponentSenseWithoutForeignKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {

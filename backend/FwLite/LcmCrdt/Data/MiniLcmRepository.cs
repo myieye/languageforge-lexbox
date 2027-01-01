@@ -140,13 +140,10 @@ public class MiniLcmRepository(
         return await GetWritingSystem(id, WritingSystemType.Analysis) ?? await GetWritingSystem(id, WritingSystemType.Vernacular);
     }
 
-    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
-        ComplexFormComponent complexFormComponent,
-        BetweenPosition? between = null)
+    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(ComplexFormComponent complexFormComponent)
     {
         complexFormComponent.Order = await OrderPicker.PickOrder(
-            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId),
-            between);
+            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId));
         return new AddEntryComponentChange(complexFormComponent);
     }
 

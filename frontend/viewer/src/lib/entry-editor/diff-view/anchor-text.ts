@@ -44,8 +44,7 @@ export function exampleAnchor(ws: WsService, view: View, before?: IExampleSenten
   return {before: sentence(before), after: sentence(after)};
 }
 
-type Named = {name?: IMultiString | string; form?: IMultiString; code?: string; wsId?: string};
-type Named = {name?: IMultiString | string; label?: string; code?: string; wsId?: string};
+type Named = {name?: IMultiString | string; form?: IMultiString; label?: string; code?: string; wsId?: string};
 
 /** One field per object type names it: a semantic domain goes by "code name", a writing system by its name plus its code, a reversal entry by its form. */
 export function objectAnchor(ws: WsService, type: ObjectType, before?: object, after?: object): AnchorText {

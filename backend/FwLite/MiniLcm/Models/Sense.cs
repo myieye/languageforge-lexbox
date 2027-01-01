@@ -4,8 +4,7 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields
-public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable
+public class Sense : IObjectWithId<Sense>, IOrderable, IHasCustomFields, IMergeable
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]

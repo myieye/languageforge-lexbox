@@ -15,8 +15,8 @@ public record ProjectSnapshot(
     ComplexFormType[] ComplexFormTypes,
     MorphType[] MorphTypes,
     WritingSystems WritingSystems,
-    VariantType[] VariantTypes)
-    CustomFieldDefinition[]? CustomFieldDefinitions = null)
+    VariantType[] VariantTypes,
+    CustomFieldDefinition[]? CustomFieldDefinitions = null,
     ReversalEntry[]? ReversalEntries = null)
 {
     // Snapshots from before variants have none

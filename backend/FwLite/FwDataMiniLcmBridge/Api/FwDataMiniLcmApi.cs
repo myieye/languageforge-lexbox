@@ -367,8 +367,7 @@ public partial class FwDataMiniLcmApi(
     {
         return Cache.LangProject.AllPartsOfSpeech
             .OrderBy(p => p.Name.BestAnalysisAlternative.Text)
-            .ToAsyncEnumerable()
-            .Select(FromLcmPartOfSpeech);
+            .Select(FromLcmPartOfSpeech));
     }
 
     public Task<PartOfSpeech?> GetPartOfSpeech(Guid id)
@@ -550,8 +549,7 @@ public partial class FwDataMiniLcmApi(
             SemanticDomainRepository
             .AllInstances()
             .OrderBy(LcmHelpers.GetSemanticDomainCode)
-            .ToAsyncEnumerable()
-            .Select(FromLcmSemanticDomain);
+            .Select(FromLcmSemanticDomain));
     }
 
     public Task<SemanticDomain?> GetSemanticDomain(Guid id)
@@ -693,8 +691,7 @@ public partial class FwDataMiniLcmApi(
         return
             MorphTypeRepository
             .AllInstances()
-            .ToAsyncEnumerable()
-            .Select(FromLcmMorphType);
+            .Select(FromLcmMorphType));
     }
 
     public Task<MorphType?> GetMorphType(Guid id)
@@ -939,8 +936,7 @@ public partial class FwDataMiniLcmApi(
         if (!SenseRepository.TryGetObject(senseId, out var sense)) return AsyncEnumerable.Empty<ReversalEntry>();
         return sense.ReferringReversalIndexEntries
             .Distinct()
-            .ToAsyncEnumerable()
-            .Select(FromLcmReversalEntry);
+            .Select(FromLcmReversalEntry));
     }
 
     public Task<ReversalIndex[]> GetReversalIndexes()

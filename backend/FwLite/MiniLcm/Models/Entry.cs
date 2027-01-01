@@ -3,8 +3,7 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public record Entry : IObjectWithId<Entry>, IHasCustomFields
-public record Entry : IObjectWithId<Entry>, IMergeable
+public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
 {
     public Guid Id { get; set; }
     /// <summary>
@@ -148,8 +147,7 @@ public record Entry : IObjectWithId<Entry>, IMergeable
     {
         // PublishIn and ComplexFormTypes hold copies, so the entry references what they copy:
         // a delete removes the copy, and a rename finds the entries whose copy it must update
-        return [..PublishIn.Select(p => p.Id), ..ComplexFormTypes.Select(t => t.Id)];
-        return CustomFields?.GetReferences() ?? [];
+        return [..PublishIn.Select(p => p.Id), ..ComplexFormTypes.Select(t => t.Id), ..CustomFields?.GetReferences() ?? []];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)

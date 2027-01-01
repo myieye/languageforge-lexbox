@@ -72,29 +72,6 @@ public static class EntrySync
                 : entry;
     }
 
-    private static async Task<(int Changes, Entry[] Remaining)> RemoveComplexFormsAndComponents(Entry[] beforeEntries, Entry[] afterEntries, IMiniLcmApi api)
-    {
-        var changes = 0;
-        var afterLinks = afterEntries.SelectMany(e => e.Components.Concat(e.ComplexForms)).Select(ComponentKey).ToHashSet();
-        var remaining = beforeEntries.ToArray();
-        for (var i = 0; i < remaining.Length; i++)
-        {
-            var before = remaining[i];
-            if (before.Components.Concat(before.ComplexForms).All(c => afterLinks.Contains(ComponentKey(c)))) continue;
-            remaining[i] = before with
-            {
-                Components = [.. before.Components.Where(c => afterLinks.Contains(ComponentKey(c)))],
-                ComplexForms = [.. before.ComplexForms.Where(c => afterLinks.Contains(ComponentKey(c)))],
-            };
-            changes += await SyncComplexFormsAndComponents(before, remaining[i], api);
-        }
-        return (changes, remaining);
-    }
-
-    // we can't use the ID as there's none defined by Fw so it won't work as a sync key
-    private static (Guid, Guid, Guid?) ComponentKey(ComplexFormComponent component) =>
-        (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
-
     private static Entry WithLinksOnTheirSensesEntry(Entry entry, Dictionary<Guid, Guid> senseOwners)
     {
         if (!entry.Components.Concat(entry.ComplexForms).Any(HasMoved)) return entry;

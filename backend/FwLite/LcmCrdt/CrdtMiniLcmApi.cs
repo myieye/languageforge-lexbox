@@ -25,8 +25,8 @@ public partial class CrdtMiniLcmApi(
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
     CrdtPluginApi pluginApi,
-    CrdtCustomFieldApi customFieldApi) : IMiniLcmApi
-    CrdtReversalEntryApi reversalEntryApi) : IMiniLcmApi
+    CrdtCustomFieldApi customFieldApi,
+    CrdtReversalEntryApi reversalEntryApi,
     DataModel dataModel) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
