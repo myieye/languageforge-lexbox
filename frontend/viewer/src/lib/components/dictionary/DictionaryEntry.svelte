@@ -88,6 +88,7 @@
   const partsOfSpeech = usePartsOfSpeech();
 </script>
 
+<!-- Texts end with a space of their own: Chromium leaves out the one between two elements when it names a row by its texts. -->
 {#snippet senseNumber(index: number)}
   {#if showLinks}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -127,16 +128,17 @@
         {@render senseNumber(i)}
       {/if}
       {#if sense.partOfSpeech}
-        <i data-no-search-highlight>{sense.partOfSpeech}</i>
+        <i data-no-search-highlight>{`${sense.partOfSpeech} `}</i>
       {/if}
       <span>
         {#each sense.glossesAndDefs as glossAndDef (glossAndDef.wsId)}
           <sub class="-mr-0.5" data-no-search-highlight>{glossAndDef.wsAbbr}</sub>
           {#if glossAndDef.gloss}
-            <span class={glossAndDef.color}>{glossAndDef.gloss}</span>{#if glossAndDef.definition};{/if}
+            <span class={glossAndDef.color}>{`${glossAndDef.gloss}${glossAndDef.definition ? '' : ' '}`}</span
+            >{glossAndDef.definition ? '; ' : ''}
           {/if}
           {#if glossAndDef.definition}
-            <span class={glossAndDef.color}>{glossAndDef.definition}</span>
+            <span class={glossAndDef.color}>{`${glossAndDef.definition} `}</span>
           {/if}
           <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it is deliberately an empty string with no whitespace -->
           {''}
@@ -148,8 +150,8 @@
             {#each example.sentences as sentence, j (sentence)}
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
-              {#if j > 0};{/if}
-              {#if first}[{/if}<span class={sentence.color}>{sentence.text}</span>{#if last}]{/if}
+              {j > 0 ? '; ' : ''}
+              {#if first}[{/if}<span class={sentence.color}>{sentence.text}</span>{last ? '] ' : ''}
             {/each}
           </span>
         {/each}

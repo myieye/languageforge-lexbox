@@ -633,7 +633,7 @@ test.describe('EntriesList', () => {
       await page.evaluate(() => {
         const state = window as unknown as {sawSkeleton: boolean};
         state.sawSkeleton = false;
-        const table = document.querySelector('[role="table"]')!;
+        const table = document.querySelector('[role="grid"]')!;
         const check = () => {
           const view = table.getBoundingClientRect();
           for (const skeleton of table.querySelectorAll('[data-skeleton]')) {
@@ -689,7 +689,7 @@ test.describe('EntriesList', () => {
         state.countsFail = true;
         api.countEntries = (...args) => state.countsFail ? Promise.reject(new Error('Simulated failure')) : countEntries(...args);
       });
-      const table = page.locator('[role="table"]');
+      const table = page.locator('[role="grid"]');
 
       await page.getByRole('button', {name: 'Browse'}).click();
 

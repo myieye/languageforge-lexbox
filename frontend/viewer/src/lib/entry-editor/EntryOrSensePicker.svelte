@@ -27,6 +27,7 @@
   import type {DialogTriggerProps} from 'bits-ui';
   import {Badge} from '$lib/components/ui/badge';
   import {pt} from '$lib/views/view-text';
+  import {enterRows, moveBetweenRows} from '$lib/utils/move-between-rows';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {DEFAULT_DEBOUNCE_TIME} from '$lib/utils/time';
   import {cn} from '$lib/utils';
@@ -102,6 +103,8 @@
     fetchCount += PAGE_SIZE;
   }
 
+  let results = $state<HTMLElement>();
+
   function onPick() {
     pick?.({entry: selectedEntry!, sense: selectedSense});
     open = false;
@@ -158,7 +161,7 @@
       {#if description}
         <Dialog.Description class="mb-4">{description}</Dialog.Description>
       {/if}
-      <ComposableInput bind:value={search} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
+      <ComposableInput bind:value={search} inputProps={{onkeydown: (event: KeyboardEvent) => enterRows(event, results)}} placeholder={pt($t`Find entry...`, $t`Find word...`, viewService.currentView)} autofocus class="px-1">
         {#snippet before()}
           <Icon icon="i-mdi-book-search-outline"/>
         {/snippet}
@@ -171,6 +174,7 @@
     </Dialog.Header>
 
     <div class="space-y-2">
+      <div bind:this={results} class="space-y-2" role={displayedEntries.length || addedEntries.length ? 'grid' : undefined} aria-label={$t`Results`} onkeydown={moveBetweenRows}>
       {#each [...displayedEntries, ...addedEntries] as entry (entry.id)}
         {@const disabledEntry = disableEntry?.(entry)}
         <EntryRow {entry} disabled={disabledEntry && disabledEntry.disableSenses} selected={selectedEntry === entry} onclick={() => select(entry)}>
@@ -206,6 +210,7 @@
           </div>
         {/if}
       {/each}
+      </div>
       {#if searchResource.current.length > displayedEntries.length}
         {@const remainingEntries = searchResource.current.length - displayedEntries.length}
         <Button class="w-full h-14" variant="outline" onclick={showMoreEntries}>
@@ -231,7 +236,7 @@
               </span>
               <Icon icon={isEntryOrSenseOpen ? 'i-mdi-chevron-down' : 'i-mdi-chevron-up'} class="size-5"/>
             </Collapsible.Trigger>
-            <Collapsible.Content class="space-y-2 py-2.5">
+            <Collapsible.Content class="space-y-2 py-2.5" role="grid" onkeydown={moveBetweenRows} aria-label={pt($t`Entry or sense:`, $t`Word or meaning:`, viewService.currentView)}>
               <ListItem
                 class="flex-row justify-between"
                 disabled={!!disableEntry?.(selectedEntry)}

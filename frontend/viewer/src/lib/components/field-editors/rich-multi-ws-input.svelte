@@ -54,16 +54,15 @@
   {#each visibleWritingSystems as ws, i (ws.wsId)}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
-    <div
-      class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
-      title={`${ws.name} (${ws.wsId})`}
-    >
+    {@const wsTitle = `${ws.name} (${ws.wsId})`}
+    <div class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline" title={wsTitle}>
       <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
       {#if !ws.isAudio}
         <StompSafeLcmRichTextEditor
           bind:value={value[ws.wsId]}
           normalWs={ws.wsId}
           id={inputId}
+          title={wsTitle}
           aria-labelledby="{labelledBy ?? ''} {labelId}"
           {readonly}
           autofocus={autofocus && i === 0}

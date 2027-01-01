@@ -39,17 +39,16 @@
   {#each visibleWritingSystems as ws, i (ws.wsId)}
     {@const inputId = `${rootId}-${ws.wsId}`}
     {@const labelId = `${inputId}-label`}
+    {@const wsTitle = `${ws.name} (${ws.wsId})`}
     {@const note = notes?.[ws.wsId]}
     {@const noteId = `${inputId}-note`}
-    <div
-      class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline"
-      title={`${ws.name} (${ws.wsId})`}
-    >
+    <div class="grid gap-y-2 @lg/editor:grid-cols-subgrid col-span-full items-baseline" title={wsTitle}>
       <Label id={labelId} for={inputId}>{ws.abbreviation}</Label>
       {#if !ws.isAudio}
         <StompSafeInput
           bind:value={value[ws.wsId]}
           id={inputId}
+          title={wsTitle}
           aria-labelledby="{labeledBy ?? ''} {labelId}"
           aria-describedby={note ? noteId : undefined}
           aria-invalid={note?.severity === 'error' || undefined}

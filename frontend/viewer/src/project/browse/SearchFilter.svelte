@@ -220,8 +220,8 @@
             {/if}
           </div>
           <div class="flex flex-col">
-            <Label class="p-2">{$t`Semantic domain`}</Label>
-            <SemanticDomainSelect bind:value={semanticDomain} />
+            <Label id="{uid}-domain-label" class="p-2">{$t`Semantic domain`}</Label>
+            <SemanticDomainSelect bind:value={semanticDomain} labelledBy="{uid}-domain-label" />
             <Switch
               class="mt-1.5"
               disabled={!semanticDomain}
@@ -230,12 +230,12 @@
             />
           </div>
           <div class="flex flex-col">
-            <Label class="p-2">{pt($t`Grammatical info.`, $t`Part of speech`, viewService.currentView)}</Label>
-            <PartOfSpeechSelect bind:value={partOfSpeech} />
+            <Label id="{uid}-pos-label" class="p-2">{pt($t`Grammatical info.`, $t`Part of speech`, viewService.currentView)}</Label>
+            <PartOfSpeechSelect bind:value={partOfSpeech} labelledBy="{uid}-pos-label" />
           </div>
           <div class="flex flex-col">
-            <Label class="p-2">{$t`Publication`}</Label>
-            <PublicationSelect bind:value={publication} />
+            <Label id="{uid}-publication-label" class="p-2">{$t`Publication`}</Label>
+            <PublicationSelect bind:value={publication} labelledBy="{uid}-publication-label" />
           </div>
           <div class="flex flex-col">
             <Label class="p-2">{$t`Incomplete entries`}</Label>

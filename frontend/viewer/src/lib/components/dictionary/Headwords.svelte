@@ -47,7 +47,14 @@
   {#each headwords as headword, i (headword.wsId)}
     <!-- eslint-disable-next-line svelte/no-useless-mustaches This mustache is not useless, it preserves whitespace -->
     {#if i > 0}{' / '}{/if}
-    <span class={headword.color}>{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></span>
+    {@const last = i === headwords.length - 1}
+    <!-- The space keeps the last one from running into the text after it in the name of a row -->
+    <span class={headword.color}
+      >{headword.value}{last && !entry.homographNumber ? ' ' : ''}<HomographNumber
+        homographNumber={entry.homographNumber}
+        spaceAfter={last}
+      /></span
+    >
   {:else}
     {#if placeholder}
       <span class="text-muted-foreground">{placeholder}</span>

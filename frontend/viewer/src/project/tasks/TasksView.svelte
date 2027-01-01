@@ -2,6 +2,7 @@
   import {taskLabel, useTasksService, type Task} from './tasks-service';
   import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {tick} from 'svelte';
   import {plural, t} from 'svelte-i18n-lingui';
   import {useDebounce, watch} from 'runed';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -79,6 +80,12 @@
       $plural(count, {one: '# word to go', other: '# words to go'}),
       viewService.currentView);
   }
+
+  let heading = $state<HTMLElement>();
+  // What was pressed to open or leave the task is gone
+  watch(() => openTask.current, () => {
+    void tick().then(() => { if (document.activeElement === document.body) heading?.focus(); });
+  }, {lazy: true});
 </script>
 
 <div class="flex flex-col h-full p-4 gap-4">
@@ -91,7 +98,7 @@
          a poor proxy) and drops the least-important parts as it narrows, in order: full name + dash, then the
          count. Field name and writing-system abbreviation always stay; the field name ellipsis-truncates last. -->
     <div class="@container flex min-w-0 flex-1 items-baseline gap-x-2">
-      <h1 class="min-w-0 truncate text-xl font-semibold">{selectedTask ? pt($tvt(taskLabel(selectedTask)), viewService.currentView) : $t`Tasks`}</h1>
+      <h1 bind:this={heading} tabindex="-1" class="min-w-0 truncate text-xl font-semibold outline-none">{selectedTask ? pt($tvt(taskLabel(selectedTask)), viewService.currentView) : $t`Tasks`}</h1>
       {#if selectedWs}
         <span class="flex shrink-0 items-baseline gap-x-2 text-xl font-normal">
           <!-- Dash and full name only when the header is wide enough; otherwise the abbreviation is the label. -->

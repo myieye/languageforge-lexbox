@@ -1,5 +1,6 @@
 <script lang="ts">
   import {AppNotification} from './notifications';
+  import {giveFocusBack} from './give-focus-back';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IAppUpdateEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IAppUpdateEvent';
   import type {IUserNotificationEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IUserNotificationEvent';
@@ -83,4 +84,5 @@ and prevent those clicks from dismissing the dialog.
 <Toaster
   class="pointer-events-auto"
   onpointerdown={e => {e.stopPropagation();}}
+  onfocusin={giveFocusBack}
 />

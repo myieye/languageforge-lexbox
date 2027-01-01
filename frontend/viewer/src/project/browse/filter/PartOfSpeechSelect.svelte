@@ -6,7 +6,7 @@
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
 
-  let {value = $bindable()}: { value?: IPartOfSpeech } = $props();
+  let {value = $bindable(), labelledBy}: { value?: IPartOfSpeech, labelledBy?: string } = $props();
 
   const partsOfSpeech = usePartsOfSpeech();
   const writingSystemService = useWritingSystemService();
@@ -19,4 +19,5 @@
   labelSelector={(pos) => writingSystemService.pickBestAlternative(pos.name, 'analysis')}
   placeholder={pt($t`Any grammatical info.`, $t`Any part of speech`, viewService.currentView)}
   clearable
+  {labelledBy}
   idSelector="id" />

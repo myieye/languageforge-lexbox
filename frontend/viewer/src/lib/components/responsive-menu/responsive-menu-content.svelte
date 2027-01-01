@@ -29,7 +29,7 @@
     {@render children?.()}
   </DropdownMenuContent>
 {:else}
-  <Drawer.Content {...rest} bind:ref>
+  <Drawer.Content aria-labelledby={state.triggerId} {...rest} bind:ref>
     <div class="mx-auto w-full max-w-sm p-4">
       <Drawer.Close class={buttonVariants({variant: 'ghost', size: 'icon', class: 'absolute top-4 right-4 z-10'})}>
         <Icon icon="i-mdi-close" />
