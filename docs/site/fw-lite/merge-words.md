@@ -62,6 +62,7 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 - **Notes, glosses and definitions** are joined, for example "house; home". You can also keep only one.
 - **The word itself, its recordings and the part of speech** can't be joined, so one has to be chosen.
+  In a FieldWorks project, the other spelling is kept as an allomorph. The page says so before you merge.
 - **Will be lost** at the end of the page lists everything that isn't kept. A link between
   the two words is always lost, because they become one. If both words have the same text with different
   formatting, such as bold or color, only one formatting is kept, and the list says so.

@@ -4,6 +4,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {Skeleton} from '$lib/components/ui/skeleton';
   import type {IEntry} from '$lib/dotnet-types';
+  import {keepNotificationsAbove} from '$lib/notifications/notification-offset.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -12,6 +13,7 @@
   import {cameFromDuplicates, entryBrowseParams, MergeParam} from '$lib/utils/search-params';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
+  import {useWritingSystemService} from '$project/data';
   import {watch} from 'runed';
   import {onDestroy, tick} from 'svelte';
   import {navigate, useLocation, useRouter} from 'svelte-routing';
@@ -30,6 +32,7 @@
   const viewService = useViewService();
   const labels = useMergeLabels();
   const mergeUndo = useMergeUndo();
+  const writingSystemService = useWritingSystemService();
   const location = useLocation();
   const {base} = useRouter();
   const view = $derived(viewService.currentView);
@@ -49,6 +52,9 @@
   let hasLeft = false;
   onDestroy(() => hasLeft = true);
   let heading = $state<HTMLElement>();
+  let footerHeight = $state(0);
+  // The message about the last merge would cover the buttons
+  $effect(() => keepNotificationsAbove(footerHeight));
 
   watch([() => entryId, () => otherId], () => {
     merge = undefined;
@@ -65,7 +71,8 @@
     await saveHandler.settled();
     const entries = await read(ids);
     if (!isCurrent() || !entries) return;
-    merge = new MergeState(entries[0], entries[1]);
+    // FieldWorks itself merges the words of a project that can't undo it
+    merge = new MergeState(entries[0], entries[1], features.undoMergeEntries ? undefined : writingSystemService.defaultVernacular?.wsId);
     void checkLinks();
     await tick();
     heading?.focus();
@@ -198,7 +205,7 @@
   </div>
 
   <p class="sr-only" aria-live="polite">{announcement}</p>
-  <footer class="border-t bg-background p-3 md:px-4">
+  <footer bind:offsetHeight={footerHeight} class="border-t bg-background p-3 md:px-4">
     {#if merge && !missing && changedElsewhere}
       <!-- Here and not above the words: the button is what the user looks at, and the page can be long -->
       <Alert.Root class="mx-auto mb-3 max-w-3xl" data-testid="merge-changed"><Icon icon="i-mdi-information-outline" /><Alert.Description class="text-foreground">{$t`This was just changed somewhere else. Please check again before you merge.`}</Alert.Description></Alert.Root>
