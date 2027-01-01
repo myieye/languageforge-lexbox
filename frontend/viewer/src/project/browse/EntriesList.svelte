@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {SortField, type IEntry, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
+  import {SortField, type IEntry, type IEntryLetter, type IPartOfSpeech, type IPublication, type ISemanticDomain} from '$lib/dotnet-types';
   import {watch} from 'runed';
   import EntryRow from './EntryRow.svelte';
   import Button from '$lib/components/ui/button/button.svelte';
@@ -30,6 +30,9 @@
   import {escapeGridifyValue} from './filter/field-filter';
   import {SelectedEntryFollower} from './selected-entry-follower.svelte';
   import ShowSelectedButton from './ShowSelectedButton.svelte';
+  import LetterFinder from './LetterFinder.svelte';
+  import {canFindLetters, findAgain, letterOfRow, MIN_LETTERS} from './letter-finder';
+  import {focusWhenLoaded} from '$lib/utils/focus-when-loaded';
   import HiddenByFilter from './HiddenByFilter.svelte';
   import {highlightSearchMatches} from '$lib/utils/search-highlight';
   import {pt} from '$lib/views/view-text';
@@ -56,6 +59,7 @@
     onClearFilters = undefined,
     onShowAll = undefined,
     moreFieldsMode = $bindable('off'),
+    letterFinder = false,
   }: {
     search?: string;
     selectedEntryId?: string;
@@ -78,6 +82,8 @@
     onShowAll?: () => void,
     /** Whether a search also lists results from definitions and examples, in a section after the word results. */
     moreFieldsMode?: SearchMoreFieldsMode,
+    /** Offer a button that goes to a letter, while the list is long and in headword order. */
+    letterFinder?: boolean,
   } = $props();
   const projectContext = useProjectContext();
   const miniLcmApi = $derived(projectContext.maybeApi);
@@ -445,6 +451,79 @@
     if (tableElem) return follower.listenForUserScrollInput(tableElem);
   });
 
+  // --- Going to a letter: where each letter starts in `results` ---
+  const canShowLetters = $derived(letterFinder && canFindLetters(results));
+  let letters = $state.raw<{results: EntryResults, letters: IEntryLetter[]}>();
+  // Picked while the letters were older than the rows, so where it starts may have moved.
+  let pickedFromOldLetters: {letter: IEntryLetter, letters: IEntryLetter[]} | undefined;
+  let letterFinderOpen = $state(false);
+  let topRow = $state(0);
+  // Finding the letters sorts the whole project, so after an edit the last ones stay until the list moves or they are opened.
+  let needsNewLetters = $state(true);
+  watch(() => results, () => {
+    needsNewLetters = (shownLetters?.length ?? 0) < MIN_LETTERS || letterFinderOpen || !!pickedFromOldLetters;
+  });
+  watch(() => [topRow, letterFinderOpen], () => {
+    needsNewLetters = true;
+  }, {lazy: true});
+  let askedForLetters: EntryResults | undefined;
+  watch(() => [results, canShowLetters, needsNewLetters] as const, () => {
+    const asked = results;
+    if (!asked || !canShowLetters || !needsNewLetters || !entryLoader || askedForLetters === asked) return;
+    askedForLetters = asked;
+    void entryLoader.loadLetters().catch((error: unknown) => {
+      // The list works without them, so this isn't worth a message.
+      console.error('Failed to load the letters of the list', error);
+      return asked === results ? [] : undefined;
+    }).then(loaded => {
+      if (!loaded) return;
+      letters = {results: asked, letters: loaded};
+      const picked = pickedFromOldLetters;
+      pickedFromOldLetters = undefined;
+      const moved = picked && findAgain(picked.letter, picked.letters, loaded);
+      if (!moved || moved.index === picked.letter.index || pickedRow !== picked.letter.index) return;
+      jumpToLetter(moved);
+      // not when the user has gone on to the search box meanwhile
+      if (tableElem?.contains(document.activeElement)) focusPickedRow();
+    });
+  });
+  const shownLetters = $derived(letters && letters.results.queryKey === results?.queryKey ? letters.letters : undefined);
+  const showLetterFinder = $derived((canShowLetters && (shownLetters?.length ?? 0) >= MIN_LETTERS) || letterFinderOpen);
+  // Another search or sort order has other letters. Derived, as an edit brings new results for the same query.
+  const queryKey = $derived(results?.queryKey);
+  watch(() => queryKey, () => {
+    letterFinderOpen = false;
+  });
+
+  // The last letters can't reach the top of the list, so the picked one stays current while its row is on screen.
+  let pickedRow = $state<number>();
+  function onListMoved() {
+    follower.onLayoutChange();
+    if (!vList) return;
+    const top = vList.getScrollOffset();
+    // a few pixels in, since positions are fractions of a pixel
+    topRow = vList.findItemIndex(top + 4);
+    if (pickedRow === undefined) return;
+    const pickedTop = vList.getItemOffset(pickedRow);
+    if (pickedTop + vList.getItemSize(pickedRow) <= top || pickedTop >= top + vList.getViewportSize()) pickedRow = undefined;
+  }
+  watch(() => results?.queryKey, () => {
+    pickedRow = undefined;
+  });
+  const currentLetter = $derived(shownLetters ? letterOfRow(shownLetters, pickedRow ?? topRow) : 0);
+
+  function jumpToLetter(letter: IEntryLetter) {
+    vList?.scrollToIndex(letter.index, {align: 'start'});
+    pickedRow = letter.index;
+    pickedFromOldLetters = !letters || letters.results === results ? undefined : {letter, letters: letters.letters};
+    follower.onUserScroll();
+    void entryLoader?.loadRow(letter.index);
+  }
+  function focusPickedRow() {
+    // the next Tab or arrow key goes on from the word that was jumped to
+    focusWhenLoaded(() => tableElem?.querySelector<HTMLElement>(`[data-row="${pickedRow}"]`));
+  }
+
   const showSelectedDirection = $derived(entryLoader?.loading && !entryLoader.error ? undefined : follower.showSelectedDirection);
 
   export function showSelected(): Promise<boolean> {
@@ -663,6 +742,15 @@
       onShow={showSelected}
       findSelectedRow={() => tableElem?.querySelector<HTMLElement>('[role="row"][aria-selected="true"]')} />
   {/if}
+  {#if showLetterFinder}
+    <LetterFinder bind:open={letterFinderOpen}
+                  letters={shownLetters ?? []}
+                  old={letters?.results !== results}
+                  current={currentLetter}
+                  writingSystem={shownSortWs}
+                  onJump={jumpToLetter}
+                  onJumped={focusPickedRow} />
+  {/if}
   {#if !disableNewEntry}
     <PrimaryNewEntryButton onclick={() => handleNewEntry()} shortForm />
   {/if}
@@ -724,9 +812,9 @@
       <VList bind:this={vList}
             data={rowIndexes}
             getKey={rowKey}
-            class="h-full p-0.5 md:pr-3 after:h-24 after:block"
-            onscroll={() => follower.onLayoutChange()}
-            onresize={() => follower.onLayoutChange()}
+            class={cn('h-full p-0.5 md:pr-3 after:h-24 after:block', showLetterFinder && 'after:h-40 md:after:h-24')}
+            onscroll={onListMoved}
+            onresize={onListMoved}
             onscrollend={() => follower.onScrollEnd()}
             bufferSize={BUFFER_PX}>
         {#snippet children(index: number)}
@@ -761,6 +849,7 @@
           {:else if entry}
             <EntryMenu {entry} contextMenu>
               <EntryRow {entry}
+                        data-row={index}
                         class="mb-2"
                         selected={selectedEntryId === entry.id}
                         onclick={() => onSelectEntry(entry)}

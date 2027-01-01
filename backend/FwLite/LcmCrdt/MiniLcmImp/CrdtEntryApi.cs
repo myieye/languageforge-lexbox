@@ -58,6 +58,12 @@ public class CrdtEntryApi(
         return await repo.GetEntryIndex(entryId, query, options);
     }
 
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntryLetters(query, options);
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await using var repo = await repoFactory.CreateRepoAsync();

@@ -1204,6 +1204,17 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(-1);
     }
 
+    public Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        var order = options?.Order ?? SortOptions.Default;
+        if (order.Field != SortField.Headword) return Task.FromResult<EntryLetter[]>([]);
+        var sortWs = GetWritingSystemHandle(order.WritingSystem, WritingSystemType.Vernacular);
+        var headwords = GetFilteredAndSortedEntries(EntrySearchPredicate(query, options), options, order, query)
+            .Select(e => e.LexEntryHeadword(sortWs, applyMorphTokens: false))
+            .ToArray();
+        return Task.FromResult(LetterFinder.FindLetters(headwords, GetHeadwordComparer(sortWs), order.Ascending));
+    }
+
     public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null)
     {
         options ??= CreateEntryOptions.WithMainPublication;

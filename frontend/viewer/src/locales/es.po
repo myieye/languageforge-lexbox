@@ -2425,6 +2425,16 @@ msgstr ""
 msgid "Go to home page"
 msgstr ""
 
+#: src/project/browse/LetterFinder.svelte
+#: src/project/browse/LetterFinder.svelte
+#: src/project/browse/LetterFinder.svelte
+msgid "Go to letter"
+msgstr ""
+
+#: src/project/browse/LetterFinder.svelte
+msgid "Go to letter, now at {0}"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to whole word"
 msgstr ""
@@ -3557,6 +3567,10 @@ msgstr "naranja"
 #. Group header in morph type lists for morph types that are not words and phrases, affixes, or clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Other"
+msgstr ""
+
+#: src/project/browse/LetterFinder.svelte
+msgid "Other characters"
 msgstr ""
 
 #: src/project/sync/WifiSyncSection.svelte

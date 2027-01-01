@@ -26,6 +26,7 @@ type MiniLcmApiMock = IMiniLcmJsInvokable & {
   getEntries: ReturnType<typeof vi.fn>;
   searchEntries: ReturnType<typeof vi.fn>;
   getEntryIndex: ReturnType<typeof vi.fn>;
+  getEntryLetters: ReturnType<typeof vi.fn>;
 };
 
 let cleanups: (() => void)[] = [];
@@ -42,7 +43,8 @@ function createMiniLcmApi(allEntries: IEntry[], totalCount = allEntries.length):
     getEntryIndex: vi.fn().mockImplementation((id: string) => {
       return Promise.resolve(allEntries.findIndex(e => e.id === id));
     }),
-  } satisfies Pick<IMiniLcmJsInvokable, 'countEntries' | 'getEntries' | 'searchEntries' | 'getEntryIndex'>
+    getEntryLetters: vi.fn().mockResolvedValue([{letter: 'e', index: 0}]),
+  } satisfies Pick<IMiniLcmJsInvokable, 'countEntries' | 'getEntries' | 'searchEntries' | 'getEntryIndex' | 'getEntryLetters'>
   ) as unknown as MiniLcmApiMock;
 }
 
@@ -317,6 +319,21 @@ describe('EntryLoaderService', () => {
       staleQuery.resolve(100);
       expect(await first).toBe(-1);
       expect(api.getEntryIndex).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for the letters of the query its results are for, and drops an answer for older results', async () => {
+      const {api, service, setQuery} = await createService(makeEntries(3), 3, {search: 'abc', gridifyFilter: 'x=1'});
+      expect(await service.loadLetters()).toEqual([{letter: 'e', index: 0}]);
+      expect(api.getEntryLetters).toHaveBeenCalledExactlyOnceWith('abc', expect.objectContaining({filter: {gridifyFilter: 'x=1'}}));
+
+      const stale = Promise.withResolvers<[]>();
+      api.getEntryLetters.mockReturnValueOnce(stale.promise);
+      const letters = service.loadLetters();
+      const previousResults = service.results;
+      setQuery({search: 'abcd'});
+      await vi.waitFor(() => expect(service.results).not.toBe(previousResults));
+      stale.resolve([]);
+      expect(await letters).toBeUndefined();
     });
 
     it('deduplicates concurrent requests for the same batch', async () => {

@@ -186,13 +186,16 @@ public class MiniLcmRepository(
 
     private async Task<(IQueryable<Entry> queryable, QueryOptions options)> FilterAndSortEntries(
         string? query,
-        QueryOptions options)
+        QueryOptions options,
+        bool onlyByHeadword = false)
     {
         options = await EnsureWritingSystemIsPopulated(options);
 
         var queryable = Entries;
         var (filteredQuery, sortingHandled) = await FilterEntries(queryable, query, options, options.Order);
-        if (!sortingHandled)
+        if (onlyByHeadword)
+            filteredQuery = filteredQuery.ApplyOnlyHeadwordOrder(options.Order);
+        else if (!sortingHandled)
             filteredQuery = await ApplySorting(filteredQuery, options, query);
 
         return (filteredQuery, options);
@@ -364,6 +367,31 @@ public class MiniLcmRepository(
 
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
+        var (queryable, _) = await PrepareIndexQuery(query, options);
+
+        // The list asks for the selected entry's index after every search, and it's often filtered out.
+        // Checking that first is far cheaper than listing every sorted id.
+        var matches = await queryable.Where(e => e.Id == entryId).Select(e => e.Id).ToListAsyncEF();
+        if (matches.Count == 0) return -1;
+        // ROW_NUMBER() is no faster (the sort is the cost) and SQLite numbers rows before sorting.
+        // Counting rows that sort before the entry would skip the sort for headword order: #3140.
+        var sortedIds = await queryable.Select(e => e.Id).ToListAsyncEF();
+        return sortedIds.IndexOf(entryId);
+    }
+
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        if (options is not null && options.Order.Field != SortField.Headword) return [];
+        // Words with the same headword have the same letter, so what else the list sorts by would only cost time
+        var (queryable, order) = await PrepareIndexQuery(query, options, onlyByHeadword: true);
+        var writingSystem = await GetWritingSystem(order.WritingSystem, WritingSystemType.Vernacular)
+            ?? throw NotFoundException.ForWs(order.WritingSystem, WritingSystemType.Vernacular);
+        var headwords = await queryable.Select(e => e.Headword(order.WritingSystem)).ToListAsyncEF();
+        return LetterFinder.FindLetters(headwords, collatorProvider.GetCollator(writingSystem), order.Ascending);
+    }
+
+    private async Task<(IQueryable<Entry> Queryable, SortOptions Order)> PrepareIndexQuery(string? query, IndexQueryOptions? options, bool onlyByHeadword = false)
+    {
         var queryOptions = new QueryOptions(
             options?.Order ?? QueryOptions.Default.Order,
             options?.Exemplar,
@@ -374,19 +402,12 @@ public class MiniLcmRepository(
         ) { SearchFields = options?.SearchFields ?? ExtraSearchFields.None };
 
         IQueryable<Entry> queryable;
-        (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions);
+        (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions, onlyByHeadword);
 
         // Register writing-system collations on this connection before the sorted query runs; the
         // connection may have been opened before the writing systems existed (see EnsureConnectionOpen).
         await EnsureConnectionOpen();
-        // The list asks for the selected entry's index after every search, and it's often filtered out.
-        // Checking that first is far cheaper than listing every sorted id.
-        var matches = await queryable.Where(e => e.Id == entryId).Select(e => e.Id).ToListAsyncEF();
-        if (matches.Count == 0) return -1;
-        // ROW_NUMBER() is no faster (the sort is the cost) and SQLite numbers rows before sorting.
-        // Counting rows that sort before the entry would skip the sort for headword order: #3140.
-        var sortedIds = await queryable.Select(e => e.Id).ToListAsyncEF();
-        return sortedIds.IndexOf(entryId);
+        return (queryable, queryOptions.Order);
     }
 
     public Task<Publication?> GetMainPublication()
