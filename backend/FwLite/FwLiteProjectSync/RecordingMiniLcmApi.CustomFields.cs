@@ -14,7 +14,7 @@ public partial class RecordingMiniLcmApi
     public async Task UpdateCustomFieldDefinition(CustomFieldDefinition definition)
     {
         RunRecords.Add(new RunRecord(nameof(UpdateCustomFieldDefinition),
-            $"Update custom field {definition.Class} {definition.Name} ({definition.Id}), label {definition.Label}, values synced {definition.ValuesAreSynced}"));
+            $"Update custom field {definition.Class} {definition.Name} ({definition.Id}), label {definition.Label}, list {definition.ListId} of {definition.DestinationClass}, values synced {definition.ValuesAreSynced}"));
         await _api.UpdateCustomFieldDefinition(definition);
     }
 

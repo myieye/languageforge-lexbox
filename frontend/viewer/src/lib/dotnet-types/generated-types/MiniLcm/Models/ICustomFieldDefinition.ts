@@ -15,6 +15,8 @@ export interface ICustomFieldDefinition extends IObjectWithId
 	label: string;
 	help?: string;
 	wsSelector: number;
+	destinationClass?: string;
+	listId?: string;
 	valuesAreSynced: boolean;
 }
 /* eslint-enable */

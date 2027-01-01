@@ -28,12 +28,12 @@ public class CustomFieldUpgradeTests : IAsyncLifetime
         var sense = entry.Senses[0];
         var example = await _fixture.Api.CreateExampleSentence(entry.Id, sense.Id, new ExampleSentence());
         CreateCustomFieldDefinitionChange Create(string @class, string name) => new(
-            CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, name), @class, CustomFieldType.PlainMultiText, name, name, null, -3, true);
+            CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, name), @class, CustomFieldType.PlainMultiText, name, name, null, -3, null, null, true);
         var (onEntry, onSense, onExample, deleted) = (Create(CustomFieldClass.Entry, "a"), Create(CustomFieldClass.Sense, "a"),
             Create(CustomFieldClass.ExampleSentence, "a"), Create(CustomFieldClass.Sense, "deleted"));
         var text = new RichString("text", "en");
         await Apply(onEntry, onSense, onExample, deleted,
-            new EditCustomFieldDefinitionChange(onEntry.EntityId, "label", null, -3, true),
+            new EditCustomFieldDefinitionChange(onEntry.EntityId, "label", null, -3, null, null, true),
             // The old app keeps them unread, and with it whether a member is missing or null
             Edit(onEntry.EntityId, "\"Help\":\"help\","),
             Edit(onExample.EntityId, "\"Help\":\"help\","),

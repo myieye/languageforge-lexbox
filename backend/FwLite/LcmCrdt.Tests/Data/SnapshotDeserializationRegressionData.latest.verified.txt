@@ -1584,14 +1584,16 @@
     "$type": "MiniLcmCrdtAdapter",
     "Obj": {
       "$type": "CustomFieldDefinition",
-      "Id": "2d02a1f9-9e06-f258-4b35-1f713591d1de",
+      "Id": "a9d881f3-cbac-de48-b6c9-875710e51223",
       "DeletedAt": null,
-      "Class": "sticky",
-      "Type": "Avon",
-      "Name": "Home \u0026 Health",
-      "Label": "seamless",
-      "Help": "transmit",
-      "WsSelector": -1619435988,
+      "Class": "Strategist",
+      "Type": "Fresh",
+      "Name": "Ergonomic Cotton Fish",
+      "Label": "Rubber",
+      "Help": "recontextualize",
+      "WsSelector": -1333950367,
+      "DestinationClass": "Moroccan Dirham",
+      "ListId": "bcdef1a8-5128-dd87-317d-34c4e38c2e9d",
       "ValuesAreSynced": true
     }
   }
