@@ -672,6 +672,54 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         });
     }
 
+    /// <summary>Ben links the two without knowing that they are one word now. His link has to wait for an undo, as one from before the merge does</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ALinkBetweenTheTwo_AddedAfterTheMerge_IsThereAfterTheUndo(bool isVariant, bool isFromMerged)
+    {
+        var (from, to) = isFromMerged ? ("A", "B") : ("B", "A");
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), isVariant ? new AddVariantChange(Id($"{from}~{to}"), Id(from), Id(to)) : Component(from, to));
+        (await Result()).Should().NotContain($" {from}~").And.NotContain($" {from}>").And.NotContain(" B~B").And.NotContain(" B>B");
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Contain(isVariant ? $"{from}~{to}" : $"{from}>{to}");
+    }
+
+    /// <summary>A into B, B into C, and then the undos. The link only comes back where its author put it</summary>
+    [Theory]
+    [InlineData(true, "A", "B")]
+    [InlineData(true, "B", "A")]
+    [InlineData(true, "B")]
+    [InlineData(false, "A", "B")]
+    [InlineData(false, "B", "A")]
+    [InlineData(false, "B")]
+    public async Task ALinkAddedAfterAChainOfMerges_ComesBackWhereItWas(bool isVariant, params string[] undone)
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "D"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("D", "B"));
+        await devices.Ben.Commit(devices.Now(), isVariant ? new AddVariantChange(Id("A~D"), Id("A"), Id("D")) : Component("A", "D"));
+        foreach (var name in undone.Select(n => n == "B" ? "D" : n)) await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(name)));
+        var result = await Result();
+        string[] links = [.. result.Split(' ').Where(l => l is [_, '~' or '>', 'A' or 'B' or 'D'] && l[0] != 'C')];
+        links.Should().Equal(undone.Length == 2 ? [isVariant ? "A~D" : "A>D"] : []);
+    }
+
+    /// <summary>Ben takes his link away again before the undo</summary>
+    [Fact]
+    public async Task ALinkBetweenTheTwo_ThatItsAuthorDeleted_StaysAwayAfterTheUndo()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), new AddVariantChange(Id("A~B"), Id("A"), Id("B")));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Variant>(Id("A~B")));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().NotContain("A~B");
+    }
+
     /// <summary>The undo names only what went into it directly, and that stays so</summary>
     [Fact]
     public async Task TheLastMergeOfAChainIsUndone_TakesItsTextBack()
