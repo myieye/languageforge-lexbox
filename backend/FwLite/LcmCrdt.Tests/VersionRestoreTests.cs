@@ -423,6 +423,18 @@ public class VersionRestoreTests : IAsyncLifetime
         now.ComplexFormTypes.Select(t => t.Id).Should().Equal(unspecified);
     }
 
+    /// <summary>Stored by an earlier version of the app</summary>
+    [Fact]
+    public async Task ATextOfOnlySpace_IsntWrittenAgain()
+    {
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "word" }, CitationForm = { ["en"] = " " } });
+        await Edit(entry.Id, e => e.CitationForm["en"] = "cited");
+
+        await Restore((await Commits(entry.Id))[0], entry.Id);
+
+        (await Get(entry.Id)).CitationForm.Values.Should().BeEmpty();
+    }
+
     /// <summary>FieldWorks refuses it, so the next sync would take it back</summary>
     [Fact]
     public async Task AVersionFromBeforeAStemBecameAnAffix_DoesntChangeThatBack()

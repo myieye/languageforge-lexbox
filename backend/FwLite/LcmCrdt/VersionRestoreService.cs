@@ -459,7 +459,7 @@ public class VersionRestoreService(
     }
 
     private static string Text(MultiString texts, WritingSystemId ws) =>
-        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) ? text : null) ?? "";
+        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) && !StringNormalizer.IsOnlySpace(text) ? text : null) ?? "";
 
     private static bool IsSame(RichString? a, RichString? b) =>
         (StringNormalizer.Normalize(a)?.GetPlainText() ?? "") == (StringNormalizer.Normalize(b)?.GetPlainText() ?? "");
