@@ -69,7 +69,7 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
                         break;
                 }
                 await Sync();
-                Order(await Fw.GetWritingSystems()).Should().Equal(Order(await Crdt.GetWritingSystems()));
+                Order(await Fw.GetWritingSystems()).Should().Equal(Order(await CrdtWithoutHidden()));
                 AssertLists(before, Raw, litePerRound == 0, liteReordered);
                 AssertFieldWorksDetailsWin(fwBefore, await Fw.GetWritingSystems(), snapshot.WritingSystems, crdtBefore);
 
@@ -77,7 +77,7 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
                 var settled = Raw;
                 (await Sync()).Should().Be((0, 0));
                 Raw.Should().Be(settled);
-                var crdt = await Crdt.GetWritingSystems();
+                var crdt = await CrdtWithoutHidden();
                 var fw = await Fw.GetWritingSystems();
                 // Only the sorting of texts is synced
                 foreach (var ws in crdt.Vernacular.Concat(crdt.Analysis).Concat(fw.Vernacular).Concat(fw.Analysis).Where(ws => ws.IsAudio))
@@ -85,8 +85,8 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
                 crdt.Should().BeEquivalentTo(fw, options => options.WithStrictOrdering()
                     .Excluding(member => member.Name == nameof(WritingSystem.Order) || member.Name == nameof(WritingSystem.Exemplars)
                         || member.Name == nameof(WritingSystem.Id) || member.Name == nameof(WritingSystem.MaybeId)));
-                foreach (var ws in crdtBefore.Vernacular.Concat(crdtBefore.Analysis))
-                    (ws.Type == WritingSystemType.Vernacular ? fw.Vernacular : fw.Analysis).Should().Contain(other => other.WsId == ws.WsId);
+                AssertHidden(before.Vernacular, before.CurrentVernacular, settled.CurrentVernacular, crdtBefore.Vernacular, snapshot.WritingSystems.Vernacular);
+                AssertHidden(before.Analysis, before.CurrentAnalysis, settled.CurrentAnalysis, crdtBefore.Analysis, snapshot.WritingSystems.Analysis);
                 (await Crdt.GetEntry(entryId))!.LexemeForm["en"].Should().Be("apple");
             }
 
@@ -102,6 +102,29 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
         {
             await _fixture.DisposeAsync();
         }
+    }
+
+    /// <summary>FW Lite still shows those that FieldWorks has hidden</summary>
+    private async Task<WritingSystems> CrdtWithoutHidden()
+    {
+        var (all, raw) = (await Crdt.GetWritingSystems(), Raw);
+        return new()
+        {
+            Vernacular = [.. all.Vernacular.ExceptBy(Hidden(raw.Vernacular, raw.CurrentVernacular), ws => ws.WsId.Code)],
+            Analysis = [.. all.Analysis.ExceptBy(Hidden(raw.Analysis, raw.CurrentAnalysis), ws => ws.WsId.Code)],
+        };
+    }
+
+    private static string[] Split(string list) => list.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private static IEnumerable<string> Hidden(string all, string current) => Split(all).Except(Split(current));
+
+    /// <summary>Those that FieldWorks hid after a sync stay hidden, and all others of FW Lite are shown</summary>
+    private static void AssertHidden(string all, string current, string currentAfter, WritingSystem[] crdtBefore, WritingSystem[] snapshot)
+    {
+        var hidden = Hidden(all, current).Intersect(snapshot.Select(ws => ws.WsId.Code)).ToArray();
+        hidden.Intersect(Split(currentAfter)).Should().BeEmpty();
+        crdtBefore.Select(ws => ws.WsId.Code).Except(hidden).Except(Split(currentAfter)).Should().BeEmpty();
     }
 
     private static IEnumerable<string> Order(WritingSystems all) =>
@@ -121,14 +144,12 @@ public class WritingSystemRandomSyncTests(ITestOutputHelper output)
             Split(allAfter).Should().OnlyHaveUniqueItems().And.Contain(Split(all)).And.Contain(Split(currentAfter));
             Split(currentAfter).Should().OnlyHaveUniqueItems().And.Contain(Split(current));
             if (liteReordered) continue;
-            // FieldWorks' own order stays, whatever is added in between or shown again
+            // FieldWorks' own order stays, whatever is added in between
             Split(currentAfter).Intersect(Split(current)).Should().Equal(Split(current));
-            // nothing hidden, so nothing to show again: the lists are untouched
+            // nothing to add, so the lists are untouched
             if (liteUntouched && Split(all).Length == Split(current).Length)
                 (allAfter, currentAfter).Should().Be((all, current));
         }
-
-        static string[] Split(string list) => list.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static void AssertFieldWorksDetailsWin(WritingSystems before, WritingSystems after, WritingSystems snapshot, WritingSystems crdt)

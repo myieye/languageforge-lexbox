@@ -156,10 +156,10 @@ public static class ReplayKnownFailures
             (Echo, "Backward, CreateReversalEntryChange", [("0230b8719be1", 1), ("e617dd76a474", 1)])),
 
         .. SameBug("#3204",
-            "FLEx hid writing systems, or removed private ones from the project. Sync adds them back to FLEx.",
+            "FLEx hid writing systems, or removed private ones from the project. Sync adds the removed ones back to FLEx, and FwLite still shows the hidden ones.",
             (DiffersFromImport, "WritingSystems.Vernacular (count)", [("46be07a2d2c1", 1), ("776ceaa96f20", 1), ("ed23e06340f3", 1)]),
-            (Echo, "Forward, FLEx files", [("46be07a2d2c1", 1), ("776ceaa96f20", 1), ("5e92fe1282d7", 1), ("ed23e06340f3", 1)]),
-            (Damaged, "LangProject.CurVernWss", [("46be07a2d2c1", 1), ("776ceaa96f20", 1), ("ed23e06340f3", 1)]),
+            (Echo, "Forward, FLEx files", [("776ceaa96f20", 1), ("5e92fe1282d7", 1)]),
+            (Damaged, "LangProject.CurVernWss", [("776ceaa96f20", 1)]),
             (Damaged, "LangProject.VernWss", [("776ceaa96f20", 1)]),
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("5e92fe1282d7", 1)]),
             (Damaged, "LangProject.AnalysisWss", [("5e92fe1282d7", 1)]),
