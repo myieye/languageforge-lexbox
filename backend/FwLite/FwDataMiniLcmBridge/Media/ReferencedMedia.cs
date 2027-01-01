@@ -12,6 +12,7 @@ public static class ReferencedMedia
         LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId, CmTranslationTags.kClassId,
         MoFormTags.kClassId, LexPronunciationTags.kClassId, LexEtymologyTags.kClassId, LexExtendedNoteTags.kClassId,
         CmPictureTags.kClassId, LexEntryRefTags.kClassId, LexReferenceTags.kClassId, ReversalIndexEntryTags.kClassId,
+        CmPossibilityTags.kClassId,
     ];
 
     /// <summary>The files that pictures and recordings in the dictionary refer to, whether they exist or not. Looks through the whole dictionary.</summary>

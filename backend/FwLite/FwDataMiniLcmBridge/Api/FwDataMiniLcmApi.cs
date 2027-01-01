@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using FwDataMiniLcmBridge.Collation;
@@ -2026,18 +2027,32 @@ public class FwDataMiniLcmApi(
         if (mediaUri == MediaUri.NotFound) return;
         var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
         if (fullPath is null) return;
-        var path = fullPath;
         if (LinkedFilesFolder != Cache.LangProject.LinkedFilesRootDir)
         {
-            // liblcm would store the full path, because it isn't in the folder it knows, and wouldn't find the object of a file that
-            // has one already. It stores a relative path as it is.
-            path = Path.GetRelativePath(LinkedFilesFolder, fullPath);
-            var storedPath = path.Normalize(NormalizationForm.FormD);
-            lcmPicture.PictureFileRA ??= Cache.LangProject.PicturesOC.SelectMany(folder => folder.FilesOC)
-                .FirstOrDefault(file => file.InternalPath == storedPath);
+            if (MediaUriFromLcmPicture(lcmPicture) == mediaUri) return; // FieldWorks may need the path it has
+            SetPictureFileInOurFolder(lcmPicture, Path.GetRelativePath(LinkedFilesFolder, fullPath).Normalize(NormalizationForm.FormD));
+            return;
         }
         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
-        lcmPicture.UpdatePicture(path, null, CmFolderTags.LocalPictures, 0);
+        lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);
+    }
+
+    /// <summary>
+    /// liblcm's UpdatePicture, but for a file that isn't in the folder that the user chose. There it would store the full path, not find
+    /// the object of a file that has one already, and on Linux fail if the user's folder is on another drive than C:.
+    /// </summary>
+    private void SetPictureFileInOurFolder(ICmPicture lcmPicture, string relativePath)
+    {
+        var folder = DomainObjectServices.FindOrCreateFolder(Cache, LangProjectTags.kflidPictures, CmFolderTags.LocalPictures);
+        var file = Cache.LangProject.PicturesOC.SelectMany(f => f.FilesOC).FirstOrDefault(f => f.InternalPath == relativePath);
+        if (file is null)
+        {
+            file = Cache.ServiceLocator.GetInstance<ICmFileFactory>().Create();
+            folder.FilesOC.Add(file);
+            // InternalPath's own setter is what fails
+            file.GetType().GetProperty("InternalPath_Generated", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(file, relativePath);
+        }
+        lcmPicture.PictureFileRA = file;
     }
 
     public Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? between = null)

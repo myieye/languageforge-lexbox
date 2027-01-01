@@ -18,6 +18,19 @@ public static class MediaFilePath
     /// </summary>
     public static string LinkedFilesFolder(string fwDataFolder) => Path.Join(fwDataFolder, MediaFileController.LinkedFiles);
 
+    /// <summary>
+    /// When a user chooses another folder, FieldWorks can leave the files where they are. Pictures then get a full path on that computer,
+    /// but Send/Receive has brought the file to our folder.
+    /// </summary>
+    /// <returns>Where the file is here, null if the path isn't in any LinkedFiles folder</returns>
+    public static string? OfFileThatStayed(string path, string linkedFilesFolder)
+    {
+        const string folder = $"/{MediaFileController.LinkedFiles}/";
+        path = Normalize(path);
+        var start = path.LastIndexOf(folder, StringComparison.OrdinalIgnoreCase);
+        return start < 0 ? null : Path.Join(linkedFilesFolder, path[(start + folder.Length)..]);
+    }
+
     public static string Normalize(string path) => path.Replace('\\', '/');
 
     // NFC like FLEx names recordings (LabeledMultiStringView.CreateNewSoundFilename); other FLEx media keeps the source spelling.

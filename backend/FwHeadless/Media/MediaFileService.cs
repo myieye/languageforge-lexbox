@@ -104,7 +104,7 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         if (userFolder != folder) return file => IsLinkedFile(RelativePath(file.Filename));
 
         var linked = cache.ReferencedMediaPaths(folder)
-            .Select(path => RelativePath(Path.GetRelativePath(projectFolder, path)))
+            .Select(path => RelativePath(Path.GetRelativePath(projectFolder, MediaFilePath.OfFileThatStayed(path, folder) ?? path)))
             .ToHashSet();
         return file => IsLinkedFile(RelativePath(file.Filename)) && linked.Contains(RelativePath(file.Filename));
 
