@@ -243,7 +243,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         // FLEx can have several refs for one complex form
         foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().Where(r => r.RefType == LexEntryRefTags.krtComplexForm && r.ComponentLexemesRS.Contains(from)).ToArray())
         {
-            if (ComplexFormRefWith(link.OwningEntry, into) is { } kept) RemoveRepeated(link, from, kept);
+            if (ComplexFormRefWith(link.OwningEntry, into) is { } kept) RemoveRepeated(link, from, kept, into);
         }
     }
 
@@ -254,7 +254,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         {
             foreach (var component in link.ComponentLexemesRS.Distinct().ToArray())
             {
-                if (ComplexFormRefWith(target, component) is { } kept) RemoveRepeated(link, component, kept);
+                if (ComplexFormRefWith(target, component) is { } kept) RemoveRepeated(link, component, kept, component);
             }
         }
     }
@@ -263,8 +263,14 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         complexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(component));
 
     /// <summary>A ref that has no other component left goes, so its types and comment go to the one that stays</summary>
-    private static void RemoveRepeated(ILexEntryRef link, ICmObject component, ILexEntryRef kept)
+    /// <param name="same">What the component is in the ref that stays</param>
+    private static void RemoveRepeated(ILexEntryRef link, ICmObject component, ILexEntryRef kept, ICmObject same)
     {
+        // Where FLEx shows the complex form. LCM adds a primary one to the second list too, so that one comes last
+        var isShown = link.ShowComplexFormsInRS.Contains(component) || kept.ShowComplexFormsInRS.Contains(same);
+        if (link.PrimaryLexemesRS.Contains(component) && !kept.PrimaryLexemesRS.Contains(same)) kept.PrimaryLexemesRS.Add(same);
+        if (!isShown) FwDataMiniLcmApi.RemoveAll(kept.ShowComplexFormsInRS, same);
+        else if (!kept.ShowComplexFormsInRS.Contains(same)) kept.ShowComplexFormsInRS.Add(same);
         FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
         if (link.ComponentLexemesRS.Count > 0) return;
         foreach (var type in link.ComplexEntryTypesRS.Except(kept.ComplexEntryTypesRS).ToArray()) kept.ComplexEntryTypesRS.Add(type);

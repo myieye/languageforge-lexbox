@@ -535,6 +535,40 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         refs.Select(r => r.Summary.AnalysisDefaultWritingSystem.Text).Should().Equal(sourceHasAnother ? ["target", "source"] : ["target; source"]);
     }
 
+    /// <summary>FLEx shows the complex form as a subentry of its primary components, and refers to it from those it is shown in</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AComponentInTwoRefs_IsStillShownAsInBoth(bool componentOfBoth)
+    {
+        var other = await CreateEntry("other");
+        ILexEntryRef kept = null!;
+        FwDataApi.Do(() =>
+        {
+            var (one, two) = NewComplexFormTypes();
+            kept = componentOfBoth ? NewComplexFormRef(Target, "same", two, other) : NewComplexFormRef(other, "same", two, Target);
+            kept.PrimaryLexemesRS.Clear();
+            kept.ShowComplexFormsInRS.Clear();
+            var gone = componentOfBoth ? NewComplexFormRef(Source, "same", one, other) : NewComplexFormRef(other, "same", one, Source);
+            Set(gone.PrimaryLexemesRS, gone.ComponentLexemesRS[0]);
+            Set(gone.ShowComplexFormsInRS, gone.ComponentLexemesRS[0]);
+        });
+
+        await Merge();
+
+        var component = componentOfBoth ? Lex(other) : Lex(Target);
+        kept.ComponentLexemesRS.Should().Equal(component);
+        kept.PrimaryLexemesRS.Should().Equal(component);
+        kept.ShowComplexFormsInRS.Should().Equal(component);
+        kept.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("same");
+
+        static void Set(ILcmReferenceSequence<ICmObject> list, ICmObject item)
+        {
+            list.Clear();
+            list.Add(item);
+        }
+    }
+
     [Fact]
     public async Task AComplexFormOfBothInTwoRefs_HasTheRemainingOneOnce()
     {
