@@ -18,5 +18,5 @@ public static class JoinedTexts
         return joined;
     }
 
-    private static bool HasPart(string text, string part) => $"{Separator}{text}{Separator}".Contains($"{Separator}{part}{Separator}");
+    internal static bool HasPart(string text, string part) => $"{Separator}{text}{Separator}".Contains($"{Separator}{part}{Separator}");
 }
