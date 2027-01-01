@@ -2615,6 +2615,11 @@ msgstr "Độ dài:"
 msgid "Let this version use the internet?"
 msgstr ""
 
+#. Shown in the FwLite↔Classic sync panel instead of a number of commits, when Lexbox can't reach the project's Mercurial repository or has no copy of it yet.
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "Lexbox couldn't count the new FieldWorks Classic commits"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
@@ -5196,6 +5201,7 @@ msgstr "Không thể tải ảnh lên"
 #. Fallback value shown when author name or last-change date is unavailable (e.g., in activity history or the sync panel).
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
+#: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Unknown"

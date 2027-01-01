@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge;
 using FwHeadless.Services;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
@@ -37,6 +38,20 @@ public class SyncWorkerTests
         h.Steps.Should().NotContain(HarmonySync);
     }
 
+    /// <summary>For example when Chorus can't reach proxycheck.palaso.org, which it asks before each Send/Receive</summary>
+    [Theory]
+    [InlineData("Sync success: No changes from others", true, true)]
+    [InlineData("Sync success: No changes from others", false, false)]
+    [InlineData("Sync failure: could not push", true, false)]
+    public void SendReceiveWithALoggedError_OnlySucceedsIfEverythingWasSent(string output, bool sent, bool success)
+    {
+        var progress = new SIL.Progress.StringBuilderProgress();
+        progress.WriteException(new Exception("Name or service not known"));
+        if (sent) progress.WriteMessage("Sending changes to {0}", "LexBox");
+
+        new SendReceiveHelpers.LfMergeBridgeResult(output, progress).Success.Should().Be(success);
+    }
+
     [Fact]
     public async Task ExecuteSync_SuccessWithCrdtAndFwChanges_RegeneratesSnapshotAfterSendReceive()
     {
@@ -57,6 +72,21 @@ public class SyncWorkerTests
             PostSendReceive,
             RegenerateSnapshot,
             HarmonySync);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteSync_RecoversAnInterruptedSendReceive_BeforeItLooksForChanges(bool onlyHarmony)
+    {
+        using var h = new SyncWorkerTestHarness();
+        List<string> calls = [];
+        h.SendReceiveMock.Setup(s => s.RecoverInterruptedSendReceive(It.IsAny<FwDataProject>())).Callback(() => calls.Add("recover")).Returns(Task.CompletedTask);
+        h.SendReceiveMock.Setup(s => s.PendingCommitCountBothWays(It.IsAny<FwDataProject>(), h.ProjectCode)).Callback(() => calls.Add("count")).ReturnsAsync(0);
+
+        await h.RunAsync(new SyncResult(CrdtChanges: 0, FwdataChanges: 0), onlyHarmony: onlyHarmony);
+
+        calls.Should().Equal("recover", "count");
     }
 
     [Fact]
