@@ -6,7 +6,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using SIL.LCModel;
-using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -64,25 +63,39 @@ public class FwDataFactorySaveTests : IDisposable
     }
 
     /// <summary>
-    /// Two windows, or a window and the local REST API, share the loaded project. Closing one saves it, and that can come in the middle of a save of the other one.
+    /// Two windows, or a window and the local REST API, share the loaded project. Closing one saves it, and that can come in the middle of an edit in the other one, on another thread.
     /// </summary>
-    [Fact]
-    public async Task ClosingASecondWindow_DoesNotBreakASaveOfTheFirst()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ClosingASecondWindow_DoesNotBreakASaveOfTheFirst(bool secondOneSaves)
     {
         using var first = _factory.GetFwDataMiniLcmApi(_project, true);
-        var second = _factory.GetFwDataMiniLcmApi(_project, true);
+        var second = _factory.GetFwDataMiniLcmApi(_project, secondOneSaves);
         var id = await SaveNewEntry(first, "before");
         (await second.GetEntry(id)).Should().NotBeNull();
+        using var isEditing = new ManualResetEventSlim();
+        var close = Task.Factory.StartNew(() =>
+        {
+            isEditing.Wait();
+            second.Dispose();
+        }, TaskCreationOptions.LongRunning);
 
-        var save = () => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update", "Revert", first.Cache.ActionHandlerAccessor, () =>
+        var edit = Task.Factory.StartNew(() => first.Cache.DoUsingNewOrCurrentUOW("Update", "Revert", () =>
         {
             var entry = first.EntriesRepository.GetObject(id);
             entry.LexemeFormOA.Form.set_String(first.Cache.DefaultVernWs, "after");
-            second.Dispose();
-        });
+            isEditing.Set();
+            // Long enough for a close that doesn't wait
+            close.Wait(500).Should().Be(!secondOneSaves, "only a save has to wait for this edit");
+        }), TaskCreationOptions.LongRunning);
 
-        save.Should().NotThrow();
+        await edit;
+        await close;
+        first.Save();
         (await first.GetEntry(id))!.LexemeForm["en"].Should().Be("after");
+        await _factory.CloseSavedProjectAsync(_project);
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain("after");
     }
 
     [Fact]
