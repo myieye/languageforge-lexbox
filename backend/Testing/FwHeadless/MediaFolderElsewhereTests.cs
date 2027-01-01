@@ -353,8 +353,9 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         await Sync();
 
         (await _fwLite.GetPartOfSpeech(noun))!.Name[AudioWs].Should().Be(recording);
+        // not said.wav: FW Lite has no recordings of pronunciations, so no device can have it, and no link is lost
         (await Rows()).Select(r => Path.GetFileName(r.Filename)).Should()
-            .BeEquivalentTo("word.png", "word.wav", "noun.wav", "said.wav", "custom.wav");
+            .BeEquivalentTo("word.png", "word.wav", "noun.wav", "custom.wav");
     }
 
     /// <summary>FieldWorks stores every link as NFD, and finds the file under either spelling</summary>
