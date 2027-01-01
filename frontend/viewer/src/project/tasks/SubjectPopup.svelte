@@ -125,7 +125,7 @@
       const candidates = [...inputs].filter(input => input.checkVisibility()
         && (input instanceof HTMLInputElement ? !input.readOnly : input.isContentEditable));
       const target = candidates.find(input => !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0]
-        ?? form?.querySelector<HTMLElement>('[role="combobox"]'); // nothing to type in, such as a part of speech
+        ?? [...form?.querySelectorAll<HTMLElement>('[role="combobox"]') ?? []].find(box => box.checkVisibility()); // nothing to type in, such as a part of speech
       target?.focus();
       // WebKit scrolls only a contenteditable's caret line into view, leaving the field's bottom cut off
       target?.scrollIntoView({block: 'nearest'});
