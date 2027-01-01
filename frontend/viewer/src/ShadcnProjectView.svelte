@@ -38,7 +38,8 @@
   const projectContext = useProjectContext();
   const addedWords = useAddedWords();
   $effect(() => {
-    if (projectContext.maybeApi) untrack(() => void addedWords.start());
+    const {current} = addedWords;
+    if (projectContext.maybeApi) untrack(() => void current.start());
   });
 
   // Load idle service into component context for inputs to use
@@ -88,7 +89,7 @@
       </Route>
       <Route path="/add-words">
         {#if features.write}
-          <AddWordsView/>
+          {#key addedWords.current}<AddWordsView/>{/key}
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         {/if}

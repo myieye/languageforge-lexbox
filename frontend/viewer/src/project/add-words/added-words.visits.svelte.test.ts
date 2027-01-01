@@ -4,7 +4,7 @@ import {ConnectionLostError} from '$lib/services/backend-connection';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import {AddedWords, type AddedWord} from './added-words.svelte';
+import {AddedWords, WordsByUser, type AddedWord} from './added-words.svelte';
 import {isOnlyPhoto, isSaved, type StoredWord, type WordStore} from './word-store';
 
 /**
@@ -27,7 +27,7 @@ interface Card {
 
 interface Window {
   user: string;
-  words: AddedWords;
+  readonly words: AddedWords;
   leave: () => void;
   /** Then it looks for what other windows left */
   focus: () => void;
@@ -125,7 +125,15 @@ class History {
   }
 
   #open(user: string): Window {
-    const window = {user, isAlive: true} as Window;
+    let signedIn = $state(user);
+    let page!: WordsByUser;
+    const window = {
+      get user() { return signedIn; },
+      set user(other) { signedIn = other; },
+      get words() { return page.current; },
+      isAlive: true,
+    } as Window;
+    const mine = (entry: IEntry) => this.#checkWhoSends(window, [...Object.values(entry.lexemeForm), ...entry.senses.flatMap(({pictures}) => pictures.map(({mediaUri}) => mediaUri))]);
     const whileAlive = <T>(action: () => T) => window.isAlive
       ? Promise.resolve(action()).then(result => window.isAlive ? result : new Promise<T>(() => {})) : new Promise<T>(() => {});
     const call = <T>(action: () => T) => !window.isAlive ? new Promise<T>(() => {}) : new Promise<T>((resolve, reject) => {
@@ -153,17 +161,17 @@ class History {
     const api = {
       getEntry: (id: string) => call(() => this.#entries.get(id)),
       getMergedInto: () => call(() => undefined),
-      createEntry: (entry: IEntry) => call(() => {
+      createEntry: (entry: IEntry) => mine(entry) && call(() => {
         if (this.#entries.has(entry.id)) throw new Error('exists');
         this.#entries.set(entry.id, structuredClone(entry));
       }),
-      updateEntryIfUnchanged: (before: IEntry, after: IEntry) => call(() => {
+      updateEntryIfUnchanged: (before: IEntry, after: IEntry) => mine(after) && call(() => {
         if (JSON.stringify(change(after.id)) !== JSON.stringify(before)) return null;
         this.#entries.set(after.id, structuredClone(after));
         return after;
       }),
       createPicture: (entryId: string, senseId: string, picture: IPicture) => call(() => void change(entryId).senses.find(({id}) => id === senseId)!.pictures.push(picture)),
-      deleteEntryIfUnchanged: (seen: IEntry) => call(() => {
+      deleteEntryIfUnchanged: (seen: IEntry) => mine(seen) && call(() => {
         this.#entries.delete(seen.id);
         return true;
       }),
@@ -177,10 +185,9 @@ class History {
       put: word => whileAlive(() => void this.#stored.set(word.id, copyOf(word))),
       delete: id => whileAlive(() => void this.#stored.delete(id)),
     };
-    const listen = vi.spyOn(globalThis.window, 'addEventListener');
-    this.#in(window, () => {
+    this.#listening(window, () => {
       window.leave = $effect.root(() => {
-        window.words = new AddedWords({
+        page = new WordsByUser(() => new AddedWords({
           api: () => api,
           find: text => call(() => [...this.#entries.values()].filter(({lexemeForm}) => lexemeForm[WORD] === text)),
           project: 'crdt:demo',
@@ -190,8 +197,18 @@ class History {
           store,
           saveHandler: new SaveHandler(),
           toFlac: file => Promise.resolve(file),
-        });
+        }));
       });
+    });
+    this.#windows.push(window);
+    return window;
+  }
+
+  /** The page starts, for the first time or for another user */
+  #listening(window: Window, start: () => void) {
+    const listen = vi.spyOn(globalThis.window, 'addEventListener');
+    this.#in(window, () => {
+      start();
       flushSync();
       if (this.#chance(.7)) this.#ask(window, this.#pick(this.#list));
       void window.words.start();
@@ -199,8 +216,13 @@ class History {
     const onFocus = listen.mock.calls.find(([type]) => type === 'focus')![1] as (event: Event) => void;
     window.focus = () => this.#in(window, () => onFocus.call(globalThis.window, new Event('focus')));
     listen.mockRestore();
-    this.#windows.push(window);
-    return window;
+  }
+
+  /** The dictionary takes a change for one by who is signed in */
+  #checkWhoSends({user}: Window, parts: string[]): true {
+    const card = this.#cards.find(card => card.parts.some(part => parts.includes(part)));
+    if (card && card.user !== user) this.problems.push(`${parts.join()} of ${card.user} was sent by ${user}`);
+    return true;
   }
 
   #in<T>(window: Window, action: () => T): T {
@@ -382,12 +404,19 @@ class History {
     },
     'open another window': () => this.#windows.length < 2 && void this.#open(this.#windows[0].user),
     'somebody else signs in': (window) => {
-      window.user = window.user === 'one' ? 'two' : 'one';
+      const other = window.user === 'one' ? 'two' : 'one';
       this.#focused = undefined;
-      if (this.#chance(.3)) return `${window.user}, on the open page`;
+      if (this.#chance(.3)) {
+        const before = window.words;
+        this.#listening(window, () => (window.user = other));
+        // The page of the one before closes
+        window.endSaying?.();
+        before.commitRemoval();
+        return `${other}, on the open page`;
+      }
       this.#kill(window);
-      this.#open(window.user);
-      return window.user;
+      this.#open(other);
+      return other;
     },
   };
 
