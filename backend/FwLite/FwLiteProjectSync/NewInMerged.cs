@@ -12,20 +12,39 @@ namespace FwLiteProjectSync;
 /// </summary>
 internal class NewInMerged(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, IReadOnlySet<Guid> singleTextFields)
 {
+    private FieldWorksMerges _all = new([], [], []);
+    private bool _hasChanged;
+
+    /// <summary>Call it before the first diff. What is gone by now isn't late, but was deleted</summary>
+    public async Task Start(MergedEntries merges)
+    {
+        var store = crdt.MergesOfFieldWorks;
+        _all = await store.Load();
+        foreach (var id in await store.FindRestoredOrDeletedInLite([.. _all.Entries.Keys, .. _all.Senses.Keys]))
+        {
+            _hasChanged |= _all.Entries.Remove(id) | _all.Senses.Remove(id);
+        }
+        if (!merges.IsEmpty) _all.Known.UnionWith((await store.FindLost([.. merges.Entries.Keys, .. merges.Senses.Keys], [])).Select(part => part.Id));
+    }
+
     /// <summary>Call it after the first diff, when the merged ones are deleted in the CRDT</summary>
     public async Task<int> TakeAlong(Entry[] snapshot, MergedEntries merges)
     {
         var store = crdt.MergesOfFieldWorks;
-        var all = await store.Load();
-        var hasChanged = await Remember(all, snapshot, merges);
-        if (all.IsEmpty) return 0;
+        var all = _all;
+        var hasChanged = await Remember(all, snapshot, merges) || _hasChanged;
+        if (all.IsEmpty)
+        {
+            if (hasChanged) await store.Save(all);
+            return 0;
+        }
 
         var changes = 0;
-        foreach (var part in await store.FindLost(all)) changes += await TakeAlong(all, part);
+        foreach (var part in await store.FindLost([.. all.Entries.Keys, .. all.Senses.Keys], all.Known)) changes += await TakeAlong(all, part);
         foreach (var (id, merge) in all.Entries.ToArray())
         {
-            if (await store.GetEvenIfDeleted<Entry>(id) is not { DeletedAt: not null } now || await GetTarget(all, id) is not { } intoId || await crdt.GetEntry(intoId) is not { } into) continue;
-            if (Same(merge.Now, now)) continue;
+            if (await store.GetEvenIfDeleted<Entry>(id) is not { DeletedAt: not null } now || Same(merge.Now, now)) continue;
+            if (await GetTarget(all, id) is not { } intoId || await crdt.GetEntry(intoId) is not { } into) continue;
             var result = into.Copy();
             if (MergedTexts.CarryOver(new MergedTexts.Edit<Entry>(WithFields(merge.Now), WithFields(now)), new(WithFields(merge.IntoBefore), into, result, merge.IntoBefore), singleTextFields))
             {
@@ -37,8 +56,8 @@ internal class NewInMerged(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, IReadOnlySe
         }
         foreach (var (id, merge) in all.Senses.ToArray())
         {
-            if (await store.GetEvenIfDeleted<Sense>(id) is not { DeletedAt: not null } now || await GetTarget(all, id) is not { } intoId || await crdt.GetSense(intoId) is not { } into) continue;
-            if (Same(merge.Now, now)) continue;
+            if (await store.GetEvenIfDeleted<Sense>(id) is not { DeletedAt: not null } now || Same(merge.Now, now)) continue;
+            if (await GetTarget(all, id) is not { } intoId || await crdt.GetSense(intoId) is not { } into) continue;
             foreach (var picture in now.Pictures.Where(p => !merge.Now.Pictures.Exists(old => old.Id == p.Id) && !into.Pictures.Exists(other => other.Id == p.Id)))
             {
                 await crdtApi.SubmitCreatePicture(into.EntryId, intoId, picture);
@@ -66,6 +85,8 @@ internal class NewInMerged(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, IReadOnlySe
         var isNew = false;
         var store = crdt.MergesOfFieldWorks;
         var senses = snapshot.SelectMany(e => e.Senses).ToDictionary(s => s.Id);
+        var deletedInLite = await store.FindRestoredOrDeletedInLite([.. merges.Entries.Keys, .. merges.Senses.Keys]);
+        merges = new(merges.Entries.Where(m => !deletedInLite.Contains(m.Key)).ToDictionary(), merges.Senses.Where(m => !deletedInLite.Contains(m.Key)).ToDictionary());
         foreach (var (id, intoId) in merges.Entries)
         {
             // One that Lite merged something into stays, or Lite merged it itself

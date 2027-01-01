@@ -235,10 +235,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+        var newInMerged = new NewInMerged(crdt, crdtApi, customFields.SingleTextFields);
+        await newInMerged.Start(mergeSync.MergesInFieldWorks);
         crdtChanges += await crdt.CollectCustomFieldTexts(() => EntrySync.SyncFull(
             HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi));
-        crdtChanges += await new NewInMerged(crdt, crdtApi, customFields.SingleTextFields).TakeAlong(projectSnapshot.Entries, mergeSync.MergesInFieldWorks);
+        crdtChanges += await newInMerged.TakeAlong(projectSnapshot.Entries, mergeSync.MergesInFieldWorks);
         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
             fwdata.HomographWritingSystem, crdtApi);
         crdtChanges += numberChanges;

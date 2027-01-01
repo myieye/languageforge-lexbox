@@ -1,6 +1,8 @@
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Tests;
+using LcmCrdt.Utils;
+using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
@@ -38,6 +40,16 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await _device.DisposeAsync();
         await base.DisposeAsync();
     }
+
+    /// <summary>As the server does, whose deletes aren't those of a person</summary>
+    protected override async Task<SyncResult> Sync()
+    {
+        using var stamp = StampFieldWorks();
+        return await base.Sync();
+    }
+
+    private IDisposable StampFieldWorks() =>
+        CrdtServices.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
 
     private Task SyncDevice() => _device.DataModel.SyncWith(CrdtServices.GetRequiredService<DataModel>());
 
@@ -205,6 +217,137 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         (await SyncTwice()).Should().Be("B(b1:eb:ea a2 new:example newer) C(c1) D(d1)");
         (await Entry(FwData, "B")).Note["en"].GetPlainText().Should().Contain("own").And.Contain("typed");
+    }
+
+    /// <summary>Somebody in FW Lite deletes the word itself, and doesn't know that it was merged. What they or others had added goes with it, as always</summary>
+    [Theory]
+    [InlineData("A", false)]
+    [InlineData("A", true)]
+    [InlineData("a1", false)]
+    [InlineData("a1", true)]
+    public async Task WhatSomebodyDeletesWithIt_StaysDeleted(string deleted, bool isLate)
+    {
+        if (deleted == "A") await AddSense(_device.Api, "A", Sense("new", "example"));
+        await _device.Api.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("new example"), Sentence = { { "en", new("new", "en") } } });
+        await Component(_device.Api, "C", "A", "a1");
+        await Edit(_device.Api, "A", e => e.Senses[0].Definition["en"] = new RichString("typed", "en"));
+        if (deleted == "A") await _device.Api.DeleteEntry(Id("A"));
+        else await _device.Api.DeleteSense(Id("A"), Id("a1"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        if (isLate) await Sync();
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be(Merged);
+        (await Entry(FwData, "B")).Senses[0].Definition.Should().BeEmpty();
+    }
+
+    /// <summary>Somebody misses the word and restores it. From then on it is a word of its own, and is deleted like any other</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AfterTheMergedWordWasRestored_ItCanBeDeleted(bool inFieldWorks)
+    {
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Sync();
+        await CrdtServices.GetRequiredService<EntryRestoreService>().RestoreEntry(Id("A"));
+        await Sync();
+        await AddSense(Crdt, "A", Sense("new", "example"));
+        await Component(Crdt, "C", "A");
+        await Edit(Crdt, "A", e => e.Note["en"] = new RichString("typed", "en"));
+        await Sync();
+        var before = (await Show(FwData)).Split(' ').SkipWhile(part => !part.StartsWith("B(")).ToArray();
+
+        await ((IMiniLcmApi)(inFieldWorks ? FwData : Crdt)).DeleteEntry(Id("A"));
+
+        (await SyncTwice()).Should().Be(string.Join(' ', before[..^1]));
+        (await Entry(FwData, "B")).Note.Should().BeEmpty();
+    }
+
+    /// <summary>Two people made the same link, so only one of the two counted. It was deleted before the merge</summary>
+    [Fact]
+    public async Task ALinkThatWasDeletedLongAgo_DoesntComeBack()
+    {
+        await Component(_device.Api, "C", "A");
+        await Component(Crdt, "C", "A");
+        await SyncDevice();
+        await Sync();
+        await Crdt.DeleteComplexFormComponent((await Entry(Crdt, "C")).Components.Single());
+        await Sync();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be(Merged);
+    }
+
+    /// <summary>FW Lite already has what would be a loop then</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALinkThatWouldCloseALoop_IsLeftOut(bool isLate)
+    {
+        await Component(_device.Api, "C", "A");
+        await Component(FwData, "B", "C");
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        if (isLate) await Sync();
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be(Merged + " B>C");
+    }
+
+    /// <summary>
+    /// The server's folder comes from a backup, and the rest from Lexbox again. Either with the record from before the late parts went along,
+    /// or from before the merge, which the sync then finds a second time. Nothing is there twice, and what was deleted since doesn't come back
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task WhenTheServerHasAnOldBackup_NothingIsThereTwice(bool isFromBeforeTheMerge, bool deletesIt)
+    {
+        await AddSense(_device.Api, "A", Sense("new", "example"));
+        await Component(_device.Api, "C", "A");
+        await AddPicture(_device.Api, "a1", "picture");
+        await Edit(_device.Api, "A", e => e.Note["en"] = new RichString("typed", "en"));
+        var snapshot = await SavedSnapshot();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        var record = await Crdt.MergesOfFieldWorks.Load();
+        await Sync();
+        if (!isFromBeforeTheMerge) (snapshot, record) = (await SavedSnapshot(), await Crdt.MergesOfFieldWorks.Load());
+        await SyncDevice();
+        await Sync();
+        if (deletesIt)
+        {
+            await Crdt.DeleteSense(Id("B"), Id("new"));
+            await Crdt.DeletePicture(Id("B"), Id("b1"), Id("picture"));
+            await Crdt.DeleteComplexFormComponent((await Entry(Crdt, "C")).Components.Single());
+            await Edit(Crdt, "B", e => e.Note.Remove("en"));
+            await Sync();
+        }
+        await Crdt.MergesOfFieldWorks.Save(record);
+
+        using (StampFieldWorks()) await Fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        await Fixture.RegenerateAndGetSnapshot();
+
+        (await Show(FwData)).Should().Be(deletesIt ? Merged : "B(b1:eb:ea+picture a2 new:example) C(c1) D(d1) C>B");
+        (await Entry(FwData, "B")).Note.Values.Select(text => text.GetPlainText()).Should().Equal(deletesIt ? [] : ["typed"]);
+        (await Show(Crdt)).Should().Be(await Show(FwData));
+    }
+
+    [Fact]
+    public async Task APartOfSpeechThatIsGone_DoesntStopTheSync()
+    {
+        var partOfSpeech = new PartOfSpeech { Id = Guid.NewGuid(), Name = { { "en", "verb" } } };
+        await Crdt.CreatePartOfSpeech(partOfSpeech);
+        await Sync();
+        await SyncDevice();
+        var sense = Sense("new", "example");
+        sense.PartOfSpeechId = partOfSpeech.Id;
+        await AddSense(_device.Api, "A", sense);
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await FwData.DeletePartOfSpeech(partOfSpeech.Id);
+        await Sync();
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2 new:example) C(c1) D(d1)");
     }
 
     private async Task Add(string added)
