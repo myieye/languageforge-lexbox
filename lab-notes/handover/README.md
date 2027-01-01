@@ -26,7 +26,7 @@ Since December 23, agents have built a lot for FieldWorks Lite on two public for
 2. **Release today's develop as it is.** It gives the server a version to go back to.
 3. **Release 1, the groundwork,** as one patch. It rebuilds each project once and prepares it for new kinds of changes. Server first. The steps are in `lab-notes/groundwork.md` on its branch.
 4. **Release 2:** links, variants, merging in FieldWorks projects, custom fields, reversal entries (model versions 4 to 6), as one patch on top. Server first, a few days before the apps. The steps are in `lab-notes/release2/rollout.md` on its branch.
-5. **Release 3, in parts.** It is what #149 has beyond release 2, and has no branch yet. I would start with the page for adding words, search and restoring, because people will see them most and they store nothing new. Then the reviewed mark, subsenses and default views (model versions 7 to 10).
+5. **Release 3, in parts.** It is what #149 has beyond release 2, and has no branch yet. **Cut it from #149, not from the pull requests:** merged one after another on top of release 2, 151 of 211 conflict, and in #149 all of that is solved. I would start with the page for adding words, search and restoring, because people will see them most and they store nothing new. Then the reviewed mark, subsenses and default views (model versions 7 to 10).
 
 **From release 2 on, the server always goes first.** After release 2 there is no way back to a version before release 1.
 
