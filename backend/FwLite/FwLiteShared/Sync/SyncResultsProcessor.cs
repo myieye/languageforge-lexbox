@@ -3,6 +3,7 @@ using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
@@ -70,7 +71,12 @@ public class SyncResultsProcessor(
                 .Select(c => c.EntityId)
                 .ToHashSet();
 
-            var changedEntryIds = new List<Guid>();
+            // Somebody restored these since, here or with another change that arrives. The tables only have what isn't deleted
+            var ids = deletedEntryIds.ToArray();
+            var restoredIds = await dataModel.QueryLatest<Entry, Guid>(entries => entries.Where(e => EF.Parameter(ids).Contains(e.Id)).Select(e => e.Id)).ToArrayAsync();
+            deletedEntryIds.ExceptWith(restoredIds);
+
+            var changedEntryIds = new List<Guid>(restoredIds);
             await foreach (var entryId in syncResults.MissingFromLocal
                                .SelectMany(c => c.Snapshots, (commit, snapshot) => snapshot.Entity)
                                .ToAsyncEnumerable()
@@ -79,7 +85,7 @@ public class SyncResultsProcessor(
                                .Distinct())
             {
                 if (entryId is null || deletedEntryIds.Contains(entryId.Value)) continue;
-                changedEntryIds.Add(entryId.Value);
+                if (!restoredIds.Contains(entryId.Value)) changedEntryIds.Add(entryId.Value);
             }
 
             if (changedEntryIds.Count == 0 && deletedEntryIds.Count == 0) return;
