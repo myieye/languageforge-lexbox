@@ -85,6 +85,16 @@ morph types are synced before entries, because entries reference them. Complex f
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
 
+## Pictures and recordings
+
+FwHeadless always takes a project's files from `LinkedFiles` in the project's folder, because Send/Receive only carries
+those. In FieldWorks a user can choose another folder for linked files (`LinkedFilesRootDir`), but that folder is on their
+computer. While it is somewhere else, files that are added in FieldWorks don't reach FW Lite, and FieldWorks doesn't see
+files from FW Lite, because those arrive in the project's folder. Existing files and links stay.
+
+A file that vanished from the repository is only deleted in FW Lite if FieldWorks has no link to it any more, and not while
+the folder is somewhere else. Otherwise its link stays and works again when the file comes back.
+
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the

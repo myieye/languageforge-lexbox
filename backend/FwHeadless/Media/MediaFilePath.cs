@@ -12,6 +12,12 @@ namespace FwHeadless.Media;
 /// </summary>
 public static class MediaFilePath
 {
+    /// <summary>
+    /// Where the server has a project's pictures and recordings. Send/Receive only carries the files that are here. In FieldWorks the user
+    /// can choose another folder (LangProject.LinkedFilesRootDir), but that is on their computer.
+    /// </summary>
+    public static string LinkedFilesFolder(string fwDataFolder) => Path.Join(fwDataFolder, MediaFileController.LinkedFiles);
+
     public static string Normalize(string path) => path.Replace('\\', '/');
 
     // NFC like FLEx names recordings (LabeledMultiStringView.CreateNewSoundFilename); other FLEx media keeps the source spelling.

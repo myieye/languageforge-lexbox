@@ -1,0 +1,343 @@
+using FluentAssertions;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
+using FwDataMiniLcmBridge.Media;
+using FwDataMiniLcmBridge.Tests.Fixtures;
+using FwHeadless;
+using FwHeadless.Media;
+using FwHeadless.Services;
+using FwLiteProjectSync;
+using LcmCrdt;
+using LcmCrdt.MediaServer;
+using LexCore.Entities;
+using LexData;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Media;
+using MiniLcm.Models;
+using Moq;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
+using Testing.Fixtures;
+using MediaFile = LexCore.Entities.MediaFile;
+
+namespace Testing.FwHeadless;
+
+/// <summary>
+/// A FieldWorks user chooses another folder for the linked files. Send/Receive brings the setting, but the folder is on their computer.
+/// Real are the FieldWorks project, the databases and the merge. There is no Send/Receive: FieldWorks edits the server's project.
+/// </summary>
+[Collection(nameof(TestingServicesFixture))]
+[Trait("Category", "RequiresDb")]
+public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncLifetime
+{
+    private const string AudioWs = "en-Zxxx-x-audio";
+    private const string UserFolder = "/media/of/this/computer";
+
+    private readonly Guid _projectId = Guid.NewGuid();
+    private readonly string _folder = Path.GetFullPath(Path.Combine(".", $"MediaFolderElsewhere-{Guid.NewGuid():N}"));
+    private ServiceProvider _services = null!;
+    private AsyncServiceScope _scope;
+    private FwDataProject _fwDataProject = null!;
+    private FwDataMiniLcmApi _fwData = null!;
+    private IMiniLcmApi _fwLite = null!;
+
+    private T Get<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
+    private LcmCache Cache => _fwData.Cache;
+    private int AudioWsHandle => Cache.ServiceLocator.WritingSystemManager.Get(AudioWs).Handle;
+    private string LinkedFiles => Path.Combine(_fwDataProject.ProjectFolder, "LinkedFiles");
+
+    public async Task InitializeAsync()
+    {
+        _services = testing.ConfigureServices(s =>
+        {
+            s.AddFwHeadless().AddTestFwDataBridge().Configure<FwHeadlessConfig>(config =>
+            {
+                config.LexboxUrl = "http://localhost/";
+                config.LexboxUsername = "admin";
+                config.LexboxPassword = "pass";
+                config.ProjectStorageRoot = _folder;
+                config.MediaFileAuthority = "localhost";
+            });
+            s.RemoveAll<IMediaAdapter>();
+            s.AddScoped<IMediaAdapter, LexboxFwDataMediaAdapter>();
+            s.RemoveAll<ISendReceiveService>();
+            s.AddSingleton(Mock.Of<ISendReceiveService>());
+            s.Configure<LcmCrdtConfig>(c => c.EnableProjectDataFileCache = false);
+        });
+        _scope = _services.CreateAsyncScope();
+        var code = "mf-" + _projectId.ToString("N")[..10];
+        var db = Get<LexBoxDbContext>();
+        db.Projects.Add(new Project
+        {
+            Id = _projectId, Name = "Media folder", Code = code, Type = ProjectType.FLEx,
+            RetentionPolicy = RetentionPolicy.Test, IsConfidential = false, LastCommit = null, Organizations = [], Users = []
+        });
+        await db.SaveChangesAsync();
+
+        _fwDataProject = Get<IOptions<FwHeadlessConfig>>().Value.GetFwDataProject(code, _projectId);
+        _services.GetRequiredService<MockFwProjectLoader>().NewProject(_fwDataProject, "en", "en");
+        _fwData = Get<FwDataFactory>().GetFwDataMiniLcmApi(_fwDataProject, false);
+        Directory.CreateDirectory(Path.Combine(LinkedFiles, "Pictures"));
+        Directory.CreateDirectory(Path.Combine(LinkedFiles, "AudioVisual"));
+        await _fwData.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = AudioWs, Name = "audio", Abbreviation = "audio", Font = "Arial", Type = WritingSystemType.Vernacular });
+        var crdtProject = await Get<CrdtProjectsService>().CreateProject(new("Media folder", "server", Id: _projectId, Path: _folder, FwProjectId: _fwData.ProjectId));
+        _fwLite = await _scope.ServiceProvider.OpenCrdtProject(crdtProject);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await Get<LexBoxDbContext>().Files.Where(f => f.ProjectId == _projectId).ExecuteDeleteAsync();
+        await Get<LexBoxDbContext>().Projects.Where(p => p.Id == _projectId).ExecuteDeleteAsync();
+        await _scope.DisposeAsync();
+        await _services.DisposeAsync();
+        try { Directory.Delete(_folder, true); } catch (IOException) { /* best effort */ }
+    }
+
+    /// <summary>What SyncWorker does, without the Send/Receive</summary>
+    private async Task Sync()
+    {
+        Get<LexBoxDbContext>().ChangeTracker.Clear(); // each sync has its own
+        var snapshots = Get<ProjectSnapshotService>();
+        await Get<MediaFileService>().SyncMediaFiles(Cache);
+        await Get<MediaFileService>().SyncMediaFiles(_projectId, Get<LcmMediaService>());
+        var syncService = Get<CrdtFwdataProjectSyncService>();
+        if (await snapshots.GetProjectSnapshot(_fwDataProject) is { } lastMerge) await syncService.Sync(_fwLite, _fwData, lastMerge);
+        else await syncService.Import(_fwLite, _fwData);
+        await snapshots.RegenerateProjectSnapshot(_fwLite, _fwDataProject, keepBackup: false);
+    }
+
+    private void EditInFieldWorks(Action edit) => UndoableUnitOfWorkHelper.Do("Edit", "Undo", Cache.ActionHandlerAccessor, edit);
+    private void ChooseFolder(string folder) => EditInFieldWorks(() => Cache.LangProject.LinkedFilesRootDir = folder);
+
+    /// <summary>A word with a recording and a picture, made in FieldWorks</summary>
+    private Guid AddWordInFieldWorks(string name)
+    {
+        File.WriteAllText(Path.Combine(LinkedFiles, "AudioVisual", $"{name}.wav"), name);
+        File.WriteAllText(Path.Combine(LinkedFiles, "Pictures", $"{name}.png"), name);
+        ILexEntry entry = null!;
+        EditInFieldWorks(() =>
+        {
+            var services = Cache.ServiceLocator;
+            entry = services.GetInstance<ILexEntryFactory>().Create();
+            entry.LexemeFormOA = services.GetInstance<IMoStemAllomorphFactory>().Create();
+            entry.LexemeFormOA.MorphTypeRA = services.GetInstance<IMoMorphTypeRepository>().GetObject(MoMorphTypeTags.kguidMorphStem);
+            entry.LexemeFormOA.Form.set_String(Cache.DefaultVernWs, name);
+            entry.CitationForm.set_String(AudioWsHandle, $"{name}.wav");
+            var sense = services.GetInstance<ILexSenseFactory>().Create();
+            entry.SensesOS.Add(sense);
+            sense.Gloss.set_String(Cache.DefaultAnalWs, name);
+            var picture = services.GetInstance<ICmPictureFactory>().Create();
+            sense.PicturesOS.Add(picture);
+            picture.UpdatePicture(Path.Combine(LinkedFiles, "Pictures", $"{name}.png"), null, CmFolderTags.LocalPictures, 0);
+        });
+        return entry.Guid;
+    }
+
+    private void RemoveMediaInFieldWorks(Guid word)
+    {
+        EditInFieldWorks(() =>
+        {
+            var entry = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(word);
+            entry.CitationForm.set_String(AudioWsHandle, (string?)null);
+            entry.SensesOS[0].PicturesOS.Clear();
+        });
+    }
+
+    private static async Task<(string? Recording, string? Picture)> MediaOf(IMiniLcmReadApi api, Guid word)
+    {
+        var entry = await api.GetEntry(word);
+        return (entry!.CitationForm.Values.TryGetValue(AudioWs, out var recording) ? recording : null, entry.Senses[0].Pictures.SingleOrDefault()?.MediaUri.ToString());
+    }
+
+    private Task<MediaFile[]> Rows() => Get<LexBoxDbContext>().Files.AsNoTracking().Where(f => f.ProjectId == _projectId).ToArrayAsync();
+    private async Task<Guid[]> Resources() => (await Get<LcmMediaService>().AllResources()).Select(r => r.Id).ToArray();
+
+    private async Task<(string Recording, string Picture)> SyncedMediaOf(Guid word)
+    {
+        var (recording, picture) = await MediaOf(_fwLite, word);
+        recording.Should().NotBeNull().And.NotBe(MediaUri.NotFoundString);
+        picture.Should().NotBeNull().And.NotBe(MediaUri.NotFoundString);
+        return (recording!, picture!);
+    }
+
+    /// <summary>A file from FW Lite, uploaded to the server</summary>
+    private async Task<MediaUri> Upload(string subfolder, string name)
+    {
+        var id = Guid.NewGuid();
+        Get<LexBoxDbContext>().ChangeTracker.Clear();
+        var row = new MediaFile { Id = id, ProjectId = _projectId, Filename = MediaFilePath.ForUpload(subfolder, id, name), Revision = 0 };
+        await Get<MediaFileService>().SaveMediaFile(row, new MemoryStream([1, 2, 3]));
+        return new MediaUri(id, "localhost");
+    }
+
+    [Theory]
+    [InlineData(UserFolder)]
+    [InlineData(@"C:\Users\somebody\Media")]
+    [InlineData("%MyDocuments%/Media")]
+    [InlineData("%proj%/Media")]
+    [InlineData("%proj%/linkedfiles/")]
+    [InlineData("")]
+    public async Task LinksStay_WhereverTheUserKeepsTheFiles(string folder)
+    {
+        var word = AddWordInFieldWorks("word");
+        await Sync();
+        var media = await SyncedMediaOf(word);
+        var rows = (await Rows()).Select(r => r.Id).ToArray();
+
+        ChooseFolder(folder);
+        await Sync();
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+        (await MediaOf(_fwData, word)).Should().Be(media);
+        (await Rows()).Select(r => r.Id).Should().BeEquivalentTo(rows);
+        (await Rows()).Should().OnlyContain(r => r.Revision == 1);
+        (await Resources()).Should().BeEquivalentTo(rows);
+    }
+
+    [Fact]
+    public async Task ARecordingAndAPictureFromFwLite_ReachFieldWorksAndStay()
+    {
+        var word = AddWordInFieldWorks("word");
+        ChooseFolder(UserFolder);
+        await Sync();
+        var setting = Cache.LangProject.LinkedFilesRootDir;
+
+        var recording = await Upload("AudioVisual", "new.wav");
+        var picture = await Upload("Pictures", "nü.png");
+        var entry = (await _fwLite.GetEntry(word))!;
+        var changed = entry.Copy();
+        changed.CitationForm[AudioWs] = recording.ToString();
+        await _fwLite.UpdateEntry(entry, changed);
+        await _fwLite.DeletePicture(word, entry.Senses[0].Id, entry.Senses[0].Pictures[0].Id);
+        await _fwLite.CreatePicture(word, entry.Senses[0].Id, new Picture { Id = Guid.NewGuid(), MediaUri = picture });
+        for (var i = 0; i < 2; i++)
+        {
+            await Sync();
+            (await MediaOf(_fwLite, word)).Should().Be((recording.ToString(), picture.ToString()));
+            (await MediaOf(_fwData, word)).Should().Be((recording.ToString(), picture.ToString()));
+        }
+
+        // relative to the folder, so that FieldWorks finds them wherever it is
+        var lexEntry = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(word);
+        lexEntry.CitationForm.get_String(AudioWsHandle).Text.Should().Be($"{recording.FileId}/new.wav");
+        lexEntry.SensesOS[0].PicturesOS.Single().PictureFileRA.InternalPath.Normalize().Should().Be($"Pictures/{picture.FileId}/nü.png");
+        Cache.LangProject.LinkedFilesRootDir.Should().Be(setting, "it is the user's setting");
+    }
+
+    [Fact]
+    public async Task TwoPicturesOfOneFile_ShareItsObjectInFieldWorks()
+    {
+        var word = AddWordInFieldWorks("word");
+        ChooseFolder(UserFolder);
+        await Sync();
+        var (_, picture) = await SyncedMediaOf(word);
+        var entry = (await _fwLite.GetEntry(word))!;
+
+        await _fwLite.CreatePicture(word, entry.Senses[0].Id, new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(picture) });
+        await Sync();
+
+        var pictures = Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(word).SensesOS[0].PicturesOS;
+        pictures.Should().HaveCount(2);
+        pictures[1].PictureFileRA.Should().BeSameAs(pictures[0].PictureFileRA, "FieldWorks deletes a file with its object's last picture");
+    }
+
+    [Fact]
+    public async Task WhatIsRemovedInFieldWorks_IsRemovedInFwLite()
+    {
+        var word = AddWordInFieldWorks("word");
+        ChooseFolder(UserFolder);
+        await Sync();
+        await SyncedMediaOf(word);
+
+        RemoveMediaInFieldWorks(word);
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Should().Be((null, null));
+    }
+
+    /// <summary>What the server did to projects before it ignored the setting</summary>
+    [Fact]
+    public async Task LostLinks_ComeBackWithTheNextSync()
+    {
+        var word = AddWordInFieldWorks("word");
+        await Sync();
+        ChooseFolder(UserFolder);
+        var entry = (await _fwLite.GetEntry(word))!;
+        var broken = entry.Copy();
+        broken.CitationForm[AudioWs] = MediaUri.NotFoundString;
+        await _fwLite.UpdateEntry(entry, broken);
+        var picture = entry.Senses[0].Pictures[0];
+        await _fwLite.UpdatePicture(word, entry.Senses[0].Id, picture, new Picture { Id = picture.Id, Order = picture.Order, MediaUri = MediaUri.NotFound });
+        await Get<LexBoxDbContext>().Files.Where(f => f.ProjectId == _projectId).ExecuteDeleteAsync();
+        foreach (var resource in await Resources()) await Get<LcmMediaService>().DeleteResource(resource);
+        await Get<ProjectSnapshotService>().RegenerateProjectSnapshot(_fwLite, _fwDataProject, keepBackup: false);
+
+        await Sync();
+
+        var media = await SyncedMediaOf(word);
+        (await MediaOf(_fwData, word)).Should().Be(media);
+        (await Resources()).Should().HaveCount(2);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task FilesThatVanishWithTheirLinksLeft_KeepThem(bool folderElsewhere)
+    {
+        // FieldWorks offers to move the files to the new folder. Then Send/Receive deletes them in the repository.
+        var word = AddWordInFieldWorks("wörd"); // FieldWorks stores links as NFD
+        var plugin = await Upload("Plugins", "plugin.html");
+        await Sync();
+        var media = await SyncedMediaOf(word);
+        var before = await Rows();
+        if (folderElsewhere) ChooseFolder(UserFolder);
+
+        Directory.Move(LinkedFiles, LinkedFiles + "-moved");
+        await Sync();
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+
+        // from now on the folder isn't empty
+        await Upload("AudioVisual", "new.wav");
+        await Sync();
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+        (await MediaOf(_fwData, word)).Should().Be(media);
+        (await Resources()).Should().Contain([new MediaUri(media.Recording).FileId, new MediaUri(media.Picture).FileId]);
+        // FieldWorks has no links to plugins, so without the setting it looks as if somebody deleted it
+        (await Resources()).Contains(plugin.FileId).Should().Be(folderElsewhere);
+
+        // the files come back
+        foreach (var folder in new[] { "AudioVisual", "Pictures" })
+        foreach (var file in Directory.GetFiles(Path.Combine(LinkedFiles + "-moved", folder)))
+        {
+            Directory.CreateDirectory(Path.Combine(LinkedFiles, folder));
+            File.Move(file, Path.Combine(LinkedFiles, folder, Path.GetFileName(file)));
+        }
+        await Sync();
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+        (await Rows()).Where(r => before.Any(b => b.Id == r.Id && !r.Filename.Contains("plugin"))).Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task FilesThatAreDeletedInFieldWorks_AreGone(bool theOnlyOnes)
+    {
+        var word = AddWordInFieldWorks("word");
+        ChooseFolder(@"%proj%\LinkedFiles"); // the usual one, as Windows writes it
+        var other = theOnlyOnes ? (Guid?)null : AddWordInFieldWorks("other");
+        await Sync();
+        await SyncedMediaOf(word);
+
+        RemoveMediaInFieldWorks(word);
+        File.Delete(Path.Combine(LinkedFiles, "AudioVisual", "word.wav"));
+        File.Delete(Path.Combine(LinkedFiles, "Pictures", "word.png"));
+        if (theOnlyOnes) Directory.Delete(LinkedFiles, true); // Mercurial keeps no empty folders
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Should().Be((null, null));
+        (await Rows()).Should().HaveCount(theOnlyOnes ? 0 : 2);
+        (await Resources()).Should().HaveCount(theOnlyOnes ? 0 : 2);
+        if (other is not null) await SyncedMediaOf(other.Value);
+    }
+}
