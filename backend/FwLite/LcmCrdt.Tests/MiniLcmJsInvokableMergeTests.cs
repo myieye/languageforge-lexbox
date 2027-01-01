@@ -2,6 +2,7 @@ using FwLiteShared;
 using FwLiteShared.Events;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
+using LcmCrdt.Data;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -96,6 +97,32 @@ public class MiniLcmJsInvokableMergeTests : IAsyncLifetime
         await Create(api: api.Object).MergeEntries(entry with { Id = Guid.NewGuid() }, entry, entry, []);
 
         api.Verify(a => a.MergeEntries(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IReadOnlyDictionary<Guid, Guid>>(), true));
+    }
+
+    /// <summary>FieldWorks can only have what left this device</summary>
+    [Fact]
+    public async Task KnowsWhetherTheMergeWasSynced()
+    {
+        var js = Create();
+        var source = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var target = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await UpdateSyncDate();
+        (await js.IsMergeSynced(source.Id)).Should().BeFalse("it isn't merged");
+        await js.MergeEntries(source, target, target, []);
+        (await js.IsMergeSynced(source.Id)).Should().BeFalse();
+
+        await UpdateSyncDate();
+
+        (await js.IsMergeSynced(source.Id)).Should().BeTrue();
+        await js.UndoMergeEntries(source.Id);
+        await js.MergeEntries(source, target, target, []);
+        (await js.IsMergeSynced(source.Id)).Should().BeFalse("this is another merge");
+
+        async Task UpdateSyncDate()
+        {
+            var repository = _fixture.GetService<SyncRepository>();
+            await repository.UpdateSyncDate(DateTimeOffset.UtcNow, (await repository.GetUnsyncedCommits()).Select(c => c.Id));
+        }
     }
 
     /// <summary>So that the history offers to undo only the last one</summary>

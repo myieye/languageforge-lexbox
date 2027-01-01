@@ -21,6 +21,10 @@
   import {findObject, objectOf, withSubject, type SubjectObject} from './task-edit.svelte';
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
+  import AudioInput from '$lib/components/field-editors/audio-input.svelte';
+  import PictureImage from '$lib/entry-editor/field-editors/PictureImage.svelte';
+  import {recordingsOf, unwrittenKind} from '$lib/components/dictionary/unwritten-word';
+  import {useWritingSystemService} from '$project/data';
   import WritingSystemName from './WritingSystemName.svelte';
   import {subjectsFrom} from './round-total';
   import {useProjectContext} from '$project/project-context.svelte';
@@ -50,6 +54,7 @@
   // Fixed, because saving on destroy needs it after it is gone. Keyed by its id in TaskView.
   const task = untrack(() => currentTask);
   const viewService = useViewService();
+  const writingSystemService = useWritingSystemService();
   const shownFields = $derived([...task.subjectFields, ...task.optionalFields ?? []]);
   const autosave = useEntryAutosave();
   const notifyNotSaved = useNotifyNotSaved();
@@ -265,6 +270,17 @@
           <RootFields>
             <DictionaryEntry {entry} headwordClass="text-2xl" highlightSenseId={subject?.sense?.id} highlightExampleId={subject?.exampleSentence?.id} hideExamples={task.subjectType !== 'example-sentence'}/>
           </RootFields>
+          {#if unwrittenKind(entry, writingSystemService.vernacular)}
+            <!-- What there is to write down -->
+            <div class="mt-2 flex flex-wrap items-center gap-4" data-testid="unwritten-media">
+              {#each entry.senses.flatMap(sense => sense.pictures) as picture (picture.id)}
+                <PictureImage {picture} readonly />
+              {/each}
+              {#each recordingsOf(entry, writingSystemService.vernacular) as audioId (audioId)}
+                <AudioInput {audioId} readonly />
+              {/each}
+            </div>
+          {/if}
         {/if}
       </div>
       <div class="flex flex-col gap-4 p-4 pb-0">

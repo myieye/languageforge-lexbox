@@ -1247,7 +1247,7 @@ public partial class FwDataMiniLcmApi(
         return richString;
     }
 
-    private string ToMediaUri(string tsString)
+    internal string ToMediaUri(string tsString)
     {
         var audioVisualRoot = Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder);
         string fullFilePath;
@@ -1480,6 +1480,13 @@ public partial class FwDataMiniLcmApi(
                 e.Example.SearchValue(entry.Cache, query!, matchDiacritics) ||
                 e.TranslationsOC.Any(t => t.Translation.SearchValue(entry.Cache, query!, matchDiacritics)))));
     }
+
+    /// <summary>All senses below this one, at any depth</summary>
+    public IReadOnlySet<Guid> GetSubsenseIds(Guid senseId) =>
+        SenseRepository.TryGetObject(senseId, out var sense) ? sense.AllSenses.Where(s => s != sense).Select(s => s.Guid).ToHashSet() : new HashSet<Guid>();
+
+    public Guid[] GetSenseIds(Guid entryId) =>
+        EntriesRepository.TryGetObject(entryId, out var entry) ? [.. entry.AllSenses.Select(s => s.Guid)] : [];
 
     /// <summary>The headword form and all allomorphs of an entry</summary>
     public MultiString[] GetForms(Guid entryId)
@@ -2426,7 +2433,7 @@ public partial class FwDataMiniLcmApi(
                     if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
                     // liblcm only takes it along when neither is a subsense
                     into.Entry.KeepMsasWithinTheirEntries();
-                    new LexEntryMerge(this).CombineSenses(sense, into, result.PartOfSpeechId);
+                    new LexEntryMerge(this).CombineSenses(sense, into, result);
                     WriteTexts(into, result);
                 });
         }

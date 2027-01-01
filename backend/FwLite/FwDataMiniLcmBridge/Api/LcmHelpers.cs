@@ -16,16 +16,14 @@ internal static class LcmHelpers
     {
         var citationFormTs =
             ws.HasValue ? entry.CitationForm.get_String(ws.Value)
-            : entry.CitationForm.StringCount > 0 ? entry.CitationForm.BestVernacularAlternative
-            : null;
+            : BestWrittenVernacular(entry.CitationForm, entry.Cache);
         var citationForm = citationFormTs?.Text?.Trim(WhitespaceChars);
 
         if (!string.IsNullOrEmpty(citationForm)) return citationForm;
 
         var lexemeFormTs =
             ws.HasValue ? entry.LexemeFormOA?.Form.get_String(ws.Value)
-            : entry.LexemeFormOA?.Form.StringCount > 0 ? entry.LexemeFormOA?.Form.BestVernacularAlternative
-            : null;
+            : BestWrittenVernacular(entry.LexemeFormOA?.Form, entry.Cache);
         var lexemeForm = lexemeFormTs?.Text?.Trim(WhitespaceChars);
 
         if (string.IsNullOrEmpty(lexemeForm) || !applyMorphTokens) return lexemeForm;
@@ -34,6 +32,18 @@ internal static class LcmHelpers
         var leading = morphType?.Prefix ?? "";
         var trailing = morphType?.Postfix ?? "";
         return (leading + lexemeForm + trailing).Trim(WhitespaceChars);
+    }
+
+    //a recording holds the name of its file, which is not a headword
+    private static ITsString? BestWrittenVernacular(IMultiUnicode? form, LcmCache cache)
+    {
+        if (form is null || form.StringCount == 0) return null;
+        var best = form.BestVernacularAlternative;
+        if (best.Length == 0 || !cache.GetWritingSystemId(best.get_WritingSystemAt(0)).IsAudio) return best;
+        return cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems
+            .Where(ws => !cache.GetWritingSystemId(ws.Handle).IsAudio)
+            .Select(ws => form.get_String(ws.Handle))
+            .FirstOrDefault(text => !string.IsNullOrEmpty(text?.Text));
     }
 
     internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)

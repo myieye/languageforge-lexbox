@@ -268,6 +268,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         // Before the merges are repeated in FieldWorks, which joins the texts of the merged ones
         customFields.KeepTextsThatCrdtDidNotTake(mergedFwDataEntries, crdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        (merged, var movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
+        crdtChanges += movedSubsenses;
         fwdataChanges += merged.Changes;
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back

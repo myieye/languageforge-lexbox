@@ -5,6 +5,7 @@
   import {useWritingSystemService} from '$project/data';
   import {useViewService} from '$lib/views/view-service.svelte';
   import HomographNumber from './HomographNumber.svelte';
+  import UnwrittenWord from './UnwrittenWord.svelte';
 
   let {
     entry,
@@ -51,8 +52,6 @@
       >{headword.value}<HomographNumber homographNumber={entry.homographNumber} /></span
     >
   {:else}
-    {#if placeholder}
-      <span class="text-muted-foreground">{placeholder}</span>
-    {/if}
+    <span class="text-muted-foreground"><UnwrittenWord {entry} fallback={placeholder} /></span>
   {/each}
 </strong>

@@ -3,6 +3,8 @@
   import ProjectSidebar from './project/ProjectSidebar.svelte';
   import BrowseView from './project/browse/BrowseView.svelte';
   import TasksView from './project/tasks/TasksView.svelte';
+  import AddWordsView from './project/add-words/AddWordsView.svelte';
+  import {useAddedWords} from './project/add-words/added-words.svelte';
   import DashboardView from './project/dashboard/DashboardView.svelte';
   import {initViewService} from '$lib/views/view-service.svelte';
   import {initEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
@@ -23,7 +25,7 @@
   import DuplicatesView from '$lib/merge/DuplicatesView.svelte';
   import MergeView from '$lib/merge/MergeView.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
-  import {onMount} from 'svelte';
+  import {onMount, untrack} from 'svelte';
   import WritingSystemFonts from '$lib/writing-system/WritingSystemFonts.svelte';
   import {useAppStorage} from '$lib/storage';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
@@ -39,6 +41,10 @@
   initEntryAutosave();
   const features = useFeatures();
   const projectContext = useProjectContext();
+  const addedWords = useAddedWords();
+  $effect(() => {
+    if (projectContext.maybeApi) untrack(() => void addedWords.start());
+  });
   // Entries take the names of their parts of speech from this list, and others may have renamed some
   const partsOfSpeech = usePartsOfSpeech();
   const projectEventBus = useProjectEventBus();
@@ -88,6 +94,13 @@
       <Route path="/tasks">
         {#if features.write}
           <TasksView/>
+        {:else if projectContext.featuresLoaded}
+          {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
+        {/if}
+      </Route>
+      <Route path="/add-words">
+        {#if features.write}
+          <AddWordsView/>
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         {/if}

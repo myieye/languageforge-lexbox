@@ -71,9 +71,15 @@ public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
         //todo choose ws by preference based on ws order/default
         //todo this does not apply morph tokens — see #1284
         //https://github.com/sillsdev/languageforge-lexbox/issues/1284
-        var word = CitationForm.Values.OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
-        if (string.IsNullOrEmpty(word)) word = LexemeForm.Values.OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
+        var word = FirstWrittenForm(CitationForm);
+        if (string.IsNullOrEmpty(word)) word = FirstWrittenForm(LexemeForm);
         return string.IsNullOrEmpty(word) ? UnknownHeadword : word;
+    }
+
+    //a recording holds the address of its file, which is not a name
+    private static string? FirstWrittenForm(MultiString form)
+    {
+        return form.Values.Where(kvp => !kvp.Key.IsAudio).OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
     }
 
     /// <summary>

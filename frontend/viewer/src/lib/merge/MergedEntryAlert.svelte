@@ -10,9 +10,11 @@
   import {navigate, useRouter} from 'svelte-routing';
   import {t} from 'svelte-i18n-lingui';
   import {useMergeLabels} from './merge-labels';
+  import UndoMergeNote from './UndoMergeNote.svelte';
 
   /** Shown on a word that somebody merged into another one while it was open. */
-  const {into, unsaved = false, onundo}: {
+  const {mergedId, into, unsaved = false, onundo}: {
+    mergedId: string;
     /** The word it is in now. Missing: that one was deleted since. */
     into?: IEntry;
     /** Something was typed that could not be saved any more */
@@ -25,6 +27,7 @@
   const labels = useMergeLabels();
   const {base} = useRouter();
   const view = $derived(viewService.currentView);
+  const noteId = $props.id();
   let undoing = $state(false);
 
   async function undo() {
@@ -57,8 +60,11 @@
         <Button size="sm" class="max-md:min-h-11" onclick={() => navigate(`${$base.uri}/browse?${entryBrowseParams(into.id)}`)}>{$t`Go to ${labels.word(into)}`}</Button>
       {/if}
       {#if features.undoMergeEntries}
-        <Button size="sm" class="max-md:min-h-11" variant="secondary" onclick={undo} loading={undoing}>{$t`Undo merge`}</Button>
+        <Button size="sm" class="max-md:min-h-11" variant="secondary" onclick={undo} loading={undoing} aria-describedby={noteId}>{$t`Undo merge`}</Button>
       {/if}
     </div>
+    {#if features.undoMergeEntries}
+      <UndoMergeNote id={noteId} {mergedId} />
+    {/if}
   </Alert.Description>
 </Alert.Root>

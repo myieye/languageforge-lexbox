@@ -184,6 +184,14 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     /// <summary>With all that this device knows was merged into it</summary>
     public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddChange(await EntryMerge.Delete<T>(dataModel, id));
 
+    /// <summary>Whether Lexbox has the merge of this entry, so that FieldWorks can have it too. False if it isn't merged</summary>
+    public async Task<bool> IsMergeSynced(Guid mergedEntryId)
+    {
+        if (await GetEvenIfMerged<Entry>(mergedEntryId) is not { Merged.CommitId: var commitId }) return false;
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.IsCommitSynced(commitId);
+    }
+
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
         var undo = await PlanUndo(mergedEntryId);

@@ -174,7 +174,7 @@
     if (!draftSense) return [];
     const fields = viewService.currentView.senseFields;
     if (shown(fields, 'gloss', 'definition')) {
-      return writingSystemService.firstGloss(draftSense) || writingSystemService.firstDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
+      return writingSystemService.hasGlossOrDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
     }
     if (shown(fields, 'partOfSpeechId', 'semanticDomains') || hasShownCustomFields(fields)) {
       return draftSense.partOfSpeechId || draftSense.semanticDomains.length || hasCustomTexts(draftSense) ? [] : [$t`Fill in at least one field`];

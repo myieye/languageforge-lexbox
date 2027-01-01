@@ -20,7 +20,7 @@
   const viewService = useViewService();
   const view = $derived(viewService.currentView);
 
-  const hasText = $derived(!!sense && !!(writingSystemService.firstGloss(sense) || writingSystemService.firstDef(sense)));
+  const hasText = $derived(!!sense && writingSystemService.hasGlossOrDef(sense));
   const gloss = $derived(knownGloss(sense, target.senses));
   const lost = $derived(leftOut(entry, target, writingSystemService, publications.mainPublication?.id));
 
