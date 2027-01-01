@@ -176,7 +176,8 @@ public class FwDataMiniLcmApi(
     public async Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
         var type = writingSystem.Type;
-        var exitingWs = type == WritingSystemType.Analysis ? Cache.ServiceLocator.WritingSystems.AnalysisWritingSystems : Cache.ServiceLocator.WritingSystems.VernacularWritingSystems;
+        // One that is only hidden in FieldWorks is shown again. The sync doesn't ask for that if FieldWorks hid it since the last one
+        var exitingWs = type == WritingSystemType.Analysis ? WritingSystemContainer.CurrentAnalysisWritingSystems : WritingSystemContainer.CurrentVernacularWritingSystems;
         if (exitingWs.Any(ws => ws.Id == writingSystem.WsId))
         {
             throw new DuplicateObjectException($"Writing system '{writingSystem.WsId.Code}' already exists");
@@ -1239,7 +1240,8 @@ public class FwDataMiniLcmApi(
                 AddComplexFormComponent(lexEntry, complexFormComponent, position);
             });
         return Task.FromResult(ToComplexFormComponents(EntriesRepository.GetObject(complexFormComponent.ComplexFormEntryId))
-            .Single(c => c.ComponentEntryId == complexFormComponent.ComponentEntryId && c.ComponentSenseId == complexFormComponent.ComponentSenseId));
+            .Single(c => c.ComponentSenseId == complexFormComponent.ComponentSenseId
+                && (c.ComponentSenseId is not null || c.ComponentEntryId == complexFormComponent.ComponentEntryId)));
     }
 
     public Task MoveComplexFormComponent(ComplexFormComponent component, BetweenPosition<ComplexFormComponent> between)
