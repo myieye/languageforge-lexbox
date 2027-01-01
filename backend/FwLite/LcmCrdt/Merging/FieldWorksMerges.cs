@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Data;
+using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -34,13 +35,41 @@ public class FieldWorksMergeStore(DataModel dataModel, IDbContextFactory<LcmCrdt
     public async Task<T?> GetEvenIfDeleted<T>(Guid id) where T : class => await dataModel.GetLatest<T>(id);
 
     /// <summary>
+    /// Of these, the ones that somebody in FW Lite restored since, and the ones that somebody there deleted, or the entry that they are in.
+    /// Whoever adds something to them knows where, and it is deleted with them like anything else.
+    /// </summary>
+    public async Task<HashSet<Guid>> FindRestoredOrDeletedInLite(Guid[] ids)
+    {
+        if (ids.Length == 0) return [];
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var found = await db.Entries.Where(e => EF.Parameter(ids).Contains(e.Id)).Select(e => e.Id).ToHashSetAsync();
+        found.UnionWith(await db.Senses.Where(s => EF.Parameter(ids).Contains(s.Id)).Select(s => s.Id).ToArrayAsync());
+        Dictionary<Guid, Guid> entryOf = [];
+        foreach (var id in ids.Except(found).ToArray())
+        {
+            if (await dataModel.GetLatest<IObjectWithId>(id) is Sense sense) entryOf[id] = sense.EntryId;
+        }
+        Guid[] all = [.. ids, .. entryOf.Values];
+        var changes = await db.Set<ChangeEntity<IChange>>().AsNoTracking().Where(c => EF.Parameter(all).Contains(c.EntityId))
+            .Join(((ICrdtDbContext)db).Commits, c => c.CommitId, commit => commit.Id,
+                (c, commit) => new { c.EntityId, c.Change, c.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, commit.Metadata })
+            .ToArrayAsync();
+        var deletedInLite = changes.GroupBy(c => c.EntityId).Where(steps => steps.OrderBy(s => (s.DateTime, s.Counter, s.Id, s.Index)).Reverse()
+                .TakeWhile(step => !step.Change.Undeletes())
+                .Any(step => step.Change is DeleteChange<Entry> or DeleteChange<Sense> && step.Metadata.AuthorName != CommitHelpers.FieldWorksAuthorName))
+            .Select(steps => steps.Key).ToHashSet();
+        found.UnionWith(ids.Where(id => deletedInLite.Contains(id) || (entryOf.TryGetValue(id, out var entryId) && deletedInLite.Contains(entryId))));
+        return found;
+    }
+
+    /// <summary>
     /// Senses, examples and links that are gone only because what they are in or link to was merged in FieldWorks: nobody deleted them, and FieldWorks has never had them.
     /// </summary>
-    public async Task<IObjectWithId[]> FindLost(FieldWorksMerges merges)
+    public async Task<IObjectWithId[]> FindLost(Guid[] mergedIds, HashSet<Guid> known)
     {
         await using var db = await dbContextFactory.CreateDbContextAsync();
         List<IObjectWithId> lost = [];
-        Guid[] parentIds = [.. merges.Entries.Keys, .. merges.Senses.Keys];
+        var parentIds = mergedIds;
         while (parentIds.Length > 0)
         {
             var found = await FindIn(parentIds);
@@ -59,7 +88,7 @@ public class FieldWorksMergeStore(DataModel dataModel, IDbContextFactory<LcmCrdt
                     .Where(s => s.EntityIsDeleted && (s.TypeName == nameof(Sense) || s.TypeName == nameof(ExampleSentence) || s.TypeName == nameof(ComplexFormComponent) || s.TypeName == nameof(Variant)))
                     .Where(s => s.References.Any(r => chunk.Contains(r))).Select(s => s.EntityId).Distinct().ToArrayAsync());
             }
-            ids.ExceptWith(merges.Known);
+            ids.ExceptWith(known);
             ids.ExceptWith(lost.Select(part => part.Id));
             var candidates = ids.ToArray();
             var changes = await db.Set<ChangeEntity<IChange>>().AsNoTracking().Where(c => EF.Parameter(candidates).Contains(c.EntityId)).ToArrayAsync();
