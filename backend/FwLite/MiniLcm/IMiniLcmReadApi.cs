@@ -31,6 +31,10 @@ public interface IMiniLcmReadApi
     /// The entries with the given ids, in no particular order. Ids with no entry are skipped.
     /// </summary>
     Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids);
+    /// <summary>
+    /// A page of all entries in a fixed order that means nothing, for comparing every word with every other.
+    /// </summary>
+    Task<EntryOutline[]> GetEntryOutlines(int offset, int count);
     // a sense is an entity in its own right as it can be moved between entries
     Task<Sense?> GetSense(Guid id);
     Task<Sense?> GetSense(Guid entryId, Guid id);

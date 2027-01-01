@@ -18,6 +18,11 @@ describe('example plugin registry', () => {
     expect(grouped).toHaveLength(listedExamplePlugins.length);
   });
 
+  it('offers the ready-made word lists, which the page for adding words lacks', async () => {
+    const wordlist = listedExamplePlugins.find(({key}) => key === 'wordlist');
+    expect(await wordlist?.loadHtml()).toContain('SWADESH_207');
+  });
+
   // Badges are read from the registry before the HTML is loaded, so the registry must not lie about
   // what the plugin declares. Loads every example file; generous timeout for slow shared-CI runs.
   it('declares internet/entry-menu capabilities that agree with each example’s HTML meta', {timeout: 30_000}, async () => {

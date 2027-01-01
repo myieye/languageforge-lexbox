@@ -17,13 +17,19 @@ import {AppNotification} from '$lib/notifications/notifications';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
 import {useProjectContext} from '$project/project-context.svelte';
 import {same} from '$lib/entry-editor/merge-edit';
-import {hasMoreThanAdded} from './more-than-added';
-import {IndexedDbWordStore, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
+import {hasMoreThanAdded, waitsForWord} from './more-than-added';
+import {IndexedDbWordStore, isOnlyPhoto, isSaved, type SavedParts, type StoredFile, type StoredWord, type WordStore} from './word-store';
 
 export interface WordLanguages {
   word?: string;
   gloss?: string;
   recording?: string;
+}
+
+/** A line of a word list: what the next word means, and in which language that is */
+export interface ListPrompt {
+  gloss: string;
+  language: string;
 }
 
 interface Options {
@@ -48,6 +54,7 @@ export interface KnownWord {
   entries: IEntry[];
   /** It was added all the same, because it had a sound or photo */
   added: boolean;
+  prompt?: ListPrompt;
 }
 
 /** A shorter recording is a slip of the finger */
@@ -55,7 +62,7 @@ const MIN_RECORDING_MS = 400;
 const CLOSING_MS = 1000;
 const ENDING_MS = 3 * CLOSING_MS;
 
-/** A word added on this device in this visit. What isn't saved yet is also in the store. */
+/** A word added on this device in this visit, or a photo from before that still lacks its word. What isn't saved yet is also in the store. */
 export class AddedWord {
   readonly data: StoredWord;
   status = $state<'saving' | 'saved' | 'failed'>('saving');
@@ -205,6 +212,8 @@ export class AddedWords {
   /** To be told: the last word that was in the dictionary already */
   known = $state.raw<KnownWord>();
   topic = $state.raw<ISemanticDomain>();
+  /** While working through a word list. New words get its meaning, and no topic. */
+  prompt = $state.raw<ListPrompt>();
   readonly project: string;
   /** Until then, what was added last isn't safe from closing the app */
   stored: Promise<void> = Promise.resolve();
@@ -284,13 +293,6 @@ export class AddedWords {
     }
   }
 
-  /** Does nothing if that window goes on. One that was just reloaded or left ends in a moment. */
-  async whenEnded(session: string, action: () => void): Promise<void> {
-    if (!navigator.locks) return action();
-    const signal = AbortSignal.timeout(ENDING_MS);
-    await navigator.locks.request(lockName(session), {signal}, action).catch(error => signal.aborted || logError(error));
-  }
-
   #adopt(data: StoredWord): AddedWord {
     const word = new AddedWord({...data, session: this.session, user: this.user ?? data.user});
     word.complete = true;
@@ -301,10 +303,54 @@ export class AddedWords {
     }
     this.words = [word, ...this.words];
     void this.#store({...word.data}); // as this window's, or the next one that waits would take it too
+    if (isOnlyPhoto(data) && isSaved(data)) {
+      word.status = 'saved';
+      void this.#dropIfAnswered(word);
+      this.#goOnWithPhoto();
+      return word;
+    }
     // It may have got a sound or photo in the moment before the app closed
     if (data.recording || data.photo) this.#save(word);
     else this.retry(word);
+    this.#goOnWithPhoto();
     return word;
+  }
+
+  /** The line of a word list that is on the screen now, if any */
+  ask(prompt: ListPrompt | undefined): void {
+    this.commitRemoval();
+    this.current = undefined;
+    this.prompt = prompt;
+    this.#goOnWithPhoto();
+  }
+
+  /** The line has only a photo from here, also from an earlier visit. What is said or typed now is the word for it. */
+  #goOnWithPhoto(): void {
+    if (!this.prompt || this.current || this.removed) return;
+    this.current = this.words.find(word => this.answers(word) && isOnlyPhoto(word.data) && !word.removalFailed);
+    if (this.current) void this.#dropIfAnswered(this.current);
+  }
+
+  /** Somebody else may have written the word for the photo, or deleted it */
+  async #dropIfAnswered(word: AddedWord): Promise<void> {
+    if (word.status !== 'saved') return;
+    let entry: IEntry | undefined;
+    try {
+      entry = (await unlessConnectionLost(() => this.#options.api().getEntry(word.id))) ?? undefined;
+    } catch (error) {
+      return logError(error); // it is asked again when the line comes back
+    }
+    await this.#allCaptured();
+    if (word.status !== 'saved' || !isOnlyPhoto(word.data) || !this.words.includes(word) || entry && waitsForWord(word.data, entry)) return;
+    this.#dropDeleted(word);
+    await this.#forget(word);
+  }
+
+  /** Does nothing if that window goes on. One that was just reloaded or left ends in a moment. */
+  async whenEnded(session: string, action: () => void): Promise<void> {
+    if (!navigator.locks) return action();
+    const signal = AbortSignal.timeout(ENDING_MS);
+    await navigator.locks.request(lockName(session), {signal}, action).catch(error => signal.aborted || logError(error));
   }
 
   /** What another user of this device added waits for them. */
@@ -325,16 +371,32 @@ export class AddedWords {
     this.#release();
   }
 
-  #target(isFree: (word: StoredWord) => boolean): AddedWord {
+  /** A word that failed earlier can be opened again under another prompt, but gets nothing from there. */
+  answers(word: AddedWord, prompt = this.prompt): boolean {
+    return !prompt || word.data.gloss === prompt.gloss && word.data.glossLanguage === prompt.language;
+  }
+
+  #open(isFree: (word: StoredWord) => boolean): AddedWord | undefined {
+    return this.current && isFree(this.current.data) && this.answers(this.current) ? this.current : undefined;
+  }
+
+  get waitsForText(): boolean {
+    return !!this.#open(data => !data.word);
+  }
+
+  /** The prompt may have changed since the text or photo was begun. Then the word isn't the one to add a sound to. */
+  #target(isFree: (word: StoredWord) => boolean, prompt: ListPrompt | undefined): AddedWord {
     this.commitRemoval();
-    if (this.current && isFree(this.current.data)) return this.current;
-    const word = this.#new();
-    this.current = word;
+    const isCurrent = prompt?.gloss === this.prompt?.gloss && prompt?.language === this.prompt?.language;
+    const open = isCurrent && this.#open(isFree);
+    if (open) return open;
+    const word = this.#new(prompt);
+    if (isCurrent) this.current = word;
     this.words = [word, ...this.words];
     return word;
   }
 
-  #new(): AddedWord {
+  #new(prompt: ListPrompt | undefined): AddedWord {
     return new AddedWord({
       id: randomId(),
       senseId: randomId(),
@@ -343,12 +405,13 @@ export class AddedWords {
       session: this.session,
       user: this.user,
       addedAt: Date.now(),
-      topic: $state.snapshot(this.topic), // the store cannot clone a proxy
+      // The store cannot clone a proxy
+      ...(prompt ? {gloss: prompt.gloss, glossLanguage: prompt.language} : {topic: $state.snapshot(this.topic)}),
     });
   }
 
-  addText(word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
-    const target = this.#target(data => !data.word);
+  addText(prompt: ListPrompt | undefined, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
+    const target = this.#target(data => !data.word, prompt);
     this.setWord(target, word, morphType, marked);
     return target;
   }
@@ -357,10 +420,11 @@ export class AddedWords {
    * A typed word that may be in the dictionary already. It is the current word at once, because the answer can come late,
    * and what is recorded or photographed meanwhile belongs to it.
    */
-  begin(word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
+  begin(prompt: ListPrompt | undefined, word: string, morphType?: MorphTypeKind, marked?: string): AddedWord {
+    const waits = this.waitsForText;
     const before = this.current;
-    const target = this.#target(data => !data.word);
-    if (!target.data.recording && !target.data.photo) {
+    const target = this.#target(data => waits && !data.word, prompt);
+    if (!waits) {
       target.data.unchecked = true;
       target.before = before;
     }
@@ -404,8 +468,8 @@ export class AddedWords {
     for (const word of this.words) if (word.removalFailed && existing.some(({id}) => id === word.id)) this.retry(word);
     if (existing.length) await this.#allCaptured();
     if (target.text !== text || !this.words.includes(target)) return;
-    const {gloss, topic} = target.data;
-    const [same] = gloss ? this.sensesWith(existing, gloss) : [];
+    const {gloss, glossLanguage, topic} = target.data;
+    const [same] = gloss ? this.sensesWith(existing, gloss, glossLanguage) : [];
     if (target.data.unchecked) {
       if (!existing.length || gloss && !same) return this.#save(target);
       if (same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) {
@@ -420,13 +484,12 @@ export class AddedWords {
 
   #tellIfKnown(word: AddedWord): void {
     const entries = word.existing ?? word.twins;
-    const {text, data: {gloss = ''}} = word;
-    if (!text || !entries.length || gloss && !this.sensesWith(entries, gloss).length) return;
-    this.known = {text, gloss, entries, added: !word.existing};
+    const {text, data: {gloss = '', glossLanguage}} = word;
+    if (!text || !entries.length || gloss && !this.sensesWith(entries, gloss, glossLanguage).length) return;
+    this.known = {text, gloss, entries, added: !word.existing, prompt: glossLanguage ? {gloss, language: glossLanguage} : undefined};
   }
 
-  sensesWith(entries: IEntry[], gloss: string): ISense[] {
-    const language = this.#options.languages().gloss ?? '';
+  sensesWith(entries: IEntry[], gloss: string, language = this.#options.languages().gloss ?? ''): ISense[] {
     const normalize = (text?: string) => normalizeForExactCompare(text).toLowerCase();
     return entries.flatMap(({senses}) => senses).filter(sense => normalize(sense.gloss[language]) === normalize(gloss));
   }
@@ -462,7 +525,7 @@ export class AddedWords {
   /** Without a meaning it only says that the word is complete */
   setGloss(target: AddedWord, gloss: string): void {
     target.complete = true;
-    if (gloss) target.data.gloss = gloss;
+    if (gloss) Object.assign(target.data, {gloss, glossLanguage: undefined});
     if (target.existing) {
       // The dictionary has the text, but does it have this meaning?
       target.existing = undefined;
@@ -483,8 +546,8 @@ export class AddedWords {
     void this.#store({...word.data});
   }
 
-  addPhoto(file: File): AddedWord {
-    const target = this.#target(data => !data.photo);
+  addPhoto(file: File, prompt?: ListPrompt): AddedWord {
+    const target = this.#target(data => !data.photo, prompt);
     target.data.photo = {pieces: [file], type: file.type, name: file.name};
     this.#save(target);
     return target;
@@ -493,8 +556,8 @@ export class AddedWords {
   /** Takes the recording piece by piece. It becomes a word when it ends, or at the next start if the app is killed. */
   beginRecording(type: string): {add: (piece: Blob) => void; end: (milliseconds: number) => AddedWord | undefined} {
     this.commitRemoval();
-    const known = this.current && !this.current.data.recording ? this.current : undefined;
-    const word = known ?? this.#new();
+    const known = this.#open(data => !data.recording);
+    const word = known ?? this.#new(this.prompt);
     const extension = /audio\/(\w+)/.exec(type)?.[1] ?? 'webm';
     const name = generatedMediaFilename({field: 'lexemeForm', ws: this.#options.languages().recording}, extension);
     const recording: StoredFile = {pieces: [], type, name};
@@ -599,7 +662,7 @@ export class AddedWords {
     this.current = word;
     this.words = [word, ...this.words];
     word.data.removed = undefined;
-    if (word.status === 'saved') void this.#forget(word);
+    if (word.status === 'saved') void this.#forgetSaved(word);
     else this.#changed(word);
     if (word.data.unchecked) this.retry(word);
   }
@@ -624,7 +687,7 @@ export class AddedWords {
       if (entry && hasMoreThanAdded(word.data, entry)) {
         word.data.removed = undefined;
         this.words = [word, ...this.words];
-        if (word.status === 'saved') await this.#forget(word);
+        if (word.status === 'saved') await this.#forgetSaved(word);
         else this.retry(word); // a part of it isn't saved yet
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
@@ -672,6 +735,11 @@ export class AddedWords {
     }
   }
 
+  /** A photo without a word stays on the device, so that the word can still be added to it after a restart */
+  #forgetSaved(word: AddedWord): Promise<void> {
+    return isOnlyPhoto(word.data) ? this.#store({...word.data}) : this.#forget(word);
+  }
+
   #save(word: AddedWord): void {
     word.data.unchecked = word.removalFailed = false;
     word.show();
@@ -690,7 +758,7 @@ export class AddedWords {
       try {
         const exists = await this.#options.saveHandler.handleSave(() => this.#saveWhatIsMissing(word.data));
         if (!word.dirty) {
-          await (word.data.removed ? this.#store({...word.data}) : this.#forget(word));
+          await (word.data.removed ? this.#store({...word.data}) : exists ? this.#forgetSaved(word) : this.#forget(word));
           word.status = 'saved';
           if (!exists) {
             this.#dropDeleted(word);
@@ -793,7 +861,7 @@ export class AddedWords {
   #replaceMovedSense(data: StoredWord, entry: IEntry): void {
     const own = entry.senses.find(({id}) => id === data.senseId);
     // Somebody else wrote another meaning there, so this one comes beside it
-    if (own && this.#gotAnother(data, 'gloss', own.gloss[this.#options.languages().gloss!])) {
+    if (own && this.#gotAnother(data, 'gloss', own.gloss[data.glossLanguage ?? this.#options.languages().gloss!])) {
       data.senseId = randomId();
       return;
     }
@@ -813,7 +881,8 @@ export class AddedWords {
 
   #filled(data: StoredWord, entry: IEntry, isSaved: boolean): IEntry {
     const languages = this.#options.languages();
-    if ((data.word && !languages.word) || (data.gloss && !languages.gloss) || (data.recording && !languages.recording)) {
+    const glossLanguage = data.glossLanguage ?? languages.gloss;
+    if ((data.word && !languages.word) || (data.gloss && !glossLanguage) || (data.recording && !languages.recording)) {
       throw new Error('The project has no language for a part of this word');
     }
     entry.id = data.id;
@@ -830,7 +899,7 @@ export class AddedWords {
       if (this.#isNew(data, 'photo')) sense.pictures = [pictureOf(data)];
       entry.senses.push(sense);
     }
-    if (this.#isNew(data, 'gloss')) sense.gloss[languages.gloss!] = data.gloss!;
+    if (this.#isNew(data, 'gloss')) sense.gloss[glossLanguage!] = data.gloss!;
     return entry;
   }
 

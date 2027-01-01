@@ -9,6 +9,12 @@ function textsOf(...fields: (object | undefined)[]): string[] {
     .filter(text => text.trim());
 }
 
+/** Whether a photo that was added on this page is still there without a word, and for the same meaning. */
+export function waitsForWord({senseId, pictureId, gloss, glossLanguage}: StoredWord, {lexemeForm, citationForm, senses}: IEntry): boolean {
+  return !textsOf(lexemeForm, citationForm).length
+    && senses.some(sense => sense.id === senseId && sense.gloss[glossLanguage!] === gloss && sense.pictures.some(({id}) => id === pictureId));
+}
+
 /** Whether the dictionary has something in this word that wasn't added on this page, by somebody else or in the word itself. */
 export function hasMoreThanAdded({word, marked, morphType, gloss, recording, photo, sent, saved, senseId, pictureId, topic}: StoredWord, entry: IEntry): boolean {
   const own = new Set([...sent ?? [], word, marked, saved?.word, gloss, saved?.gloss, recording?.mediaUri, saved?.recording].map(text => text?.normalize()));

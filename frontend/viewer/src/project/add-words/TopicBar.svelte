@@ -4,9 +4,13 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import {useSemanticDomains, useSemanticDomainSearch, useWritingSystemService} from '$project/data';
   import type {ISemanticDomain} from '$lib/dotnet-types';
+  import {logError} from '$lib/errors/global-errors';
+  import {useProjectStorage} from '$lib/storage';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
+  import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import type {AddedWords} from './added-words.svelte';
+  import {restoreTopic, storeTopic} from './stored-topic';
   import {pictureTopics, topicPicture} from './topics';
 
   /** An optional topic for the words that come next, chosen by picture. */
@@ -29,8 +33,21 @@
   });
   const name = (domain: ISemanticDomain) => writingSystems.pickBestAlternative(domain.name, 'analysis') || domain.code;
 
+  // After a phone call or a flat battery the words would get no topic, and nobody would notice
+  const stored = useProjectStorage().addWordsTopic;
+  let restoredFor: AddedWords | undefined;
+  $effect(() => {
+    if (stored.loading || !domains.current.length || restoredFor === words) return;
+    restoredFor = words;
+    untrack(() => {
+      const topicId = restoreTopic(stored.current, words.user);
+      words.topic ??= domains.current.find(({id}) => id === topicId);
+    });
+  });
+
   function choose(domain?: ISemanticDomain) {
     words.topic = domain;
+    void stored.set(domain ? storeTopic(domain.id, words.user) : '').catch(logError);
     words.current = undefined; // the next word is about something else
     open = false;
   }
