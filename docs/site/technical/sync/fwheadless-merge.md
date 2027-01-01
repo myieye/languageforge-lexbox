@@ -81,7 +81,8 @@ state (per client the number of commits, the newest date and a hash) of the comm
 those it wrote from FieldWorks' changes. FwHeadless also fetches commits between merges, so its Harmony database can't tell what
 FieldWorks still lacks. The Sync dialog's **New data** for FieldWorks Classic counts from this record. For a project that was last
 merged before the record existed, it counts the commits dated after the snapshot, until the next merge. Until a project's first
-merge is finished, it counts everything on Lexbox.
+merge is finished, it counts everything on Lexbox. For FieldWorks' own new commits the dialog says **Unknown** when FwHeadless
+can't reach the Mercurial repository or has no clone of it yet. Syncing is still possible then.
 
 ## Merge semantics
 
@@ -104,6 +105,9 @@ So [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/bac
 where it was at the last merge, with what FieldWorks Lite changed in it since then and with its links to complex forms.
 It doesn't do that when somebody in FieldWorks Lite deleted it, or what it was in at that time.
 If somebody has restored the deleted entry in FieldWorks Lite meanwhile, what was moved goes into the restored entry instead.
+
+The same goes for the opposite: FieldWorks Lite deletes an entry that FieldWorks merged into another one, or took a sense out of. The senses stay where
+FieldWorks put them, as they do between two FieldWorks users, whichever of the two arrives first. A sense or example that was deleted by itself in FieldWorks Lite stays deleted.
 
 **When FieldWorks swaps a lexeme form.** "Swap Lexeme Form with Allomorph" makes another object the lexeme form, but FieldWorks Lite
 only stores the lexeme form's text, not which form it is. So the snapshot also has the id of each word's lexeme form. Before the entries are
@@ -164,6 +168,8 @@ Merges made in FieldWorks Lite are always repeated in FieldWorks.
   When the headword is an allomorph of an entry with another headword, which only a merge does, the entry counts as merged into
   that one also if somebody moved, edited or deleted some of its senses before the sync.
 - When both merged the same two in opposite directions, the entry that FieldWorks Lite kept stays.
+- When FieldWorks merged an entry or sense into one that FieldWorks Lite deleted, only the deleted one goes, and the merged one is there as before in both.
+  What only FieldWorks knows of it, such as allomorphs, is lost. If the delete arrives after the merge was synced, both are gone.
 - When FieldWorks deleted an entry or sense that something was merged or moved into in FieldWorks Lite, it is kept and created again in FieldWorks.
   If that merge only arrives after the delete was synced, it is undone instead: the entry or sense stays deleted, and the one that was merged into it is there as before.
 - When the other side changed a note, literal meaning, gloss or definition of a merged entry or sense since the last sync, the new text takes
@@ -320,7 +326,8 @@ A refused project syncs again when:
   doesn't have: at the last Harmony commit from before the backup, it adds them to FwData; at the last commit of the last merge,
   it deletes them in FW Lite.
 
-If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. A repo that was
+If the working copy was already gone or damaged at the reset, the last commit is unknown and only the last way is left. The same holds
+if the last merge was by an FwHeadless from before resets were recorded, and the working copy is gone when a newer one syncs the project for the first time. A repo that was
 rebuilt with new commit ids is refused too, even if it has the same entries. If a repo does have everything, use the last commit of the last merge.
 
 Audio and pictures aren't covered by `regenerate-snapshot`: the next full sync deletes files in FW Lite that the repo doesn't have. Add them to the

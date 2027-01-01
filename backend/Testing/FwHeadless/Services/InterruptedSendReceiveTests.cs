@@ -5,8 +5,6 @@ using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless;
 using FwHeadless.Services;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
 using SIL.Progress;
@@ -66,6 +64,7 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
             if (message.StartsWith("Rebuild project file") && ++rebuilds == 2) File.Move(modelVersion, modelVersion + ".hidden");
         }))).Output.Should().NotContain("Sync success");
         rebuilds.Should().Be(2);
+        File.Exists(project.UnfinishedSendReceive).Should().BeTrue();
         File.Move(modelVersion + ".hidden", modelVersion);
         await File.WriteAllTextAsync(project.FwData.FilePath, "<languageproject");
 
@@ -198,6 +197,23 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.FwDataShouldHave("ours, old", "theirs, old");
     }
 
+    /// <summary>A clone would otherwise go to a folder with another name</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThereIsRoomForAnotherClone_WhenTheFirstIsStoppedBeforeItHasAnything(bool duringATransaction)
+    {
+        using var project = new TestProject();
+        Directory.CreateDirectory(project.FwData.ProjectFolder);
+        project.Hg("init");
+        if (duringATransaction) await File.WriteAllTextAsync(Path.Combine(project.FwData.ProjectFolder, ".hg", "store", "journal"), "");
+        File.CreateSymbolicLink(Path.Combine(project.FwData.ProjectFolder, ".hg", "wlock"), "another-pod:1");
+
+        await project.Recover();
+
+        Directory.Exists(project.FwData.ProjectFolder).Should().BeFalse();
+    }
+
     [Fact]
     public async Task OurChangesAreKept_WhenHgIsStoppedDuringATransaction()
     {
@@ -209,6 +225,18 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         File.Exists(journal).Should().BeFalse();
         project.FwDataShouldHave("ours, new", "theirs, old");
+    }
+
+    [Fact]
+    public async Task OurChangesAreKept_WhenTheyAreMadeAfterARecovery()
+    {
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        (await project.Recover()).Should().BeTrue();
+        await project.ChangeOurGloss("ours, new");
+
+        (await project.Recover()).Should().BeFalse();
+
+        project.FwDataShouldHave("ours, new", "theirs, new");
     }
 
     [Theory]
@@ -311,6 +339,17 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.PullCommitOnBranch("7500002.7000073");
 
         (await project.CountPending()).Should().Be(0, "a Send/Receive wouldn't bring it in");
+    }
+
+    /// <summary>Otherwise the sync merges with an old FieldWorks project and reports success</summary>
+    [Fact]
+    public async Task AHubThatDoesNotAnswer_IsNotTakenForOneWithoutChanges()
+    {
+        using var project = projects.AfterSendReceive.Copy();
+
+        (await project.CountPending()).Should().Be(0);
+        // Nothing listens on port 1
+        (await project.CountPending("http://localhost:1/")).Should().Be(-1);
     }
 
     /// <summary>A Send/Receive can't bring that in, and the rebuild after it would leave the project at a revision that can't be synced</summary>
@@ -439,15 +478,8 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
 
         public void PullFromHub() => Hg($"pull {HubFolder}");
 
-        public Task<int> CountPending()
-        {
-            // There is no hub at that address, so this counts only what is here
-            var config = Options.Create(new FwHeadlessConfig
-            {
-                LexboxUrl = "http://localhost:1/", LexboxUsername = "user", LexboxPassword = "password", ProjectStorageRoot = "", MediaFileAuthority = ""
-            });
-            return new SendReceiveService(config, new SafeLoggingProgress(NullLoggerFactory.Instance, new LogSanitizerService(config))).PendingCommitCountBothWays(FwData, HubName);
-        }
+        public Task<int> CountPending(string? hubAddress = null) =>
+            SendReceiveHelpers.PendingMercurialCommitsBothWays(FwData, HubName, hubAddress ?? $"{_folder.FullName}/", auth: null, new NullProgress());
 
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>

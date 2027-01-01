@@ -24,7 +24,7 @@ public record ProjectSyncStatus(
     [property:JsonConverter(typeof(JsonStringEnumConverter))]
     ProjectSyncStatusEnum status,
     int PendingCrdtChanges = 0,
-    int PendingMercurialChanges = 0, // Will be -1 if there is no clone yet; this means "all the commits, but we don't know how many there will be"
+    int PendingMercurialChanges = 0, // Will be -1 if there is no clone yet, or if hg can't be reached; this means "all the commits, but we don't know how many there will be"
     DateTimeOffset? LastCrdtCommitDate = null,
     DateTimeOffset? LastMercurialCommitDate = null,
     ProjectSyncStatusErrorCode? ErrorCode = null,

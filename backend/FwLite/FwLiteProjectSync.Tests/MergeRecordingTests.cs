@@ -285,3 +285,14 @@ public class MergeRecordingTests(SyncFixture fixture) : MergeSyncTestsBase(fixtu
         return Fixture.Services.GetRequiredService<IMediaAdapter>().MediaUriFromPath(path, FwData.Cache).ToString();
     }
 }
+
+/// <summary>The same while merges of FieldWorks are synced as moves and a delete, as they are until somebody turns the setting on</summary>
+[Trait("Category", "Integration")]
+public class MergeRecordingAsMovesTests(SyncFixture fixture) : MergeRecordingTests(fixture)
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = false;
+    }
+}

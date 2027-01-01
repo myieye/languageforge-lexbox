@@ -137,6 +137,25 @@ test('a word that was brought back is there after a second kill too', async ({op
   await expect((await openNewWord(page)).form).toHaveValue('zzunfinished');
 });
 
+test('a comment is there again for its author after a crash in front, and for nobody else', async ({openApp}) => {
+  async function openComments(app: BrowserContext, user: string) {
+    const page = await openProject(app, user);
+    await page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.enableComments(id), user);
+    await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
+    await page.locator('header').getByRole('button', {name: 'Comments', exact: true}).click();
+    return {page, box: page.getByPlaceholder('Start a conversation...')};
+  }
+  let app = await openApp();
+  const {page, box} = await openComments(app, 'one');
+  await box.fill('zzcomment');
+  await expect.poll(() => stored(page)).toContain('zzcomment');
+  await crash(app);
+
+  app = await openApp();
+  await expect((await openComments(app, 'two')).box).toHaveValue('');
+  await expect((await openComments(app, 'one')).box).toHaveValue('zzcomment');
+});
+
 test('a word is there again after its window was closed', async ({context}) => {
   const first = await openProject(context);
   await typeWord(first);

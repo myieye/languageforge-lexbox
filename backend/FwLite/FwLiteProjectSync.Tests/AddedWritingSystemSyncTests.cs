@@ -167,4 +167,17 @@ public class AddedWritingSystemSyncTests : IAsyncLifetime
         (await _fixture.CrdtApi.GetWritingSystem("de", type))!.Abbreviation.Should().Be("Fw");
         (await Sync()).Should().Be((0, 0));
     }
+
+    [Fact]
+    public async Task AddedAsTheFirstOnBothSides_IsOneWritingSystem()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(Create("de", "Fw", WritingSystemType.Vernacular), new BetweenPosition<WritingSystemId?>(null, "en"));
+        await _fixture.CrdtApi.CreateWritingSystem(Create("de", "Lite", WritingSystemType.Vernacular), new BetweenPosition<WritingSystemId?>(null, "en"));
+
+        await Sync();
+
+        (await AssertSameWritingSystems()).Select(ws => ws.WsId.Code).Should().StartWith(["de", "en"]);
+        (await _fixture.CrdtApi.GetWritingSystem("de", WritingSystemType.Vernacular))!.Abbreviation.Should().Be("Fw");
+        (await Sync()).Should().Be((0, 0));
+    }
 }

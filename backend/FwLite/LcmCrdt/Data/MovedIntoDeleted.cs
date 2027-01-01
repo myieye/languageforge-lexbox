@@ -12,16 +12,18 @@ namespace LcmCrdt.Data;
 
 /// <summary>
 /// Somebody who moves a sense or example into something that was deleted in FieldWorks, and hasn't heard of that yet, loses it: it is deleted along with that.
-/// FieldWorks still has it where it was, so nobody wanted to delete it.
+/// FieldWorks still has it where it was, so nobody wanted to delete it. The same goes for what was moved into something that never arrived here,
+/// and for what somebody in FieldWorks took out of something that FW Lite deleted, for example with a merge: whoever deleted that didn't know that it is wanted elsewhere.
 /// </summary>
-/// <param name="Parts">What is gone because FieldWorks deleted what it was in, and not because anybody in FW Lite deleted that or it, with everything FW Lite changed in it. By id</param>
+/// <param name="Parts">What is gone because FieldWorks deleted what it was in, or because that never arrived, and not because anybody in FW Lite deleted that or it, unless FieldWorks had taken it out of that. With everything FW Lite changed in it. By id</param>
 /// <param name="Deleted">The others that are gone</param>
 public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Guid> Deleted)
 {
     private record Step(IChange Change, (DateTimeOffset, long, Guid, int) Time, bool ByFieldWorks);
 
     /// <param name="ids">Senses, examples, complex form components and variant links that FieldWorks still has</param>
-    internal static async Task<MovedIntoDeleted> Find(LcmCrdtDbContext dbContext, IEnumerable<Guid> ids)
+    /// <param name="leftInFieldWorks">What senses and examples were in before FieldWorks moved them since the last sync</param>
+    internal static async Task<MovedIntoDeleted> Find(LcmCrdtDbContext dbContext, IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, Guid> leftInFieldWorks)
     {
         var existing = await dbContext.Senses.Select(s => s.Id).ToHashSetAsync();
         existing.UnionWith(await dbContext.ExampleSentences.Select(e => e.Id).ToArrayAsync());
@@ -32,11 +34,15 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
         Dictionary<Guid, Step[]> history = [];
         var lost = await OnlyLost(gone);
         // FieldWorks doesn't know the examples that FW Lite added to them. It can have deleted others itself
-        var lostIds = lost.ToArray();
-        if (lostIds.Length > 0)
+        if (lost.Count > 0)
         {
-            var added = await ((ICrdtDbContext)dbContext).Snapshots.Where(s => s.TypeName == nameof(ExampleSentence) && s.References.Any(r => lostIds.Contains(r)))
-                .Select(s => s.EntityId).Distinct().ToArrayAsync();
+            HashSet<Guid> added = [];
+            // In chunks, because each id becomes a parameter, and SQLite allows no more than 32,766
+            foreach (var lostIds in lost.Chunk(500))
+            {
+                added.UnionWith(await ((ICrdtDbContext)dbContext).Snapshots.Where(s => s.TypeName == nameof(ExampleSentence) && s.References.Any(r => lostIds.Contains(r)))
+                    .Select(s => s.EntityId).Distinct().ToArrayAsync());
+            }
             lost.UnionWith((await OnlyLost([.. added.Where(id => !existing.Contains(id)).Except(gone)])).Where(id => !history[id].Any(step => step.Change is DeleteChange<ExampleSentence>)));
         }
 
@@ -51,15 +57,20 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
         async Task<HashSet<Guid>> OnlyLost(Guid[] candidates)
         {
             await LoadHistory(candidates);
-            return [.. candidates.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0)).ToArray() is { Length: > 0 } deletes && deletes.All(d => d.ByFieldWorks))];
+            return [.. candidates.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0)).ToArray() is { Length: > 0 } deletes ? deletes.All(d => d.ByFieldWorks) : IsInMissing(id))];
         }
+
+        // Moved into something whose create hasn't arrived yet. Nobody deleted it, and once the create is here it is there
+        bool IsInMissing(Guid id) => history[id].Select(step => NewParent(step.Change)).LastOrDefault(p => p is not null) is { } parent
+            && (!history[parent].Any(step => step.Change.Undeletes()) || IsInMissing(parent));
 
         // One query for all of them, one for what they were in, and one for what that was in
         async Task LoadHistory(Guid[] next)
         {
             while (next.Length > 0)
             {
-                var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => next.Contains(c.EntityId))
+                // As one parameter: SQLite allows no more than 32,766, and somebody can have deleted more than that
+                var changes = await dbContext.Set<ChangeEntity<IChange>>().Where(c => EF.Parameter(next).Contains(c.EntityId))
                     .Join(((ICrdtDbContext)dbContext).Commits, change => change.CommitId, commit => commit.Id,
                         (change, commit) => new { change.EntityId, change.Change, change.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, commit.Metadata })
                     .ToArrayAsync();
@@ -79,7 +90,15 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
 
             // A delete of something that it had left by then doesn't matter
             var moves = Array.FindAll(steps, step => NewParent(step.Change) is not null);
-            return own.Concat(moves.Index().SelectMany(move => Deletes(NewParent(move.Item.Change)!.Value, move.Index + 1 < moves.Length ? moves[move.Index + 1].Time : until)));
+            return own.Concat(moves.Index().SelectMany(move =>
+            {
+                var parentId = NewParent(move.Item.Change)!.Value;
+                Step? next = move.Index + 1 < moves.Length ? moves[move.Index + 1] : null;
+                var deletes = Deletes(parentId, next?.Time ?? until);
+                var wasTakenOutByFieldWorks = next?.ByFieldWorks ?? (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
+                // Not a merge in FW Lite: it moved this too, and somebody can have deleted it there
+                return wasTakenOutByFieldWorks ? deletes.Select(d => d.Change is MergeChange<Entry> or MergeChange<Sense> ? d : d with { ByFieldWorks = true }) : deletes;
+            }));
         }
     }
 
