@@ -84,6 +84,8 @@ The other checks compare with rules and values that we wrote. Here code from Fie
 
 FwLite edits FieldWorks projects through liblcm, and its own projects with its own code. Both should do the same. `Twins` makes the same edits in one of each, through the same wrappers as the app, and compares everything that the MiniLcm API shows after each step: a difference, an edit that only one of them refuses, and a text that neither shows as it was typed. At the end, one plan in five also makes the FwLite project again from its history.
 
+It also compares each side with what the step means (`TwinIntent`: what it says is done, and nothing else has changed), because both can be wrong in the same way, and the FwData bridge with the objects of liblcm (`TwinFacts`), because the bridge could write and read something in the same wrong place.
+
 A plan is a list of steps. Ids follow from the names in them: `e4` is an entry, `s` a sense, `x` an example sentence, `p` a part of speech, `d` a semantic domain, `t` a complex form type, `v` a variant type and `b` a publication. 1 to 3 exist at the start. A step about something that isn't there is left out.
 
 | Step | Examples |
@@ -94,18 +96,24 @@ A plan is a list of steps. Ids follow from the names in them: `e4` is an entry, 
 | Lists and links | `put d1 on s4`, `take t1 off e4`, `link s4 to e5 before e6`, `unlink s4 from e5`, `variant e4 of s5, type v4` |
 | The lists themselves | `add p4, name en a`, `rename p1 en to b`, `delete p1` |
 | Read | `find ab, everywhere, by relevance`, `list, where no-sense, sorted in ar, backwards, from 1 take 2`, `find a, count`, `list, index of e4` |
+| Translations, pictures, custom fields | `add l101 to x4, text en a`, `set text en of l101 to b`, `add c4 to s4, caption en a`, `move c4 to s5`, `set plain en of s4 to a`, `set single en of e4 to a` |
+| Only in FieldWorks | `allomorph seh ab on e4`, `reversal r4 en ab of s4` (FwLite gets it as from a sync) |
+| Writing systems | `ws add de Analysis before en`, `ws move pt Analysis`, `ws rename en Analysis to ab` |
+| Letters and the gloss table | `letters, sorted in ar`, `glosses en ab, where Senses.Gloss[en]!=a` |
+| Close both and open them | `reopen`. FwLite makes its data again from its history. |
+| Take the step before back | `undo`. Nothing of it may be left. Only FwLite can undo a merge, so the plan ends there. |
 | Repeat the step before | `again`. FwLite may not store anything then. |
 
-Changes in an entry are saved with the whole entry, as the editor does it. `, alone` uses the call for just that one, and `, as patch` a patch. Steps with `&` between them are saved together. Texts have names, see `TwinTexts`.
+Changes in an entry are saved with the whole entry, as the editor does it. `, with its place` after `link ..., alone` also sends the place, as the sync does. `, alone` uses the call for just that one, and `, as patch` a patch. Steps with `&` between them are saved together. Texts have names, see `TwinTexts`.
 
-`TwinRules` has every difference that is allowed, with its reason. When a random plan fails, it is shortened and printed. Copy it to `TwinPlans`, and if it can't be fixed now, its finding to `TwinKnownFailures`. Random plans stop at the first difference, so a known one can hide what comes after it.
+`TwinRules` has every difference that is allowed, with its reason. When a random plan fails, it is shortened and printed. Copy it to `TwinPlans`, and if it can't be fixed now, its finding to `TwinKnownFailures`, with a condition that recognises its cause and not only the finding. The long run also prints what both sides refused: a kind of step that is refused often isn't tested. Random plans stop at the first difference, so a known one can hide what comes after it.
 
 ```sh
 SYNC_CHECKS_TWIN_SEEDS=1-1000 SYNC_CHECKS_TWIN_WORKERS=3 SYNC_CHECKS_TWIN_OUTPUT=twins.txt dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter FullyQualifiedName~ManyRandomPlans
 SYNC_CHECKS_TWIN_KINDS="add e,add s,set"  # only these kinds of steps, by their names in TwinGenerator
 ```
 
-Each run of `SomeRandomPlans` takes other seeds, and prints them. Use a folder in memory as `TMPDIR`. Both projects are made once and reset for each plan, and a merge costs a second, because liblcm can't undo it.
+`SomeRandomPlans`, which the CI runs, always takes the same 25 seeds, so that nobody's run fails by chance. New seeds are for the long run above: about one plan in 250 still finds a small difference. If a change of the generator makes one of the 25 fail, treat it like any plan that fails. Use a folder in memory as `TMPDIR`. Both projects are made once and reset for each plan, and a merge costs a second, because liblcm can't undo it.
 
 ## Random edits in FieldWorks
 

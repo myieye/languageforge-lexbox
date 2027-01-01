@@ -480,6 +480,115 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         }
     }
 
+    /// <summary>The form of the other word becomes an allomorph, and the word then seems to have the morph type of that</summary>
+    [Fact]
+    public async Task AFormWithoutAMorphType_GetsTheChosenOne()
+    {
+        FwDataApi.Do(() => Lex(Target).LexemeFormOA.MorphTypeRA = null);
+        await Reload();
+
+        await Merge(result => result.MorphType = MorphTypeKind.Stem);
+
+        Lex(Target).LexemeFormOA.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphStem);
+    }
+
+    private ILexEntryRef NewComplexFormRef(Entry complexForm, string comment, ILexEntryType type, params Entry[] components)
+    {
+        var entryRef = Create<ILexEntryRefFactory>().Create();
+        Lex(complexForm).EntryRefsOS.Add(entryRef);
+        entryRef.RefType = LexEntryRefTags.krtComplexForm;
+        entryRef.ComplexEntryTypesRS.Add(type);
+        entryRef.Summary.set_String(Cache.DefaultAnalWs, comment);
+        foreach (var component in components) entryRef.ComponentLexemesRS.Add(Lex(component));
+        return entryRef;
+    }
+
+    private (ILexEntryType One, ILexEntryType Two) NewComplexFormTypes()
+    {
+        var types = Cache.LangProject.LexDbOA.ComplexEntryTypesOA.PossibilitiesOS;
+        var (one, two) = (Create<ILexEntryTypeFactory>().Create(Guid.NewGuid()), Create<ILexEntryTypeFactory>().Create(Guid.NewGuid()));
+        types.Add(one);
+        types.Add(two);
+        return (one, two);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AComponentOfBoth_IsThereOnce(bool sourceHasAnother)
+    {
+        var both = await CreateEntry("both");
+        var another = await CreateEntry("another");
+        ILexEntryType one = null!, two = null!;
+        FwDataApi.Do(() =>
+        {
+            (one, two) = NewComplexFormTypes();
+            NewComplexFormRef(Source, "source", one, sourceHasAnother ? [both, another] : [both]);
+            NewComplexFormRef(Target, "target", two, both);
+        });
+
+        await Merge();
+
+        var refs = Lex(Target).ComplexFormEntryRefs.ToArray();
+        refs.SelectMany(r => r.ComponentLexemesRS).Should().Equal(sourceHasAnother ? [Lex(both), Lex(another)] : [Lex(both)]);
+        refs.SelectMany(r => r.ComplexEntryTypesRS).Should().Equal(two, one);
+        refs.Select(r => r.Summary.AnalysisDefaultWritingSystem.Text).Should().Equal(sourceHasAnother ? ["target", "source"] : ["target; source"]);
+    }
+
+    /// <summary>FLEx shows the complex form as a subentry of its primary components, and refers to it from those it is shown in</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AComponentInTwoRefs_IsStillShownAsInBoth(bool componentOfBoth)
+    {
+        var other = await CreateEntry("other");
+        ILexEntryRef kept = null!;
+        FwDataApi.Do(() =>
+        {
+            var (one, two) = NewComplexFormTypes();
+            kept = componentOfBoth ? NewComplexFormRef(Target, "same", two, other) : NewComplexFormRef(other, "same", two, Target);
+            kept.PrimaryLexemesRS.Clear();
+            kept.ShowComplexFormsInRS.Clear();
+            var gone = componentOfBoth ? NewComplexFormRef(Source, "same", one, other) : NewComplexFormRef(other, "same", one, Source);
+            Set(gone.PrimaryLexemesRS, gone.ComponentLexemesRS[0]);
+            Set(gone.ShowComplexFormsInRS, gone.ComponentLexemesRS[0]);
+        });
+
+        await Merge();
+
+        var component = componentOfBoth ? Lex(other) : Lex(Target);
+        kept.ComponentLexemesRS.Should().Equal(component);
+        kept.PrimaryLexemesRS.Should().Equal(component);
+        kept.ShowComplexFormsInRS.Should().Equal(component);
+        kept.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("same");
+
+        static void Set(ILcmReferenceSequence<ICmObject> list, ICmObject item)
+        {
+            list.Clear();
+            list.Add(item);
+        }
+    }
+
+    [Fact]
+    public async Task AComplexFormOfBothInTwoRefs_HasTheRemainingOneOnce()
+    {
+        var complexForm = await CreateEntry("complex form");
+        ILexEntryType one = null!, two = null!;
+        FwDataApi.Do(() =>
+        {
+            (one, two) = NewComplexFormTypes();
+            NewComplexFormRef(complexForm, "source", one, Source);
+            NewComplexFormRef(complexForm, "target", two, Target);
+        });
+
+        await Merge();
+
+        var entryRef = Lex(complexForm).ComplexFormEntryRefs.Should().ContainSingle().Subject;
+        entryRef.ComponentLexemesRS.Should().Equal(Lex(Target));
+        entryRef.ComplexEntryTypesRS.Should().Equal(two, one);
+        entryRef.Summary.AnalysisDefaultWritingSystem.Text.Should().Be("target; source");
+    }
+
     /// <summary>
     /// MergeObject refuses this kind of field, after the texts were moved. Taking that back leaves an empty mark for the text that the target had got,
     /// and with it liblcm can't delete the target

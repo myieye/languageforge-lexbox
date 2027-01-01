@@ -441,6 +441,37 @@ public class WriteNormalizationTests
         StringNormalizer.Normalize(new RichString([_noText])).IsEmpty.Should().BeTrue();
     }
 
+    /// <summary>FieldWorks loses them when the project is opened again. Nobody typed the one in the gloss now, so it stays as it is</summary>
+    [Fact]
+    public async Task TextsOfOnlySpace_AreNone()
+    {
+        var sense = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = " " } };
+        var before = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "a", ["fr"] = "b" }, Senses = [sense] };
+        var after = before.Copy();
+        (after.LexemeForm["en"], after.LexemeForm["fr"], after.CitationForm["en"]) = (" \n", " b ", "\u00a0");
+        Entry[] written = [];
+        Mock.Get(_mockApi).Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi?>(), It.IsAny<Entry?>()))
+            .Callback<Entry, Entry, IMiniLcmApi?, Entry?>((b, a, _, _) => written = [b, a]);
+
+        await _normalizingApi.UpdateEntry(before, after, null, null);
+
+        written[1].LexemeForm.Values.Should().Equal(new Dictionary<WritingSystemId, string> { ["fr"] = " b " });
+        written[1].CitationForm["en"].Should().Be("\u00a0");
+        written.SelectMany(e => e.Senses).Should().OnlyContain(s => s.Gloss.Values.Count == 0, "only what differs is written");
+    }
+
+    [Fact]
+    public async Task CaptionsWithoutText_AreNone()
+    {
+        Picture? written = null;
+        Mock.Get(_mockApi).Setup(api => api.CreatePicture(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Picture>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, Picture, BetweenPosition?>((_, _, picture, _) => written = picture);
+
+        await _normalizingApi.CreatePicture(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Caption = { ["en"] = new([_noText]), ["fr"] = new([_text]) } });
+
+        written!.Caption.Keys.Should().Equal("fr");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

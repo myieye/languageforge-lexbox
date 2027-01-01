@@ -60,6 +60,25 @@ public class ReplacedValuesTests
         ReplacedValues.ThrowIfNotStill(own, own.Copy());
     }
 
+    /// <summary>FieldWorks keeps one in a custom field, but what the app sends back is without it. Otherwise nobody could edit or delete that</summary>
+    [Theory]
+    [InlineData(typeof(Entry))]
+    [InlineData(typeof(Sense))]
+    [InlineData(typeof(ExampleSentence))]
+    public void ACustomTextOfOnlySpace_IsNoChange(Type type)
+    {
+        var (seen, stored) = (With(type, nameof(IHasCustomFields.CustomFields), 1), With(type, nameof(IHasCustomFields.CustomFields), 1));
+        var withSpace = Guid.NewGuid();
+        ((IHasCustomFields)Objects[type](stored)).CustomFields!.Texts[withSpace] = new() { ["en"] = new(" ", "en") };
+        var (typed, without) = (seen.Copy(), seen.Copy());
+        ((IHasCustomFields)Objects[type](typed)).CustomFields!.Texts[withSpace] = new() { ["en"] = new("typed", "en") };
+        without.Senses.Clear();
+
+        ThrowIfAny(seen, typed, stored);
+        ThrowIfAny(seen, without, stored);
+        ReplacedValues.ThrowIfNotStill(seen, stored);
+    }
+
     [Fact]
     public void NoticesThePartOfSpeech()
     {

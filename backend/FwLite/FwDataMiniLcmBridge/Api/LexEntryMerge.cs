@@ -33,6 +33,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
         TakeChosenRecordings(source.CitationForm, target.CitationForm, result.CitationForm);
         if (source.LexemeFormOA is { } sourceForm && target.LexemeFormOA is { } targetForm) TakeChosenRecordings(sourceForm.Form, targetForm.Form, result.LexemeForm);
+        // MergeObject would join them. Until the chosen text is written, the target would have another headword, and come back as the last of its homographs
+        source.CitationForm.VernacularDefaultWritingSystem = target.CitationForm.VernacularDefaultWritingSystem;
         RemoveSecondRecordings(source, target);
         MoveCustomFields(source, target);
         PrepareFormsThatAreMerged(source, target);
@@ -40,6 +42,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         var complexFormTypes = target.ComplexFormEntryRefs.Concat(source.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
         RemoveRepeatedComponents(source, target);
+        RemoveComponentsOfBoth(source, target);
         KeepInfoOfWords([.. source.MorphoSyntaxAnalysesOC, .. target.MorphoSyntaxAnalysesOC], () => target.MergeObject(source, true));
         // MergeObject deletes a ref without components, and its types with it
         foreach (var type in complexFormTypes.Except(target.ComplexFormEntryRefs.SelectMany(r => r.ComplexEntryTypesRS)))
@@ -237,6 +240,42 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
                 FwDataMiniLcmApi.RemoveAll(list, from);
             }
         }
+        // FLEx can have several refs for one complex form
+        foreach (var link in from.ReferringObjects.OfType<ILexEntryRef>().Where(r => r.RefType == LexEntryRefTags.krtComplexForm && r.ComponentLexemesRS.Contains(from)).ToArray())
+        {
+            if (ComplexFormRefWith(link.OwningEntry, into) is { } kept) RemoveRepeated(link, from, kept, into);
+        }
+    }
+
+    /// <summary>MergeObject keeps the refs of both entries, so a component of both would be there twice</summary>
+    private static void RemoveComponentsOfBoth(ILexEntry source, ILexEntry target)
+    {
+        foreach (var link in source.ComplexFormEntryRefs.ToArray())
+        {
+            foreach (var component in link.ComponentLexemesRS.Distinct().ToArray())
+            {
+                if (ComplexFormRefWith(target, component) is { } kept) RemoveRepeated(link, component, kept, component);
+            }
+        }
+    }
+
+    private static ILexEntryRef? ComplexFormRefWith(ILexEntry complexForm, ICmObject component) =>
+        complexForm.ComplexFormEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(component));
+
+    /// <summary>A ref that has no other component left goes, so its types and comment go to the one that stays</summary>
+    /// <param name="same">What the component is in the ref that stays</param>
+    private static void RemoveRepeated(ILexEntryRef link, ICmObject component, ILexEntryRef kept, ICmObject same)
+    {
+        // Where FLEx shows the complex form. LCM adds a primary one to the second list too, so that one comes last
+        var isShown = link.ShowComplexFormsInRS.Contains(component) || kept.ShowComplexFormsInRS.Contains(same);
+        if (link.PrimaryLexemesRS.Contains(component) && !kept.PrimaryLexemesRS.Contains(same)) kept.PrimaryLexemesRS.Add(same);
+        if (!isShown) FwDataMiniLcmApi.RemoveAll(kept.ShowComplexFormsInRS, same);
+        else if (!kept.ShowComplexFormsInRS.Contains(same)) kept.ShowComplexFormsInRS.Add(same);
+        FwDataMiniLcmApi.RemoveAll(link.ComponentLexemesRS, component);
+        if (link.ComponentLexemesRS.Count > 0) return;
+        foreach (var type in link.ComplexEntryTypesRS.Except(kept.ComplexEntryTypesRS).ToArray()) kept.ComplexEntryTypesRS.Add(type);
+        kept.Summary.MergeAlternatives(link.Summary, true, "; ");
+        FwDataMiniLcmApi.DeleteIfEmpty(link);
     }
 
     /// <summary>As with components</summary>

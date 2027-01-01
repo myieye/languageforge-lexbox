@@ -47,17 +47,13 @@ public static class TwinTexts
         ["samespans"] = ws => new RichString([new RichSpan { Text = "a", Ws = ws }, new RichSpan { Text = "b", Ws = ws }]),
         ["splitmark"] = ws => new RichString([new RichSpan { Text = "a", Ws = ws }, new RichSpan { Text = "\u0301b", Ws = ws, Italic = RichTextToggle.On }]),
         ["emptyspan"] = ws => new RichString([new RichSpan { Text = "ab", Ws = ws }, new RichSpan { Text = "", Ws = ws, Bold = RichTextToggle.On }]),
-        ["colour"] = ws => new RichString([new RichSpan { Text = "ab", Ws = ws, ForeColor = System.Drawing.Color.FromArgb(255, 1, 2, 3), FontSize = 12000 }]),
+        ["colour"] = ws => new RichString([new RichSpan { Text = "ab", Ws = ws, ForeColor = System.Drawing.Color.FromArgb(255, 1, 2, 3), FontSize = 12000, FontSizeUnit = RichTextSizeUnit.MilliPoint }]),
     };
 
     /// <summary>The ordinary ones, so that words, glosses and searches collide</summary>
     public static readonly string[] Common = ["a", "b", "ab", "Ab", "abc", "ba"];
     public static readonly string[] Nasty = [.. Plain.Keys.Except(Common)];
-    /// <summary>Without what always fails, see <see cref="TwinKnownFailures"/></summary>
-    public static readonly string[] NastyRich = [.. Rich.Keys.Except(["emptyspan"])];
-
-    /// <summary>Not in random plans, because most would stop at a known failure: see <see cref="TwinKnownFailures"/></summary>
-    public static readonly string[] NotTrimmedInLinks = ["nbsp", "rtlmark"];
+    public static readonly string[] NastyRich = [.. Rich.Keys];
 
     public static string Text(string name) => Plain.TryGetValue(name, out var text) ? text : Rich[name]("en").GetPlainText();
 

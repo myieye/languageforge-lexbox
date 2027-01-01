@@ -11,6 +11,7 @@ using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Normalization;
 using MiniLcm.SyncHelpers;
+using MiniLcm.Wrappers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -351,14 +352,19 @@ public class VersionRestoreService(
 
     private static async Task<(IObjectWithId, List<IChange>)> RestoreEntry(Entry current, Entry version, MiniLcmRepository repo, List<(LeftOutPartKind, IObjectWithId)> missing)
     {
+        // They stay, so what the older version was without them may not fit any more
+        var hasComponents = await repo.ComplexFormComponents.AnyAsync(c => c.ComplexFormEntryId == current.Id);
+        var types = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, current.ComplexFormTypes, repo.ComplexFormTypes, missing);
+        if (hasComponents && types.Count == 0 && current.ComplexFormTypes.Count > 0)
+            types = await repo.ComplexFormTypes.Where(t => t.Id == MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId).ToListAsync();
         var restored = current with
         {
             LexemeForm = OldTexts(current.LexemeForm, version.LexemeForm),
             CitationForm = OldTexts(current.CitationForm, version.CitationForm),
             LiteralMeaning = OldTexts(current.LiteralMeaning, version.LiteralMeaning),
             Note = OldTexts(current.Note, version.Note),
-            MorphType = version.MorphType,
-            ComplexFormTypes = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, current.ComplexFormTypes, repo.ComplexFormTypes, missing),
+            MorphType = OldMorphType(current.MorphType, version.MorphType, hasComponents),
+            ComplexFormTypes = types,
             PublishIn = await StillExisting(LeftOutPartKind.Publication, version.PublishIn, current.PublishIn, repo.Publications, missing),
         };
         return (restored,
@@ -369,6 +375,13 @@ public class VersionRestoreService(
             ..Added(current.PublishIn, restored.PublishIn).Select(p => new AddPublicationChange(current.Id, p)),
             ..Added(restored.PublishIn, current.PublishIn).Select(p => new RemovePublicationChange(current.Id, p.Id)),
         ]);
+    }
+
+    /// <summary>The same rules as for any other edit: FieldWorks wouldn't take over the rest, and the next sync would take it back</summary>
+    private static MorphTypeKind OldMorphType(MorphTypeKind current, MorphTypeKind version, bool hasComponents)
+    {
+        if (version != current && hasComponents) version = version.WithoutRoot();
+        return current.CanChangeTo(version) ? version : current;
     }
 
     private static async Task<(IObjectWithId, List<IChange>)> RestoreSense(Sense current, Sense version, MiniLcmRepository repo, List<(LeftOutPartKind, IObjectWithId)> missing)
@@ -456,7 +469,7 @@ public class VersionRestoreService(
     }
 
     private static string Text(MultiString texts, WritingSystemId ws) =>
-        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) ? text : null) ?? "";
+        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) && !StringNormalizer.IsOnlySpace(text) ? text : null) ?? "";
 
     private static bool IsSame(RichString? a, RichString? b) =>
         (StringNormalizer.Normalize(a)?.GetPlainText() ?? "") == (StringNormalizer.Normalize(b)?.GetPlainText() ?? "");

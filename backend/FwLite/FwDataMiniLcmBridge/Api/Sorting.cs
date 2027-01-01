@@ -40,9 +40,12 @@ internal static class Sorting
             var rank = e.LexEntryHeadword(sortWsHandle, applyMorphTokens: true) is { } headwordWithTokens && !string.IsNullOrEmpty(query)
                 ? StringExtensions.HeadwordMatchRank(headwordWithTokens, query, matchDiacritics)
                 : StringExtensions.NoHeadwordMatch;
+            var headword = e.LexEntryHeadword(sortWsHandle, applyMorphTokens: false);
             return (
                 Entry: e,
-                Headword: e.LexEntryHeadword(sortWsHandle, applyMorphTokens: false),
+                Headword: headword,
+                // In characters, as SQLite counts them. A letter outside the first Unicode plane is two chars
+                Length: headword?.EnumerateRunes().Count() ?? 0,
                 Rank: rank,
                 OtherRank: rank == StringExtensions.NoHeadwordMatch ? otherMatchRank?.Invoke(e) : null);
         });
@@ -51,7 +54,7 @@ internal static class Sorting
             return projected
                 .OrderBy(x => x.Rank)
                 .ThenBy(x => x.OtherRank)
-                .ThenBy(x => x.Headword?.Length ?? 0)
+                .ThenBy(x => x.Length)
                 .ThenBy(x => x.Headword, headwordComparer)
                 .ThenBy(x => x.Entry.PrimaryMorphType?.SecondaryOrder ?? stemSecondaryOrder)
                 .ThenBy(x => x.Entry.HomographNumber)
@@ -63,7 +66,7 @@ internal static class Sorting
             return projected
                 .OrderByDescending(x => x.Rank)
                 .ThenByDescending(x => x.OtherRank)
-                .ThenByDescending(x => x.Headword?.Length ?? 0)
+                .ThenByDescending(x => x.Length)
                 .ThenByDescending(x => x.Headword, headwordComparer)
                 .ThenByDescending(x => x.Entry.PrimaryMorphType?.SecondaryOrder ?? stemSecondaryOrder)
                 .ThenByDescending(x => x.Entry.HomographNumber)
