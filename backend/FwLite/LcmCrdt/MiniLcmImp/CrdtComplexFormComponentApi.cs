@@ -1,26 +1,30 @@
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task SubmitCreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? between = null)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         var existing = await repo.FindComplexFormComponent(complexFormComponent);
+        // The sync adds a new link from both of its ends. If one of them is deleted here, so is the link that the first of them added.
+        if (existing is null && !await repo.BothEndsExist(complexFormComponent)) existing = await FindEvenIfDeleted(repo, complexFormComponent);
         if (existing is null)
         {
-            var betweenIds = between is null ? null : await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
+            var betweenIds = between is null ? null : await between.MapAsync(async c => (await FindEvenIfDeleted(repo, c))?.Id);
             // Always generate a new entity ID — the caller's ID is never used.
             // This aligns with FwData (which ignores the ID entirely) and prevents
             // Harmony duplicate-ID pitfalls during sync.
             complexFormComponent.Id = Guid.NewGuid();
-            var addEntryComponentChange = await repo.CreateComplexFormComponentChange(complexFormComponent, betweenIds);
-            await harmonyChangeWriter.AddChange(addEntryComponentChange);
+            complexFormComponent.Order = await PickOrder(repo, complexFormComponent.ComplexFormEntryId, betweenIds);
+            await harmonyChangeWriter.AddChange(new AddEntryComponentChange(complexFormComponent));
             return;
         }
 
@@ -53,15 +57,38 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         // FwData components carry no stable Id, so the move target is resolved by its references rather than MaybeId.
-        var id = component.MaybeId ?? (await repo.FindComplexFormComponent(component))?.Id;
+        // One that is deleted along with its entry still gets its new place, for when the entry is restored.
+        var id = component.MaybeId ?? (tolerateMissing ? await FindEvenIfDeleted(repo, component) : await repo.FindComplexFormComponent(component))?.Id;
         if (id is null)
         {
             if (tolerateMissing) return; // we can't submit the change, because we don't have an ID to refer to
             throw NotFoundException.ForType<ComplexFormComponent>("missing ID");
         }
-        var betweenIds = await between.MapAsync(async c => (await repo.FindComplexFormComponent(c))?.Id);
-        var order = await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(s => s.ComplexFormEntryId == component.ComplexFormEntryId), betweenIds);
+        var betweenIds = await between.MapAsync(async c => (await FindEvenIfDeleted(repo, c))?.Id);
+        var order = await PickOrder(repo, component.ComplexFormEntryId, betweenIds);
         await harmonyChangeWriter.AddChange(new Changes.SetOrderChange<ComplexFormComponent>(id.Value, order));
+    }
+
+    private async Task<double> PickOrder(MiniLcmRepository repo, Guid complexFormEntryId, BetweenPosition? between)
+    {
+        return await OrderPicker.PickOrder(repo.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormEntryId),
+            dataModel.GetLatest<ComplexFormComponent>, between);
+    }
+
+    /// <summary>The link that is there, or else the one that was deleted along with its entry, but wasn't itself removed</summary>
+    private async Task<ComplexFormComponent?> FindEvenIfDeleted(MiniLcmRepository repo, ComplexFormComponent component)
+    {
+        if (await repo.FindComplexFormComponent(component) is { } existing) return existing;
+        ComplexFormComponent? lastDeleted = null;
+        foreach (var id in await repo.GetPastComponentIds(component.ComplexFormEntryId))
+        {
+            if (await dataModel.GetLatest<ComplexFormComponent>(id) is not { DeletedAt: not null } link) continue;
+            if (link.ComplexFormEntryId != component.ComplexFormEntryId || link.ComponentEntryId != component.ComponentEntryId
+                || link.ComponentSenseId != component.ComponentSenseId) continue;
+            if (lastDeleted?.DeletedAt >= link.DeletedAt || await repo.WasRemoved(link)) continue;
+            lastDeleted = link;
+        }
+        return lastDeleted;
     }
 
     public async Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)

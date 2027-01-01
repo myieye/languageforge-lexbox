@@ -3,10 +3,11 @@ using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task<Picture> CreatePicture(Guid entryId,
         Guid senseId,
@@ -99,7 +100,8 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     public async Task SubmitMovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var sense = await repo.GetSense(senseId);
+        // also when the sense is deleted here, for when it is restored
+        var sense = await dataModel.GetLatest<Sense>(senseId);
         if (sense is not null && sense.Pictures.Any(p => p.Id == pictureId))
         {
             await Reorder(sense, pictureId, between);

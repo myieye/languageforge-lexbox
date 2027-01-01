@@ -52,6 +52,7 @@ public class LocalSyncHost(
             foreach (var commit in newCommits) commit.SetSyncDate(null);
             await ((ISyncable)dataModel).AddRangeFromSync(newCommits);
             var results = new SyncResults(newCommits, [], true);
+            await syncResultsProcessor.RestoreLateParts(remote: null, results, newCommits);
             await syncResultsProcessor.ApplyCommentReadStatus(results);
             await syncResultsProcessor.SendNotifications(results);
         }

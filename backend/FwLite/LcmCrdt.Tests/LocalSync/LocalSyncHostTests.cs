@@ -145,4 +145,20 @@ public class LocalSyncHostTests : IAsyncLifetime
 
         (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task AWordRestoredOnTheHost_GetsBackWhatAJoinerAddedMeanwhile()
+    {
+        var word = await _host.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _host.Api.DeleteEntry(word.Id);
+        await _joiner.Api.CreateSense(word.Id, new Sense { Gloss = { ["en"] = "fruit" } });
+        await _host.GetService<EntryRestoreService>().RestoreEntry(word.Id);
+
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        (await _host.Api.GetEntry(word.Id))!.Senses.Should().ContainSingle();
+        await _joiner.DataModel.SyncWith(HostWire());
+        (await _joiner.Api.GetEntry(word.Id))!.Senses.Should().ContainSingle();
+    }
 }

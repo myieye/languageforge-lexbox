@@ -8,6 +8,17 @@ public static class OrderPicker
     public static async Task<double> PickOrder<T>(IQueryable<T> siblings, BetweenPosition? between = null)
         where T : class, IOrderableNoId, IObjectWithId//this is weird, but WritingSystems should not be IOrderable, because that won't work with FW data, but they have Ids when working with CRDTs
     {
+        return await PickOrder(siblings, null, between);
+    }
+
+    /// <summary>
+    /// For parts that FieldWorks puts in a parent that is deleted here. The siblings are deleted too then,
+    /// but a restore brings all of them back, so the order has to fit theirs.
+    /// </summary>
+    /// <param name="getDeleted">gets a sibling that isn't in <paramref name="siblings"/>, because it is deleted</param>
+    public static async Task<double> PickOrder<T>(IQueryable<T> siblings, Func<Guid, Task<T?>>? getDeleted, BetweenPosition? between)
+        where T : class, IOrderableNoId, IObjectWithId
+    {
         // a common case that we can optimize by not querying whole objects
         if (between is null or { Previous: null, Next: null })
         {
@@ -18,6 +29,14 @@ public static class OrderPicker
         var items = await siblings.ToListAsync();
         var previousId = between?.Previous;
         var nextId = between?.Next;
+        if (getDeleted is not null)
+        {
+            foreach (var id in new[] { previousId, nextId })
+            {
+                if (id is null || items.Exists(i => i.Id == id)) continue;
+                if (await getDeleted(id.Value) is { } deleted) items.Add(deleted);
+            }
+        }
         var previous = previousId is not null ? items.Find(item => item.Id == previousId) : null;
         var next = nextId is not null ? items.Find(item => item.Id == nextId) : null;
 
