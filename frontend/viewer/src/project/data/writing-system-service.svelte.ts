@@ -9,6 +9,7 @@ import type {
   IWritingSystem,
   IWritingSystems
 } from '$lib/dotnet-types';
+import {spokenForm} from '$lib/writing-system/join-audio';
 import {firstTruthy} from '$lib/utils';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 import type {DetachedResourceReturn} from '$project/detached-resource';
@@ -106,6 +107,12 @@ export class WritingSystemService {
 
   viewVernacular(view: View) {
     return this.filterWs(this.vernacular, view?.vernacular);
+  }
+
+  /** Where a recording of the first vernacular's words belongs. Undefined when the project has no audio for them. */
+  get recordingWs(): IWritingSystem | undefined {
+    const first = this.vernacularNoAudio[0];
+    return this.vernacular.find(ws => ws.isAudio && !!first && spokenForm(ws.wsId) === spokenForm(first.wsId));
   }
 
   /**

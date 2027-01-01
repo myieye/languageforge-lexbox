@@ -15,6 +15,10 @@
   import type {TaskSubject} from './subject.svelte';
   import type {Overrides} from '$lib/views/view-data';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
+  import AudioInput from '$lib/components/field-editors/audio-input.svelte';
+  import PictureImage from '$lib/entry-editor/field-editors/PictureImage.svelte';
+  import {recordingsOf, unwrittenKind} from '$lib/components/dictionary/unwritten-word';
+  import {useWritingSystemService} from '$project/data';
   import {pt} from '$lib/views/view-text';
   import {untrack} from 'svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -37,6 +41,7 @@
     onCompletedSubject?: (subject: TaskSubject) => void,
   } = $props();
   const viewService = useViewService();
+  const writingSystemService = useWritingSystemService();
   const shownFields = $derived([...task.subjectFields, ...task.optionalFields ?? []]);
   const entryPersistence = new EntryPersistence(() => entry);
   //need to create a snapshot, otherwise changes to the subjects will trigger this derived and it will skip to the next subject
@@ -142,6 +147,17 @@
       <div class="mx-2 md:mx-4 shadow-inner rounded-md p-4">
         {#if entry}
           <DictionaryEntry {entry} headwordClass="text-2xl" highlightSenseId={subject?.sense?.id} highlightExampleId={subject?.exampleSentence?.id} hideExamples={task.subjectType !== 'example-sentence'}/>
+          {#if unwrittenKind(entry, writingSystemService.vernacular)}
+            <!-- What there is to write down -->
+            <div class="mt-2 flex flex-wrap items-center gap-4" data-testid="unwritten-media">
+              {#each entry.senses.flatMap(sense => sense.pictures) as picture (picture.id)}
+                <PictureImage {picture} readonly />
+              {/each}
+              {#each recordingsOf(entry, writingSystemService.vernacular) as audioId (audioId)}
+                <AudioInput {audioId} readonly />
+              {/each}
+            </div>
+          {/if}
         {/if}
       </div>
       <div class="flex flex-col gap-4 p-4 pb-0">

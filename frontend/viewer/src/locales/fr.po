@@ -29,6 +29,10 @@ msgstr "– ({0} changements)"
 msgid "…and {0} more changes"
 msgstr ""
 
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" ({1}) is already in the dictionary."
+msgstr ""
+
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” added an entry"
 msgstr ""
@@ -39,6 +43,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
 msgid "“{0}” changed an entry"
+msgstr ""
+
+#: src/project/add-words/TypedWord.svelte
+msgid "\"{0}\" is already in the dictionary."
 msgstr ""
 
 #: src/lib/plugins/PluginSandbox.svelte
@@ -412,9 +420,17 @@ msgstr "Activité"
 msgid "Activity view failed"
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Add a photo"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Add and change entries"
+msgstr ""
+
+#: src/project/add-words/TypedWord.svelte
+msgid "Add anyway"
 msgstr ""
 
 #. Button to add audio file to entry
@@ -522,6 +538,10 @@ msgstr "Ajoutez d'abord quelques entrées."
 msgid "Add some words first."
 msgstr "Ajoutez d'abord quelques mots."
 
+#: src/project/add-words/TypedWord.svelte
+msgid "Add this word"
+msgstr ""
+
 #. Subtitle of a placeholder row shown at the end of the entry list while searching (also in the no-results state)
 #. The search text is displayed above it as a headword; clicking opens the new-entry dialog pre-filled with that text
 #: src/project/browse/EntriesList.svelte
@@ -537,6 +557,11 @@ msgstr ""
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Add Word"
 msgstr "Ajouter un mot"
+
+#: src/project/ProjectSidebar.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Add words"
+msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Add your first entry to start building your dictionary."
@@ -639,6 +664,10 @@ msgstr ""
 
 #: src/project/tasks/TaskList.svelte
 msgid "All tasks"
+msgstr ""
+
+#: src/project/add-words/TopicBar.svelte
+msgid "All topics"
 msgstr ""
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
@@ -997,6 +1026,10 @@ msgstr ""
 msgid "Change it before adding"
 msgstr ""
 
+#: src/project/add-words/TopicBar.svelte
+msgid "Change the topic"
+msgstr ""
+
 #. Activity-log line. {0} = field label (e.g. "Part of speech") or singular list-item noun (e.g. "complex form type"). Used when the new value is unknown or not displayed.
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -1049,6 +1082,11 @@ msgstr "Vérification des mises à jour..."
 
 #: src/project/sync/FolderPicker.svelte
 msgid "Choose a folder"
+msgstr ""
+
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Choose a topic"
 msgstr ""
 
 #. Button label
@@ -1419,6 +1457,10 @@ msgstr "Entrée actuelle"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Current version"
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Current word"
 msgstr ""
 
 #. Relevant view: Lite
@@ -2157,6 +2199,10 @@ msgstr ""
 msgid "FieldWorks Lite logo"
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "FieldWorks Lite may not use the microphone. Allow it in the settings of your device."
+msgstr ""
+
 #. Explanatory text in a popover on the sync panel. "FieldWorks Lite" and "FieldWorks Classic" are product names — do not translate.
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "FieldWorks Lite users will automatically receive changes that were made in FieldWorks Classic. FieldWorks Classic users will see changes that were made in FieldWorks Lite after they do Send/Receive."
@@ -2290,6 +2336,11 @@ msgstr "Filtrer..."
 #: src/project/browse/SearchFilter.svelte
 msgid "Filters"
 msgstr "Filtres"
+
+#: src/project/add-words/TopicBar.svelte
+#: src/project/add-words/TopicBar.svelte
+msgid "Find a topic"
+msgstr ""
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Find word..."
@@ -2923,6 +2974,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
 #: src/lib/views/entity-config.ts
+#: src/project/add-words/TypedWord.svelte
 msgid "Meaning"
 msgstr "Signification"
 
@@ -3209,6 +3261,10 @@ msgstr "Prochain jalon : {0}. Encore {1}."
 msgid "Next picture"
 msgstr "Image suivante"
 
+#: src/project/add-words/TopicBar.svelte
+msgid "Next topic: {0}"
+msgstr ""
+
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "No"
 msgstr ""
@@ -3347,6 +3403,10 @@ msgstr "Aucune entrée similaire trouvée"
 msgid "No similar words found"
 msgstr "Aucun mot similaire trouvé"
 
+#: src/project/add-words/TopicBar.svelte
+msgid "No topic"
+msgstr ""
+
 #: src/project/dashboard/DashboardView.svelte
 msgid "No vernacular writing systems configured."
 msgstr "Aucun système d'écriture vernaculaire configuré."
@@ -3405,6 +3465,10 @@ msgstr ""
 #: src/lib/components/audio/OfferAudioDialog.svelte
 msgid "Not now"
 msgstr "Pas maintenant"
+
+#: src/project/add-words/WordCard.svelte
+msgid "Not saved"
+msgstr ""
 
 #: src/project/browse/EntryView.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
@@ -3679,6 +3743,7 @@ msgstr ""
 
 #. Button tooltip in the audio recording dialog: pause the recording
 #: src/lib/components/audio/audio-editor.svelte
+#: src/project/add-words/WordCard.svelte
 msgid "Pause"
 msgstr ""
 
@@ -3705,6 +3770,19 @@ msgstr ""
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Phone width"
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Photo of the word"
+msgstr ""
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Photo saved"
+msgstr ""
+
+#: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Photo without a word"
 msgstr ""
 
 #: src/project/tasks/tasks-service.ts
@@ -3770,6 +3848,7 @@ msgstr "Plateforme"
 
 #. Button tooltip in the audio recording dialog: play the recording
 #: src/lib/components/audio/audio-editor.svelte
+#: src/project/add-words/WordCard.svelte
 msgid "Play"
 msgstr ""
 
@@ -3984,6 +4063,10 @@ msgstr ""
 msgid "Publish Word in"
 msgstr "Publier le mot dans"
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Put the word back"
+msgstr ""
+
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
 msgid "Read this project's dictionary"
@@ -4068,6 +4151,10 @@ msgstr "Enregistrer une forme de lexème ou un autonyme"
 msgid "Record a Translation of the Example sentence"
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Record a word"
+msgstr ""
+
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Word"
 msgstr "Enregistrer un mot"
@@ -4085,8 +4172,17 @@ msgstr "Enregistrer Afficher comme"
 msgid "Record Word or Display as"
 msgstr "Enregistrer Mot ou Afficher comme"
 
+#: src/lib/components/dictionary/UnwrittenWord.svelte
+#: src/project/add-words/AddWordsView.svelte
+msgid "Recorded word"
+msgstr ""
+
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
+msgstr ""
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Recording saved"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
@@ -4173,6 +4269,10 @@ msgstr ""
 
 #: src/lib/entry-editor/object-editors/EntryEditorPrimitive.svelte
 msgid "Remove the components first"
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Remove this word"
 msgstr ""
 
 #. In a plugin's change preview, after a field path like "Sense 2": this item will be deleted
@@ -4395,6 +4495,10 @@ msgstr "Enregistrer la vue"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Saved for the team."
+msgstr ""
+
+#: src/project/add-words/WordCard.svelte
+msgid "Saving"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -4798,6 +4902,10 @@ msgstr ""
 msgid "stone"
 msgstr "pierre"
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "Stop recording"
+msgstr ""
+
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Stop sharing"
 msgstr ""
@@ -5135,6 +5243,10 @@ msgstr "Cette entrée peut déjà exister"
 msgid "This example doesn't exist."
 msgstr ""
 
+#: src/project/add-words/AddWordsView.svelte
+msgid "This file can't be used as a photo"
+msgstr ""
+
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "This file is only available remotely."
 msgstr "Ce fichier n'est disponible qu'à distance."
@@ -5241,6 +5353,10 @@ msgstr ""
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
 msgstr "Cela synchronisera les copies FieldWorks Lite et FieldWorks Classic de votre projet dans Lexbox."
 
+#: src/project/add-words/WordCard.svelte
+msgid "This word is done"
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
 #. Warning banner in the New Word dialog when a word with the exact same spelling exists; expands to a list of possible duplicates
@@ -5320,6 +5436,7 @@ msgstr ""
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/lib/layout/ViewErrorBoundary.svelte
+#: src/project/add-words/WordCard.svelte
 #: src/project/browse/EntriesList.svelte
 #: src/project/browse/EntriesList.svelte
 msgid "Try again"
@@ -5374,6 +5491,10 @@ msgstr "Tapez une forme de lexème"
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form or Citation form"
 msgstr "Taper une forme de lexème ou de Citation"
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Type a word"
+msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Word"
@@ -5780,6 +5901,7 @@ msgstr "mot"
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
+#: src/project/add-words/TypedWord.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Mot"
@@ -5816,6 +5938,10 @@ msgstr ""
 #. Group header in morph type lists: whole words and multi-word phrases (stems, phrases, etc.), as opposed to affixes and clitics.
 #: src/project/data/morph-type-groups.ts
 msgid "Words and phrases"
+msgstr ""
+
+#: src/project/add-words/AddWordsView.svelte
+msgid "Words you added"
 msgstr ""
 
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
