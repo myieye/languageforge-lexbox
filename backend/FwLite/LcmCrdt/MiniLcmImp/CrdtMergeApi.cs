@@ -1,14 +1,18 @@
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
+using Microsoft.Extensions.Options;
 using MiniLcm.Exceptions;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
+public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel, IOptions<HarmonyConfig> harmonyConfig)
 {
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
     {
@@ -44,7 +48,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
         Guid[] ids = [sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)];
-        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await EntryMerge.AllMergedInto(dataModel, ids), seenCommits: await repo.GetCommitsThatEdited(ids));
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await EntryMerge.AllMergedInto(dataModel, ids), seenCommits: await GetReadCommits(repo, ids));
         await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
@@ -60,7 +64,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         if (senseId == intoId || await repo.GetSense(senseId) is null || await repo.GetSense(intoId) is null) return false;
-        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await EntryMerge.AllMergedInto(dataModel, [senseId, intoId]), seenCommits: await repo.GetCommitsThatEdited([senseId, intoId])));
+        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await EntryMerge.AllMergedInto(dataModel, [senseId, intoId]), seenCommits: await GetReadCommits(repo, [senseId, intoId])));
         return true;
     }
 
@@ -71,7 +75,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     /// <param name="shown">as the user saw them</param>
     private async Task<Guid[]> GetSeenCommits(MiniLcmRepository repo, Guid[] ids, Entry[] shown, Entry[] current)
     {
-        var commitIds = await repo.GetCommitsThatEdited(ids);
+        var commitIds = await GetReadCommits(repo, ids);
         HashSet<Guid> unseen = [];
         foreach (var entry in shown) await FindUnseen(entry, current.First(e => e.Id == entry.Id), EntryMerge.Edits);
         foreach (var sense in shown.SelectMany(e => e.Senses).Where(s => ids.Contains(s.Id)))
@@ -90,6 +94,36 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
                 var after = await dataModel.GetAtCommit<T>(commitId, seen.Id);
                 if (changed.Overlaps(EntryMerge.FieldsOf(diff(before, after)))) unseen.Add(commitId);
             }
+        }
+    }
+
+    /// <summary>The commits that edited them, without those of a newer app that this one leaves out in part until it is updated: nobody here has seen what that part says</summary>
+    private async Task<Guid[]> GetReadCommits(MiniLcmRepository repo, Guid[] ids)
+    {
+        HashSet<Guid> unread = [];
+        foreach (var change in await repo.GetEditsByNewerApps(ids, harmonyConfig.Value.CurrentModelVersion))
+        {
+            if (!await CanRead(change)) unread.Add(change.CommitId);
+        }
+        return [.. (await repo.GetCommitsThatEdited(ids)).Except(unread)];
+
+        async Task<bool> CanRead(ChangeEntity<IChange> change)
+        {
+            if (change.Change is OpaqueChange) return false;
+            foreach (var edit in MiniLcmRepository.EditsOf(change.Change).Prepend(change.Change))
+            {
+                try
+                {
+                    // Harmony leaves out a whole patch when one of its paths is unknown here
+                    if (edit is JsonPatchChange<Entry> entryPatch) entryPatch.ApplyTo((await dataModel.GetBeforeCommit<Entry>(change.CommitId, edit.EntityId))?.Copy() ?? new());
+                    if (edit is JsonPatchChange<Sense> sensePatch) sensePatch.ApplyTo((await dataModel.GetBeforeCommit<Sense>(change.CommitId, edit.EntityId))?.Copy() ?? new());
+                }
+                catch (Exception) // as Harmony does
+                {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 
