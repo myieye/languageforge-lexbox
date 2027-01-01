@@ -31,28 +31,44 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         var projectId = config.Value.LexboxProjectId(cache);
         var existingDbFiles = dbContext.Files.Where(p => p.ProjectId == projectId).AsTracking().AsAsyncEnumerable();
         var existingFwFiles = FilesRelativeToHgRepo(cache).ToHashSet();
-        Func<MediaFile, bool>? mayComeBack = null;
+        var existingNfcPaths = existingFwFiles.Select(NfcPath).ToHashSet();
+        var vanished = new List<MediaFile>();
         await foreach (var mediaFile in existingDbFiles)
         {
-            if (existingFwFiles.Remove(MediaFilePath.Normalize(mediaFile.Filename)))
+            //nothing to do if the file exists in the db and in the hg repo. A row that waited for it has its file now
+            if (!existingFwFiles.Remove(MediaFilePath.Normalize(mediaFile.Filename))) vanished.Add(mediaFile);
+            else if (mediaFile.Revision == 0) mediaFile.Revision = 1;
+        }
+
+        //links are NFD, files may be named either way (see FindMediaFile)
+        var newFwFiles = existingFwFiles.ToLookup(NfcPath);
+        Func<MediaFile, bool>? mayComeBack = null;
+        foreach (var mediaFile in vanished)
+        {
+            //renamed from one spelling to the other: still the same file
+            if (newFwFiles[NfcPath(mediaFile.Filename)].FirstOrDefault(existingFwFiles.Remove) is { } newSpelling)
             {
-                //the file exists in the db and in the hg repo. A row that waited for it has its file now
+                mediaFile.Filename = newSpelling;
                 if (mediaFile.Revision == 0) mediaFile.Revision = 1;
                 continue;
             }
 
-            //a pending row (revision 0) legitimately has no physical hg file yet (it reserves the anticipated
-            //path for a binary that hasn't been uploaded), so don't mistake it for a hg-side deletion and remove it.
-            if (mediaFile.Revision == 0) continue;
-
-            //When a user deletes a file in FieldWorks, its link goes too. Files vanish without that when FieldWorks moves them to another
-            //folder: it still has them then, and the links in FW Lite must stay.
-            mayComeBack ??= MayComeBack(cache);
-            if (mayComeBack(mediaFile))
+            //if only the other spelling is left, with a row of its own, then the links must lead there. Otherwise the file may come later
+            if (!existingNfcPaths.Contains(NfcPath(mediaFile.Filename)))
             {
-                mediaFile.Revision = 0;
-                result.Missing.Add(mediaFile);
-                continue;
+                //a pending row (revision 0) legitimately has no physical hg file yet (it reserves the anticipated
+                //path for a binary that hasn't been uploaded), so don't mistake it for a hg-side deletion and remove it.
+                if (mediaFile.Revision == 0) continue;
+
+                //When a user deletes a file in FieldWorks, its link goes too. Files vanish without that when FieldWorks moves them to another
+                //folder: it still has them then, and the links in FW Lite must stay.
+                mayComeBack ??= MayComeBack(cache);
+                if (mayComeBack(mediaFile))
+                {
+                    mediaFile.Revision = 0;
+                    result.Missing.Add(mediaFile);
+                    continue;
+                }
             }
 
             //file has been deleted from hg, so remove it from the db
@@ -82,6 +98,8 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         return result;
     }
 
+    private static string NfcPath(string path) => MediaFilePath.Normalize(path).Normalize(NormalizationForm.FormC);
+
     private IEnumerable<string> FilesRelativeToHgRepo(LcmCache cache)
     {
         var folder = MediaFilePath.LinkedFilesFolder(cache.ProjectId.ProjectFolder);
@@ -101,15 +119,13 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         var projectFolder = cache.ProjectId.ProjectFolder;
         var folder = MediaFilePath.LinkedFilesFolder(projectFolder);
         var userFolder = Path.TrimEndingDirectorySeparator(cache.LangProject.LinkedFilesRootDir);
-        if (userFolder != folder) return file => IsLinkedFile(RelativePath(file.Filename));
+        if (userFolder != folder) return file => IsLinkedFile(NfcPath(file.Filename));
 
         var linked = cache.ReferencedMediaPaths(folder)
-            .Select(path => RelativePath(Path.GetRelativePath(projectFolder, MediaFilePath.OfFileThatStayed(path, folder) ?? path)))
+            .Select(path => NfcPath(Path.GetRelativePath(projectFolder, MediaFilePath.OfFileThatStayed(path, folder) ?? path)))
             .ToHashSet();
-        return file => IsLinkedFile(RelativePath(file.Filename)) && linked.Contains(RelativePath(file.Filename));
+        return file => IsLinkedFile(NfcPath(file.Filename)) && linked.Contains(NfcPath(file.Filename));
 
-        // links are NFD, files may be named either way
-        static string RelativePath(string path) => MediaFilePath.Normalize(path).Normalize(NormalizationForm.FormC);
         static bool IsLinkedFile(string path) => path.StartsWith($"{MediaFileController.LinkedFiles}/", StringComparison.Ordinal);
     }
 
