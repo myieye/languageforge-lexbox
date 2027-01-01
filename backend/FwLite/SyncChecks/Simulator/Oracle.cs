@@ -19,6 +19,9 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
     /// <summary>Counts how many fields, objects and lists each finding is about, however many of the places have it.</summary>
     public IReadOnlyList<Finding> Judge(params PlaceState[] places)
     {
+        var asFound = places;
+        var doubled = new DoubledSenses(log, start);
+        places = [.. places.Select(place => doubled.Join(place).State)];
         PlaceState[] all = [start, .. places];
         var fields = all.SelectMany(place => place.Values.Keys).Union(log.Edits.OfType<ValueEdit>().Select(edit => edit.Field));
         var objects = all.SelectMany(place => place.Objects).Union(log.Edits.OfType<Creation>().Select(creation => creation.Object));
@@ -28,10 +31,10 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
             .. fields.SelectMany(field => places.SelectMany(place => JudgeField(field, place)).Distinct()),
             .. objects.SelectMany(name => places.SelectMany(place => JudgeObject(name, place)).Distinct()),
             .. lists.SelectMany(list => places.SelectMany(place => JudgeOrder(list, place)).Distinct()),
-            .. fields.Where(field => Differ(places.Where(place => place.Objects.Contains(field.Object)), place => ValueIn(place, field)))
+            .. asFound.SelectMany(place => place.Values.Keys).Union(fields).Where(field => Differ(asFound.Where(place => place.Objects.Contains(field.Object)), place => ValueIn(place, field)))
                 .Select(field => new Finding(FindingKind.Diverged, field.Subject)),
-            .. objects.Where(name => Differ(places, place => place.Objects.Contains(name))).Select(name => new Finding(FindingKind.Diverged, Field.ClassOf(name))),
-            .. lists.Where(list => Differ(places.Where(place => place.Objects.Contains(list)), place => string.Join('\n', ListIn(place, list))))
+            .. asFound.SelectMany(place => place.Objects).Union(objects).Where(name => Differ(asFound, place => place.Objects.Contains(name))).Select(name => new Finding(FindingKind.Diverged, Field.ClassOf(name))),
+            .. asFound.SelectMany(place => place.Lists.Keys).Union(lists).Where(list => Differ(asFound.Where(place => place.Objects.Contains(list)), place => string.Join('\n', ListIn(place, list))))
                 .Select(list => new Finding(FindingKind.Diverged, OrderOf(list))),
         ];
         return [.. findings.GroupBy(f => (f.Kind, f.Subject)).Select(same => new Finding(same.Key.Kind, same.Key.Subject, same.Sum(f => f.Count)))];
@@ -56,7 +59,7 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
         {
             var kind = edits.Any(edit => edit.Value == found) ? FindingKind.Reverted : found == original ? FindingKind.LostEdit : FindingKind.UnexplainedValue;
             // Only what a conflict takes away may be excused, so a value that nobody entered is never
-            if (kind != FindingKind.UnexplainedValue && candidates.All(LostToADeleteThatFlexUndid)) kind = FindingKind.OverwrittenByDelete;
+            if (kind != FindingKind.UnexplainedValue && candidates.All(edit => LostToADeleteThatFlexUndid(edit, found))) kind = FindingKind.OverwrittenByDelete;
             yield return new Finding(kind, field.Subject);
         }
         else
@@ -69,13 +72,18 @@ public class Oracle(EditLog log, PlaceState start, Func<ValueEdit, IReadOnlyList
     }
 
     /// <summary>
-    /// An FwLite edit is gone when a delete wins over it. If a FLEx user who knew of neither then sends an edit of the same object,
-    /// FLEx brings it back the way they have it, so without the edit from FwLite.
+    /// An FwLite edit is gone when a delete wins over it, and so is a FLEx edit when it is a delete in FwLite. If a FLEx user who knew of neither then
+    /// sends an edit of the same object, FLEx brings it back the way they have it, so without the edit that the delete took away. Whoever deleted it may have known of that edit.
     /// </summary>
-    private bool LostToADeleteThatFlexUndid(ValueEdit edit) => edit.App == App.FwLite && log.Edits.OfType<Deletion>().Any(deletion =>
-        !deletion.Known.Contains(edit.Number) && !edit.Known.Contains(deletion.Number) && DeletedWith(deletion) is var deleted && deleted.Contains(edit.Field.Object)
-        && log.Edits.OfType<ValueEdit>().Any(other => other.App == App.Flex && deleted.Contains(other.Field.Object)
-            && !other.Known.Contains(deletion.Number) && !deletion.Known.Contains(other.Number) && !other.Known.Contains(edit.Number)));
+    private bool LostToADeleteThatFlexUndid(ValueEdit edit, string? found) => log.Edits.OfType<Deletion>().Any(deletion =>
+        (edit.App == App.FwLite || deletion.App == App.FwLite || deletion.Known.Contains(edit.Number))
+        && !edit.Known.Contains(deletion.Number) && DeletedWith(deletion) is var deleted && deleted.Contains(edit.Field.Object)
+        && log.Edits.OfType<ValueEdit>().Any(other => other.App == App.Flex && other.Author != edit.Author && deleted.Contains(other.Field.Object)
+            && !other.Known.Contains(deletion.Number) && !deletion.Known.Contains(other.Number) && !other.Known.Contains(edit.Number)
+            && found == ValueKnownTo(other, edit.Field)));
+
+    private string? ValueKnownTo(Edit author, Field field) =>
+        log.Edits.OfType<ValueEdit>().LastOrDefault(edit => edit.Field == field && author.Known.Contains(edit.Number)) is { } last ? last.Value : ValueIn(start, field);
 
     private IEnumerable<Finding> JudgeObject(string name, PlaceState place)
     {

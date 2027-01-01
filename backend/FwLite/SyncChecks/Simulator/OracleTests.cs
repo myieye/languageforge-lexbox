@@ -267,6 +267,75 @@ public class OracleTests
     public void AnItemThatIsInAListTwice() =>
         Judge(WithOrder("1", "2", "2", "3", "4")).Should().Equal(new Finding(UnexplainedValue, "LexEntry.(order)"));
 
+    private const string Copy = "LexSense new";
+
+    /// <param name="edited">The gloss of the one in the old entry</param>
+    /// <param name="moved">The gloss of the one in the new entry</param>
+    private PlaceState Doubled(string? edited, string? moved, bool copyIsInOldEntry = true)
+    {
+        var (old, other) = copyIsInOldEntry ? (Copy, Sense) : (Sense, Copy);
+        return new PlaceState(new HashSet<string> { Entry, OtherEntry, Sense, Copy },
+            new Dictionary<Field, string?> { [new(old, Field.Owner)] = Entry, [new(old, "Gloss", "en")] = edited, [new(other, Field.Owner)] = OtherEntry, [new(other, "Gloss", "en")] = moved },
+            new Dictionary<string, string[]> { [Entry] = ["1", "2", "3", "4", old], [OtherEntry] = [other] });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASenseThatIsMovedAndEditedInFlexAtTheSameTime_MayBeInBothEntries_WithTheEditInOne(bool copyIsInOldEntry)
+    {
+        _log.SetValue("a", App.FwLite, Owner, OtherEntry);
+        var text = _log.EnterText("x", App.Flex, Gloss);
+        Judge(Doubled(text, "original", copyIsInOldEntry)).Should().BeEmpty();
+        Judge(Doubled("original", "original", copyIsInOldEntry)).Should().Equal(new Finding(LostEdit, "LexSense.Gloss"));
+        Judge(Doubled("?", "original", copyIsInOldEntry)).Should().Contain(new Finding(UnexplainedValue, "LexSense"));
+        Judge(Doubled(text, "?", copyIsInOldEntry)).Should().NotBeEmpty();
+        Judge(Doubled(text, "original", copyIsInOldEntry), With(Owner, OtherEntry)).Should().Contain(new Finding(Diverged, "LexSense"));
+    }
+
+    [Fact]
+    public void ADoubledSense_IsWrong_WhenNobodyEditedItInFlexAtTheSameTime()
+    {
+        var text = _log.EnterText("x", App.Flex, Gloss);
+        _log.Synced("a", "x");
+        _log.SetValue("a", App.FwLite, Owner, OtherEntry);
+        _log.EnterText("b", App.FwLite, Definition);
+        Judge(Doubled(text, text)).Should().Contain(new Finding(UnexplainedValue, "LexSense"));
+    }
+
+    [Fact]
+    public void ADeleteInFwLite_ThatFlexUndoes_ForSomeoneWhoDidNotKnowOfTheEditFromFlex()
+    {
+        _log.EnterText("x", App.Flex, Gloss);
+        _log.Delete("a", App.FwLite, Sense);
+        Judge(_start).Should().Contain(new Finding(LostEdit, "LexSense.Gloss"), "only an edit brings it back");
+        var text = _log.EnterText("y", App.Flex, Definition);
+        Judge(With(Definition, text)).Should().Equal(new Finding(OverwrittenByDelete, "LexSense.Gloss"));
+        Judge(With(Gloss, "")).Should().Contain(finding => finding.Kind == UnexplainedValue && finding.Subject == "LexSense.Gloss");
+    }
+
+    [Theory]
+    [InlineData(App.FwLite)]
+    [InlineData(App.Flex)]
+    public void ADelete_ThatFlexUndoes_TakesWhatItsAuthorKnewAlong(App app)
+    {
+        _log.EnterText("x", app, Gloss);
+        _log.Synced("z", "x");
+        _log.Delete("z", app, Sense);
+        var text = _log.EnterText("y", App.Flex, Definition);
+        Judge(With(Definition, text)).Should().Equal(new Finding(OverwrittenByDelete, "LexSense.Gloss"));
+        Judge(With(Definition, text), With(Gloss, "?")).Should().Contain(new Finding(UnexplainedValue, "LexSense.Gloss"));
+    }
+
+    [Fact]
+    public void ADeleteInFlex_ThatFlexUndoes_LosesNoEditFromFlex()
+    {
+        _log.EnterText("x", App.Flex, Gloss);
+        _log.Delete("z", App.Flex, Sense);
+        var text = _log.EnterText("y", App.Flex, Definition);
+        Judge(With(Definition, text)).Should().Contain(new Finding(LostEdit, "LexSense.Gloss"));
+    }
+
     private IReadOnlyList<Finding> Judge(params PlaceState[] places) => new Oracle(_log, _start).Judge(places);
 
     private PlaceState With(Field field, string? value) => _start with { Values = new Dictionary<Field, string?>(_start.Values) { [field] = value } };

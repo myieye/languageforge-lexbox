@@ -13,7 +13,8 @@ public static class UntouchedData
     // What FLEx Bridge splits the .fwdata file into for Mercurial. The .fwdata file made from them is compared, and conflict notes have tests of their own.
     private static readonly string[] SplitFwData = ["Anthropology/", "General/", "Linguistics/", "Other/", "Scripture/", "FLExProject."];
 
-    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, EditLog log)
+    /// <param name="copies">What Chorus made of a sense that is in two entries now, see <see cref="DoubledSenses"/></param>
+    public static IReadOnlyList<Finding> FindDamage(RawProject before, RawProject result, EditLog log, IReadOnlySet<string> copies)
     {
         var edited = log.Edits.OfType<ValueEdit>().Select(edit => edit.Field).ToHashSet();
         var deleted = log.Edits.OfType<Deletion>().SelectMany(deletion => deletion.Contents.Append(deletion.Object)).ToHashSet();
@@ -28,7 +29,7 @@ public static class UntouchedData
         var withNewGrammaticalInfo = before.Objects.Values
             .Where(obj => obj.Class == "LexSense" && edited.Contains(new(NameOf(obj), FinalState.PartOfSpeech))).Select(obj => obj.OwnerId!).ToHashSet();
         // The oracle judges what was added. The entry's own list of senses then differs too.
-        var created = log.Edits.OfType<Creation>().Select(creation => creation.Object).ToHashSet();
+        var created = log.Edits.OfType<Creation>().Select(creation => creation.Object).Concat(copies).ToHashSet();
         var added = result.Objects.Values.Where(obj => created.Contains(NameOf(obj))).ToArray();
         var withAddedSense = added.Select(obj => obj.OwnerId!).ToHashSet();
         // Nor does a list have what was deleted from it

@@ -458,7 +458,7 @@ public sealed class World : IAsyncDisposable
         Finding AddWhen(Finding finding) => finding with { Subject = finding.Subject + when };
     }
 
-    private IEnumerable<Finding> FindDamage(RawProject files, EditLog log) => UntouchedData.FindDamage(_startFiles, files, log)
+    private IEnumerable<Finding> FindDamage(RawProject files, EditLog log) => UntouchedData.FindDamage(_startFiles, files, log, new DoubledSenses(log, _start).Join(FinalState.Read(files)).Copies)
         .Concat(Ownership.FindNewBreaks(_startFiles, files));
 
     /// <summary>What is wrong in one place, given what has reached it. That one of two edits had to lose is only reported at the end.</summary>
