@@ -117,7 +117,7 @@ public static class ReplacedValues
 
         void AddText(Key key, string? text)
         {
-            if (!string.IsNullOrEmpty(text)) values[key] = new(StringNormalizer.Normalize(text), null);
+            if (!string.IsNullOrEmpty(text) && !StringNormalizer.IsOnlySpace(text)) values[key] = new(StringNormalizer.Normalize(text), null);
         }
 
         void AddRichText(Key key, RichString? text)

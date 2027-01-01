@@ -748,6 +748,24 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         saved.CitationForm["en"].Should().Be("theirs too");
     }
 
+    /// <summary>FieldWorks loses a text of only a space when the project is opened again</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task APatchWithATextWithoutText_TakesItAway(string nothing)
+    {
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "word" }, CitationForm = { ["en"] = "cited" } });
+
+        for (var i = 0; i < 2; i++) // The second time there is nothing to take away
+        {
+            await Api.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.CitationForm["en"], nothing).Set(e => e.LiteralMeaning["en"], new RichString("", "en")));
+
+            var updated = (await Api.GetEntry(entry.Id))!;
+            updated.CitationForm.Values.Should().BeEmpty();
+            updated.LiteralMeaning.Should().BeEmpty();
+        }
+    }
+
     /// <summary>Editing what moved to another entry is saved there, or refused as a whole, as any edit of it</summary>
     protected virtual bool EditsWhatMoved => true;
 

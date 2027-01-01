@@ -22,12 +22,22 @@ public partial class MiniLcmApiWriteNormalizationWrapper
 
     public Task SetCustomFieldTexts<T>(Guid entryId, Guid objectId, IReadOnlyList<CustomFieldText> texts) where T : class, IHasCustomFields
     {
-        return _api.SetCustomFieldTexts<T>(entryId, objectId, [.. texts.Select(t => t with { Text = StringNormalizer.Normalize(t.Text) })]);
+        return _api.SetCustomFieldTexts<T>(entryId, objectId, [.. texts.Select(t => t with { Text = NormalizeCustomText(t.Text) })]);
     }
 
     private static CustomFieldValues? NormalizeCustomFields(CustomFieldValues? values)
     {
         if (values is null) return null;
-        return new CustomFieldValues { Texts = values.Texts.ToDictionary(t => t.Key, t => StringNormalizer.Normalize(t.Value)) };
+        return new CustomFieldValues { Texts = values.Texts.ToDictionary(t => t.Key, t => Normalize(t.Value)) };
+
+        static RichMultiString Normalize(RichMultiString texts)
+        {
+            var normalized = new RichMultiString(texts.Count);
+            foreach (var (ws, text) in texts) if (NormalizeCustomText(text) is { } value) normalized[ws] = value;
+            return normalized;
+        }
     }
+
+    /// <summary>Some custom fields are names, of which FieldWorks loses a text of only a space: see <see cref="StringNormalizer.IsOnlySpace"/></summary>
+    private static RichString? NormalizeCustomText(RichString? text) => StringNormalizer.IsOnlySpace(text?.GetPlainText()) ? null : StringNormalizer.Normalize(text);
 }
