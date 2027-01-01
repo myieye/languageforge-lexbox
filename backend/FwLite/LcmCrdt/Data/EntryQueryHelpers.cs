@@ -61,14 +61,27 @@ public static class EntryQueryHelpers
     public static string QueryLinkName(this Entry e) => throw new NotSupportedException();
 
     private static Expression<Func<Entry, string>> QueryLinkNameExpression() =>
-        e => e.QueryHeadwordWithTokens(FirstVernacularWithText(WritingSystemType.Vernacular, e.CitationForm, e.LexemeForm));
+        e => LinkName(e.CitationForm, e.LexemeForm, FirstVernacularWithText(WritingSystemType.Vernacular, e.CitationForm, e.LexemeForm),
+            e.QueryMorphType()!.Prefix, e.QueryMorphType()!.Postfix);
 
-    [Sql.Expression("""
+    /// <summary>The same as LcmHelpers.WhitespaceChars: what FieldWorks projects leave out at both ends of a headword. By itself, trim only takes spaces</summary>
+    private const string InvisibleChars =
+        "char(9, 10, 13, 32, 160, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8206, 8207, 8232, 8233, 8239, 8287, 12288, 65279)";
+
+    [Sql.Expression($$"""
+                    coalesce(
+                      nullif(trim({0} ->> {2}, {{InvisibleChars}}), ''),
+                      trim(coalesce({3}, '') || nullif(trim({1} ->> {2}, {{InvisibleChars}}), '') || coalesce({4}, ''), {{InvisibleChars}}))
+                    """,
+        ServerSideOnly = true)]
+    private static string LinkName(MultiString citationForm, MultiString lexemeForm, WritingSystemId ws, string? prefix, string? postfix) => throw new NotSupportedException();
+
+    [Sql.Expression($$"""
                     (select w.WsId
                     from WritingSystem w
                     where w.Type = {0}
                       and not (w.WsId like '%-zxxx-%' and (w.WsId like '%-audio' or w.WsId like '%-audio-%'))
-                      and trim(coalesce({1} ->> w.WsId, '') || coalesce({2} ->> w.WsId, '')) <> ''
+                      and trim(coalesce({1} ->> w.WsId, '') || coalesce({2} ->> w.WsId, ''), {{InvisibleChars}}) <> ''
                     order by w."Order", w.Id
                     limit 1)
                     """,
