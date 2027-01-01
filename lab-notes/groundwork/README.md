@@ -5,7 +5,17 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 + #269 at fd68cbde0 (links to senses that an app can't read; since December 27, after the results below unless they say so). Develop is a4187395b.
 + #271 at 6e4c8b4da (the sync status doesn't wait for a rebuild; since December 27, after the results below unless they say so).
 
+**State of January 1, 2027:** the release is on `claude/lab-groundwork-faults`. Its page is [../groundwork.md](../groundwork.md), and [contents.md](contents.md) lists what it holds. Everything below is older, and where it differs on the order of releases or of Harmony's pull requests, the page counts.
+
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
+
+## January 1, 2027: the faults read by a second person, and the page's scripts
+- **Read on its own:** the 14 commits on top of 38505400b. Two things were wrong, both fixed with a test that failed first: saving a word in FW Lite that turns a component link around lost the link, and the Sync dialog said "-1 new FieldWorks Classic commits".
+- **Eight planted mistakes, all caught now.** Three weren't at first and have a test since: a writing system that is deleted in FieldWorks isn't shown there again, the second round of links starts from the old ones, and a Send/Receive of an upgraded project isn't refused when Mercurial can't be reached.
+- **A logged error on the way of a Send/Receive:** tried with the real LfMergeBridge and a hub over HTTP that takes the push or refuses it. Only the first counts as a success.
+- **The empty file after a cut-off sync** works (`InterruptedSendReceiveTests`).
+- **Scripts:** `backup.py` with Sena-3, a database that was being written, odd names, links, a broken database and a stream that was cut off. `unreadable.py` with Sena-3 whose custom field was removed from the list, and a file that ends halfway. `behind.py` with seven made-up projects. `checks.sql` on Postgres 16 with Lexbox's real tables and made-up rows. Python 3.12, as in the pod.
+- **Harmony:** 13, 14, 15, 16, 2, 9 and 2b8541e merged in this order on 836c9ac give exactly `backend/harmony`.
 
 ## December 30, later: does #324 stop healthy projects when several load at once? With #164 at 149e53139
 **No.** FieldWorks' library fails in two places when projects load at once, and #324 looks at neither: it fails a whole load (its list of class names breaks, `SetClassName`), or closing a project (the shared writing systems, "Unable to set writing system"). #324 only acts on a single record that can't be read. **#164 is needed for its own reason:** those failures already happen on develop.
@@ -154,6 +164,7 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 - Pictures and other files
 
 ## Files
+- `backup.py`, `unreadable.py`, `behind.py`, `checks.sql`: for the day of the release, see the page
 - `*.cs.txt`: copy `ThrowawayRandomTests` and `OtherBuildTests` to `LcmCrdt.Tests`, the other two to `Testing/FwHeadless/Services`, in both worktrees where two builds take part. The variables are described at the top of each.
 - `LargeProjectTests.cs.txt` (copy to `Testing/FwHeadless/Services` in both worktrees), `large.sh`, `large-measure.sh`, `lexbox.py`: the large project
 - `multi.sh`: several large projects at once, each needing a rebuild
