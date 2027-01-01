@@ -6,8 +6,9 @@ Rows to add to the table of #149:
 | #422 | `claude/diff-by-words` | 80f3b3474 |
 | none | `claude/lab-small-screens-34` (small screens and keyboards) | aa26c7fd7 |
 | none | `claude/lab-reader35-lane2` (lane 2: a reader of batch thirty-four, with claude/lab-reader34-lane2 and claude/lab-memory) | 87def3f4e |
+| none | `claude/lab-batch35` (this state) | 3ef316763 |
 
-Rows to change (pull request, branch, commit before, commit now):
+Rows whose commit changes:
 
 | Pull request | Branch | Before | Now |
 | --- | --- | --- | --- |
