@@ -116,6 +116,21 @@ public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be(expected + " D() D>A");
     }
 
+    /// <summary>One after the other: nobody deleted A or B either</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergedAndMergedAgain_IntoAWordThatLiteDeleted(bool combined)
+    {
+        await Crdt.DeleteEntry(Id("C"));
+        MergeInFieldWorks("A", "B", combined ? [("a1", "b1")] : []);
+        MergeInFieldWorks("B", "C", combined ? [("b1", "c1")] : []);
+
+        var result = await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        result.CrdtChanges.Should().Be(0);
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb)");
+    }
+
     [Theory]
     [InlineData(true, "B(a2 a1:ea) C(c1)")]
     [InlineData(false, "A(a1:ea) B(b1:eb) C(c1)")]
