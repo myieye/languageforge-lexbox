@@ -19,8 +19,9 @@
   import type {MergeState} from './merge-state.svelte';
 
   /** The merged word as it will be, with a choice wherever the two differ. */
-  const {merge, announce}: {
+  const {merge, isFieldWorksProject, announce}: {
     merge: MergeState;
+    isFieldWorksProject: boolean;
     announce: (message: string) => void;
   } = $props();
 
@@ -45,6 +46,8 @@
   function origin(id: string): string {
     return merge.source.senses.some(sense => sense.id === id) ? sourceName : targetName;
   }
+
+  const hidesGrammar = $derived(isFieldWorksProject && [...plan.groups.values()].some(ids => ids.length > 1));
 
   function labelsOf(fields: ICustomFieldDefinition[]): string {
     return fields.map(({label}) => label).join(', ');
@@ -215,13 +218,17 @@
     </Collapsible.Root>
   {/if}
 
-  {#if plan.notShown.joined.length || plan.notShown.single.length}
+  {#if plan.notShown.joined.length || plan.notShown.single.length || hidesGrammar}
     <div class="space-y-1 text-sm text-muted-foreground wrap-anywhere" data-testid="merge-not-shown">
       {#if plan.notShown.joined.length}
         <p>{$t`Kept, but not shown here: ${labelsOf(plan.notShown.joined)}`}</p>
       {/if}
       {#if plan.notShown.single.length}
         <p>{$t`Not shown here: ${labelsOf(plan.notShown.single)}. If both have a value, only that of ${targetName} is kept.`}</p>
+      {/if}
+      {#if hidesGrammar}
+        <p>{pt($t`Not shown here: status, sense type and grammatical details of the joined senses, such as the inflection class. If more than one has a value, only that of the first is kept.`,
+          $t`Not shown here: status, type and grammatical details of the joined meanings, such as the inflection class. If more than one has a value, only that of the first is kept.`, view)}</p>
       {/if}
     </div>
   {/if}

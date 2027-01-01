@@ -410,6 +410,51 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         IChange Caption(string picture) => new UpdateSensePictureChange(Id(picture), Id("a1"), new JsonPatchDocument<Picture>().Add(p => p.Caption["en"], new RichString("later", "en")));
     }
 
+    /// <summary>
+    /// Ann works on the remaining meaning and Ben on the merged one, which he still sees. Each picture gets its own edit by Ben, Ann and Ben again:
+    /// it ends as if both had worked on the same one
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditsOfAPictureOnBothSides_AreAllThere(bool undo)
+    {
+        (string What, Action<Picture, string> Apply, Func<string, JsonPatchDocument<Picture>> Patch)[] edits =
+        [
+            ("en", (p, text) => p.Caption["en"] = new RichString(text, "en"), text => new JsonPatchDocument<Picture>().Add(p => p.Caption["en"], new RichString(text, "en"))),
+            ("fr", (p, text) => p.Caption["fr"] = new RichString(text, "fr"), text => new JsonPatchDocument<Picture>().Add(p => p.Caption["fr"], new RichString(text, "fr"))),
+            ("no en", (p, _) => p.Caption.Remove("en"), _ => new JsonPatchDocument<Picture>().Remove(p => p.Caption["en"])),
+            ("image", (p, text) => p.MediaUri = Media(text), text => new JsonPatchDocument<Picture>().Replace(p => p.MediaUri, Media(text)))
+        ];
+        var cases = (from first in edits from second in edits from third in edits select new[] { first, second, third })
+            .ToDictionary(c => $"Ben {c[0].What}, Ann {c[1].What}, Ben {c[2].What}");
+        var expected = cases.Keys.ToDictionary(name => name, name => new Picture { Id = Id(name), MediaUri = Media(name), Caption = { { "en", new RichString("old", "en") } } });
+        await devices.Ann.Commit(devices.Now(), [.. expected.Values.Select(p => new CreateSensePictureChange(p.Copy(), Id("a1")))]);
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", ("a1", "b1")));
+        for (var i = 0; i < 3; i++)
+        {
+            List<IChange> changes = [];
+            foreach (var (name, steps) in cases)
+            {
+                // Removing a text that isn't there is an error
+                if (steps[i].What == "no en" && steps.Take(i).Any(step => step.What == "no en")) continue;
+                steps[i].Apply(expected[name], $"{name} {i}");
+                changes.Add(new UpdateSensePictureChange(Id(name), Id(i == 1 ? "b1" : "a1"), steps[i].Patch($"{name} {i}")));
+            }
+            await (i == 1 ? devices.Ann : devices.Ben).Commit(devices.Now(), [.. changes]);
+        }
+        await devices.SyncAll();
+        if (undo) await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        await Result();
+
+        var pictures = (await devices.Ann.Latest(Id(undo ? "a1" : "b1"))).Should().BeOfType<Sense>().Which.Pictures.ToDictionary(p => p.Id);
+        cases.Keys.Where(name => Show(pictures[Id(name)]) != Show(expected[name])).Should().BeEmpty();
+
+        MediaUri Media(string text) => new(Id("file of " + text), "test");
+        string Show(Picture p) => $"{p.MediaUri} {string.Join(", ", p.Caption.OrderBy(t => t.Key.Code).Select(t => $"{t.Key}: {t.Value.GetPlainText()}"))}";
+    }
+
     /// <summary>Ben adds things to the merged word, which he still sees</summary>
     [Theory]
     [InlineData(false)]

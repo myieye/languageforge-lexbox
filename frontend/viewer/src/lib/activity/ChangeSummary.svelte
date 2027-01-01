@@ -10,6 +10,7 @@
   import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChangeInfo';
   import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
   import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
+  import {unwrittenKindName} from '$lib/components/dictionary/unwritten-word';
   import {UNKNOWN_CHANGE} from './change-labels';
   import {senseText} from './change-header';
   import {objectFieldLabel, subjectLead, type BulkNoun, type ChangeFact, type CollectionKind, type ObjectKind, type SummaryEntity} from './change-summary';
@@ -160,7 +161,7 @@
 {#snippet labelChip(text: string, homographNumber = 0, noLeadingMargin = false)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground {noLeadingMargin ? '' : 'ms-1'}"><bdi>{text}<HomographNumber {homographNumber} /></bdi></span>{/snippet}
 <!-- foreground/60, not text-muted-foreground, which misses WCAG AA on (selected) list rows. Muted and in parentheses so the abbreviation reads as part of the field label, not as data (chips) or a homograph number (subscript) -->
 {#snippet wsAbbr(wsId: string)}{@const ws = writingSystemService.getWritingSystem(wsId) ?? {wsId, name: wsId, abbreviation: wsId}}<span class="ms-1 whitespace-nowrap text-foreground/60" title={ws.name === ws.wsId ? ws.wsId : `${ws.name} (${ws.wsId})`}>(<bdi>{ws.abbreviation}</bdi>)</span>{/snippet}
-{#snippet noHeadword()}<span class="ms-1 italic text-foreground/60">{pt($t`(no headword)`, $t`(no text)`, viewService.currentView)}</span>{/snippet}
+{#snippet noHeadword(name?: IActivityEntryName)}<span class="ms-1 italic text-foreground/60">{unwrittenKindName(name?.hasRecording ? 'recording' : name?.hasPhoto ? 'photo' : undefined)}</span>{/snippet}
 <!-- Audio marker: a media value has no readable text, so show an icon + "audio" chip instead of a URI.
   Plain inline span (not inline-flex) so it sits on the text baseline like the other data chips; the icon
   is aligned within it. An inline-flex chip aligns by its bottom edge and rides low against the text. -->
@@ -197,7 +198,7 @@
   {#if fact.label}{$t`Changed ${label} to`}{@render chip(fact.label)}{:else}{$t`Changed ${label}`}{/if}
 {:else if fact.kind === 'create'}
   {#if fact.entity === 'entry'}
-    {$t`Created ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else if fact.label}{@render nameToken(fact.label, 0, true)}{:else}{@render noHeadword()}{/if}
+    {$t`Created ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else if fact.label}{@render nameToken(fact.label, 0, true)}{:else}{@render noHeadword(info?.entry)}{/if}
   {:else if fact.entity === 'sense'}
     <!-- "headword Added sense gloss": the subject is the parent entry, `target` the new sense's label -->
     {@const name = target?.text ?? fact.label}
@@ -209,7 +210,7 @@
     {$t`Added ${entityNoun('example')}`}{#if name}{@render nameToken(name, 0, true)}{:else if fact.audioOnly}{@render audioNote()}{/if}
   {/if}
 {:else if fact.kind === 'restoreEntry'}
-  {$t`Restored ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else}{@render noHeadword()}{/if}
+  {$t`Restored ${entityNoun('entry')}`}{#if entry}{@render entryToken(entry, true)}{:else}{@render noHeadword(info?.entry)}{/if}
 {:else if fact.kind === 'restorePart'}
   <!-- An example has no name here, so what it belongs to leads. Neither has a sense in its own history, and alone its entry would look like it. -->
   {$t`Restored ${entityNoun(fact.entity)}`}{#if fact.entity === 'sense' && (sense || !grouped)}{@render qualifiedToken(sense)}{/if}
@@ -218,10 +219,10 @@
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}
   {:else if fact.entity === 'sense' && (entry || target)}{$t`Deleted ${entityNoun('sense')}`}{@render qualifiedToken(target && {label: target.text})}
   {:else if fact.entity === 'example' && (entry || sense?.label || sense?.number)}{$t`Deleted ${entityNoun('example')} from`}{@render qualifiedToken(sense)}
-  {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}{#if fact.withMerged}<span class="ms-1 text-foreground/60">{$t`(with what was merged into it)`}</span>{/if}
+  {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{#if fact.entity === 'entry' && info?.entry?.hasRecording}{@render noHeadword(info.entry)}{/if}{/if}{#if fact.withMerged}<span class="ms-1 text-foreground/60">{$t`(with what was merged into it)`}</span>{/if}
 {:else if fact.kind === 'merge'}
   {#if fact.entity === 'entry'}
-    {#snippet source()}{#if entry}<span class="font-semibold text-foreground">{@render entryName(entry)}</span>{:else}{@render noHeadword()}{/if}{/snippet}
+    {#snippet source()}{#if entry}<span class="font-semibold text-foreground">{@render entryName(entry)}</span>{:else}{@render noHeadword(info?.entry)}{/if}{/snippet}
     {#snippet into()}{#if target}<span class="font-semibold text-foreground"><bdi>{target.text}<HomographNumber homographNumber={target.homographNumber} /></bdi></span>{:else}{@render noHeadword()}{/if}{/snippet}
     {#if info?.hadNoEffect && fact.undo}<T msg="Merge not undone: # into #" cmt="Both # are words of the dictionary. Undoing their merge did nothing, because somebody else changed one of them first">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
     {:else if info?.hadNoEffect}<T msg="Not merged: # into #" cmt="Both # are words of the dictionary. Their merge did nothing, because somebody else changed one of them first">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
@@ -236,18 +237,21 @@
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
-  {pt($t`Moved from another entry`, $t`Moved from another word`, viewService.currentView)}
+  {#if target}<T msg="Moved from #" cmt="A line in Activity that begins with the name of a meaning. # is the word that it was in before">{@render labelChip(target.text, target.homographNumber, true)}</T>
+  {:else}{pt($t`Moved from another entry`, $t`Moved from another word`, viewService.currentView)}{/if}
 {:else if fact.kind === 'senseParent'}
   {#if fact.isSubsense}{pt($t`Placed under another sense in FieldWorks Classic`, $t`Placed under another meaning in FieldWorks Classic`, viewService.currentView)}{:else}{pt($t`No longer under another sense in FieldWorks Classic`, $t`No longer under another meaning in FieldWorks Classic`, viewService.currentView)}{/if}
 {:else if fact.kind === 'moveExample'}
   {pt($t`Moved from another sense`, $t`Moved from another meaning`, viewService.currentView)}
 {:else if fact.kind === 'componentLink'}
-  {#if fact.action === 'add'}
+  {#if fact.action === 'add' && info?.hadNoEffect}<T msg="Component not added: #" cmt="Somebody added # as a component of a word. That did nothing, because somebody else linked or deleted one of them first">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+  {:else if fact.action === 'add'}
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
 {:else if fact.kind === 'variantLink'}
-  {#if fact.action === 'add'}<T msg="Linked as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+  {#if fact.action === 'add' && info?.hadNoEffect}<T msg="Not linked as a variant of #" cmt="A line in Activity that begins with the name of a word. The link did nothing, because somebody else linked or deleted one of the two first">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+  {:else if fact.action === 'add'}<T msg="Linked as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
   {:else if fact.action === 'remove'}<T msg="Unlinked as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
   {:else}<T msg="Edited the link as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>{/if}
 {:else if fact.kind === 'variantType'}

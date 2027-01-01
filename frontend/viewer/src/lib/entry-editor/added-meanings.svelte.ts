@@ -43,6 +43,7 @@ function sameMeaning(a: ISense, b: ISense): boolean {
   const content = (sense: ISense) => JSON.stringify([
     texts(sense.gloss), texts(sense.definition), sense.partOfSpeechId ?? null,
     sense.semanticDomains.map(({id}) => id).sort(), sense.exampleSentences, sense.pictures ?? [],
+    Object.entries(sense.customFields?.texts ?? {}).map(([fieldId, value]) => [fieldId, texts(value)] as const).filter(([, value]) => value.length).sort(),
   ]);
   return content(a) === content(b);
 }

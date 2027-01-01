@@ -116,6 +116,24 @@ test('a merge that did nothing says so, in the list and beside the change', asyn
   await expect(page.getByRole('button', {name: 'Undo merge'})).toBeHidden();
 });
 
+for (const {$type, text} of [
+  {$type: 'AddVariantChange', text: /numba\s*Not linked as a variant of nyumba/},
+  {$type: 'AddEntryComponentChange', text: /numba\s*Component not added: nyumba/},
+]) {
+  test(`${$type} that did nothing says so, in the list and beside the change`, async ({page}) => {
+    await openActivity(page, {id: 'nothing', changes: [{$type, entityId: 'link', info: {...mergeInfo, hadNoEffect: true}, context: {hadNoEffect: true}}]});
+    await openRow(page, text);
+
+    await expect(page.getByTestId('change-had-no-effect')).toContainText('This link was not added. Somebody else');
+  });
+}
+
+test('a meaning that was moved says from which word, if that is known', async ({page}) => {
+  const change = {$type: 'MoveSenseToEntryChange', entityId: 'sense'};
+  await openActivity(page, {id: 'moved', changes: [{...change, info: {...mergeInfo, sense: {label: 'house'}}}]});
+  await openRow(page, /numba\s*›\s*house\s*Moved from nyumba/);
+});
+
 for (const {of, info, note} of [
   {of: 'one word', info: {entry: nyumba, keptFrom: numba}, note: 'Text kept automatically after merging “numba”'},
   {of: 'one of several words', info: {entry: nyumba}, note: 'Text kept automatically after a merge'},

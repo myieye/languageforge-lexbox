@@ -34,9 +34,10 @@ namespace LcmCrdt;
 internal static class ActivityChangeInfoResolver
 {
     public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems,
-        IReadOnlyDictionary<(Guid CommitId, Guid EntityId), Guid>? keptFrom = null)
+        IReadOnlyDictionary<(Guid CommitId, Guid EntityId), Guid>? keptFrom = null,
+        IReadOnlyDictionary<(Guid CommitId, Guid EntityId), Guid>? movedFrom = null)
     {
-        var entryIds = keptFrom?.Values.ToHashSet() ?? [];
+        HashSet<Guid> entryIds = [.. keptFrom?.Values ?? [], .. movedFrom?.Values ?? []];
         var senseIds = new HashSet<Guid>();
         var exampleIds = new HashSet<Guid>();
         var componentIds = new HashSet<Guid>();
@@ -132,6 +133,8 @@ internal static class ActivityChangeInfoResolver
         // Words and examples in a vernacular writing system, everything else in an analysis one, as in the rest of the app
         var vernacularFirst = BuildWsOrder(writingSystems.Vernacular.Concat(writingSystems.Analysis));
         var analysisFirst = BuildWsOrder(writingSystems.Analysis.Concat(writingSystems.Vernacular));
+
+        var withPhoto = await LoadEntriesWithPhoto(db, [.. entries.Values.Where(e => PlainHeadword(e) is null).Select(e => e.Id)]);
 
         // A word that is only recorded so far is recognized by its meaning
         var sensesOfMarkedWithoutHeadword = await LoadSensesByEntry(db, [.. activities.SelectMany(a => a.Changes)
@@ -281,6 +284,7 @@ internal static class ActivityChangeInfoResolver
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
                    && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),
             MergeChange<Entry> m => EntryTarget(m.IntoId),
+            MoveSenseToEntryChange => movedFrom?.TryGetValue((change.CommitId, change.EntityId), out var fromId) is true ? EntryTarget(fromId) : null,
             UndoMergeChange<Entry> { IntoId: { } intoId } => EntryTarget(intoId),
             AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
             // The subject is the variant, so name what it's a variant of
@@ -334,7 +338,10 @@ internal static class ActivityChangeInfoResolver
         ActivityEntryName EntryName(Guid entryId) =>
             entries.TryGetValue(entryId, out var entry) && PlainHeadword(entry) is { } headword
                 ? new ActivityEntryName(entryId, headword, entry.HomographNumber)
-                : new ActivityEntryName(entryId, null, 0);
+                : new ActivityEntryName(entryId, null, 0, HasRecording(entry), withPhoto.Contains(entryId) ? true : null);
+
+        static bool? HasRecording(Entry? entry) =>
+            entry is not null && entry.CitationForm.Values.Concat(entry.LexemeForm.Values).Any(v => v.Key.IsAudio && !string.IsNullOrEmpty(v.Value)) ? true : null;
 
         string? PlainHeadword(Entry entry) => BestAlternative(
             EntryQueryHelpers.ComputeHeadwords(entry, morphLookup).Values,
@@ -477,6 +484,13 @@ internal static class ActivityChangeInfoResolver
         return loaded
             .GroupBy(s => s.EntryId)
             .ToDictionary(g => g.Key, g => g.OrderBy(s => s.Order).ThenBy(s => s.Id).ToList());
+    }
+
+    private static async Task<HashSet<Guid>> LoadEntriesWithPhoto(ICrdtDbContext db, HashSet<Guid> entryIds)
+    {
+        if (entryIds.Count == 0) return [];
+        var loaded = await db.Set<Sense>().Where(s => entryIds.Contains(s.EntryId)).Select(s => new { s.EntryId, s.Pictures }).ToListAsyncLinqToDB();
+        return [.. loaded.Where(s => s.Pictures.Count > 0).Select(s => s.EntryId)];
     }
 
     private static async Task<Dictionary<Guid, ExampleSentence>> LoadExamples(ICrdtDbContext db, HashSet<Guid> ids)

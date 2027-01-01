@@ -111,7 +111,7 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
         combined.SemanticDomains.Should().ContainSingle(d => d.Id == domain.Id);
     }
 
-    /// <summary>The new meaning stays where the sync put it: the merge that is undone didn't know it</summary>
+    /// <summary>FieldWorks added n1 to B, so it goes back there. a2 stays where the sync put it: the merge that is undone didn't know that FieldWorks had moved it to B</summary>
     [Fact]
     public async Task CombinedWithAMeaning_InAWordThatLiteMerged_AndUndoLater()
     {
@@ -122,7 +122,7 @@ public class MergeSyncRareCasesTests(SyncFixture fixture) : MergeSyncTestsBase(f
 
         await Crdt.UndoMergeEntries(Id("B"));
 
-        (await SyncTwice()).Should().Be("B(b1:eb b2) C(c1:ec n1:en:ea a2)");
+        (await SyncTwice()).Should().Be("B(b1:eb b2 n1:en:ea) C(c1:ec a2)");
     }
 
     /// <summary>The last snapshot has b1 in B, but the texts must be compared with those that it has now</summary>

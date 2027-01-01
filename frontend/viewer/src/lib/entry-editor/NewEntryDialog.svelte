@@ -115,6 +115,11 @@
   let editor = $state<Editor.Root>();
   let dialogContent = $state<HTMLElement | null>(null);
 
+  let request = $state.raw<Request>({entry: {}});
+  const entryTemplate = $derived(request.entry);
+  const senseTemplate = $derived(request.sense);
+  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
+
   const morphType = new NewEntryMorphType({
     entry: () => entry,
     vernacularWsIds: () => writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
@@ -359,7 +364,7 @@
   }
 
   function headwordOf(newEntry: IEntry): string {
-    return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
+    return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || unwrittenName(newEntry, writingSystemService.vernacular);
   }
 
   function draftName({entry, sense}: Draft): string {
@@ -411,10 +416,6 @@
     return errors.length === 0;
   }
 
-  let request = $state.raw<Request>({entry: {}});
-  const entryTemplate = $derived(request.entry);
-  const senseTemplate = $derived(request.sense);
-  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
   // Few words need a citation form while they are being added, and above the meaning it is a Tab stop for every language between the word and its gloss
   const citationFormBelow = $derived(fields.includes('lexemeForm') && fields.includes('citationForm'));
   const showSense = $derived(view.senseFields.some(({fieldId}) => fields.includes(fieldId)));

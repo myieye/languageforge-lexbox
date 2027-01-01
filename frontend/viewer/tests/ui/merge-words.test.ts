@@ -169,8 +169,10 @@ test('joined meanings of a FieldWorks project can lose what FieldWorks Lite does
   await openPicker(page);
   await candidates(page).filter({hasText: 'beginner'}).click();
   await expect(summary(page)).toContainText('Everything is kept');
+  await expect(page.getByTestId('merge-not-shown')).toBeHidden();
   await page.getByRole('button', {name: 'Join them'}).click();
   await expect(summary(page)).toContainText('Everything shown here is kept');
+  await expect(page.getByTestId('merge-not-shown')).toContainText('only that of the first is kept');
 });
 
 test('words that cannot be merged come last, however many there are', async ({page}) => {

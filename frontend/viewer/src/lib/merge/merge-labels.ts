@@ -1,3 +1,4 @@
+import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
 import {useMorphTypesService, morphTypeLabel} from '$project/data/morph-types.svelte';
 import {hasSentence} from '$lib/utils/example-sentence';
 import {asString, useCustomFieldDefinitions, usePartsOfSpeech, useWritingSystemService} from '$project/data';
@@ -26,7 +27,7 @@ export function useMergeLabels() {
 
   return {
     word(entry: IEntry): string {
-      return writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || gt`Untitled`;
+      return writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular);
     },
     /** How much a word holds */
     sizes({senses, components, complexForms, variantOf, variants}: IEntry): string {

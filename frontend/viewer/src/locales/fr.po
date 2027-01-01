@@ -157,13 +157,8 @@ msgid "(no form)"
 msgstr ""
 
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
-#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "(no headword)"
-msgstr ""
-
-#: src/lib/activity/ChangeSummary.svelte
-msgid "(no text)"
 msgstr ""
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
@@ -2175,6 +2170,11 @@ msgstr ""
 #: src/lib/restore/left-out.ts
 msgid "Component"
 msgstr "Composant"
+
+#. Somebody added # as a component of a word. That did nothing, because somebody else linked or deleted one of them first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Component not added: #"
+msgstr ""
 
 #. Standalone plural noun used as {0} in "Reordered {0}". Refers to the list of component entries in a compound word.
 #: src/lib/activity/ChangeSummary.svelte
@@ -5369,6 +5369,11 @@ msgstr ""
 msgid "Moved"
 msgstr ""
 
+#. A line in Activity that begins with the name of a meaning. # is the word that it was in before
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Moved from #"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Moved from another word"
 #. Activity-log line, below the name of a meaning
@@ -5599,10 +5604,6 @@ msgstr "Aucun système d'écriture d'analyse configuré."
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "No audio"
 msgstr "Aucun contenu audio"
-
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "Aucun auteur"
 
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
@@ -5881,6 +5882,11 @@ msgstr "Pas égal à"
 msgid "Not in this project. Try one on your data, then add it or make it your own."
 msgstr ""
 
+#. A line in Activity that begins with the name of a word. The link did nothing, because somebody else linked or deleted one of the two first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Not linked as a variant of #"
+msgstr ""
+
 #. Status text in the project sidebar indicating the user is not authenticated with the sync server.
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 #: src/project/ProjectSidebar.svelte
@@ -5931,6 +5937,14 @@ msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
 msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: status, sense type and grammatical details of the joined senses, such as the inflection class. If more than one has a value, only that of the first is kept."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: status, type and grammatical details of the joined meanings, such as the inflection class. If more than one has a value, only that of the first is kept."
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
@@ -8915,6 +8929,7 @@ msgid "This can't be changed any more, so the audio can't be saved here. Downloa
 msgstr ""
 
 #. Merge page (two dictionary words become one). Beside the button, in FieldWorks projects
+#: src/lib/entry-editor/deletion-note.ts
 #: src/lib/merge/MergeView.svelte
 msgid "This can't be undone in this project."
 msgstr ""
@@ -9053,6 +9068,14 @@ msgstr ""
 #: src/home/new-dictionary/NewDictionaryDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This link was not added. Somebody else deleted one of the two entries first, or linked them so that this link would make a circle."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This link was not added. Somebody else deleted one of the two words first, or linked them so that this link would make a circle."
 msgstr ""
 
 #. Error in the dialog for choosing a word list
@@ -9642,9 +9665,6 @@ msgstr ""
 #. Displayed when a word/entry/field has no content yet
 #. Used in: entry list, activity changes, change preview, field labels
 #. Short & neutral in tone
-#: src/lib/activity/ActivityChangeHeader.svelte
-#: src/lib/activity/ActivityItemChangePreview.svelte
-#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -9654,19 +9674,12 @@ msgstr ""
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
-#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-#: src/lib/entry-editor/link-loops.ts
 #: src/lib/history/PartHistories.svelte
-#: src/lib/merge/DuplicateSetCard.svelte
 #: src/lib/merge/MergeResult.svelte
-#: src/lib/merge/merge-labels.ts
 #: src/lib/restore/left-out.ts
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/ActiveFilters.svelte
@@ -9674,7 +9687,6 @@ msgstr ""
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
-#: src/project/reversal/ReversalItem.svelte
 msgid "Untitled"
 msgstr "Sans titre"
 

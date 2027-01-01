@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import {tick} from 'svelte';
   import type {SvelteSet} from 'svelte/reactivity';
   import type {IReversalIndexRow} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReversalIndexRow';
@@ -100,7 +101,7 @@
             class="flex flex-wrap items-center gap-x-3 -mx-2 px-2 py-1 min-h-11 md:min-h-8 rounded border-s-3 border-s-transparent outline-hidden hover:bg-primary/15 focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current]:bg-primary/15 aria-[current]:border-s-primary"
           >
             <span class="min-w-0 wrap-break-word text-primary font-medium">
-              {#if headword}<bdi lang={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={senses[0].homographNumber} />{:else}{$t`Untitled`}{/if}
+              {#if headword}<bdi lang={headword.ws.wsId}>{headword.value}</bdi><HomographNumber homographNumber={senses[0].homographNumber} />{:else}{unwrittenName({...senses[0], senses: []}, writingSystemService.vernacular)}{/if}
             </span>
             {#if glosses.length}
               <bdi class="min-w-0 wrap-break-word text-sm text-muted-foreground">{glosses.join('; ')}</bdi>

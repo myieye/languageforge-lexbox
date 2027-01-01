@@ -16,15 +16,19 @@ was before and after. If a word, meaning or example sentence was deleted, you ca
 [restore it](/fw-lite/faq#i-deleted-a-word-by-mistake-can-i-get-it-back) there.
 
 - **All authors** shows only the changes of the people you tick. Changes without a name are listed as
-  **Unknown**.
+  **Unknown**. With nobody ticked you see everyone's changes.
 - **Activity type** shows only some kinds of change. They are in groups, such as **Words**,
-  **Meanings** and **Example sentences**. Tick a whole group, or open it and tick single kinds, such as
+  **Meanings** and **Examples**. Tick a whole group, or open it and tick single kinds, such as
   **Delete word**. With nothing ticked you see everything.
 - The names follow your view: the FieldWorks Lite view says "word" and "meaning", the FieldWorks Classic view
   "entry" and "sense".
 
 **Change from a newer version of FieldWorks Lite** means that a teammate used something your
 version doesn't have yet. Update the app to see what it was.
+
+**Not linked as a variant of** or **Component not added** means that the link isn't in the dictionary. While its author
+was offline, somebody else linked the same two words the other way round, or deleted one of them. A word can't
+be a variant or part of itself, so the earlier link stays.
 
 ## See the history of one word
 

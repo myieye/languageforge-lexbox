@@ -48,7 +48,9 @@
   import {useDrafts} from '../drafts.svelte';
   import {useNotifyNotSaved} from '../entry-autosave.svelte';
   import {changedTexts} from '../merge-edit';
+  import {deletionNote} from '../deletion-note';
   import {deleteWarning} from '../variant-links';
+  import {useFeatures} from '$lib/services/feature-service';
   import {isCustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
   import type {FieldId} from '$lib/views/entity-config';
   import type {TypedViewField} from '$lib/views/view-data';
@@ -70,6 +72,7 @@
     comments,
   }: Props = $props();
 
+  const features = useFeatures();
   const dialogService = useDialogsService();
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
@@ -219,7 +222,7 @@
     const number = entry.senses.indexOf(sense) + 1;
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
     if (!await dialogService.promptDelete(pt($t`sense`, $t`meaning`, viewService.currentView), label, {
-      warning: deleteWarning(entry, sense.id),
+      warning: [deleteWarning(entry, sense.id), deletionNote(features)].filter(Boolean).join(' '),
       focusAfterDelete: () => focusTarget(`sense${number}`, '[data-add-sense]'),
     })) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
@@ -235,6 +238,7 @@
     const senseNumber = entry.senses.indexOf(sense) + 1;
     const number = sense.exampleSentences.indexOf(example) + 1;
     if (!await dialogService.promptDelete($t`example`, `#${number}`, {
+      warning: deletionNote(features),
       focusAfterDelete: () => focusTarget(`example${senseNumber}-${number}`, `[data-add-example="${senseNumber}"]`),
     })) return;
     // While the dialog was open, a refresh may have replaced every object of the entry
