@@ -147,12 +147,15 @@ test('a comment is there again for its author after a crash in front, and for no
   }
   let app = await openApp();
   const {page, box} = await openComments(app, 'one');
+  await page.getByRole('button', {name: 'Start a conversation', exact: true}).first().click();
   await box.fill('zzcomment');
   await expect.poll(() => stored(page)).toContain('zzcomment');
   await crash(app);
 
   app = await openApp();
-  await expect((await openComments(app, 'two')).box).toHaveValue('');
+  const other = await openComments(app, 'two');
+  await expect(other.page.getByRole('button', {name: 'Start a conversation', exact: true}).first()).toBeVisible();
+  await expect(other.box).toBeHidden();
   await expect((await openComments(app, 'one')).box).toHaveValue('zzcomment');
 });
 
