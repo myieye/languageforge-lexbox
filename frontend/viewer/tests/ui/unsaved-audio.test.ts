@@ -287,7 +287,8 @@ test.describe('Audio that is not saved yet', () => {
     await expect(audioDialog(page)).toBeHidden();
   });
 
-  test('says what to do when the microphone is refused, and a file can still be chosen', async ({page}) => {
+  test('says what to do when the microphone is refused, and a file can still be chosen', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'WebKit on Linux has no recorder');
     await page.keyboard.press('Escape');
     await expect(audioDialog(page)).toBeHidden();
     await page.evaluate(() => navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')));

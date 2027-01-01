@@ -160,7 +160,7 @@ test('"Show me" opens the meaning index, if the dictionary has one', async ({pag
   await updated(page);
   await new DemoProjectPage(page).goto();
   await row(page).click();
-  const headline = dialog(page).getByRole('listitem').filter({hasText: 'through its meaning'});
+  const headline = dialog(page).getByRole('listitem').filter({hasText: 'by its meaning, with an index'});
   await expect(headline).toBeVisible();
   await expect(headline.getByRole('button', {name: 'Show me'})).toHaveCount(0);
 
