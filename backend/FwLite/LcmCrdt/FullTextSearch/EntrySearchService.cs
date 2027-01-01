@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using LcmCrdt.Data;
 using LinqToDB;
 using LinqToDB.Async;
@@ -9,6 +10,7 @@ using LinqToDB.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Culture;
+using static Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions;
 
 namespace LcmCrdt.FullTextSearch;
 
@@ -396,19 +398,34 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var entrySearchRecordsTable = dbContext.GetTable<EntrySearchRecord>();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         var searchRecords = entries.Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup));
-        // Id isn't indexed, so every delete reads the whole table: one per chunk instead of one per entry
         foreach (var chunk in searchRecords.Chunk(UpdateChunkSize))
         {
-            await DeleteSearchRecords([.. chunk.Select(r => r.Id)]);
+            await DeleteSearchRecords([.. chunk.Select(r => r.Id).Distinct()]);
+            var lastRow = await dbContext.Database.SqlQuery<long>($"SELECT coalesce((SELECT rowid FROM EntrySearchRecord ORDER BY rowid DESC LIMIT 1), 0) AS Value").SingleAsyncEF();
             await entrySearchRecordsTable.BulkCopyAsync(chunk);
+            await RememberRows(dbContext, lastRow);
         }
-        foreach (var chunk in removed.Chunk(UpdateChunkSize))
+        foreach (var chunk in removed.Distinct().Chunk(UpdateChunkSize))
         {
             await DeleteSearchRecords(chunk);
         }
 
-        Task DeleteSearchRecords(Guid[] ids) => entrySearchRecordsTable.Where(e => ids.Contains(e.Id)).DeleteAsync();
+        async Task DeleteSearchRecords(Guid[] ids)
+        {
+            // A delete by Id reads the whole full-text table, which can't have an index. EntrySearchRow says where each record should be.
+            // An older app doesn't keep that, so what isn't there is deleted by Id.
+            var json = JsonSerializer.Serialize(ids.Select(id => id.ToString().ToUpperInvariant()));
+            var deleted = await dbContext.Database.ExecuteSqlAsync($"""
+                DELETE FROM EntrySearchRecord WHERE Id IN (SELECT value FROM json_each({json}))
+                    AND rowid IN (SELECT RowId FROM EntrySearchRow WHERE EntryId IN (SELECT value FROM json_each({json})))
+                """);
+            await dbContext.Database.ExecuteSqlAsync($"DELETE FROM EntrySearchRow WHERE EntryId IN (SELECT value FROM json_each({json}))");
+            if (deleted < ids.Length) await entrySearchRecordsTable.Where(e => ids.Contains(e.Id)).DeleteAsync();
+        }
     }
+
+    private static Task RememberRows(LcmCrdtDbContext dbContext, long after) =>
+        dbContext.Database.ExecuteSqlAsync($"INSERT OR REPLACE INTO EntrySearchRow SELECT Id, rowid FROM EntrySearchRecord WHERE rowid > {after}");
 
     public Task RegenerateEntrySearchTable()
     {
@@ -421,15 +438,18 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         await using var transaction = dbContext.Database.CurrentTransaction is null ? await dbContext.Database.BeginTransactionAsync() : null;
         var entrySearchRecordsTable = dbContext.GetTable<EntrySearchRecord>();
         await entrySearchRecordsTable.TruncateAsync();
+        await dbContext.Database.ExecuteSqlAsync($"DELETE FROM EntrySearchRow");
 
         var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         await entrySearchRecordsTable
-            .BulkCopyAsync(dbContext.Set<Entry>()
+            // not tracked, or an entry this context already knows comes back with its old text
+            .BulkCopyAsync(dbContext.Entries
                 .LoadWith(e => e.Senses).ThenLoad(s => s.ExampleSentences)
                 .AsQueryable()
                 .Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup))
                 .AsAsyncEnumerable());
+        await RememberRows(dbContext, 0);
         if (transaction is not null) await transaction.CommitAsync();
     }
 
@@ -444,7 +464,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
 
     private async Task<bool> HasMissingEntries()
     {
-        //not using a query to check Ids because the Id on the search table isn't indexed so it will be slow
+        //only the count: comparing every Id would be slow
         return await EntrySearchRecordsTable.CountAsync() != await dbContext.Set<Entry>().CountAsync();
     }
 
@@ -454,7 +474,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         return await EntrySearchRecordsTable.AnyAsync(r => Sql.Expr<bool>($"{r.Example} IS NULL"));
     }
 
-    private static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
+    internal static EntrySearchRecord ToEntrySearchRecord(Entry entry, WritingSystem[] writingSystems,
         IReadOnlyDictionary<MorphTypeKind, MorphType> morphTypeLookup)
     {
         // Include headwords (with morph tokens) for ALL vernacular writing systems (space-separated).
