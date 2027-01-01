@@ -59,6 +59,8 @@ Tests run one after another, because Chorus and FLEx Bridge keep static state. T
 | FW Lite users move a sense and delete its old entry | It survives if the move was earlier, and goes with the entry if the delete was |
 | Delete and edit in FW Lite, and an edit in FLEx that is sent after that merge | FLEx brings the object back with the FLEx edit only |
 | Two FLEx users move one sense to different entries | It ends up in both, once under a new id |
+| Somebody moves a sense to another entry, in FLEx or FW Lite, and a FLEx user edits it | It ends up in both, once under a new id: without the edit in the new entry, with it in the old one |
+| A sense or entry is deleted, and a FLEx user who knows neither of that nor of an edit before it changes something in it | It comes back as that user has it, without the edit before it |
 
 A delete in FW Lite can also be undone by someone who never touched the entry. When a FLEx user merges with somebody else's work, Chorus changes `DateModified` of the entries it merges. If that is sent while FwHeadless merges, it counts as an edit of those entries.
 
@@ -150,7 +152,7 @@ b syncs
 SYNC_CHECKS_MERGE_SEEDS=1-10 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~RandomMerge" --logger "console;verbosity=detailed"
 ```
 
-It prints what they did, but doesn't shorten it. It leaves out what is known to go wrong: deleting whole entries in FW Lite during a merge, parts of speech, and FLEx users moving senses to other entries. Two items with the same position (`EqualOrder`) aren't reported.
+It prints what they did, but doesn't shorten it. It leaves out what is known to go wrong: deleting whole entries in FW Lite during a merge, parts of speech, and FLEx users moving senses to other entries. A sense that Chorus left in two entries counts as one (`DoubledSenses`), so nothing in either may be lost. `SameAsFlexUsersTests` shows that two FLEx users get the same. Two items with the same position (`EqualOrder`) aren't reported.
 
 ## Random merges and the recovery
 

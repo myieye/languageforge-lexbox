@@ -23,7 +23,23 @@ const component = (complexFormEntryId: string, componentEntryId: string, compone
 const variant = (variantEntryId: string, mainEntryId: string, mainSenseId?: string): IVariant =>
   ({id: `${variantEntryId}-${mainEntryId}`, variantEntryId, mainEntryId, mainSenseId, types: [], hideMinorEntry: false, comment: {}});
 
+type TextsOf<T> = Exclude<{[K in keyof T]-?: string extends keyof T[K] ? K : never}[keyof T], undefined>;
+
 describe('planMerge', () => {
+  // A new text doesn't compile until it is here, and is lost in a merge until planMerge has it. The backend has such tests in TextsInMergesTests
+  const entryTexts: Record<TextsOf<IEntry>, true> = {lexemeForm: true, citationForm: true, literalMeaning: true, note: true};
+  const senseTexts: Record<TextsOf<ISense>, true> = {gloss: true, definition: true};
+
+  it.each(Object.keys(entryTexts) as TextsOf<IEntry>[])('keeps the %s that only the merged word has', text => {
+    const target = entry('a', {lexemeForm: {}});
+    expect(planMerge(target, entry('b', {lexemeForm: {}, [text]: {en: 'text'}})).result[text]).toEqual({en: 'text'});
+  });
+
+  it.each(Object.keys(senseTexts) as TextsOf<ISense>[])('keeps the %s that only the combined meaning has', text => {
+    const [target, source] = [entry('a', {senses: [sense('a1', '')]}), entry('b', {senses: [sense('b1', '', {[text]: {en: 'text'}})]})];
+    expect(planMerge(target, source, {groups: [['a1', 'b1']]}).result.senses[0][text]).toEqual({en: 'text'});
+  });
+
   it('moves every meaning after the existing ones and leaves its input alone', () => {
     const target = entry('a', {senses: [sense('a1', 'house')]});
     const source = entry('b', {senses: [sense('b1', 'hut'), sense('b2', 'home')]});

@@ -23,6 +23,8 @@ namespace FwLiteProjectSync.Tests;
 /// <summary>
 /// Random histories in which people on two devices, an older app and FieldWorks delete, restore, add, edit and move words' parts.
 /// A second project gets the same history without the deletes and restores: in the end everything is restored, and must be under the same parent there.
+/// A move loses in one of two cases: whoever restored the part didn't have it yet, or the place it goes to is deleted when the part comes back.
+/// Then the part has to be where it was before that move, see "Can I get it back?" in faq.md.
 /// The order is only reported, because a place that was chosen beside a deleted part means less.
 /// </summary>
 public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
@@ -198,7 +200,7 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
     public async Task ManySeeds()
     {
         if (Environment.GetEnvironmentVariable("RESTORE_SEEDS")?.Split('-') is not [var from, var to]) return;
-        int lost = 0, other = 0, failed = 0, all = 0;
+        int lost = 0, other = 0, inOldPlace = 0, failed = 0, all = 0;
         for (var seed = int.Parse(from); seed <= int.Parse(to); seed++)
         {
             all++;
@@ -207,6 +209,7 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
                 var result = await Run(seed);
                 if (result.Lost.Length > 0) lost++;
                 if (result.Order.Length > 0) other++;
+                if (result.InOldPlace > 0) inOldPlace++;
                 if (result.Lost.Length + result.Order.Length > 0) output.WriteLine($"seed {seed} LOST {string.Join("; ", result.Lost)} ORDER {string.Join("; ", result.Order)}{result.Log}\n");
             }
             catch (Exception e)
@@ -215,11 +218,11 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
                 output.WriteLine($"seed {seed} FAILED {e.Message[..Math.Min(1500, e.Message.Length)]}\n{e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("RandomRestoreWithOldApp"))}\n");
             }
         }
-        output.WriteLine($"{all} histories, {failed} failed, {lost} lost something, {other} in another order");
+        output.WriteLine($"{all} histories, {failed} failed, {lost} lost something, {other} in another order, {inOldPlace} with a part in its old place");
         (lost + failed).Should().Be(0);
     }
 
-    private record Result(string[] Lost, string[] Order, string Log);
+    private record Result(string[] Lost, string[] Order, int InOldPlace, string Log);
 
     private static async Task<Result> Run(int seed)
     {
@@ -230,6 +233,36 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
         await using var actual = await World.Create(entries);
         await using var control = await World.Create(entries);
         var restores = 0;
+        var moves = new List<(Guid Part, Guid From, Guid To)>();
+        // The moves that each device, FieldWorks and then the server have
+        HashSet<int>[] known = [.. Enumerable.Range(0, Who.Length + 1).Select(_ => new HashSet<int>())];
+        // Where a part is since it was restored without the move that counts otherwise
+        var wentBack = new HashSet<(Guid Part, Guid Place, Guid Instead)>();
+
+        void Exchanged(int who)
+        {
+            known[^1].UnionWith(known[who]);
+            known[who].UnionWith(known[^1]);
+        }
+
+        void Moved(int who, Guid part, Guid from, Guid to)
+        {
+            if (from == to) return;
+            known[who].Add(moves.Count);
+            moves.Add((part, from, to));
+        }
+
+        async Task Restore(int who, Func<Task> restore)
+        {
+            var before = Places(await actual.Read(who));
+            await restore();
+            var after = Places(await actual.Read(who));
+            foreach (var (part, place) in after.Where(p => !before.ContainsKey(p.Key)))
+            {
+                foreach (var (i, move) in moves.Index().Where(m => m.Item.Part == part && m.Item.From == place))
+                    if (!known[who].Contains(i) || !after.ContainsKey(move.To)) wentBack.Add((part, place, move.To));
+            }
+        }
 
         for (var step = 0; step < 16; step++)
         {
@@ -241,7 +274,7 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
             var sense = Pick(word.Senses);
             var example = sense is null ? null : Pick(sense.ExampleSentences);
             // Lexbox never heard of what FieldWorks changed since its last sync, so a delete there takes it along
-            async Task BeforeDelete() { if (who == FieldWorks) { await actual.SyncFieldWorks(); await control.SyncFieldWorks(); } }
+            async Task BeforeDelete() { if (who == FieldWorks) { await actual.SyncFieldWorks(); await control.SyncFieldWorks(); Exchanged(who); } }
             (Guid? Previous, Guid? Next) Place(IEnumerable<Guid> siblings)
             {
                 Guid?[] all = [null, .. siblings.Select(id => (Guid?)id), null];
@@ -277,13 +310,13 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
                     if (gone.Length > 0)
                     {
                         Log($"restore word {gone[0].LexemeForm["en"]}");
-                        await service.RestoreEntry(gone[0].Id);
+                        await Restore(who, () => service.RestoreEntry(gone[0].Id));
                         restores++;
                         break;
                     }
                     if (Pick(await GetDeleted(service, word.Id)) is not { } deleted) break;
                     Log($"restore {deleted.Name}");
-                    await service.RestorePart(deleted.Id);
+                    await Restore(who, () => service.RestorePart(deleted.Id));
                     restores++;
                     break;
                 case 7:
@@ -300,11 +333,13 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
                     at = Place(target.Senses.Where(s => s.Id != sense.Id).Select(s => s.Id));
                     await Both($"move {sense.Gloss["en"]} to {target.LexemeForm["en"]} after {target.Senses.Find(s => s.Id == at.Previous)?.Gloss["en"]}",
                         w => w.Do(who, "move-sense", target.Id, sense.Id, previous: at.Previous, next: at.Next, kind: target.Id == word.Id ? MoveKind.Reorder : MoveKind.Reparent));
+                    Moved(who, sense.Id, word.Id, target.Id);
                     break;
                 case 10 when example is not null && Pick(target.Senses) is { } newOwner:
                     at = Place(newOwner.ExampleSentences.Where(e => e.Id != example.Id).Select(e => e.Id));
                     await Both($"move example {example.Sentence["en"].GetPlainText()} to {newOwner.Gloss["en"]}",
                         w => w.Do(who, "move-example", target.Id, newOwner.Id, example.Id, previous: at.Previous, next: at.Next, kind: newOwner.Id == sense!.Id ? MoveKind.Reorder : MoveKind.Reparent));
+                    Moved(who, example.Id, sense!.Id, newOwner.Id);
                     break;
                 case 11 when sense is not null:
                     await Both($"define {sense.Gloss["en"]}", w => w.Do(who, "define", word.Id, sense.Id, text: $"d{step}"));
@@ -314,22 +349,24 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
                     Log(interrupted ? "interrupted sync" : "sync");
                     await actual.Sync(who, interrupted);
                     await control.Sync(who, interrupted);
+                    Exchanged(who);
                     break;
             }
         }
 
         await actual.SyncAll();
         await control.SyncAll();
+        for (var i = 0; i < 2 * Who.Length; i++) Exchanged(i % Who.Length);
         await AssertSame(actual, log.ToString());
         var last = actual.Devices[0].GetService<EntryRestoreService>();
-        foreach (var entry in entries) await last.RestoreEntry(entry.Id);
+        foreach (var entry in entries) await Restore(0, () => last.RestoreEntry(entry.Id));
         for (var found = true; found;)
         {
             found = false;
             foreach (var entry in entries)
             {
                 if ((await GetDeleted(last, entry.Id)).FirstOrDefault() is not { } deleted) continue;
-                await last.RestorePart(deleted.Id);
+                await Restore(0, () => last.RestorePart(deleted.Id));
                 found = true;
             }
         }
@@ -337,9 +374,32 @@ public class RandomRestoreWithOldAppTests(ITestOutputHelper output)
         await AssertSame(actual, log.ToString());
 
         var (result, expected) = (await actual.Read(FieldWorks), await control.Read(FieldWorks));
+        var (places, expectedPlaces) = (Places(result), Places(expected));
+        // Only those that are in their old place for one of the two reasons, and the rest of each has to be the same
+        var old = places.Where(p => expectedPlaces.TryGetValue(p.Key, out var instead) && wentBack.Contains((p.Key, p.Value, instead))).ToDictionary();
+        expected = WithPlaces(expected, old);
         string[] lost = [.. Parts(expected).Except(Parts(result)), .. Parts(result).Except(Parts(expected)).Select(p => $"extra {p}")];
         string[] order = [.. Describe(result).Zip(Describe(expected)).Where(p => p.First != p.Second).Select(p => $"{p.First} instead of {p.Second}")];
-        return new Result(lost, lost.Length > 0 ? [] : order, log.ToString());
+        foreach (var (part, place) in old) log.Append($"\n  {part} is back in {place} instead of {expectedPlaces[part]}");
+        return new Result(lost, lost.Length > 0 || old.Count > 0 ? [] : order, old.Count, log.ToString());
+    }
+
+    private static Dictionary<Guid, Guid> Places(Entry[] entries) => entries.SelectMany(e => e.Senses.SelectMany(s => s.ExampleSentences
+        .Select(x => (Part: x.Id, Place: s.Id)).Append((s.Id, e.Id)))).Concat(entries.Select(e => (e.Id, Guid.Empty))).ToDictionary();
+
+    private static Entry[] WithPlaces(Entry[] entries, Dictionary<Guid, Guid> places)
+    {
+        foreach (var sense in entries.SelectMany(e => e.Senses).Where(s => places.ContainsKey(s.Id)).ToArray())
+        {
+            foreach (var entry in entries) entry.Senses.Remove(sense);
+            entries.Single(e => e.Id == places[sense.Id]).Senses.Add(sense);
+        }
+        foreach (var example in entries.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences).Where(e => places.ContainsKey(e.Id)).ToArray())
+        {
+            foreach (var sense in entries.SelectMany(e => e.Senses)) sense.ExampleSentences.Remove(example);
+            entries.SelectMany(e => e.Senses).Single(s => s.Id == places[example.Id]).ExampleSentences.Add(example);
+        }
+        return entries;
     }
 
     private record Deleted(Guid Id, string Name);

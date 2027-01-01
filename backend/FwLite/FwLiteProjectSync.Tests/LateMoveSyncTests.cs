@@ -5,6 +5,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
+using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Objects;
 using LcmCrdt.Utils;
 using LexCore.Sync;
@@ -374,6 +375,124 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
 
         await SyncShouldGive(into == "New" ? "Complex() Into(own) New(moved:example)" : "Complex() Into(own moved:example)");
         (await FwData.GetEntry(Id(into)))!.ComplexForms.Select(c => (c.ComplexFormEntryId, c.ComponentSenseId)).Should().Equal((Id("Complex"), Id("moved")));
+    }
+
+    /// <summary>One person deletes the word, another one still writes in its sense, and FieldWorks has moved that. What was written used to be lost</summary>
+    [Theory]
+    [InlineData("Into")]
+    [InlineData("New")]
+    public async Task WhatFwLiteWroteInASenseThatFieldWorksTookOutOfADeletedEntry_Stays(string into)
+    {
+        await Import("From(moved:example)", "Into(own)");
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        if (into == "New") await FwData.CreateEntry(new Entry { Id = Id("New"), LexemeForm = { ["en"] = "New" } });
+        await FwData.MoveSense(Id(into), Id("moved"), new(null, null), MoveKind.Reparent);
+        await FwData.UpdateSense(Id(into), Id("moved"), new UpdateObjectInput<Sense>().Set(s => s.Gloss["fr"], "FieldWorks"));
+
+        var added = new ExampleSentence { Id = Id("added"), SenseId = Id("moved"), Sentence = { ["en"] = new RichString("added", "en") } };
+        await Receive(time,
+            (Id("From"), new DeleteChange<Entry>(Id("From"))),
+            (Id("moved"), new JsonPatchChange<Sense>(Id("moved"), new SystemTextJsonPatch.JsonPatchDocument<Sense>()
+                .Replace(s => s.Definition["en"], new RichString("Lite", "en")).Replace(s => s.Gloss["fr"], "Lite"))),
+            (Id("example"), new LcmCrdt.Changes.CustomJsonPatches.JsonPatchExampleSentenceChange(Id("example"), new SystemTextJsonPatch.JsonPatchDocument<ExampleSentence>()
+                .Replace(e => e.Sentence["en"], new RichString("Lite", "en")))),
+            (Id("added"), new CreateExampleSentenceChange(added, Id("moved"))));
+
+        await Sync();
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var sense = (await api.GetEntry(Id(into)))!.Senses.Single(s => s.Id == Id("moved"));
+            sense.Definition["en"].GetPlainText().Should().Be("Lite");
+            sense.Gloss["fr"].Should().Be("FieldWorks", "both wrote one");
+            sense.ExampleSentences.Select(e => e.Sentence["en"].GetPlainText()).Should().Equal("Lite", "added");
+        }
+    }
+
+    /// <summary>The same when FieldWorks took only the example out, or the sense and then the example out of that</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task WhatFwLiteWroteInAnExampleThatFieldWorksTookOut_Stays(bool fieldWorksMovedTheSenseToo, bool onlyTheSenseIsDeleted)
+    {
+        await Import("From(moved:example)", "Into(own)", "Other()");
+        await FwData.AddTranslation(Id("From"), Id("moved"), Id("example"), new Translation { Id = Id("translation"), Text = { ["en"] = new RichString("old", "en") } });
+        await Sync();
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        if (fieldWorksMovedTheSenseToo) await FwData.MoveSense(Id("Other"), Id("moved"), new(null, null), MoveKind.Reparent);
+        await FwData.MoveExampleSentence(Id("Into"), Id("own"), Id("example"), new(null, null), MoveKind.Reparent);
+
+        await Receive(time,
+            onlyTheSenseIsDeleted ? (Id("moved"), new DeleteChange<Sense>(Id("moved"))) : (Id("From"), new DeleteChange<Entry>(Id("From"))),
+            (Id("example"), new JsonPatchExampleSentenceChange(Id("example"), new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], new RichString("Lite", "en")).Patch)),
+            (Id("example"), new UpdateTranslationChange(Id("example"), Id("translation"), new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("Lite", "en")).Patch)));
+
+        await Sync();
+        foreach (var api in new[] { FwData, Crdt })
+        {
+            var example = (await api.GetEntry(Id("Into")))!.Senses.Single().ExampleSentences.Single();
+            example.Id.Should().Be(Id("example"));
+            example.Sentence["en"].GetPlainText().Should().Be("Lite");
+            example.Translations.Single().Text["en"].GetPlainText().Should().Be("Lite");
+        }
+    }
+
+    /// <summary>The same for everything that isn't a text of the sense or example itself</summary>
+    [Fact]
+    public async Task WhatFwLitePutInASenseThatFieldWorksTookOutOfADeletedEntry_Stays()
+    {
+        fixture.FwDataApi.ReadCustomFieldValues = true;
+        foreach (var name in new[] { "Taken", "WrittenByBoth" })
+        {
+            var field = new FieldDescription(fixture.FwDataApi.Cache) { Class = LexSenseTags.kClassId, Name = name, Userlabel = name, HelpString = "", Type = CellarPropertyType.String, WsSelector = -1 };
+            fixture.FwDataApi.Do(field.UpdateCustomField);
+        }
+        static Guid FieldId(string name) => CustomFieldDefinition.MakeId(CustomFieldClass.Sense, "String", name);
+        var partOfSpeech = await FwData.CreatePartOfSpeech(new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = "Lite" } });
+        var domains = new List<SemanticDomain>();
+        foreach (var name in new[] { "removed", "Lite", "FieldWorks" })
+            domains.Add(await FwData.CreateSemanticDomain(new SemanticDomain { Id = Guid.NewGuid(), Code = $"9.{name}", Abbreviation = { ["en"] = name }, Name = { ["en"] = name } }));
+        await Import("From(moved:example)", "Into(own)");
+        await FwData.AddSemanticDomainToSense(Id("moved"), domains[0]);
+        foreach (var name in new[] { "removedPicture", "keptPicture" })
+            await FwData.CreatePicture(Id("From"), Id("moved"), new Picture { Id = Id(name), MediaUri = new MediaUri(Guid.NewGuid(), "localhost"), Caption = { ["en"] = new RichString("old", "en") } });
+        foreach (var name in new[] { "changed", "removedTranslation" })
+            await FwData.AddTranslation(Id("From"), Id("moved"), Id("example"), new Translation { Id = Id(name), Text = { ["en"] = new RichString("old", "en") } });
+        await Sync();
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        await FwData.MoveSense(Id("Into"), Id("moved"), new(null, null), MoveKind.Reparent);
+        await FwData.AddSemanticDomainToSense(Id("moved"), domains[2]);
+        await FwData.SetCustomFieldTexts<Sense>(Id("Into"), Id("moved"), [new(FieldId("WrittenByBoth"), "en", new RichString("FieldWorks", "en"))]);
+
+        await Receive(time,
+            (Id("From"), new DeleteChange<Entry>(Id("From"))),
+            (Id("moved"), new SetPartOfSpeechChange(Id("moved"), partOfSpeech.Id)),
+            (Id("moved"), new AddSemanticDomainChange(domains[1], Id("moved"))),
+            (Id("moved"), new RemoveSemanticDomainChange(domains[0].Id, Id("moved"))),
+            (Id("moved"), new SetCustomFieldTextChange<Sense>(Id("moved"), FieldId("Taken"), "en", new RichString("Lite", "en"))),
+            (Id("moved"), new SetCustomFieldTextChange<Sense>(Id("moved"), FieldId("WrittenByBoth"), "fr", new RichString("Lite", "fr"))),
+            (Id("moved"), new RemoveSensePictureChange(Id("removedPicture"), Id("moved"))),
+            (Id("moved"), new UpdateSensePictureChange(Id("keptPicture"), Id("moved"), new UpdateObjectInput<Picture>().Set(p => p.Caption["en"], new RichString("Lite", "en")).Patch)),
+            (Id("moved"), new CreateSensePictureChange(new Picture { Id = Id("addedPicture"), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") }, Id("moved"))),
+            (Id("example"), new RemoveTranslationChange(Id("example"), Id("removedTranslation"))),
+            (Id("example"), new UpdateTranslationChange(Id("example"), Id("changed"), new UpdateObjectInput<Translation>().Set(t => t.Text["en"], new RichString("Lite", "en")).Patch)),
+            (Id("example"), new AddTranslationChange(Id("example"), new Translation { Id = Id("addedTranslation"), Text = { ["en"] = new RichString("added", "en") } })));
+
+        await Sync();
+        foreach (var api in new[] { FwData, Crdt })
+        {
+            var sense = (await api.GetEntry(Id("Into")))!.Senses.Single(s => s.Id == Id("moved"));
+            sense.PartOfSpeechId.Should().Be(partOfSpeech.Id);
+            sense.SemanticDomains.Select(d => d.Id).Should().BeEquivalentTo([domains[1].Id, domains[2].Id]);
+            sense.CustomFields!.Texts[FieldId("Taken")]["en"].GetPlainText().Should().Be("Lite");
+            sense.CustomFields.Texts[FieldId("WrittenByBoth")].Should().ContainSingle().Which.Value.GetPlainText().Should().Be("FieldWorks");
+            sense.Pictures.Select(p => p.Id).Should().Equal(Id("keptPicture"), Id("addedPicture"));
+            sense.Pictures[0].Caption["en"].GetPlainText().Should().Be("Lite");
+            sense.ExampleSentences.Single().Translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo("Lite", "added");
+        }
     }
 
     [Theory]
