@@ -13,18 +13,14 @@
   import type {IconClass} from '$lib/icon-class';
   import {
     ALL_AUTHORS,
-    ALL_CHANGE_TYPES,
-    applyMultiSelectValue,
     authorFilterKey,
     createDefaultActivityFilters,
-    isAllFilterSelection,
-    resolveFilterKeys,
     wellKnownAuthorKeyToLabel,
     type ActivityFilters,
-    type MultiFilterSelection,
   } from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
   import {useAuthorColors} from './author-color-service.svelte';
+  import ChangeTypeFilter from './ChangeTypeFilter.svelte';
   import type {Snippet} from 'svelte';
 
   type Props = {
@@ -54,12 +50,6 @@
     {initialValue: []},
   );
 
-  const authorKeys = $derived(authors.map(authorFilterKey));
-  const changeTypeKeys = $derived(changeTypes.current.map(ct => ct.key));
-
-  const authorSelectValue = $derived(resolveFilterKeys(filters.authorFilterKeys, authorKeys));
-  const changeTypeSelectValue = $derived(resolveFilterKeys(filters.changeTypeFilterKeys, changeTypeKeys));
-
   const sortLabels = $derived<Record<ActivitySort, string>>({
     [ActivitySort.NewestFirst]: $t`Newest first`,
     [ActivitySort.OldestFirst]: $t`Oldest first`,
@@ -81,17 +71,8 @@
     return author?.authorName ?? key;
   }
 
-  function allCheckState(selected: MultiFilterSelection, allKeys: string[]): boolean | 'some' {
-    if (selected === 'all' || isAllFilterSelection(selected, allKeys)) return true;
-    return selected.length > 0 && 'some';
-  }
-
   function onAuthorValueChange(value: string[]) {
-    filters.authorFilterKeys = applyMultiSelectValue(value, authorKeys, ALL_AUTHORS, filters.authorFilterKeys);
-  }
-
-  function onChangeTypeValueChange(value: string[]) {
-    filters.changeTypeFilterKeys = applyMultiSelectValue(value, changeTypeKeys, ALL_CHANGE_TYPES, filters.changeTypeFilterKeys);
+    filters.authorFilterKeys = value.includes(ALL_AUTHORS) ? [] : value;
   }
 </script>
 
@@ -99,12 +80,10 @@
   <div class="flex flex-wrap gap-2">
     <SidebarTrigger icon="i-mdi-menu" class="aspect-square p-0 shrink-0" />
 
-    <Select.Root type="multiple" value={authorSelectValue} onValueChange={onAuthorValueChange}>
+    <Select.Root type="multiple" value={filters.authorFilterKeys} onValueChange={onAuthorValueChange}>
       <Select.Trigger multiple class="w-32 max-w-full grow">
-        {#if isAllFilterSelection(filters.authorFilterKeys, authorKeys)}
+        {#if !filters.authorFilterKeys.length}
           {$t`All authors`}
-        {:else if filters.authorFilterKeys.length === 0}
-          {$t`No authors`}
         {:else if filters.authorFilterKeys.length === 1}
           {@const selectedAuthor = authors.find(a => authorFilterKey(a) === filters.authorFilterKeys[0])}
           <AuthorLabel authorId={selectedAuthor?.authorId} authorName={selectedAuthor?.authorName} />
@@ -114,7 +93,7 @@
       </Select.Trigger>
       <Select.Content>
         <Select.Item value={ALL_AUTHORS} label={$t`All authors`}
-          checkState={allCheckState(filters.authorFilterKeys, authorKeys)}>
+          checkState={!filters.authorFilterKeys.length}>
           <span class="font-semibold">{$t`All authors`}</span>
         </Select.Item>
         <Select.Separator />
@@ -128,32 +107,10 @@
       </Select.Content>
     </Select.Root>
 
-    <Select.Root type="multiple" value={changeTypeSelectValue} onValueChange={onChangeTypeValueChange}>
-      <Select.Trigger multiple class="w-44 max-w-full grow">
-        {#if isAllFilterSelection(filters.changeTypeFilterKeys, changeTypeKeys)}
-          {$t`All activity types`}
-        {:else if filters.changeTypeFilterKeys.length === 0}
-          {$t`No activity types`}
-        {:else if filters.changeTypeFilterKeys.length === 1}
-          {changeTypes.current.find(ct => ct.key === filters.changeTypeFilterKeys[0])?.label ?? filters.changeTypeFilterKeys[0]}
-        {:else}
-          {$t`${filters.changeTypeFilterKeys.length} activity types`}
-        {/if}
-      </Select.Trigger>
-      <Select.Content>
-        <Select.Item value={ALL_CHANGE_TYPES} label={$t`All activity types`}
-          checkState={allCheckState(filters.changeTypeFilterKeys, changeTypeKeys)}>
-          <span class="font-semibold">{$t`All activity types`}</span>
-        </Select.Item>
-        <Select.Separator />
-        {#each changeTypes.current as changeType (changeType.key)}
-          <Select.Item value={changeType.key} label={changeType.label}>
-            {changeType.label}
-            <span class="text-muted-foreground ml-1">({changeType.commitCount})</span>
-          </Select.Item>
-        {/each}
-      </Select.Content>
-    </Select.Root>
+    <ChangeTypeFilter
+      changeTypes={changeTypes.current}
+      selected={filters.changeTypeFilterKeys}
+      onSelectionChange={(keys) => filters.changeTypeFilterKeys = keys} />
   </div>
 
   <!-- Sort menu on the left, optional trailing element (list-mode icon) on the right — mirrors the entry

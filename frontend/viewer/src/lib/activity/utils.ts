@@ -8,7 +8,6 @@ export const UNKNOWN_AUTHOR_KEY = '__unknown__';
 export const FIELDWORKS_AUTHOR_KEY = authorFilterKey({authorName: 'FieldWorks'});
 // Mirrors SystemAuthorId in backend/FwLite/LcmCrdt/Utils/CommitHelpers.cs
 export const SYSTEM_AUTHOR_KEY = '00000000-0000-0000-0000-000000000001';
-export const ALL_CHANGE_TYPES = '__all__';
 export const MIN_VISIBLE_FILTERED = 20;
 
 export type ActivityLoad = {
@@ -23,40 +22,27 @@ export const emptyActivityLoad: ActivityLoad = {
   queryKey: '',
 };
 
-export type MultiFilterSelection = string[] | 'all';
-
 export type ActivityFilters = {
-  authorFilterKeys: MultiFilterSelection;
-  changeTypeFilterKeys: MultiFilterSelection;
+  /** Empty = no filter (everything shows), in both lists. */
+  authorFilterKeys: string[];
+  changeTypeFilterKeys: string[];
   sort: ActivitySort;
 };
 
 export function createDefaultActivityFilters(): ActivityFilters {
   return {
-    authorFilterKeys: 'all',
-    changeTypeFilterKeys: 'all',
+    authorFilterKeys: [],
+    changeTypeFilterKeys: [],
     sort: ActivitySort.NewestFirst,
   };
 }
 
-export function isAllFilterSelection(selected: MultiFilterSelection, allKeys: string[]): boolean {
-  return selected === 'all' || (allKeys.length > 0 && selected.length === allKeys.length && allKeys.every(k => selected.includes(k)));
-}
-
-export function resolveFilterKeys(selected: MultiFilterSelection, allKeys: string[]): string[] {
-  return selected === 'all' ? allKeys : selected;
-}
-
 export function toServerQuery(filters: ActivityFilters): IActivityQuery {
   return {
-    authorFilterKeys: filters.authorFilterKeys === 'all' ? undefined : filters.authorFilterKeys,
-    changeTypeKeys: filters.changeTypeFilterKeys === 'all' ? undefined : filters.changeTypeFilterKeys as ChangeType[],
+    authorFilterKeys: filters.authorFilterKeys.length ? filters.authorFilterKeys : undefined,
+    changeTypeKeys: filters.changeTypeFilterKeys.length ? filters.changeTypeFilterKeys as ChangeType[] : undefined,
     sort: filters.sort,
   };
-}
-
-export function serverQueryKey(filters: ActivityFilters): string {
-  return JSON.stringify(toServerQuery(filters));
 }
 
 export function formatJsonForUi(json: object) {
@@ -93,21 +79,6 @@ export function compareActivityAuthors(a: IActivityAuthor, b: IActivityAuthor): 
   return aName.localeCompare(bName);
 }
 
-export function applyMultiSelectValue(
-  value: string[],
-  allKeys: string[],
-  allKey: string,
-  currentSelection: MultiFilterSelection,
-): MultiFilterSelection {
-  if (value.includes(allKey)) {
-    return isAllFilterSelection(currentSelection, allKeys) ? [] : 'all';
-  }
-  if (isAllFilterSelection(value, allKeys)) {
-    return 'all';
-  }
-  return value;
-}
-
 export function hasActiveServerSideFilters(filters: ActivityFilters): boolean {
-  return filters.authorFilterKeys !== 'all' || filters.changeTypeFilterKeys !== 'all';
+  return filters.authorFilterKeys.length > 0 || filters.changeTypeFilterKeys.length > 0;
 }

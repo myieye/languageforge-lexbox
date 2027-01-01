@@ -11,6 +11,8 @@ export type AnchorText = {
   afterHomograph?: number;
   /** Muted text after the name, the same on both sides, e.g. a writing system's code */
   detail?: string;
+  /** Without a text it is called as in the word list */
+  isSense?: boolean;
 };
 
 type WsService = Pick<WritingSystemService, 'viewBestHeadword' | 'first' | 'viewAnalysis' | 'viewVernacular' | 'pickBestAlternative'>

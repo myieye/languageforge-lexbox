@@ -1,4 +1,6 @@
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
@@ -18,6 +20,8 @@ declare global {
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
       setProjectRole: (role: UserProjectRole) => void;
+      /** The demo has no history until a test sets one. */
+      setHistoryService: (historyService: IHistoryServiceJsInvokable, projectData?: IProjectData) => void;
     };
   }
 }

@@ -49,7 +49,7 @@ public class DateTimeOffsetOrmParityTests(ITestOutputHelper output) : IAsyncLife
         var l2dbTimestamp = await ctx.Set<Commit>().Where(c => c.Id == commit.Id)
             .ToLinqToDB().Select(c => c.HybridDateTime.DateTime).FirstAsyncLinqToDB();
         var activityTimestamp = (await History.ProjectActivity(0, 1000)).First(a => a.CommitId == commit.Id).Timestamp;
-        var historyTimestamp = (await History.GetHistory(entryId).ToArrayAsync()).First(h => h.CommitId == commit.Id).Timestamp;
+        var historyTimestamp = (await History.GetHistory(entryId)).First(h => h.CommitId == commit.Id).Timestamp;
 
         foreach (var (name, value) in new[]
                  { ("EF Core", efTimestamp), ("linq2db", l2dbTimestamp), ("ProjectActivity", activityTimestamp), ("GetHistory", historyTimestamp) })

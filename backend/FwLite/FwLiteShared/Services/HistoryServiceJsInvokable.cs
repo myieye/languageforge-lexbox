@@ -46,7 +46,7 @@ public class HistoryServiceJsInvokable(HistoryService historyService)
     [JSInvokable]
     public Task<HistoryLineItem[]> GetHistory(Guid entityId)
     {
-        return Task.Run(async () => await historyService.GetHistory(entityId).ToArrayAsync());
+        return Task.Run(() => historyService.GetHistory(entityId));
     }
 
     [JSInvokable]
