@@ -37,7 +37,8 @@ public partial class TwinStep : IReadOnlyList<string>
     /// <summary>The kind of step, for findings and for counting</summary>
     public string Kind => _words switch
     {
-        ["set", var field, ..] => $"set {field}",
+        ["ws", var what, ..] => $"ws {what}",
+        ["set", var what, ..] => $"set {what}",
         [var verb, [var letter, .. var number], ..] when int.TryParse(number, out _) => $"{verb} {letter}",
         _ => _words[0],
     } + (Has("alone") ? " alone" : Has("as patch") ? " patch" : "");
@@ -45,7 +46,7 @@ public partial class TwinStep : IReadOnlyList<string>
     /// <summary>What decides which part of the code reads, and the order of the result</summary>
     public string ReadKind => string.Concat(Extras.Where(e => e is "count" or "by relevance" or "everywhere" || e.StartsWith("index") || e.StartsWith("where")).Select(e => $", {e.Split(" of ")[0]}"));
 
-    [GeneratedRegex(@"(?<= )[esxpdtvb]\d+\b")]
+    [GeneratedRegex(@"(?<= )[esxpdtvblcr]\d+\b")]
     private static partial Regex ObjectName();
 
     public int Count => _words.Length;

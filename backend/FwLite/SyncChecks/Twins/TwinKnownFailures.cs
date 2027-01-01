@@ -1,39 +1,72 @@
+using MiniLcm.Models;
 using SyncChecks.Checks;
 using static SyncChecks.Checks.FindingKind;
+using static SyncChecks.Twins.TwinObjects;
 
 namespace SyncChecks.Twins;
 
 /// <summary>What is still wrong. Each has a plan in <see cref="TwinPlans"/>, which says when it is fixed.</summary>
 public static class TwinKnownFailures
 {
-    public static IReadOnlyList<KnownFailure> All { get; } =
+    /// <param name="IsIt">Whether a random plan stopped at this fault. It looks for the cause, because other faults can give the same findings.</param>
+    private sealed record Fault(string Plan, string Situation, Finding[] Findings, Func<TwinSituation, bool> IsIt);
+
+    private static readonly Fault[] Faults =
     [
-        .. Bug("Empty text after the last one", "A formatted text ends with a piece that has no text. FwLite stores that piece, FieldWorks leaves it out, so the next sync sees a difference.",
-            [new(TwinsDiffer, "add e: Entries.Note")]),
-        .. Bug("Reference with an empty text", "ExampleSentenceValidator doesn't look at the reference, so FwLite stores an empty one. FieldWorks stores none.",
-            [new(TwinsDiffer, "set : Entries.Senses.ExampleSentences.Reference")]),
-        .. Bug("Non-breaking space at the end of a headword",
+        new("Empty text after the last one", "A formatted text ends with a piece that has no text. FwLite stores that piece, FieldWorks leaves it out, so the next sync sees a difference.",
+            [new(TwinsDiffer, "add e: Entries.Note")], s => s.Had("emptyspan")),
+        new("Reference with an empty text", "ExampleSentenceValidator doesn't look at the reference, so FwLite stores an empty one. FieldWorks stores none.",
+            [new(TwinsDiffer, "set reference: Entries.Senses.ExampleSentences.Reference")], s => s.Steps[^1].Contains("reference en") && s.Steps[^1].Contains("empty")),
+        new("Non-breaking space at the end of a headword",
             "FwLite only trims spaces from the headword that a link shows (QueryLinkName), FieldWorks projects also non-breaking spaces and direction marks (LcmHelpers.WhitespaceChars).",
-            [new(TwinsDiffer, "link e: Entries.ComplexForms.ComponentHeadword"), new(TwinsDiffer, "link e: Entries.Components.ComponentHeadword")]),
-        .. Bug("Word without a morph type merged", "In FieldWorks a word without a morph type takes that of the word that is merged into it (MergeObject). In FwLite it stays without one until the next sync.",
-            [new(TwinsDiffer, "merge e: Entries.MorphType")]),
-        .. Bug("Homographs, one without a morph type", "liblcm takes a word without a morph type for a homograph of an affix with the same form too. HomographGroup counts it as a stem, so it gives no numbers.",
-            [new(TwinsDiffer, "add e: Entries.HomographNumber", 2)]),
-        .. Bug("Link that a merge dropped comes back",
+            [new(TwinsDiffer, "link e: Entries.ComplexForms.ComponentHeadword"), new(TwinsDiffer, "link e: Entries.Components.ComponentHeadword")], s => s.Had(" nbsp") || s.Had(" rtlmark")),
+        new("Word without a morph type merged", "In FieldWorks a word without a morph type takes that of the word that is merged into it (MergeObject). In FwLite it stays without one until the next sync.",
+            [new(TwinsDiffer, "merge e: Entries.MorphType")], s => s.Last is ["merge", _, "into", var target] && Word(s.Before, target)?.MorphType == MorphTypeKind.Unknown),
+        new("Homographs, one without a morph type", "liblcm takes a word without a morph type for a homograph of an affix with the same form too. HomographGroup counts it as a stem, so it gives no numbers.",
+            [new(TwinsDiffer, "add e: Entries.HomographNumber", 2)], IsHomographWithoutMorphType),
+        new("Link that a merge dropped comes back",
             "A merge drops the link from a word to its own sense. FwLite only hides it (DroppedByMerge), and shows it again once the sense is in another word. In FieldWorks it is gone.",
-            [new(TwinsDiffer, "move s: Entries.Components (count)"), new(TwinsDiffer, "move s: Entries.ComplexForms (count)")]),
-        .. Bug("Semantic domain added twice", "AddSemanticDomainToSense stores a change even if the sense has the domain. What is shown stays right.",
-            [new(WroteNothingNew, "put d alone: in FwLite")]),
-        .. Bug("Complex form types merged", "After a merge, LexEntryMerge puts the types of the word that is gone first, FwLite those of the one that stays. Both have all types.",
-            [new(TwinsDiffer, "merge e: Entries.ComplexFormTypes (order)")]),
+            [new(TwinsDiffer, "move s: Entries.Components (count)"), new(TwinsDiffer, "move s: Entries.ComplexForms (count)")],
+            s => s.Last is ["move", ['s', ..] sense, ..] && s.Had("merge ") && s.Had($"{sense} to e")),
+        new("Semantic domain added twice", "AddSemanticDomainToSense stores a change even if the sense has the domain. What is shown stays right.",
+            [new(WroteNothingNew, "put d alone: FwLite stores AddSemanticDomainChange")], s => s.Last is [TwinRun.Again]),
+        new("Part of speech set twice", "SetSensePartOfSpeech stores a change even if the sense has it. What is shown stays right.",
+            [new(WroteNothingNew, "set pos alone: FwLite stores SetPartOfSpeechChange")], s => s.Last is [TwinRun.Again]),
+        new("Semantic domain taken off twice", "RemoveSemanticDomainFromSense stores a change even if the sense hasn't the domain. What is shown stays right.",
+            [new(WroteNothingNew, "take d alone: FwLite stores RemoveSemanticDomainChange")], s => s.Last is [TwinRun.Again]),
+        new("Publication added twice", "AddPublication stores a change even if the word has the publication. What is shown stays right.",
+            [new(WroteNothingNew, "put b alone: FwLite stores AddPublicationChange")], s => s.Last is [TwinRun.Again]),
+        new("Publication taken off twice", "RemovePublication stores a change even if the word hasn't the publication. What is shown stays right.",
+            [new(WroteNothingNew, "take b alone: FwLite stores RemovePublicationChange")], s => s.Last is [TwinRun.Again]),
+        new("Complex form types merged", "After a merge, LexEntryMerge puts the types of the word that is gone first, FwLite those of the one that stays. Both have all types.",
+            [new(TwinsDiffer, "merge e: Entries.ComplexFormTypes (order)")], s => s.Last is ["merge", ..]),
     ];
 
-    private static IEnumerable<KnownFailure> Bug(string plan, string situation, Finding[] findings) =>
-        findings.Select(f => new KnownFailure(f.Kind, f.Subject, KnownFailure.NoIssueFound, situation) { Scenarios = new Dictionary<string, int> { [plan] = f.Count } });
+    public static IReadOnlyList<KnownFailure> All { get; } =
+    [
+        .. Faults.SelectMany(fault => fault.Findings.Select(f =>
+            new KnownFailure(f.Kind, f.Subject, KnownFailure.NoIssueFound, fault.Situation) { Scenarios = new Dictionary<string, int> { [fault.Plan] = f.Count } })),
+    ];
 
-    /// <summary>A random plan stops at the first difference, so it is known if that is.</summary>
-    public static bool IsKnown(IReadOnlyList<Finding> findings) => findings.All(f => All.Any(known => WithoutStep(new(known.Kind, known.Subject)) == WithoutStep(f)));
+    /// <summary>The fault that explains all findings of a random plan, which stops at the first difference</summary>
+    public static string? Cause(IReadOnlyList<Finding> findings, TwinSituation situation) =>
+        Faults.FirstOrDefault(fault => findings.All(f => fault.Findings.Any(known => IsSame(f, known, situation))) && fault.IsIt(situation))?.Plan;
 
-    /// <summary>One fault shows up after many kinds of steps.</summary>
-    public static string WithoutStep(Finding finding) => $"{finding.Kind}: {finding.Subject[(finding.Subject.IndexOf(": ", StringComparison.Ordinal) + 2)..]}";
+    // What is stored without need is one fault for each kind of step. A difference can show up after another kind of step with the same cause, which IsIt looks for.
+    private static bool IsSame(Finding finding, Finding known, TwinSituation situation) => finding.Kind == known.Kind
+        && (finding.Kind == WroteNothingNew ? finding.Subject == known.Subject : WithoutStep(finding.Subject) == WithoutStep(known.Subject));
+
+    private static string WithoutStep(string subject) => subject[(subject.IndexOf(": ", StringComparison.Ordinal) + 2)..];
+
+    private static Entry? Word(ProjectSnapshot shown, string name) => shown.Entries.SingleOrDefault(e => e.Id == Id(name));
+
+    /// <summary>Only words with the form of one without a morph type may have another number.</summary>
+    private static bool IsHomographWithoutMorphType(TwinSituation s)
+    {
+        var others = s.FwLite.Entries.ToDictionary(e => e.Id, e => e.HomographNumber);
+        var forms = s.Flex.Entries.Where(e => e.MorphType == MorphTypeKind.Unknown).Select(Form).ToHashSet();
+        return s.Flex.Entries.Where(e => others.GetValueOrDefault(e.Id) != e.HomographNumber).All(e => forms.Contains(Form(e)));
+
+        static string Form(Entry entry) => (entry.CitationForm["seh"] is { Length: > 0 } citation ? citation : entry.LexemeForm["seh"]).Trim();
+    }
 }

@@ -32,7 +32,7 @@ public class TwinGenerator
         {
             if (only?.Contains(name) ?? (Chance(0.5) || name == "add e")) _kinds.Add((make, weight * (Chance(0.2) ? 10 : 1)));
         }
-        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems([.. TwinTexts.Nasty.Except(TwinTexts.NotTrimmedInLinks)], 3)];
+        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems(TwinTexts.Nasty, 3)];
         _richTexts = Chance(0.5) ? _texts : [.. _texts, .. _random.GetItems(TwinTexts.NastyRich, 3)];
         string[] fields = ["lexeme", "citation", "literal", "note", "gloss", "definition", "sentence", "translation", "reference"];
         _fields = [.. fields.Where(_ => Chance(0.6)).DefaultIfEmpty("lexeme")];
@@ -65,6 +65,16 @@ public class TwinGenerator
         ("merge", () => PickOf('e') is { } source && PickOf('e') is { } target && source != target ? $"merge {source} into {target}" : null, 1),
         ("lists", ChangeList, 2),
         ("read", Read, 6),
+        ("translation", () => PickOf('l', 'x') is not { } target ? null : target[0] == 'x' ? $"add {New('l')} to {target}{(Chance(0.8) ? $", text {Analysis()} {Pick(_richTexts)}" : "")}"
+            : Chance(0.3) ? $"delete {target}" : $"set text {Analysis()} of {target} to {(Chance(0.2) ? TwinTexts.None : Pick(_richTexts))}", 4),
+        ("picture", () => PickOf('c', 's') is not { } target ? null : target[0] == 's' ? $"add {New('c')} to {target}{Before([.. Sense(target).Pictures.Select(c => c.Id)])}{(Chance(0.8) ? $", caption {Analysis()} {Pick(_richTexts)}" : "")}"
+            : Chance(0.3) ? $"delete {target}" : Chance(0.4) ? Move(target, PickOf('s')) : $"set caption {Analysis()} of {target} to {(Chance(0.2) ? TwinTexts.None : Pick(_richTexts))}", 4),
+        ("custom", () => PickOf('e', 's', 'x') is { } target ? $"set {Pick("single", "plain")} {Analysis()} of {target} to {(Chance(0.2) ? TwinTexts.None : Pick(_richTexts))}" : null, 4),
+        ("allomorph", () => PickOf('e') is { } entry ? $"allomorph {Vernacular()} {Pick(TwinTexts.Common)} on {entry}" : null, 2),
+        ("reversal", () => PickOf('s') is { } sense ? $"reversal {New('r')} {Analysis()} {Pick(TwinTexts.Common)} of {sense}" : null, 2),
+        ("ws", ChangeWritingSystem, 1),
+        ("reopen", () => "reopen", 0.5),
+        ("undo", () => TwinRun.Undo, 2),
         ("again", () => TwinRun.Again, 2),
     ];
 
@@ -77,7 +87,7 @@ public class TwinGenerator
         {
             if (MakeOne() is not { } step) continue;
             if (TwinStep.Parse(step) is var parsed && !CanBeTogether(parsed)) return step;
-            if (!Chance(_together)) return step + Pick("", ", alone", AsPatch(parsed));
+            if (!Chance(_together)) return step + Pick("", CanBeAlone(parsed) ? ", alone" : "", AsPatch(parsed));
             var entry = EntryOf(parsed);
             List<string> steps = [step];
             for (var i = 0; i < 12 && steps.Count < 5; i++)
@@ -91,10 +101,11 @@ public class TwinGenerator
         Guid EntryOf(TwinStep step) => _shown.EntryWith(Id(TwinSide.EntryPart(step))).Id;
         bool CanBeTogether(TwinStep step) => step switch
         {
-            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename" or "find" or "list" or TwinRun.Again, ..] => false,
-            ["add", ['s' or 'x', ..], ..] => true,
+            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename" or "find" or "list" or "letters" or "glosses" or "allomorph" or "reversal" or "ws" or "reopen" or TwinRun.Undo or TwinRun.Again, ..] => false,
+            ["add", ['s' or 'x' or 'l' or 'c', ..], ..] => true,
             ["add", ..] => false,
-            ["delete", [var letter, ..]] => letter is 's' or 'x',
+            ["delete", [var letter, ..]] => letter is 's' or 'x' or 'l' or 'c',
+            ["move", ['c', ..], ..] => false,
             ["move", ['s', ..] sense, "to", var owner, ..] => _shown.EntryWith(Id(sense)).Id == Id(owner),
             ["move", ['x', ..] example, "to", var owner, ..] => _shown.SenseWith(Id(example)).Id == Id(owner),
             _ => true,
@@ -110,7 +121,10 @@ public class TwinGenerator
     }
 
     // Nothing checks a patch for empty texts, but the app only makes one from what it has checked. Translations have a call of their own.
-    private static string AsPatch(TwinStep step) => step is ["set", not "translation", .., not "empty"] ? ", as patch" : "";
+    private static string AsPatch(TwinStep step) => step is ["set", not "translation" and not "pos" and not "text" and not "caption" and not "single" and not "plain", .., not "empty"] ? ", as patch" : "";
+
+    // There is no call for only a text of an entry, or for an order of senses in an entry with something else
+    private static bool CanBeAlone(TwinStep step) => step is not ["set", .., "of", ['e', ..], "to", _];
 
     private string? MakeOne()
     {
@@ -122,14 +136,16 @@ public class TwinGenerator
         return null;
     }
 
+    private string[] InHeadwords => [.. _texts.Except(TwinTexts.NotTrimmedInLinks)];
+
     private string AddEntry()
     {
-        var step = $"add {New('e')}, lexeme {Vernacular()} {Pick(_texts)}";
+        var step = $"add {New('e')}, lexeme {Vernacular()} {Pick(InHeadwords)}";
         if (Chance(0.5)) step += $", sense {New('s')}";
         if (!_withExtras) return step;
         if (Chance(0.3)) step += $", sense {New('s')}";
         if (Chance(0.3)) step += $", morph {Pick(MorphTypes)}";
-        if (Chance(0.2)) step += $", citation {Vernacular()} {Pick(_texts)}";
+        if (Chance(0.2)) step += $", citation {Vernacular()} {Pick(InHeadwords)}";
         if (Chance(0.1)) step += $", note {Analysis()} {Pick(_richTexts)}";
         if (Chance(0.1) && PickOf('e') is { } part) step += $", component {part}";
         if (Chance(0.1) && PickOf('e') is { } whole) step += $", in {whole}";
@@ -167,7 +183,7 @@ public class TwinGenerator
         if (own.Length == 0) return null;
         var field = Pick(own);
         var ws = field is "lexeme" or "citation" or "sentence" ? Vernacular() : field == "reference" ? "en" : Analysis();
-        var text = Chance(0.2) ? TwinTexts.None : Pick(field is "lexeme" or "citation" or "gloss" ? _texts : _richTexts);
+        var text = Chance(0.2) ? TwinTexts.None : Pick(field is "lexeme" or "citation" ? InHeadwords : field == "gloss" ? _texts : _richTexts);
         if (field == "reference" && text == "empty") text = TwinTexts.None;
         return $"set {field} {ws} of {target} to {text}";
     }
@@ -177,18 +193,22 @@ public class TwinGenerator
     private string? Move(string moved, string? owner)
     {
         if (owner is null) return null;
-        var siblings = moved[0] == 's' ? Entry(owner).Senses.Select(s => s.Id) : Sense(owner).ExampleSentences.Select(x => x.Id);
+        var siblings = moved[0] == 'c' ? Sense(owner).Pictures.Select(c => c.Id) : moved[0] == 's' ? Entry(owner).Senses.Select(s => s.Id) : Sense(owner).ExampleSentences.Select(x => x.Id);
         return $"move {moved} to {owner}{Before([.. siblings.Where(id => id != Id(moved))])}";
     }
 
+    // Both refuse a link to itself, so a few are enough
+    private bool IsToItself(string a, string b) => _shown.EntryWith(Id(a)).Id == _shown.EntryWith(Id(b)).Id && Chance(0.95);
+
     private string? ToggleLink(string part, string whole)
     {
+        if (IsToItself(part, whole)) return null;
         var components = Entry(whole).Components;
         if (components.Any(c => (c.ComponentSenseId ?? c.ComponentEntryId) == Id(part))) return $"unlink {part} from {whole}";
         return $"link {part} to {whole}{Before([.. components.Select(c => c.ComponentSenseId ?? c.ComponentEntryId)])}";
     }
 
-    private string ToggleVariant(string variant, string main) =>
+    private string? ToggleVariant(string variant, string main) => IsToItself(variant, main) ? null :
         Entry(variant).VariantOf.Any(v => (v.MainSenseId ?? v.MainEntryId) == Id(main)) ? $"unvariant {variant} of {main}" : $"variant {variant} of {main}{(Chance(0.3) && PickOf('v') is { } type ? $", type {type}" : "")}";
 
     private string? ChangeList()
@@ -196,13 +216,25 @@ public class TwinGenerator
         var letter = Pick('p', 'd', 't', 'b', 'v');
         if (Chance(0.3)) return $"add {New(letter)}, name {Analysis()} {Pick(_texts)}";
         if (PickOf(letter) is not { } item) return null;
-        return Chance(0.4) ? $"delete {item}" : $"rename {item} {Analysis()} to {(Chance(0.15) ? TwinTexts.None : Pick(_texts))}";
+        return Chance(0.4) ? $"delete {item}" : $"rename {item} {Analysis()} to {(Chance(0.15) ? TwinTexts.None : Pick(_texts))}{Pick("", ", as patch")}";
+    }
+
+    private string? ChangeWritingSystem()
+    {
+        var type = Pick("Vernacular", "Analysis");
+        string[] codes = [.. _shown.WsOf(type).Select(w => $"{w.WsId}")];
+        var before = Chance(0.7) ? $" before {Pick(codes)}" : "";
+        if (Chance(0.3) && new[] { "de", "es", "th" }.Except(codes).FirstOrDefault() is { } code) return $"ws add {code} {type}{before}";
+        var old = Pick(codes);
+        return Chance(0.3) ? $"ws rename {old} {type} to {Pick(TwinTexts.Common)}" : before.EndsWith($" {old}") ? null : $"ws move {old} {type}{before}";
     }
 
     private string Read()
     {
+        if (Chance(0.1)) return $"letters{(Chance(0.3) ? $", sorted in {Vernacular()}" : "")}{(Chance(0.3) ? ", backwards" : "")}";
+        if (Chance(0.2)) return $"glosses {Analysis()}{(Chance(0.5) ? $" {Pick(TwinTexts.Common)}" : "")}{(Chance(0.3) ? $", where {TwinReads.RandomFilter(_random)}" : "")}";
         var step = Chance(0.5) ? "list" : $"find {Pick(_richTexts.Except(["empty"]).ToArray())}";
-        if (Chance(step == "list" ? 0.7 : 0.2)) step += $", where {Pick(TwinReads.Filters.Keys.ToArray())}";
+        if (Chance(step == "list" ? 0.7 : 0.2)) step += $", where {(Chance(0.3) ? Pick(TwinReads.Filters.Keys.ToArray()) : TwinReads.RandomFilter(_random))}";
         if (step.StartsWith("find") && Chance(0.3)) step += ", everywhere";
         if (step.StartsWith("find") && Chance(0.3)) step += ", accents";
         if (Chance(0.15)) return step + ", count";
@@ -223,8 +255,8 @@ public class TwinGenerator
     private Sense Sense(string name) => _shown.SenseWith(Id(name));
     private static string NameOf(Guid id) => Name(id)!;
 
-    private string Vernacular() => Chance(0.7) ? "seh" : Pick(TwinProjects.VernacularWritingSystems);
-    private string Analysis() => Chance(0.7) ? "en" : Pick(TwinProjects.AnalysisWritingSystems);
+    private string Vernacular() => Chance(0.7) ? "seh" : Pick(_shown.WsOf("Vernacular")).WsId.Code;
+    private string Analysis() => Chance(0.7) ? "en" : Pick(_shown.WsOf("Analysis")).WsId.Code;
 
     private string? PickOf(params char[] letters)
     {
@@ -234,6 +266,8 @@ public class TwinGenerator
             'e' => shown.Entries.Select(e => e.Id),
             's' => shown.Entries.SelectMany(e => e.Senses).Select(s => s.Id),
             'x' => shown.Entries.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences).Select(x => x.Id),
+            'l' => shown.Entries.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences).SelectMany(x => x.Translations).Select(t => t.Id),
+            'c' => shown.Entries.SelectMany(e => e.Senses).SelectMany(s => s.Pictures).Select(c => c.Id),
             'p' => shown.PartsOfSpeech.Select(p => p.Id),
             'd' => shown.SemanticDomains.Select(d => d.Id),
             't' => shown.ComplexFormTypes.Select(t => t.Id),
@@ -246,7 +280,7 @@ public class TwinGenerator
     }
 
     // Above those of the project at the start
-    private string New(char letter) => $"{letter}{_newest[letter] = _newest.GetValueOrDefault(letter, 3) + 1}";
+    private string New(char letter) => $"{letter}{_newest[letter] = _newest.GetValueOrDefault(letter, letter == 'l' ? 100 : 3) + 1}";
     private bool Chance(double chance) => _random.NextDouble() < chance;
     private T Pick<T>(params T[] choices) => choices[_random.Next(choices.Length)];
 }

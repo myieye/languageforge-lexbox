@@ -3,7 +3,9 @@ using Microsoft.Data.Sqlite;
 using MiniLcm.Models;
 using SIL.IO;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 using SyncChecks.Projects;
 using static SyncChecks.Twins.TwinObjects;
@@ -44,6 +46,12 @@ public sealed class TwinProjects : IAsyncDisposable
         {
             // The 1,800 of the template would take most of the time
             NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.SemanticDomainListOA.PossibilitiesOS.Clear());
+            foreach (var className in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
+            {
+                var model = (IFwMetaDataCacheManaged)cache.MetaDataCacheAccessor;
+                model.AddCustomField(className, "single", CellarPropertyType.String, 0, "", WritingSystemServices.kwsAnal, Guid.Empty);
+                model.AddCustomField(className, "plain", CellarPropertyType.MultiUnicode, 0, "", WritingSystemServices.kwsAnals, Guid.Empty);
+            }
             cache.ActionHandlerAccessor.Commit();
         });
         using (var api = twins._flex.Open())
@@ -59,6 +67,43 @@ public sealed class TwinProjects : IAsyncDisposable
         await twins.Reset();
         return twins;
     }
+
+    public static CustomFieldDefinition CustomField(string className, string name)
+    {
+        var type = name == "single" ? CustomFieldType.SingleText : CustomFieldType.PlainMultiText;
+        return new() { Id = CustomFieldDefinition.MakeId(className, type, name), Class = className, Type = type, Name = name, Label = name };
+    }
+
+    /// <summary>Saves and closes the FieldWorks project, and reads it again from its files. FwLite makes its data again from its history.</summary>
+    public async Task Reopen()
+    {
+        CannotBeUndone = true;
+        _flexApi!.Save();
+        _flexApi.Dispose();
+        await _flex.CloseAndWaitUntilWritten();
+        _flexApi = Open();
+        Flex = _fwLite.UserApiOf(_flexApi);
+        await _fwLite.ReplayHistory();
+    }
+
+    /// <summary>FwLite can't edit a reversal entry, so FieldWorks makes it, and FwLite gets it as from a sync.</summary>
+    public async Task AddReversal(string name, string ws, string text, string sense)
+    {
+        UndoableUnitOfWorkHelper.Do("Add reversal", "Remove reversal", Cache.ActionHandlerAccessor, () =>
+        {
+            var system = Cache.ServiceLocator.WritingSystemManager.Get(ws);
+            var index = Cache.ServiceLocator.GetInstance<IReversalIndexRepository>().FindOrCreateIndexForWs(system.Handle);
+            var entry = Cache.ServiceLocator.GetInstance<IReversalIndexEntryFactory>().Create();
+            index.EntriesOC.Add(entry);
+            entry.ReversalForm.set_String(system.Handle, TwinTexts.Text(text));
+            entry.SensesRS.Add(Cache.ServiceLocator.GetInstance<ILexSenseRepository>().GetObject(Id(sense)));
+            _reversals[entry.Guid] = Id(name);
+        });
+        var made = await Flex.GetReversalEntriesForSense(Id(sense)).ToArrayAsync();
+        await _fwLite.Api.CreateReversalEntries([.. made.Where(r => _reversals[r.Id] == Id(name))]);
+    }
+
+    private readonly Dictionary<Guid, Guid> _reversals = [];
 
     private static async Task CreateLists(IMiniLcmApi api)
     {
@@ -105,14 +150,6 @@ public sealed class TwinProjects : IAsyncDisposable
         var connection = new SqliteConnection($"Data Source={_fwLite.Api.Project.DbPath}");
         await connection.OpenAsync();
         return connection;
-    }
-
-    public async Task<long> CountFwLiteChanges()
-    {
-        await using var database = await OpenDatabase();
-        await using var command = database.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM ChangeEntities";
-        return (long)(await command.ExecuteScalarAsync())!;
     }
 
     public async ValueTask DisposeAsync()

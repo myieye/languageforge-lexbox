@@ -17,6 +17,7 @@ public class TwinTests(ITestOutputHelper output, TwinTests.Opened opened) : ICla
     public const string OutputVariable = "SYNC_CHECKS_TWIN_OUTPUT";
 
     private const int SeedsInNormalRun = 25;
+    private const int MaxGroups = 40;
 
     public static TheoryData<string> Plans => [.. TwinPlans.All.Keys];
 
@@ -42,9 +43,9 @@ public class TwinTests(ITestOutputHelper output, TwinTests.Opened opened) : ICla
         for (var seed = first; seed < first + SeedsInNormalRun; seed++)
         {
             var result = await TwinRun.Play(projects, new TwinGenerator(seed).Next);
-            if (result.Findings.Count > 0) result = await TwinRun.PlayInNewProjects(projects, result.Steps);
-            if (result.Findings.Count == 0 || TwinKnownFailures.IsKnown(result.Findings)) continue;
-            var shortest = await PlanShrinker.Shrink(result, plan => TwinRun.PlayAndConfirm(projects, plan), TwinStep.Simpler);
+            result = await TwinRun.Confirm(projects, result);
+            if (result.Findings.Count == 0 || result.Known is not null) continue;
+            var shortest = await PlanShrinker.Shrink(result, async plan => await TwinRun.PlayAndConfirm(projects, plan), TwinStep.Simpler);
             Assert.Fail($"Seed {seed}. Add the steps to {nameof(TwinPlans)}.\n{Print(shortest)}");
         }
     }
@@ -60,26 +61,31 @@ public class TwinTests(ITestOutputHelper output, TwinTests.Opened opened) : ICla
         // One after the other, because creating two projects at once can fail in liblcm
         for (var i = 0; i < workers; i++) free.Add(await TwinProjects.Create());
         var watch = Stopwatch.StartNew();
-        var results = new ConcurrentBag<(int Seed, PlanResult Result)>();
+        var results = new ConcurrentBag<(int Seed, TwinResult Result)>();
         await EachWithProjects(Enumerable.Range(range[0], range[^1] - range[0] + 1), async (projects, seed) =>
         {
             var result = await TwinRun.Play(projects, new TwinGenerator(seed, only).Next);
-            results.Add((seed, result.Findings.Count == 0 ? result : await TwinRun.PlayInNewProjects(projects, result.Steps)));
+            results.Add((seed, await TwinRun.Confirm(projects, result)));
         });
         Write($"{results.Count} plans took {watch.Elapsed.TotalMinutes:F1} minutes with {workers} at a time, and the FieldWorks project was read again {free.Sum(p => p.Reopened)} times. {TwinTimes.Print()}");
         // A kind of step that is missing or rare here isn't tested
         Write(string.Join(", ", results.SelectMany(r => r.Result.Steps).SelectMany(step => step.Split(" & ")).CountBy(step => TwinStep.Parse(step).Kind)
             .OrderByDescending(kind => kind.Value).Select(kind => $"{kind.Key} {kind.Value}")));
-        // One fault shows up after many kinds of steps
-        var failures = results.Where(r => r.Result.Findings.Count > 0).GroupBy(r => TwinKnownFailures.WithoutStep(r.Result.Findings[0])).OrderByDescending(f => f.Count()).ToArray();
-        foreach (var same in failures) Write($"{same.Count()} times {same.Key}, with seed {string.Join(", ", same.Select(f => f.Seed).Order().Take(5))}");
-        await EachWithProjects(failures, async (projects, same) =>
+        Write($"Refused by both:\n{TwinTimes.PrintRefusals()}");
+        var failures = results.Where(r => r.Result.Findings.Count > 0).ToArray();
+        foreach (var known in failures.Where(f => f.Result.Known is not null).GroupBy(f => f.Result.Known).OrderByDescending(k => k.Count())) Write($"Known, {known.Count()} times: {known.Key}");
+        // One fault can show up after several kinds of steps, and two faults in the same way. So some of each are shortened, and then the same short plans put together.
+        var groups = failures.Where(f => f.Result.Known is null).GroupBy(f => $"{f.Result.Findings[0].Kind}: {f.Result.Findings[0].Subject}").OrderByDescending(g => g.Count()).ToArray();
+        foreach (var group in groups) Write($"New, {group.Count()} times {group.Key}, with seed {string.Join(", ", group.Select(f => f.Seed).Order().Take(5))}");
+        var causes = new ConcurrentBag<(string Kinds, string Group, PlanResult Plan)>();
+        await EachWithProjects(groups.Take(MaxGroups).SelectMany(g => g.OrderBy(f => f.Result.Steps.Count).Take(3).Select(f => (g.Key, f.Result))), async (projects, failure) =>
         {
-            var shortest = await PlanShrinker.Shrink(same.MinBy(f => f.Result.Steps.Count).Result, plan => TwinRun.PlayAndConfirm(projects, plan), TwinStep.Simpler);
-            Write($"\n## {(TwinKnownFailures.IsKnown(same.First().Result.Findings) ? "Known: " : "")}{same.Key}, {same.Count()} times\n{Print(shortest)}");
+            var shortest = await PlanShrinker.Shrink(failure.Result, async plan => await TwinRun.PlayAndConfirm(projects, plan), TwinStep.Simpler);
+            causes.Add((string.Join(", ", shortest.Steps.Select(step => string.Join(" & ", step.Split(" & ").Select(part => TwinStep.Parse(part).Kind)))), failure.Key, shortest));
         });
+        foreach (var cause in causes.GroupBy(c => (c.Group, c.Kinds)).OrderBy(c => c.Key)) Write($"\n## {cause.Key.Group}\n{Print(cause.First().Plan)}");
         foreach (var projects in free) await projects.DisposeAsync();
-        failures.Select(f => f.Key).Should().BeEmpty("a short plan for each is in the test's output");
+        groups.Select(g => g.Key).Should().BeEmpty("short plans for them are in the test's output");
 
         Task EachWithProjects<T>(IEnumerable<T> items, Func<TwinProjects, T, Task> action) =>
             Parallel.ForEachAsync(items, new ParallelOptions { MaxDegreeOfParallelism = workers }, async (item, _) =>

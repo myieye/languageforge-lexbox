@@ -45,6 +45,10 @@ public enum FindingKind
     ChangedByOpening,
     /// <summary>Making the FwLite project's data again from its history gives something else, so another device could see something else.</summary>
     ReplayDiffers,
+    /// <summary>The FwData bridge shows something else than the objects of liblcm have.</summary>
+    BridgeDiffers,
+    /// <summary>Undoing an edit didn't bring back what was there before it.</summary>
+    NotUndone,
     /// <summary>The FwLite project's search index doesn't have an entry, or has another form of it.</summary>
     SearchIndexDiffers,
     /// <summary>Two devices that have the same history show something else.</summary>

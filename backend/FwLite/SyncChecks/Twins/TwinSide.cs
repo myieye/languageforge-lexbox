@@ -1,5 +1,4 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SystemTextJsonPatch.Operations;
@@ -13,7 +12,7 @@ namespace SyncChecks.Twins;
 /// <c>, alone</c> uses the call for only that, and <c>, as patch</c> sends a patch. Steps joined with <c>&amp;</c> are saved together.
 /// The README has all of them.
 /// </remarks>
-public class TwinSide(IMiniLcmApi api)
+public partial class TwinSide(IMiniLcmApi api, bool isFlex)
 {
     private const string Alone = "alone";
     private const string AsPatch = "as patch";
@@ -39,6 +38,9 @@ public class TwinSide(IMiniLcmApi api)
             'e' => Shown.Entries.Any(e => e.Id == id),
             's' => Senses.Any(s => s.Id == id),
             'x' => Senses.Any(s => s.ExampleSentences.Any(x => x.Id == id)),
+            'l' => Examples.Any(x => x.Translations.Any(t => t.Id == id)),
+            'c' => Senses.Any(s => s.Pictures.Any(c => c.Id == id)),
+            'r' => Shown.ReversalEntries?.Any(r => r.Id == id) ?? false,
             'p' => Shown.PartsOfSpeech.Any(p => p.Id == id),
             'd' => Shown.SemanticDomains.Any(d => d.Id == id),
             't' => Shown.ComplexFormTypes.Any(t => t.Id == id),
@@ -50,38 +52,12 @@ public class TwinSide(IMiniLcmApi api)
 
     public Task<string> Ask(string step) => TwinReads.Read(api, TwinStep.Parse(step));
 
+    private IEnumerable<ExampleSentence> Examples => Senses.SelectMany(s => s.ExampleSentences);
     private IEnumerable<Sense> Senses => Shown.Entries.SelectMany(e => e.Senses);
-    public Entry EntryWith(Guid id) => Shown.Entries.Single(e => e.Id == id || e.Senses.Any(s => s.Id == id || s.ExampleSentences.Any(x => x.Id == id)));
-    public Sense SenseWith(Guid id) => Senses.Single(s => s.Id == id || s.ExampleSentences.Any(x => x.Id == id));
-
-    /// <summary>Whether this side shows what the step put in a text. Both sides could lose an edit in the same way.</summary>
-    public bool ShowsText(TwinStep step)
-    {
-        if (step is not ["set", not "morph" and not "pos", var ws, "of", var target, "to", var name]) return true;
-        var entry = EntryWith(Id(target));
-        object shown = target[0] switch { 'e' => entry, 's' => SenseWith(Id(target)), _ => entry.Senses.SelectMany(s => s.ExampleSentences).Single(x => x.Id == Id(target)) };
-        var text = Comparable((shown, step[1]) switch
-        {
-            (Entry e, "lexeme") => e.LexemeForm.Values.TryGetValue(ws, out var value) ? value : null,
-            (Entry e, "citation") => e.CitationForm.Values.TryGetValue(ws, out var value) ? value : null,
-            (Entry e, "literal") => Rich(e.LiteralMeaning),
-            (Entry e, "note") => Rich(e.Note),
-            (Sense s, "gloss") => s.Gloss.Values.TryGetValue(ws, out var value) ? value : null,
-            (Sense s, "definition") => Rich(s.Definition),
-            (ExampleSentence x, "sentence") => Rich(x.Sentence),
-            (ExampleSentence x, "translation") => Rich(x.Translations.FirstOrDefault()?.Text),
-            (ExampleSentence x, "reference") => x.Reference,
-            _ => throw new ArgumentException($"{step}"),
-        });
-        var isPlain = step[1] is "lexeme" or "citation" or "gloss";
-        return text == (name is TwinTexts.None or "empty" ? null : Comparable(isPlain ? TwinTexts.Text(name) : TwinTexts.RichText(name, ws)));
-
-        RichString? Rich(RichMultiString? texts) => texts is not null && texts.TryGetValue(ws, out var value) ? value : null;
-
-        static string? Comparable(object? value) => value is null ? null : JsonSerializer.Serialize(value, PlainJson).Normalize();
-    }
-
-    private static readonly JsonSerializerOptions PlainJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    public Entry EntryWith(Guid id) => Shown.Entries.Single(e => e.Id == id || e.Senses.Any(s => s.Id == id || Holds(s, id)));
+    public Sense SenseWith(Guid id) => Senses.Single(s => s.Id == id || Holds(s, id));
+    public ExampleSentence ExampleWith(Guid id) => Examples.Single(x => x.Id == id || x.Translations.Any(t => t.Id == id));
+    private static bool Holds(Sense sense, Guid id) => sense.Pictures.Any(c => c.Id == id) || sense.ExampleSentences.Any(x => x.Id == id || x.Translations.Any(t => t.Id == id));
 
     public async Task Do(string step)
     {
@@ -94,6 +70,15 @@ public class TwinSide(IMiniLcmApi api)
         if (first.Has(AsPatch)) await SendPatches(before, after);
         else await api.UpdateEntry(before, after, null, onlyIfStill: before);
     }
+
+    /// <summary>Saves an entry as it was before, as the editor does</summary>
+    public async Task Undo(ProjectSnapshot before, Guid entry)
+    {
+        var now = EntryWith(entry);
+        await api.UpdateEntry(now, before.Entries.Single(e => e.Id == entry), null, onlyIfStill: now);
+    }
+
+    public Task UndoMerge(Guid gone) => api.UndoMergeEntries(gone);
 
     /// <summary>The name of something that is already in the entry that a step changes</summary>
     public static string EntryPart(TwinStep step) => step switch
@@ -149,7 +134,7 @@ public class TwinSide(IMiniLcmApi api)
                 await api.CreatePublication(new Publication { Id = Id(name), Name = NameOf(step) });
                 return true;
             case ["rename", var name, var ws, "to", var text]:
-                await Rename(name, ws, text);
+                await Rename(name, ws, text, step.Has(AsPatch));
                 return true;
             case ["move", ['s', ..] name, "to", var owner, ..] when step.Has(Alone) || EntryWith(Id(name)).Id != Id(owner):
             {
@@ -163,8 +148,30 @@ public class TwinSide(IMiniLcmApi api)
                 await api.MoveExampleSentence(EntryWith(Id(owner)).Id, Id(owner), Id(name), Place(examples, step.Before), SenseWith(Id(name)).Id == Id(owner) ? MoveKind.Reorder : MoveKind.Reparent);
                 return true;
             }
+            case ["move", ['c', ..] name, "to", var owner, ..]:
+            {
+                var pictures = SenseWith(Id(owner)).Pictures.Where(c => c.Id != Id(name)).Select(c => c.Id).ToArray();
+                await api.MovePicture(EntryWith(Id(owner)).Id, Id(owner), Id(name), Place(pictures, step.Before), SenseWith(Id(name)).Id == Id(owner) ? MoveKind.Reorder : MoveKind.Reparent);
+                return true;
+            }
+            case ["ws", "add", var ws, var type, ..]:
+                await api.CreateWritingSystem(new WritingSystem { Id = Id($"w{ws.Sum(c => c)}"), WsId = ws, Type = Enum.Parse<WritingSystemType>(type), Name = ws, Abbreviation = ws, Font = "" }, PlaceOfWs(ws, type, step.Before));
+                return true;
+            case ["ws", "move", var ws, var type, ..]:
+                await api.MoveWritingSystem(ws, Enum.Parse<WritingSystemType>(type), PlaceOfWs(ws, type, step.Before));
+                return true;
+            case ["ws", "rename", var ws, var type, "to", var text]:
+            {
+                var before = WsOf(type).Single(w => w.WsId == ws);
+                await api.UpdateWritingSystem(before, before with { Abbreviation = TwinTexts.Text(text) });
+                return true;
+            }
+            case ["allomorph", var ws, var text, "on", var entry]:
+                // Only FieldWorks has them
+                if (isFlex && await api.GetNewAllomorphType(Id(entry)) is { MorphType: { } newType }) await api.AddAllomorph(Id(entry), Guid.NewGuid(), new() { [ws] = TwinTexts.Text(text) }, newType);
+                return true;
             case ["merge", var source, "into", var target]:
-                await Merge(EntryWith(Id(source)), EntryWith(Id(target)));
+                await api.MergeEntries(EntryWith(Id(source)), EntryWith(Id(target)), MergeResult(EntryWith(Id(source)), EntryWith(Id(target))));
                 return true;
         }
         if (!step.Has(Alone)) return false;
@@ -191,6 +198,34 @@ public class TwinSide(IMiniLcmApi api)
                 var after = entry.Copy();
                 Change(after, step);
                 await api.UpdateSense(entry.Id, entry.Senses.Single(s => s.Id == Id(sense)), after.Senses.Single(s => s.Id == Id(sense)));
+                return true;
+            }
+            case ["add", ['l', ..] name, "to", var example, ..]:
+                await api.AddTranslation(EntryWith(Id(example)).Id, SenseWith(Id(example)).Id, Id(example), NewTranslation(name, step));
+                return true;
+            case ["delete", ['l', ..] name]:
+                await api.RemoveTranslation(EntryWith(Id(name)).Id, SenseWith(Id(name)).Id, ExampleWith(Id(name)).Id, Id(name));
+                return true;
+            case ["set", "text", var ws, "of", ['l', ..] name, "to", var text]:
+            {
+                var before = ExampleWith(Id(name)).Translations.Single(t => t.Id == Id(name));
+                var after = before.Copy();
+                SetText(after.Text, ws, text);
+                if (ExampleSentenceSync.DiffToUpdate(before, after) is { } update) await api.UpdateTranslation(EntryWith(Id(name)).Id, SenseWith(Id(name)).Id, ExampleWith(Id(name)).Id, Id(name), update);
+                return true;
+            }
+            case ["add", ['c', ..] name, "to", var sense, ..]:
+                await api.CreatePicture(EntryWith(Id(sense)).Id, Id(sense), NewPicture(name, step), step.Before is null ? null : Place([.. SenseWith(Id(sense)).Pictures.Select(c => c.Id)], step.Before));
+                return true;
+            case ["delete", ['c', ..] name]:
+                await api.DeletePicture(EntryWith(Id(name)).Id, SenseWith(Id(name)).Id, Id(name));
+                return true;
+            case ["set", "caption", var ws, "of", var name, "to", var text]:
+            {
+                var before = SenseWith(Id(name)).Pictures.Single(c => c.Id == Id(name));
+                var after = before.Copy();
+                SetText(after.Caption, ws, text);
+                await api.UpdatePicture(EntryWith(Id(name)).Id, SenseWith(Id(name)).Id, before, after);
                 return true;
             }
             case ["set", .., "of", ['x', ..] example, "to", _]:
@@ -252,6 +287,18 @@ public class TwinSide(IMiniLcmApi api)
             case ["delete", ['s', ..] name]:
                 entry.Senses.RemoveAll(s => s.Id == Id(name));
                 break;
+            case ["add", ['l', ..] name, "to", var owner, ..]:
+                ExampleIn(owner).Translations.Add(NewTranslation(name, step));
+                break;
+            case ["add", ['c', ..] name, "to", var owner, ..]:
+                Insert(SenseIn(owner).Pictures, NewPicture(name, step), step.Before, c => c.Id);
+                break;
+            case ["delete", ['l', ..] name]:
+                foreach (var example in entry.Senses.SelectMany(s => s.ExampleSentences)) example.Translations = [.. example.Translations.Where(t => t.Id != Id(name))];
+                break;
+            case ["delete", ['c', ..] name]:
+                foreach (var sense in entry.Senses) sense.Pictures = [.. sense.Pictures.Where(c => c.Id != Id(name))];
+                break;
             case ["delete", ['x', ..] name]:
                 foreach (var sense in entry.Senses) sense.ExampleSentences.RemoveAll(x => x.Id == Id(name));
                 break;
@@ -277,7 +324,14 @@ public class TwinSide(IMiniLcmApi api)
                 SetPartOfSpeech(SenseIn(sense), pos);
                 break;
             case ["set", var field, var ws, "of", var target, "to", var text]:
-                SetText(target[0] switch { 'e' => entry, 's' => SenseIn(target), _ => (object)ExampleIn(target) }, field, ws, text);
+                SetText(target[0] switch
+                {
+                    'e' => entry,
+                    's' => SenseIn(target),
+                    'c' => SenseIn(target).Pictures.Single(c => c.Id == Id(target)),
+                    'l' => ExampleIn(target).Translations.Single(t => t.Id == Id(target)),
+                    _ => (object)ExampleIn(target),
+                }, field, ws, text);
                 break;
             case ["put", ['d', ..] domain, "on", var sense]:
                 if (SenseIn(sense).SemanticDomains.All(d => d.Id != Id(domain))) SenseIn(sense).SemanticDomains.Add(Domain(domain));
@@ -299,6 +353,8 @@ public class TwinSide(IMiniLcmApi api)
                 break;
             case ["link", var part, "to", var whole, ..]:
             {
+                // The editor doesn't offer what is linked already
+                if (entry.Components.Any(c => IsLinkTo(c, part))) break;
                 var at = step.Before is null ? -1 : entry.Components.FindIndex(c => IsLinkTo(c, step.Before));
                 entry.Components.Insert(at < 0 ? entry.Components.Count : at, Link(part, whole));
                 break;
@@ -307,7 +363,7 @@ public class TwinSide(IMiniLcmApi api)
                 entry.Components.RemoveAll(c => IsLinkTo(c, part));
                 break;
             case ["variant", var variant, "of", var main, ..]:
-                entry.VariantOf.Add(VariantLink(variant, main, step));
+                if (!entry.VariantOf.Any(v => IsLinkTo(v, main))) entry.VariantOf.Add(VariantLink(variant, main, step));
                 break;
             case ["unvariant", _, "of", var main]:
                 entry.VariantOf.RemoveAll(v => IsLinkTo(v, main));
@@ -316,8 +372,8 @@ public class TwinSide(IMiniLcmApi api)
                 throw new ArgumentException($"Can't be saved with an entry: {step}");
         }
 
-        Sense SenseIn(string name) => entry.Senses.First(s => s.Id == Id(name) || s.ExampleSentences.Any(x => x.Id == Id(name)));
-        ExampleSentence ExampleIn(string name) => entry.Senses.SelectMany(s => s.ExampleSentences).First(x => x.Id == Id(name));
+        Sense SenseIn(string name) => entry.Senses.First(s => s.Id == Id(name) || Holds(s, Id(name)));
+        ExampleSentence ExampleIn(string name) => entry.Senses.SelectMany(s => s.ExampleSentences).First(x => x.Id == Id(name) || x.Translations.Any(t => t.Id == Id(name)));
     }
 
     private async Task SendPatches(Entry before, Entry after)
@@ -334,37 +390,41 @@ public class TwinSide(IMiniLcmApi api)
     }
 
     /// <summary>What the merge screen suggests: the target's text wins, and everything else is kept.</summary>
-    private async Task Merge(Entry source, Entry target)
+    private static Entry MergeResult(Entry source, Entry target)
     {
         var result = target.Copy();
         foreach (var (ws, text) in source.LexemeForm.Values) result.LexemeForm.Values.TryAdd(ws, text);
         foreach (var (ws, text) in source.CitationForm.Values) result.CitationForm.Values.TryAdd(ws, text);
         foreach (var (ws, text) in source.Note) if (!result.Note.ContainsKey(ws)) result.Note[ws] = text;
         foreach (var (ws, text) in source.LiteralMeaning) if (!result.LiteralMeaning.ContainsKey(ws)) result.LiteralMeaning[ws] = text;
-        result.Senses.AddRange(source.Copy().Senses);
+        foreach (var sense in source.Copy().Senses)
+        {
+            sense.EntryId = target.Id;
+            result.Senses.Add(sense);
+        }
         result.PublishIn.AddRange(source.PublishIn.Where(p => result.PublishIn.All(own => own.Id != p.Id)));
         result.ComplexFormTypes.AddRange(source.ComplexFormTypes.Where(t => result.ComplexFormTypes.All(own => own.Id != t.Id)));
-        await api.MergeEntries(source, target, result);
+        return result;
     }
 
-    private async Task Rename(string name, string ws, string text)
+    private async Task Rename(string name, string ws, string text, bool asPatch)
     {
         switch (name[0])
         {
             case 'p':
-                await Update(Shown.PartsOfSpeech.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => api.UpdatePartOfSpeech(x, y));
+                await Update(Shown.PartsOfSpeech.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => asPatch ? PartOfSpeechSync.PartOfSpeechDiffToUpdate(x, y) is { } update ? api.UpdatePartOfSpeech(x.Id, update) : Task.CompletedTask : api.UpdatePartOfSpeech(x, y));
                 break;
             case 'd':
-                await Update(Domain(name), x => x.Copy(), x => x.Name, (x, y) => api.UpdateSemanticDomain(x, y));
+                await Update(Domain(name), x => x.Copy(), x => x.Name, (x, y) => asPatch ? SemanticDomainSync.SemanticDomainDiffToUpdate(x, y) is { } update ? api.UpdateSemanticDomain(x.Id, update) : Task.CompletedTask : api.UpdateSemanticDomain(x, y));
                 break;
             case 't':
-                await Update(Shown.ComplexFormTypes.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => api.UpdateComplexFormType(x, y));
+                await Update(Shown.ComplexFormTypes.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => asPatch ? ComplexFormTypeSync.ComplexFormTypeDiffToUpdate(x, y) is { } update ? api.UpdateComplexFormType(x.Id, update) : Task.CompletedTask : api.UpdateComplexFormType(x, y));
                 break;
             case 'v':
-                await Update(Shown.VariantTypes.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => api.UpdateVariantType(x, y));
+                await Update(Shown.VariantTypes.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => asPatch ? VariantTypeSync.VariantTypeDiffToUpdate(x, y) is { } update ? api.UpdateVariantType(x.Id, update) : Task.CompletedTask : api.UpdateVariantType(x, y));
                 break;
             case 'b':
-                await Update(Shown.Publications.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => api.UpdatePublication(x, y));
+                await Update(Shown.Publications.Single(x => x.Id == Id(name)), x => x.Copy(), x => x.Name, (x, y) => asPatch ? PublicationSync.DiffToUpdate(x, y) is { } update ? api.UpdatePublication(x.Id, update) : Task.CompletedTask : api.UpdatePublication(x, y));
                 break;
         }
 
@@ -378,6 +438,12 @@ public class TwinSide(IMiniLcmApi api)
 
     private static void SetText(object target, string field, string ws, string text)
     {
+        if (target is IHasCustomFields owner && field is "single" or "plain")
+        {
+            var custom = (IHasCustomFields)target;
+            (custom.CustomFields ??= new()).SetText(TwinProjects.CustomField(CustomFieldClass.Of(custom), field), ws, text == TwinTexts.None ? null : TwinTexts.RichText(text, ws));
+            return;
+        }
         switch (target, field)
         {
             case (Entry entry, "lexeme"): SetText(entry.LexemeForm, ws, text); break;
@@ -391,6 +457,8 @@ public class TwinSide(IMiniLcmApi api)
                 if (example.Translations.Count == 0) example.Translations.Add(new Translation { Id = Translation(example.Id) });
                 SetText(example.Translations[0].Text, ws, text);
                 break;
+            case (Translation translation, "text"): SetText(translation.Text, ws, text); break;
+            case (Picture picture, "caption"): SetText(picture.Caption, ws, text); break;
             case (ExampleSentence example, "reference"):
                 example.Reference = text == TwinTexts.None ? null : TwinTexts.RichText(text, ws);
                 break;
@@ -462,6 +530,31 @@ public class TwinSide(IMiniLcmApi api)
             if (extra.Split(' ') is [var field, var ws, var text]) SetText(example, field, ws, text);
         }
         return example;
+    }
+
+    private static Translation NewTranslation(string name, TwinStep step)
+    {
+        var translation = new Translation { Id = Id(name) };
+        foreach (var extra in step.Extras) if (extra.Split(' ') is ["text", var ws, var text]) SetText(translation.Text, ws, text);
+        return translation;
+    }
+
+    // Without a file, as FieldWorks has one whose file is gone
+    private static Picture NewPicture(string name, TwinStep step)
+    {
+        var picture = new Picture { Id = Id(name), MediaUri = MediaUri.NotFound };
+        foreach (var extra in step.Extras) if (extra.Split(' ') is ["caption", var ws, var text]) SetText(picture.Caption, ws, text);
+        return picture;
+    }
+
+    public WritingSystem[] WsOf(string type) => type == nameof(WritingSystemType.Vernacular) ? Shown.WritingSystems.Vernacular : Shown.WritingSystems.Analysis;
+
+    private BetweenPosition<WritingSystemId?> PlaceOfWs(string moved, string type, string? before)
+    {
+        WritingSystemId?[] others = [.. WsOf(type).Select(w => (WritingSystemId?)w.WsId).Where(w => w != moved)];
+        var at = before is null ? -1 : Array.IndexOf(others, (WritingSystemId?)before);
+        if (at < 0) at = others.Length;
+        return new(at == 0 ? default : others[at - 1], at == others.Length ? default : others[at]);
     }
 
     private static MultiString NameOf(TwinStep step)
