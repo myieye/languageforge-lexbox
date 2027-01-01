@@ -33,6 +33,7 @@ public static class SenseSync
             beforeSense.SemanticDomains,
             afterSense.SemanticDomains,
             new SenseSemanticDomainsDiffApi(api, beforeSense.Id));
+        changes += await CustomFieldValuesSync.Sync(entryId, beforeSense.Id, beforeSense, afterSense, api);
         return changes + (updateObjectInput is null ? 0 : 1);
     }
 

@@ -1,6 +1,7 @@
 import {msg} from 'svelte-i18n-lingui';
 import type {
   IComplexFormType,
+  ICustomFieldDefinition,
   ICustomView,
   IMorphType,
   IPartOfSpeech,
@@ -38,6 +39,7 @@ export const objectDiffRows: {
   MorphType: DiffRows<IMorphType>;
   WritingSystem: DiffRows<IWritingSystem>;
   CustomView: DiffRows<ICustomView>;
+  CustomFieldDefinition: DiffRows<ICustomFieldDefinition>;
   Plugin: DiffRows<IPlugin>;
 } = {
   PartOfSpeech: {name, id: null, deletedAt: null, predefined: null},
@@ -87,6 +89,18 @@ export const objectDiffRows: {
     exampleFields: {label: msg`Example fields`, kind: 'viewFields', entity: 'example'},
     vernacular: {label: msg`Vernacular writing systems`, kind: 'wsList'},
     analysis: {label: msg`Analysis writing systems`, kind: 'wsList'},
+    id: null,
+    deletedAt: null,
+  },
+  CustomFieldDefinition: {
+    label: {label: msg`Name`, kind: 'text'},
+    help: {label: msg`Description`, kind: 'text'},
+    // Part of its identity, or FieldWorks's own names and numbers
+    name: null,
+    class: null,
+    type: null,
+    wsSelector: null,
+    valuesAreSynced: null,
     id: null,
     deletedAt: null,
   },

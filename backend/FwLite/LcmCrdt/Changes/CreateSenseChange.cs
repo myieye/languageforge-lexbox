@@ -50,6 +50,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             PartOfSpeechId = partOfSpeech?.Id,
             Pictures = Pictures ?? [],
             SemanticDomains = await context.FilterDeleted(SemanticDomains ?? []).ToArrayAsync(),
+            CustomFields = await context.CustomFieldsBeforeDelete<Sense>(EntityId),
             DeletedAt = await context.IsObjectDeleted(EntryId) ? commit.DateTime : (DateTime?)null
         };
     }

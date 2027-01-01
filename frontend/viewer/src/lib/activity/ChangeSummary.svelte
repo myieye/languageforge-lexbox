@@ -83,6 +83,7 @@
       morphTypes: $t`morph types`,
       writingSystems: $t`writing systems`,
       customViews: $t`custom views`,
+      customFields: $t`custom fields`,
       plugins: $t`plugins`,
     };
     return nouns[noun];
@@ -109,6 +110,7 @@
       plugin: $t`plugin`,
       morphType: $t`morph type`,
       customView: $t`custom view`,
+      customFieldDefinition: $t`custom field`,
     };
     return nouns[object];
   }
@@ -217,6 +219,9 @@
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
+{:else if fact.kind === 'customFieldText'}
+  {@const label = info?.target?.text ?? $t`custom field`}
+  {fact.action === 'clear' ? $t`Cleared ${label}` : $t`Changed ${label}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}
   {$t`Set default translation`}
 {:else if fact.kind === 'createObject'}

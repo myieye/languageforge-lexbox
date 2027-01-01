@@ -35,4 +35,11 @@ internal static class MultiStringValidator
         return ruleBuilder.Must(ms => ms.All(v => v.Value.Spans.All(s => s.Ws != WritingSystemId.Default))).WithMessage((parent, ms) =>
             $"RichMultiString spans must all have a writing system id assigned, but [{string.Join(", ", ms.Where(v => v.Value.Spans.Any(s => s.Ws == WritingSystemId.Default)).Select(v => v.Key))}] had a span without a writing system id ({getParentId(parent)})");
     }
+
+    public static IRuleBuilderOptions<T, CustomFieldValues?> ValidTexts<T>(this IRuleBuilder<T, CustomFieldValues?> ruleBuilder, Func<T, string> getParentId)
+    {
+        return ruleBuilder.Must(values => values is null || values.Texts.Values.SelectMany(t => t)
+                .All(t => !t.Value.IsEmpty && t.Key != WritingSystemId.Default && t.Value.Spans.All(s => s.Ws != WritingSystemId.Default)))
+            .WithMessage((parent, _) => $"Custom fields must not contain empty texts or texts without a writing system ({getParentId(parent)})");
+    }
 }

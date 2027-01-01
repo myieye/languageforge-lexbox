@@ -5,7 +5,7 @@ using UUIDNext;
 
 namespace MiniLcm.Models;
 
-public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
+public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable, IHasCustomFields
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
@@ -15,18 +15,21 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
 
     public virtual RichString? Reference { get; set; }
 
+    public virtual CustomFieldValues? CustomFields { get; set; }
+
     public Guid SenseId { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
 
     public Guid[] GetReferences()
     {
-        return [SenseId];
+        return [SenseId, ..CustomFields?.GetReferences() ?? []];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         if (id == SenseId)
             DeletedAt = time;
+        CustomFields?.RemoveReference(id);
     }
 
     public ExampleSentence Copy()
@@ -39,7 +42,8 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
             SenseId = SenseId,
             Sentence = Sentence.Copy(),
             Translations = [..Translations.Select(t => t.Copy())],
-            Reference = Reference?.Copy()
+            Reference = Reference?.Copy(),
+            CustomFields = CustomFields?.Copy()
         };
     }
 

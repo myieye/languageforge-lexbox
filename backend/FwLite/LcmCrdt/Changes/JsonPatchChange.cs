@@ -37,6 +37,9 @@ internal static class JsonPatchValidator
     /// </summary>
     public static void ValidatePatchDocument(IJsonPatchDocument patchDocument)
     {
+        // An older app skips a whole patch with a path it doesn't know. SetCustomFieldTextChange exists for this
+        if (patchDocument.ChangesCustomFields())
+            throw new NotSupportedException("custom fields can't be changed with a JSON patch");
         foreach (var operation in patchDocument.GetOperations())
         {
             var path = new ParsedPath(operation.Path);

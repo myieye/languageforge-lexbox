@@ -12,7 +12,7 @@ public static class AutoFakerDefault
 {
     public static readonly AutoFakerConfig Config = MakeConfig();
 
-    public static AutoFakerConfig MakeConfig(string[]? validWs = null, int repeatCount = 5, bool minimalRichSpans = false)
+    public static AutoFakerConfig MakeConfig(string[]? validWs = null, int repeatCount = 5, bool minimalRichSpans = false, bool customFieldValues = false)
     {
         return new AutoFakerConfig()
         {
@@ -29,6 +29,10 @@ public static class AutoFakerDefault
                 new RichSpanOverride(minimalRichSpans),
                 new WritingSystemIdOverride(validWs),
                 new ObjectWithIdOverride(),
+                //an api only takes values of fields that exist, so generated ones are for tests of the model itself
+                new SimpleOverride<CustomFieldValues>(context => context.Instance = customFieldValues
+                    ? new CustomFieldValues { Texts = { [Guid.NewGuid()] = context.AutoFaker.Generate<RichMultiString>() } }
+                    : new CustomFieldValues()),
                 new OrderableOverride(),
                 new ColorOverride(),
                 //these are too complicated to generate, so we'll just use null for tests

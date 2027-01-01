@@ -10,6 +10,7 @@ public class ExampleSentenceValidator : AbstractValidator<ExampleSentence>
         RuleFor(es => es.DeletedAt).Null();
         RuleFor(es => es.Sentence).NoEmptyValues(GetExampleSentenceIdentifier)
             .NoDefaultWritingSystems(GetExampleSentenceIdentifier);
+        RuleFor(es => es.CustomFields).ValidTexts(GetExampleSentenceIdentifier);
         RuleForEach(es => es.Translations).SetValidator(sentence => new ExampleSentenceTranslationValidator(sentence));
     }
 
