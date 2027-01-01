@@ -91,9 +91,9 @@ function fakeLocks() {
   };
 }
 
-function create(project: string, user?: string) {
+function create(project: string, user?: string | (() => string | undefined)) {
   return new AddedWords({
-    user: () => user,
+    user: () => typeof user === 'function' ? user() : user,
     api: () => api,
     find: (text) => searches.get(text)?.() ?? Promise.resolve([...entries.values()].filter(({lexemeForm}) => lexemeForm.seh === text)),
     project,
@@ -260,6 +260,20 @@ describe('nothing is lost', () => {
     await next.start();
     await settled(next);
     expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+  });
+
+  it('what was said so far stays on the device when its word is saved meanwhile', async () => {
+    const words = open();
+    const word = words.addText(undefined, 'kali');
+    const recording = words.beginRecording('audio/webm');
+    recording.add(new Blob(['sound']));
+    await settled(words);
+    expect(word.status).toBe('saved');
+    expect(stored.get(word.id)?.recording?.pieces).toHaveLength(1);
+    recording.end(2000);
+    await settled(words);
+    expect(only().lexemeForm['seh-Zxxx-x-audio']).toBeTruthy();
+    expect(stored.size).toBe(0);
   });
 
   it('what is added while a word is being saved is on the device at once', async () => {
@@ -967,6 +981,17 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     expect(only().senses[0].semanticDomains).toEqual([{id: 'first'}]);
   });
 
+  it('the device keeps it before its meaning is typed', async () => {
+    const words = open();
+    const answer = search('ulimi');
+    const word = words.begin(undefined, 'ulimi');
+    expect([...stored.values()]).toMatchObject([{word: 'ulimi', unchecked: true}]);
+    answer([ulimi()]);
+    await word.answer;
+    expect(stored.size + entries.size).toBe(0);
+    expect(words.known).toBeUndefined();
+  });
+
   it('the device keeps a complete one, and forgets it when the dictionary has it', async () => {
     const words = open();
     const answer = search('ulimi');
@@ -1098,6 +1123,20 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     await Promise.resolve();
     expect([...stored.values()]).toMatchObject([{word: 'moto', gloss: 'fire'}]);
     expect([...stored.values()][0].recording).toBeUndefined();
+  });
+
+  it('a slip of the finger or the way back does not take one without a meaning off the device', async () => {
+    const words = open();
+    search('moto');
+    const word = words.begin(undefined, 'moto');
+    record(words, 100);
+    await Promise.resolve();
+    const kept = () => [...stored.values()].map(({word, recording, removed}) => [word, !!recording, !!removed]);
+    expect(kept()).toEqual([['moto', false, false]]);
+    words.remove(word);
+    words.putBack();
+    await Promise.resolve();
+    expect(kept()).toEqual([['moto', false, false]]);
   });
 
   it('a photo was there first: the word is added, and says that the dictionary has it', async () => {
@@ -1363,6 +1402,36 @@ describe('on a device with several users', () => {
     await settled(again);
     expect(only().lexemeForm.seh).toBe('kali');
     expect(stored.size).toBe(0);
+  });
+
+  it('a word that failed is not saved by somebody else who signs in on the open page', async () => {
+    failNext.createEntry = 'before';
+    let user = 'one';
+    let words!: AddedWords;
+    $effect.root(() => void (words = create('crdt:demo', () => user)));
+    words.addText(undefined, 'kali');
+    await settled(words);
+    user = 'two';
+    words.retryAll();
+    await settled(words);
+    expect(entries.size).toBe(0);
+    user = 'one';
+    words.retryAll();
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('kali');
+  });
+
+  it('a word from before anybody signed in is saved by who signs in on the open page', async () => {
+    failNext.createEntry = 'before';
+    let user: string | undefined;
+    let words!: AddedWords;
+    $effect.root(() => void (words = create('crdt:demo', () => user)));
+    words.addText(undefined, 'kali');
+    await settled(words);
+    user = 'one';
+    words.retryAll();
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('kali');
   });
 
   it('a word from before the users were told apart goes to the next one, and stays theirs', async () => {
