@@ -119,6 +119,27 @@ public class OlderChangeNotificationTests : IAsyncLifetime
         (await EventsOfASync()).Should().BeEmpty();
     }
 
+    /// <summary>An open word closes when it hears that it was deleted</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWordThatWasDeletedAndRestored_IsAnnouncedAsChanged(bool isRestoredHere)
+    {
+        var restored = await _other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        var deleted = await _other.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "pear" } });
+        await _local.DataModel.SyncWith(OverOther());
+        await _other.Api.DeleteEntry(restored.Id);
+        await _other.Api.DeleteEntry(deleted.Id);
+        if (isRestoredHere) await _local.Api.DeleteEntry(restored.Id);
+        await (isRestoredHere ? _local : _other).GetService<EntryRestoreService>().RestoreEntry(restored.Id);
+
+        var changes = (await EventsOfASync()).Should().ContainSingle().Subject;
+
+        (await _local.Api.GetEntry(restored.Id)).Should().NotBeNull();
+        changes.ChangedEntryIds.Should().Equal(restored.Id);
+        changes.DeletedEntryIds.Should().Equal(deleted.Id);
+    }
+
     /// <summary>A file isn't part of a word, and must not stop the event for the words that arrive with it</summary>
     [Fact]
     public async Task AFileDeletedOnBothDevices_DoesNotStopTheEventForAWord()
