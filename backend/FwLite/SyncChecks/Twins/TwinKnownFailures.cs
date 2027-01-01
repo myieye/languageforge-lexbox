@@ -17,6 +17,13 @@ public static class TwinKnownFailures
             [new(TwinsDiffer, "link e: Entries.ComplexForms.ComponentHeadword"), new(TwinsDiffer, "link e: Entries.Components.ComponentHeadword")]),
         .. Bug("Word without a morph type merged", "In FieldWorks a word without a morph type takes that of the word that is merged into it (MergeObject). In FwLite it stays without one until the next sync.",
             [new(TwinsDiffer, "merge e: Entries.MorphType")]),
+        .. Bug("Homographs, one without a morph type", "liblcm takes a word without a morph type for a homograph of an affix with the same form too. HomographGroup counts it as a stem, so it gives no numbers.",
+            [new(TwinsDiffer, "add e: Entries.HomographNumber", 2)]),
+        .. Bug("Link that a merge dropped comes back",
+            "A merge drops the link from a word to its own sense. FwLite only hides it (DroppedByMerge), and shows it again once the sense is in another word. In FieldWorks it is gone.",
+            [new(TwinsDiffer, "move s: Entries.Components (count)"), new(TwinsDiffer, "move s: Entries.ComplexForms (count)")]),
+        .. Bug("Semantic domain added twice", "AddSemanticDomainToSense stores a change even if the sense has the domain. What is shown stays right.",
+            [new(WroteNothingNew, "put d alone: in FwLite")]),
         .. Bug("Complex form types merged", "After a merge, LexEntryMerge puts the types of the word that is gone first, FwLite those of the one that stays. Both have all types.",
             [new(TwinsDiffer, "merge e: Entries.ComplexFormTypes (order)")]),
     ];

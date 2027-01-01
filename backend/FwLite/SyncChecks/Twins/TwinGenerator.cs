@@ -32,7 +32,7 @@ public class TwinGenerator
         {
             if (only?.Contains(name) ?? (Chance(0.5) || name == "add e")) _kinds.Add((make, weight * (Chance(0.2) ? 10 : 1)));
         }
-        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems([.. TwinTexts.Nasty.Except(Chance(0.1) ? [] : TwinTexts.NotTrimmedInLinks)], 3)];
+        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems([.. TwinTexts.Nasty.Except(TwinTexts.NotTrimmedInLinks)], 3)];
         _richTexts = Chance(0.5) ? _texts : [.. _texts, .. _random.GetItems(TwinTexts.NastyRich, 3)];
         string[] fields = ["lexeme", "citation", "literal", "note", "gloss", "definition", "sentence", "translation", "reference"];
         _fields = [.. fields.Where(_ => Chance(0.6)).DefaultIfEmpty("lexeme")];
@@ -201,7 +201,7 @@ public class TwinGenerator
 
     private string Read()
     {
-        var step = Chance(0.5) ? "list" : $"find {Pick(_richTexts)}";
+        var step = Chance(0.5) ? "list" : $"find {Pick(_richTexts.Except(["empty"]).ToArray())}";
         if (Chance(step == "list" ? 0.7 : 0.2)) step += $", where {Pick(TwinReads.Filters.Keys.ToArray())}";
         if (step.StartsWith("find") && Chance(0.3)) step += ", everywhere";
         if (step.StartsWith("find") && Chance(0.3)) step += ", accents";

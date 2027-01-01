@@ -33,9 +33,26 @@ About 80 steps a second with 3 projects side by side, 30 to 40 for each: 15,680 
 3. `find` isn't compared once a word has an allomorph. FieldWorks searches those, FwLite doesn't have them. A merge makes one.
 4. When both refuse, only the kind of reason is compared (invalid, not found, or the name of the exception).
 
-Left out of random plans, because they always fail: a formatted text with an empty last piece, an empty reference, a patch with an empty text. Rare: a non-breaking space or a direction mark in a headword.
+Left out of random plans, because they always fail: a formatted text with an empty last piece, an empty reference, a patch with an empty text, a non-breaking space or a direction mark.
 
-@FINDINGS@
+## Findings
+
+About 1,800 plans with 46,000 steps of all kinds (seeds 2000-2600 and 3000-4200), and 8,000 steps with only words, meanings and examples. **No lost or wrong data that a user typed.** What was found, most harmful first. Each has a fixed plan in `TwinPlans` with the shortest steps, and an entry in `TwinKnownFailures`. None is fixed. "Began in" is from reading file names and comments, not from `git bisect`.
+
+| Plan | What each side does | Verdict | Began in | Can users reach it? |
+|---|---|---|---|---|
+| Link that a merge dropped comes back | Merging a complex form into the word that holds its component drops the link on both sides. When that meaning later moves to a third word, FwLite shows the link again (`DroppedByMerge`, `EntryLinks`), FieldWorks doesn't. | Ours | Merging words | Yes, rarely. What the next sync does with it wasn't tried. |
+| Homographs, one without a morph type | A word with morph type "Unknown" and a suffix with the same form: FieldWorks numbers them 1 and 2, FwLite gives no numbers. `HomographGroup.OrderOf` counts "Unknown" as a stem. | Ours | Homograph numbers as dynamic changes | Yes, rarely. A sync should correct it. |
+| Word without a morph type merged | The word that stays takes the morph type of the other in FieldWorks (`MergeObject`), and stays "Unknown" in FwLite. | Ours, small | Merging words | Yes |
+| Complex form types merged | Another order: `LexEntryMerge` lists the types of the word that is gone first. | Ours, small | Merging words | Yes |
+| Non-breaking space at the end of a headword | FwLite shows it in links, FieldWorks trims it, and direction marks too (`LcmHelpers.WhitespaceChars`). | Ours, small | Names of links | Yes, with pasted text. Only how it looks. |
+| Semantic domain added twice | FwLite stores a change that changes nothing. | Ours, harmless | Old | Probably not through the screens |
+| Reference with an empty text | FwLite stores an empty text. The validator doesn't look at references. | Ours, small | Old | Not checked whether the editor sends one |
+| Empty text after the last one | FwLite keeps a formatted piece without text, FieldWorks doesn't. | Ours, small | Old | Not checked |
+
+Also seen: the order of results differs when the search text is empty and results are sorted by relevance. The app shouldn't search for nothing, so random plans no longer do. And most seeds that stopped in the last run (54 of 67) stopped at the domain that is added twice or at another repeated step. Only the domain was shortened, so **other repeated steps that store something may still be hidden there.**
+
+A difference of homograph numbers after two words lost their headword was a fault of the test: see "A trap" above.
 
 ## Next
 

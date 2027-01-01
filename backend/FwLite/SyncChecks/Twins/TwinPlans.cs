@@ -13,6 +13,9 @@ public static class TwinPlans
         // Only failed in a project in which liblcm had undone edits, and is right
         ["Headwords of two words taken away"] = ["add e4, lexeme seh a", "set lexeme seh of e4 to none", "add e5, lexeme seh a", "set lexeme seh of e5 to none"],
         ["Word without a morph type merged"] = ["add e4", "add e5, morph Unknown", "merge e4 into e5"],
+        ["Homographs, one without a morph type"] = ["add e5, lexeme seh ab, morph Unknown", "add e8, lexeme seh ab, morph Suffix"],
+        ["Link that a merge dropped comes back"] = ["add e4", "add e5, sense s4", "move s4 to e4", "link s4 to e5", "merge e5 into e4", "add e6", "move s4 to e6"],
+        ["Semantic domain added twice"] = ["add e4, sense s4", "put d2 on s4, alone", "again"],
         ["Reference with an empty text"] = ["add e4", "add s4 to e4", "add x5 to s4", "set reference en of x5 to empty"],
         ["Only the formatting changed"] = ["add e4, note en ab", "set note en of e4 to bold", "set note en of e4 to ab", "set note en of e4 to partbold, as patch"],
         ["Text taken away"] = ["add e4, note en ab, sense s4", "set definition en of s4 to ab", "set definition en of s4 to none", "set note en of e4 to none, as patch"],
