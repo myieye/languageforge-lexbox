@@ -3,6 +3,7 @@ using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.MiniLcmTests;
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
+using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
@@ -29,7 +30,7 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         await Fixture.Services.GetRequiredService<CurrentProjectService>().UpdateLastUser("Test", "test");
     }
 
-    public async Task DisposeAsync()
+    public virtual async Task DisposeAsync()
     {
         foreach (var entry in await FwData.GetAllEntries().ToArrayAsync()) await FwData.DeleteEntry(entry.Id);
         foreach (var entry in await Crdt.GetAllEntries().ToArrayAsync()) await Crdt.DeleteEntry(entry.Id);
@@ -133,10 +134,15 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
 
     protected async Task<SyncResult> Sync()
     {
+        using var stamp = StampFieldWorks();
         var result = await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
         await Fixture.RegenerateAndGetSnapshot();
         return result;
     }
+
+    /// <summary>As the server does: what a person deletes in FW Lite is something else</summary>
+    protected IDisposable StampFieldWorks() =>
+        Fixture.Services.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
 
     /// <summary>Both sides are the same after this sync, and there is nothing left for the next one</summary>
     protected async Task<string> SyncTwice()

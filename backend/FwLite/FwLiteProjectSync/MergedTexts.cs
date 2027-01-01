@@ -5,7 +5,7 @@ namespace FwLiteProjectSync;
 
 /// <summary>
 /// When one side merged two entries or senses, the other one can have changed their texts since the last sync.
-/// The merge knows only the old ones, so what was written would be gone on both sides. Of headwords only recordings are carried over: FieldWorks keeps the form of the merged entry.
+/// The merge knows only the old ones, so what was written would be gone on both sides. Of lexeme forms only recordings are carried over: FieldWorks keeps the form of the merged entry.
 /// </summary>
 internal static class MergedTexts
 {

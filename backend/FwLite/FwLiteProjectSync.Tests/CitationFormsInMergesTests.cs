@@ -23,8 +23,9 @@ public class CitationFormsInMergesTests(ExtraWritingSystemsSyncFixture fixture) 
     /// <param name="ws">in which it is typed. B's own one is English</param>
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task TypedInTheMergedWord_GoesAlong(bool mergedInLite, bool typedFirst, string ws, string old, string own)
+    public async Task TypedInTheMergedWord_GoesAlong(bool mergedInLite, bool repeatInCrdt, bool typedFirst, string ws, string old, string own)
     {
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = repeatInCrdt;
         if (old != "") await Edit(FwData, "A", e => e.CitationForm[ws] = old);
         if (own != "") await Edit(FwData, "B", e => e.CitationForm["en"] = own);
         await Sync();
@@ -42,15 +43,15 @@ public class CitationFormsInMergesTests(ExtraWritingSystemsSyncFixture fixture) 
         Task Type() => Edit(mergedInLite ? FwData : Crdt, "A", e => e.CitationForm[ws] = "typed");
     }
 
-    public static TheoryData<bool, bool, string, string, string> Cases()
+    public static TheoryData<bool, bool, bool, string, string, string> Cases()
     {
-        TheoryData<bool, bool, string, string, string> cases = [];
-        foreach (var mergedInLite in new[] { true, false })
+        TheoryData<bool, bool, bool, string, string, string> cases = [];
+        foreach (var (mergedInLite, repeatInCrdt) in new[] { (true, false), (true, true), (false, false), (false, true) })
         foreach (var typedFirst in new[] { true, false })
         foreach (var ws in new[] { "en", "fr" })
         foreach (var old in new[] { "", "old" })
         foreach (var own in new[] { "", "own" })
-            cases.Add(mergedInLite, typedFirst, ws, old, own);
+            cases.Add(mergedInLite, repeatInCrdt, typedFirst, ws, old, own);
         return cases;
     }
 
@@ -72,9 +73,12 @@ public class CitationFormsInMergesTests(ExtraWritingSystemsSyncFixture fixture) 
     }
 
     /// <summary>The merge of FieldWorks gives B the one of A, and in Lite somebody types B's first one</summary>
-    [Fact]
-    public async Task TheFirstOneOfTheOtherWord_IsKept()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheFirstOneOfTheOtherWord_IsKept(bool repeatInCrdt)
     {
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = repeatInCrdt;
         await Edit(FwData, "A", e => e.CitationForm["en"] = "old");
         await Sync();
         await Edit(Crdt, "B", e => e.CitationForm["en"] = "typed");
