@@ -350,6 +350,46 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await SyncTwice()).Should().Be("B(b1:eb:ea a2 new:example) C(c1) D(d1)");
     }
 
+    /// <summary>
+    /// FieldWorks leaves no record of a merge. This is what becomes of a late meaning when somebody moved all meanings by hand and deleted the word:
+    /// only when the other word has its form too, or had it before, that counts as a merge. Without this, it would be deleted each time
+    /// </summary>
+    [Theory]
+    [InlineData("moves all meanings", "B(b1:eb a1:ea a2) C(c1) D(d1)")]
+    [InlineData("moves all meanings to a word with the same form", "B(b1:eb a1:ea a2 new:example) C(c1) D(d1)")]
+    [InlineData("moves one meaning to a word with the same form, and deletes the other with the word", "B(b1:eb a1:ea) C(c1) D(d1)")]
+    [InlineData("moves the meanings to two words", "B(b1:eb a1:ea) C(c1 a2) D(d1)")]
+    public async Task WhatLooksLikeAMerge(string fieldWorks, string expected)
+    {
+        await AddSense(_device.Api, "A", Sense("new", "example"));
+        if (fieldWorks.Contains("same form"))
+        {
+            await Edit(FwData, "B", e => e.LexemeForm["en"] = "A");
+            await Sync();
+        }
+        await FwData.MoveSense(Id("B"), Id("a1"), new(Id("b1"), null), MoveKind.Reparent);
+        if (fieldWorks.Contains("all meanings")) await FwData.MoveSense(Id("B"), Id("a2"), new(Id("a1"), null), MoveKind.Reparent);
+        if (fieldWorks.Contains("two words")) await FwData.MoveSense(Id("C"), Id("a2"), new(Id("c1"), null), MoveKind.Reparent);
+        await FwData.DeleteEntry(Id("A"));
+        await Sync();
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be(expected);
+    }
+
+    /// <summary>Somebody else had edited it in FieldWorks, and Send/Receive kept it for them</summary>
+    [Fact]
+    public async Task WhenTheMergedWordComesBackInFieldWorks_TheLateMeaningIsInIt()
+    {
+        await AddSense(_device.Api, "A", Sense("new", "example"));
+        MergeInFieldWorks("A", "B");
+        await Sync();
+        await FwData.CreateEntry(new() { Id = Id("A"), LexemeForm = { { "en", "A" } } });
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be("A(new:example) B(b1:eb a1:ea a2) C(c1) D(d1)");
+    }
+
     private async Task Add(string added)
     {
         var api = _device.Api;
