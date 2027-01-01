@@ -96,6 +96,27 @@ public class DownloadProjectTests : IAsyncLifetime
         CrdtProjects.ListProjects().Should().BeEmpty();
     }
 
+    // Otherwise an app that is stopped during the download has an empty project, which can't be opened or downloaded again
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProjectIsNotOnThisDeviceUntilItsDownloadIsComplete(bool useProjectFolders)
+    {
+        _services.GetRequiredService<IOptions<LcmCrdtConfig>>().Value.UseProjectFolders = useProjectFolders;
+        var (filesExisted, listed) = (false, true);
+        _lexbox.WhileDownloading = () =>
+        {
+            filesExisted = Directory.EnumerateFiles(_projectPath, "*.sqlite", SearchOption.AllDirectories).Any();
+            listed = CrdtProjects.ListProjects().Any();
+        };
+
+        await CombinedProjects.DownloadProject(Project);
+
+        filesExisted.Should().BeTrue();
+        listed.Should().BeFalse();
+        CrdtProjects.ListProjects().Should().ContainSingle();
+    }
+
     [Fact]
     public async Task AProjectWithNoCommits_CanBeDownloaded()
     {
@@ -132,6 +153,7 @@ public class DownloadProjectTests : IAsyncLifetime
     {
         public bool Online { get; set; } = true;
         public bool FailChanges { get; set; }
+        public Action WhileDownloading { get; set; } = () => { };
         public JsonSerializerOptions JsonOptions { get; set; } = null!;
 
         public HttpMessageHandler CreateHandler(string name) => this;
@@ -139,6 +161,7 @@ public class DownloadProjectTests : IAsyncLifetime
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (!Online) throw new HttpRequestException("The server can't be reached");
+            if (request.RequestUri!.Segments[^1] == "changes") WhileDownloading();
             var noCommits = new SyncState(new Dictionary<Guid, long>());
             return Task.FromResult(request.RequestUri!.Segments[^1] switch
             {

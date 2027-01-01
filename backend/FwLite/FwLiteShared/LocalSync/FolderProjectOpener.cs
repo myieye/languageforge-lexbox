@@ -54,7 +54,8 @@ public class FolderProjectOpener(CrdtProjectsService projectsService, IServicePr
             manifest.ProjectCode,
             manifest.ProjectId,
             manifest.OriginDomain is null ? null : new Uri(manifest.OriginDomain),
-            AfterCreate: async (provider, _) => await provider.GetRequiredService<FolderSyncService>().DownloadFromFolder(path)));
+            AfterCreate: async (provider, _) => await provider.GetRequiredService<FolderSyncService>().DownloadFromFolder(path),
+            HideUntilFinished: true));
         return new OpenFromFolderResult(OpenFromFolderOutcome.Downloaded, manifest.ProjectCode, manifest.ProjectName);
     }
 

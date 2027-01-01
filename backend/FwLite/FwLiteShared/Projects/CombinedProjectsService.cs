@@ -220,7 +220,8 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
-                Role: project.Role.ToUserProjectRole())))));
+                Role: project.Role.ToUserProjectRole(),
+                HideUntilFinished: true)))));
     }
 
     /// <summary>Downloads the project in a sync folder, unless this device already has it.</summary>

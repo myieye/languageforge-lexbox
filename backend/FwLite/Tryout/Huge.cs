@@ -108,7 +108,8 @@ public static class Huge
         T F<T>() where T : class => c.ServiceLocator.GetInstance<T>();
         var r = new Random(seed); var (en, seh) = (c.DefaultAnalWs, c.DefaultVernWs);
         ITsString S(string t, int ws) => TsStringUtils.MakeString(t, ws);
-        var all = F<ILexEntryRepository>().AllInstances().OrderBy(e => e.Guid).ToList(); var busy = all.Take(200).ToList();
+        var all = F<ILexEntryRepository>().AllInstances().OrderBy(e => e.Guid).ToList(); // the words at the top of the list, where the robots of the two devices work
+        var busy = all.OrderBy(e => e.LexemeFormOA?.Form.get_String(seh).Text ?? "zz", StringComparer.Ordinal).Take(200).ToList();
         for (var i = 0; i < count; i++)
         {
             var e = r.Next(4) == 0 ? busy[r.Next(busy.Count)] : all[r.Next(all.Count)]; if (!e.IsValidObject) continue;

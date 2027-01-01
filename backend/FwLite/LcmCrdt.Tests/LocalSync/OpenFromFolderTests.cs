@@ -2,6 +2,7 @@ using System.Text.Json;
 using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
 using FwLiteShared.LocalSync;
+using FwLiteShared.Services;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.MediaServer;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public class OpenFromFolderTests : IAsyncLifetime
     private readonly TempFolder _folder = new();
     private readonly TempFolder _otherDeviceProjects = new();
     private readonly MiniLcmApiFixture _otherDevice;
+    private Action _whileDownloading = () => { };
 
     public OpenFromFolderTests()
     {
@@ -32,6 +34,7 @@ public class OpenFromFolderTests : IAsyncLifetime
             AddLocalSyncServices(services);
             services.Configure<LcmCrdtConfig>(config => config.ProjectPath = _otherDeviceProjects.Path);
             services.AddSingleton<ILocalAuthorProvider, PreferencesLocalAuthorProvider>();
+            services.AddSingleton<IPreferencesService>(new WatchedPreferences(() => _whileDownloading()));
         });
     }
 
@@ -83,6 +86,22 @@ public class OpenFromFolderTests : IAsyncLifetime
         project.Data!.Id.Should().Be(ProjectId);
         project.Data.OriginDomain.Should().Be("https://lexbox.org", "so the copy can later sync with Lexbox");
         (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
+    }
+
+    // Otherwise an app that is stopped during the download has an empty project, which can't be opened or downloaded again
+    [Fact]
+    public async Task AProjectIsNotOnThisDeviceUntilItsDownloadIsComplete()
+    {
+        await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        var projects = _otherDevice.GetService<CrdtProjectsService>();
+        var existsWhileDownloading = true;
+        _whileDownloading = () => existsWhileDownloading = projects.ProjectExists("sena-3");
+
+        await OpenOnOtherDevice();
+
+        existsWhileDownloading.Should().BeFalse();
+        projects.ProjectExists("sena-3").Should().BeTrue();
     }
 
     [Fact]
@@ -233,5 +252,15 @@ public class OpenFromFolderTests : IAsyncLifetime
         var result = await _otherDevice.GetService<FolderProjectOpener>().OpenFromFolder(_folder.Path);
 
         result.Outcome.Should().Be(OpenFromFolderOutcome.EmptyFolder);
+    }
+
+    /// <summary>The download from a folder ends with remembering the folder</summary>
+    private class WatchedPreferences(Action onSet) : InMemoryPreferencesService, IPreferencesService
+    {
+        void IPreferencesService.Set(string key, string value)
+        {
+            onSet();
+            Set(key, value);
+        }
     }
 }
