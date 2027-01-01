@@ -35,7 +35,7 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
 
     private const string StateFile = "state.json";
     public const string DatabaseFile = "project.sqlite";
-    private const string SyncedStateFile = "synced.json";
+    public const string SyncedStateFile = "synced.json";
 
     /// <param name="time">Stops after the first step that ends later than this</param>
     public async Task Run(TimeSpan? time = null)
@@ -143,7 +143,7 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
     private static readonly FindingKind[] OnlyInFullCheck = [FindingKind.DiffersFromImport, FindingKind.SecondSyncNotEmpty, FindingKind.ReplayDiffers, FindingKind.DevicesDiffer, FindingKind.SearchIndexDiffers];
 
     /// <summary>By the rules of <see cref="ReplayScenario"/> for the way from FLEx to FwLite</summary>
-    private static IEnumerable<Finding> DamageIn(SyncStepResult step)
+    public static IEnumerable<Finding> DamageIn(SyncStepResult step)
     {
         var damage = RawComparison.FindDamage(step.FlexBefore, step.FlexAfter, null, out var onlyCorrectsHomographNumbers);
         if (onlyCorrectsHomographNumbers) return damage.Where(f => f.Subject != RawComparison.CorrectedHomographNumber);
@@ -213,6 +213,10 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
     }
 
     private static Task WriteState(string folder, State state) => File.WriteAllTextAsync(Path.Combine(folder, StateFile), JsonSerializer.Serialize(state));
+
+    /// <summary>The steps after which the state of a chain was kept, and where.</summary>
+    public static IReadOnlyDictionary<int, string> AllSaved(string chainFolder) => !Directory.Exists(chainFolder) ? new Dictionary<int, string>()
+        : Directory.GetDirectories(chainFolder, "at-*").Where(f => File.Exists(Path.Combine(f, StateFile))).ToDictionary(f => int.Parse(Path.GetFileName(f)[3..]));
 
     /// <summary>The newest state of a chain that was kept, and the steps that led to it.</summary>
     public static async Task<(string Folder, IReadOnlyList<ChainStep> Steps)?> LastSaved(string chainFolder) =>

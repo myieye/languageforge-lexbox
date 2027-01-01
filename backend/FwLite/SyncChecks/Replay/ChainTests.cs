@@ -48,6 +48,50 @@ public class ChainTests(ITestOutputHelper output)
         if (run.IsFinished) Verdict.AssertOnlyKnownFailures(ChainKnownFailures.WholeChain, AllFindings(run), ChainKnownFailures.All);
     }
 
+    /// <summary>Set it to the steps that end a portion, such as 20,40,60, to take the whole chain back to FLEx. Or to "every 10".</summary>
+    public const string TurnRoundVariable = "SYNC_CHECKS_CHAIN_BACK";
+
+    [Fact]
+    public async Task TheWholeChain_TurnedRound()
+    {
+        if (Environment.GetEnvironmentVariable(TurnRoundVariable) is not { Length: > 0 } wanted)
+        {
+            output.WriteLine($"Skipped: {TurnRoundVariable} isn't set");
+            return;
+        }
+        var history = new ProjectHistory(await SeedProject.Elawa.GetRepository());
+        var detours = new ChainDetours(history, history.LongestLine(), WholeChainFolder);
+        var last = (await ChainRun.LastSaved(WholeChainFolder))!.Value.Steps.Count;
+        int[] ends = wanted.Split(' ') is ["every", var number] ? [.. Enumerable.Range(1, last).Where(i => i % int.Parse(number) == 0 || i == last)] : [.. wanted.Split(',').Select(int.Parse)];
+        await detours.TurnRound(0, ends, Report(Path.Combine(WholeChainFolder, $"back-{wanted.Replace(' ', '-')}.txt"), startAnew: true));
+    }
+
+    /// <summary>Set it to seeds, such as 1-20, to skip a random part of the whole chain with each.</summary>
+    public const string SkipVariable = "SYNC_CHECKS_CHAIN_SKIPS";
+
+    [Fact]
+    public async Task TheWholeChain_WithStepsLeftOut()
+    {
+        if (Environment.GetEnvironmentVariable(SkipVariable) is not { Length: > 0 } seeds)
+        {
+            output.WriteLine($"Skipped: {SkipVariable} isn't set");
+            return;
+        }
+        var history = new ProjectHistory(await SeedProject.Elawa.GetRepository());
+        var line = history.LongestLine();
+        var detours = new ChainDetours(history, line, WholeChainFolder);
+        var report = Report(Path.Combine(WholeChainFolder, "skips.txt"), startAnew: false);
+        var range = seeds.Split('-').Select(int.Parse).ToArray();
+        for (var seed = range[0]; seed <= range[^1]; seed++)
+        {
+            var random = new Random(seed);
+            var ends = detours.Saved.ToArray();
+            random.Shuffle(ends);
+            var (from, to) = (Math.Min(ends[0], ends[1]), Math.Max(ends[0], ends[1]));
+            report($"seed {seed}\t{from} {line[from]} to {to} {line[to]}\t{(await detours.Skip(from, to) is { Count: > 0 } findings ? string.Join("; ", findings) : "ok")}");
+        }
+    }
+
     // In a file too, because xunit shows nothing before the end
     private Action<string> Report(string file, bool startAnew)
     {
