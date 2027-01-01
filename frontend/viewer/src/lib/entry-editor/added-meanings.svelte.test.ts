@@ -136,6 +136,15 @@ describe('adding', () => {
       expect(result.sense).toMatchObject({gloss: {en: 'house'}, definition: {en: {spans: [{text: 'to live in'}]}}});
     });
 
+    it('takes a custom text along that was typed since', async () => {
+      const all = setup();
+      const meaning = {...typed(), customFields: {texts: {source: {}}}};
+      const sent = await failAfterSaving(all, meaning);
+      const texts = {source: {en: {spans: [{text: 'book', ws: 'en'}]}}};
+      await all.added.add({id: 'a'}, {...meaning, customFields: {texts}}, {sent});
+      expect(all.api.updateSense).toHaveBeenCalledExactlyOnceWith('a', expect.objectContaining({customFields: {texts: {source: {}}}}), expect.objectContaining({customFields: {texts}}));
+    });
+
     it('writes nothing more when nothing was typed since', async () => {
       const all = setup();
       const meaning = typed();
