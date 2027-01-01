@@ -100,7 +100,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             // this does not include morph tokens, which is actually what we want. Morph-tokens should not affect sorting.
             // If the user uses a citation form with morph tokens, then oh well. Not even FLEx strips the morph-tokens before sorting in that case.
             let headword = entry.Headword(wsId)
-            let headwordQuery = string.IsNullOrEmpty((Json.Value(entry.CitationForm, ms => ms[wsId]) ?? "").Trim())
+            let headwordQuery = string.IsNullOrEmpty((Json.Value(entry.CitationForm, ms => ms[wsId]) ?? "").TrimInvisible())
                 ? queryWithoutMorphTokens : query
             let headwordMatches = SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
             let headwordPrefixMatches = SqlHelpers.StartsWithIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)
@@ -176,7 +176,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                 || SqlHelpers.ContainsIgnoreCaseAccents(entry.Headword(wsId), query, matchDiacritics))
             let definitionMatches = definition && SqlHelpers.ContainsIgnoreCaseAccents(searchRecord.Definition, query, matchDiacritics)
             let headword = entry.Headword(wsId)
-            let headwordQuery = string.IsNullOrEmpty((Json.Value(entry.CitationForm, ms => ms[wsId]) ?? "").Trim())
+            let headwordQuery = string.IsNullOrEmpty((Json.Value(entry.CitationForm, ms => ms[wsId]) ?? "").TrimInvisible())
                 ? queryWithoutMorphTokens : query
             // headwordQuery has no morph markers, so it can match the headword of an entry that is only here for an extra field
             let headwordMatches = coreMatches && SqlHelpers.ContainsIgnoreCaseAccents(headword, headwordQuery, matchDiacritics)

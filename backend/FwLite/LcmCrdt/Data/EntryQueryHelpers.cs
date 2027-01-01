@@ -9,15 +9,15 @@ public static class EntryQueryHelpers
     [ExpressionMethod(nameof(HeadwordExpression))]
     public static string Headword(this Entry e, WritingSystemId ws)
     {
-        var citation = e.CitationForm[ws]?.Trim();
+        var citation = e.CitationForm[ws]?.TrimInvisible();
         if (!string.IsNullOrEmpty(citation)) return citation;
-        return e.LexemeForm[ws]?.Trim() ?? string.Empty;
+        return e.LexemeForm[ws]?.TrimInvisible() ?? string.Empty;
     }
 
     private static Expression<Func<Entry, WritingSystemId, string?>> HeadwordExpression() =>
-        (e, ws) => string.IsNullOrEmpty((Json.Value(e.CitationForm, ms => ms[ws]) ?? "").Trim())
-            ? (Json.Value(e.LexemeForm, ms => ms[ws]) ?? "").Trim()
-            : (Json.Value(e.CitationForm, ms => ms[ws]) ?? "").Trim();
+        (e, ws) => string.IsNullOrEmpty((Json.Value(e.CitationForm, ms => ms[ws]) ?? "").TrimInvisible())
+            ? (Json.Value(e.LexemeForm, ms => ms[ws]) ?? "").TrimInvisible()
+            : (Json.Value(e.CitationForm, ms => ms[ws]) ?? "").TrimInvisible();
 
     /// <summary>
     /// https://sqlite.org/lang_corefunc.html#concat_ws
@@ -68,6 +68,16 @@ public static class EntryQueryHelpers
     private const string InvisibleChars =
         "char(9, 10, 13, 32, 160, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8206, 8207, 8232, 8233, 8239, 8287, 12288, 65279)";
 
+    private static readonly char[] InvisibleCharacters =
+    [
+        '\t', '\n', '\r', ' ', '\u00A0', '\u2002', '\u2003', '\u2004', '\u2005', '\u2006', '\u2007', '\u2008', '\u2009', '\u200A', '\u200B', '\u200C', '\u200D',
+        '\u200E', '\u200F', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF',
+    ];
+
+    /// <summary>So that a word is sorted and ranked by the headword that is shown, as in FieldWorks projects</summary>
+    [Sql.Expression($"trim({{0}}, {InvisibleChars})")]
+    internal static string TrimInvisible(this string text) => text.Trim(InvisibleCharacters);
+
     [Sql.Expression($$"""
                     coalesce(
                       nullif(trim({0} ->> {2}, {{InvisibleChars}}), ''),
@@ -97,11 +107,11 @@ public static class EntryQueryHelpers
     [ExpressionMethod(nameof(HeadwordFromMorphTypeExpression))]
     public static string HeadwordWithTokens(this Entry e, WritingSystemId ws, MorphType? morphType)
     {
-        var citation = e.CitationForm[ws]?.Trim();
+        var citation = e.CitationForm[ws]?.TrimInvisible();
         if (!string.IsNullOrEmpty(citation)) return citation;
-        var lexeme = e.LexemeForm[ws]?.Trim();
+        var lexeme = e.LexemeForm[ws]?.TrimInvisible();
         if (string.IsNullOrEmpty(lexeme)) return string.Empty;
-        return ((morphType?.Prefix ?? "") + lexeme + (morphType?.Postfix ?? "")).Trim();
+        return ((morphType?.Prefix ?? "") + lexeme + (morphType?.Postfix ?? "")).TrimInvisible();
     }
 
     private static Expression<Func<Entry, WritingSystemId, MorphType?, string>> HeadwordFromMorphTypeExpression() =>
@@ -110,20 +120,20 @@ public static class EntryQueryHelpers
     [ExpressionMethod(nameof(HeadwordWithTokensExpression))]
     public static string HeadwordWithTokens(this Entry e, WritingSystemId ws, string? leading, string? trailing)
     {
-        var citation = e.CitationForm[ws]?.Trim();
+        var citation = e.CitationForm[ws]?.TrimInvisible();
         if (!string.IsNullOrEmpty(citation)) return citation;
-        var lexeme = e.LexemeForm[ws]?.Trim();
+        var lexeme = e.LexemeForm[ws]?.TrimInvisible();
         if (string.IsNullOrEmpty(lexeme)) return string.Empty;
-        return ((leading ?? "") + lexeme + (trailing ?? "")).Trim();
+        return ((leading ?? "") + lexeme + (trailing ?? "")).TrimInvisible();
     }
 
     private static Expression<Func<Entry, WritingSystemId, string?, string?, string?>> HeadwordWithTokensExpression() =>
         (e, ws, leading, trailing) =>
-            Sql.Ext.SQLite().NullIf(Json.Value(e.CitationForm, ms => ms[ws])!.Trim(), "")
+            Sql.Ext.SQLite().NullIf(Json.Value(e.CitationForm, ms => ms[ws])!.TrimInvisible(), "")
             //hack using concat_ws which if the first parameter is null it will return null, if not it will join leading and trailing with the separator
             //there's a bug in the version of sqlite that we're using https://sqlite.org/forum/forumpost/52503ac21d
             //so instead of leading ?? "" we must use leading ?? " " and trim off the trailing space, same for trailing
-            ?? Sql.Ext.SQLite().ConcatWs(Sql.Ext.SQLite().NullIf(Json.Value(e.LexemeForm, ms => ms[ws])!.Trim(), ""), leading ?? " ", trailing ?? " ")!.Trim();
+            ?? Sql.Ext.SQLite().ConcatWs(Sql.Ext.SQLite().NullIf(Json.Value(e.LexemeForm, ms => ms[ws])!.TrimInvisible(), ""), leading ?? " ", trailing ?? " ")!.TrimInvisible();
 
     [ExpressionMethod(nameof(SearchHeadwords))]
     public static bool SearchHeadwords(this Entry e, string? leading, string? trailing, string query, bool matchDiacritics)
@@ -131,8 +141,8 @@ public static class EntryQueryHelpers
         return e.CitationForm.SearchValue(query, matchDiacritics)
             || e.LexemeForm.Values.Any(kvp =>
                 !kvp.Key.IsAudio &&
-                string.IsNullOrEmpty(e.CitationForm[kvp.Key]?.Trim()) &&
-                SqlHelpers.ContainsIgnoreCaseAccents((leading ?? "") + (kvp.Value?.Trim() ?? "") + (trailing ?? ""), query, matchDiacritics));
+                string.IsNullOrEmpty(e.CitationForm[kvp.Key]?.TrimInvisible()) &&
+                SqlHelpers.ContainsIgnoreCaseAccents((leading ?? "") + (kvp.Value?.TrimInvisible() ?? "") + (trailing ?? ""), query, matchDiacritics));
     }
 
     private static Expression<Func<Entry, string?, string?, string, bool, bool>> SearchHeadwords()
@@ -142,8 +152,8 @@ public static class EntryQueryHelpers
                 kv => !SqlHelpers.IsAudioWs(kv.Key) && SqlHelpers.ContainsIgnoreCaseAccents(kv.Value, query, matchDiacritics)) ||
             Json.QueryEntries(e.LexemeForm).Any(kv =>
                 !SqlHelpers.IsAudioWs(kv.Key) &&
-                string.IsNullOrEmpty((Json.At(e.CitationForm, kv.Key) ?? "").Trim()) &&
-                SqlHelpers.ContainsIgnoreCaseAccents((leading ?? "") + (kv.Value ?? "").Trim() + (trailing ?? ""), query, matchDiacritics));
+                string.IsNullOrEmpty((Json.At(e.CitationForm, kv.Key) ?? "").TrimInvisible()) &&
+                SqlHelpers.ContainsIgnoreCaseAccents((leading ?? "") + (kv.Value ?? "").TrimInvisible() + (trailing ?? ""), query, matchDiacritics));
     }
 
 
@@ -179,19 +189,19 @@ public static class EntryQueryHelpers
 
         foreach (var wsId in wsIds)
         {
-            var citation = entry.CitationForm[wsId]?.Trim();
+            var citation = entry.CitationForm[wsId]?.TrimInvisible();
             if (!string.IsNullOrEmpty(citation))
             {
                 result[wsId] = citation;
                 continue;
             }
 
-            var lexeme = entry.LexemeForm[wsId]?.Trim();
+            var lexeme = entry.LexemeForm[wsId]?.TrimInvisible();
             if (!string.IsNullOrEmpty(lexeme))
             {
                 var leading = morphData?.Prefix ?? "";
                 var trailing = morphData?.Postfix ?? "";
-                result[wsId] = (leading + lexeme + trailing).Trim();
+                result[wsId] = (leading + lexeme + trailing).TrimInvisible();
             }
         }
 
