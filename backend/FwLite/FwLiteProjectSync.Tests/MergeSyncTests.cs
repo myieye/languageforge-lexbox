@@ -131,6 +131,52 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         reversal.SensesRS.Should().BeEquivalentTo([LexSense("b1"), LexSense("a2")]);
     }
 
+    /// <summary>
+    /// Lite keeps the link of the merged meaning for an undo, and shows it as one to the meaning that stays. So FieldWorks' changes have to apply to both.
+    /// The letters are the meanings that FieldWorks links in the end, and what is left after an undo
+    /// </summary>
+    [Theory]
+    [InlineData("a1", "b1", "a1")]
+    [InlineData("a1", "", "")]
+    [InlineData("a1 a2", "a2", "a2")]
+    [InlineData("a1 b1", "b1", "a1 b1")]
+    [InlineData("a1 b1", "", "")]
+    [InlineData("a1 a2", "a2 b1 b2", "a1 a2 b2")]
+    public async Task ReversalLinks_AreAsInFieldWorks(string before, string after, string undone)
+    {
+        IReversalIndexEntry reversal = null!;
+        FwData.Do(() =>
+        {
+            var index = Create<IReversalIndexRepository>().FindOrCreateIndexForWs(FwData.Cache.DefaultAnalWs);
+            reversal = Create<IReversalIndexEntryFactory>().Create();
+            index.EntriesOC.Add(reversal);
+            foreach (var name in Names(before)) reversal.SensesRS.Add(LexSense(name));
+        });
+        await Sync();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        FwData.Do(() =>
+        {
+            reversal.SensesRS.Clear();
+            foreach (var name in Names(after)) reversal.SensesRS.Add(LexSense(name));
+        });
+
+        await SyncTwice();
+        (await Shown()).Should().BeEquivalentTo(Names(after));
+
+        await Crdt.UndoMergeEntries(Id("A"));
+        await SyncTwice();
+        Names(undone).Except(await Shown()).Should().BeEmpty();
+        if (!Names(after).Contains("b1")) (await Shown()).Should().NotContain("a1");
+
+        string[] Names(string names) => names.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        async Task<IEnumerable<string>> Shown()
+        {
+            var rows = await Crdt.GetReversalIndexRows("en", [reversal.Guid]);
+            return rows.SelectMany(r => r.Words).Select(w => base.Names[w.SenseId]);
+        }
+    }
+
     [Fact]
     public async Task ChosenValues_Win_AlsoBlank()
     {
