@@ -68,6 +68,10 @@
   let editor = $state<Editor.Root>();
   let dialogContent = $state<HTMLElement | null>(null);
 
+  let entryTemplate = $state<Partial<IEntry>>();
+  let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
+  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
+
   const morphType = new NewEntryMorphType({
     entry: () => entry,
     vernacularWsIds: () => writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
@@ -162,9 +166,6 @@
     return errors.length === 0;
   }
 
-  let entryTemplate = $state<Partial<IEntry>>();
-  let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
-  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
   const showSense = $derived(fields.some(id => findField('sense', id)));
   // The searched text's writing system shows too, even if the view hides it
   const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
