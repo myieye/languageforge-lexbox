@@ -1,10 +1,17 @@
+using System.Text.RegularExpressions;
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless.Services;
 using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using SIL.Harmony;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace Testing.FwHeadless.Services;
 
@@ -79,6 +86,137 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected);
     }
+
+    /// <summary>A device that was offline adds to a word that FieldWorks has merged, and syncs when the server is done with that merge. The server has to know of it by then</summary>
+    /// <param name="crash">at the sync that brings the merge</param>
+    [Theory]
+    [InlineData(null)]
+    [MemberData(nameof(CrashPoints))]
+    public async Task WhatComesLateForAWordThatFieldWorksMerged_GoesIntoTheOther(CrashPoint? crash)
+    {
+        await using var simulation = await template.StartSimulation();
+        var (merged, into) = (simulation.FieldWorksWord.EntryId, simulation.LiteWord.EntryId);
+        await using var device = await simulation.AddDevice();
+        var late = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late" } } });
+        await simulation.EditInLite("lite");
+        var mergedFwData = await MergeInFieldWorks(simulation.Hub.ServerFwData, merged, into);
+        simulation.Hub.EditInFieldWorks(_ => mergedFwData);
+        simulation.NextCrash = crash;
+        (await simulation.SyncUnlessKilled())?.Status.Should().Be(SyncJobStatusEnum.Success);
+        simulation.NextCrash.Should().BeNull("the crash should have happened");
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        Guid[] expected = [simulation.LiteWord.SenseId, simulation.FieldWorksWord.SenseId, late.Id];
+        await simulation.InLexbox(async (api, _) => (await api.GetEntry(into))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected));
+        simulation.Hub.ServerFwData.Should().Contain(late.Id.ToString());
+    }
+
+    /// <summary>Then no sync finishes that merge, and the server has to know of it all the same</summary>
+    [Fact]
+    public async Task WhatComesLate_AfterAnAdminHadTheSnapshotRegenerated_GoesIntoTheOtherToo()
+    {
+        await using var simulation = await template.StartSimulation();
+        var (merged, into) = (simulation.FieldWorksWord.EntryId, simulation.LiteWord.EntryId);
+        await using var device = await simulation.AddDevice();
+        var late = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late" } } });
+        var mergedFwData = await MergeInFieldWorks(simulation.Hub.ServerFwData, merged, into);
+        simulation.Hub.EditInFieldWorks(_ => mergedFwData);
+        simulation.NextCrash = CrashPoint.BeforeUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true)).Result.Should().BeOfType<Ok>();
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        await simulation.InLexbox(async (api, _) => (await api.GetEntry(into))!.Senses.Select(s => s.Id).Should().Contain(late.Id));
+        simulation.Hub.ServerFwData.Should().Contain(late.Id.ToString());
+    }
+
+    /// <summary>Everything that can come late, through the server's own sync. The record of the merge is all that it knows from the sync before</summary>
+    /// <param name="writtenAfterTheMerge">The device was still offline when the merge was synced, and somebody writes only then</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EverythingThatComesLateForAWordThatFieldWorksMerged_GoesIntoTheOther(bool writtenAfterTheMerge)
+    {
+        await using var simulation = await template.StartSimulation();
+        var (merged, into) = (simulation.FieldWorksWord.EntryId, simulation.LiteWord.EntryId);
+        var complexForm = Guid.NewGuid();
+        await simulation.InLite(api => api.CreateEntry(new Entry { Id = complexForm, LexemeForm = { { "en", "complex form" } } }));
+        await using var device = await simulation.AddDevice();
+        if (!writtenAfterTheMerge) await WriteLate();
+        var mergedFwData = await MergeInFieldWorks(simulation.Hub.ServerFwData, merged, into);
+        simulation.Hub.EditInFieldWorks(_ => mergedFwData);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        if (writtenAfterTheMerge) await WriteLate();
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        // FieldWorks's type for a new complex form comes with the next one
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.Sync()).SyncResult.Should().Be(new SyncResult(0, 0));
+        await simulation.InLexbox(async (api, _) => Check((await api.GetEntry(into))!, (await api.GetEntry(complexForm))!));
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+        Check((await device.Api.GetEntry(into))!, (await device.Api.GetEntry(complexForm))!);
+        foreach (var text in new[] { "late meaning", "late speaker", "late example", "late translation", "late note" })
+            Regex.Count(simulation.Hub.ServerFwData, text).Should().Be(1, $"FieldWorks has '{text}' once");
+
+        async Task WriteLate()
+        {
+            var sense = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late meaning" } } });
+            await SyncSimulation.SetCustomText(device.Api, new(merged, sense.Id), "late speaker");
+            await device.Api.CreateExampleSentence(merged, sense.Id, new ExampleSentence
+            {
+                Sentence = { { "en", new RichString("late example", "en") } },
+                Translations = [new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("late translation", "en") } } }]
+            });
+            var before = (await device.Api.GetEntry(merged))!;
+            var after = before.Copy();
+            after.Note["en"] = new RichString("late note", "en");
+            await device.Api.UpdateEntry(before, after);
+            await device.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries((await device.Api.GetEntry(complexForm))!, after));
+        }
+
+        void Check(Entry word, Entry owner)
+        {
+            word.Senses.Select(s => s.Gloss["en"]).Should().Equal(SyncSimulation.InitialGloss, SyncSimulation.InitialGloss, "late meaning");
+            word.Senses[2].CustomFields!.Texts[SyncSimulation.CustomFieldId].Single().Value.GetPlainText().Should().Be("late speaker");
+            var example = word.Senses[2].ExampleSentences.Should().ContainSingle().Subject;
+            example.Sentence["en"].GetPlainText().Should().Be("late example");
+            example.Translations.Should().ContainSingle().Which.Text["en"].GetPlainText().Should().Be("late translation");
+            word.Note["en"].GetPlainText().Should().Be("late note");
+            owner.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(into);
+        }
+    }
+
+    private static async Task<string> MergeInFieldWorks(string fwdata, Guid merged, Guid into)
+    {
+        var folder = Directory.CreateTempSubdirectory("merge-in-fieldworks-");
+        try
+        {
+            await using var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false).BuildServiceProvider();
+            var project = new FwDataProject("fw", folder.FullName);
+            Directory.CreateDirectory(project.ProjectFolder);
+            await File.WriteAllTextAsync(project.FilePath, fwdata);
+            var factory = services.GetRequiredService<FwDataFactory>();
+            var api = factory.GetFwDataMiniLcmApi(project, false);
+            var words = api.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+            NonUndoableUnitOfWorkHelper.Do(api.Cache.ActionHandlerAccessor, () => words.GetObject(into).MergeObject(words.GetObject(merged), true));
+            api.Save();
+            await factory.CloseSavedProjectAsync(project);
+            return await File.ReadAllTextAsync(project.FilePath);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    public static TheoryData<CrashPoint?> CrashPoints => [.. Enum.GetValues<CrashPoint>()];
 
     /// <summary>The snapshot has to say that FieldWorks doesn't have it, also if it waits in a pending merge</summary>
     [Theory]

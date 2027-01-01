@@ -5,6 +5,7 @@ using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.Harmony.Changes;
 
@@ -73,6 +74,37 @@ public class LateMoveAfterMergeTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be(expected.Replace("( ", "(").Replace(" )", ")").Replace("  ", " "));
     }
 
+    public static IEnumerable<object[]> TakenOutCases() =>
+        from history in new[] { "", "A>B", "A>B undo", "A>B a1>b1", "A>B B>C" }
+        from part in new[] { "a1", "ea", "b1", "eb" }
+        from isSynced in new[] { true, false }
+        // Then a1 isn't there any more, or FieldWorks moves it while it becomes part of another one
+        where !(history == "A>B a1>b1" && part == "a1")
+        select new object[] { history, part, isSynced };
+
+    /// <summary>FW Lite deletes the word, without having heard that FieldWorks took a part out of it. That it came there with a merge makes no difference</summary>
+    [Theory]
+    [MemberData(nameof(TakenOutCases))]
+    public async Task WhatFieldWorksTookOut_StaysWhenFwLiteDeletesTheWord(string history, string part, bool isSynced)
+    {
+        await Write(history);
+        if (isSynced) await Sync();
+        if (part[0] == 'e')
+        {
+            var sense = (await FwData.GetEntries().ToArrayAsync()).SelectMany(e => e.Senses).Single(s => s.ExampleSentences.Any(e => e.Id == Id(part)));
+            await FwData.MoveExampleSentence(Id("W"), Id("w1"), Id(part), new(null, null), MoveKind.Reparent);
+            sense.Id.Should().NotBe(Id("w1"));
+        }
+        else await FwData.MoveSense(Id("X"), Id(part), new(null, null), MoveKind.Reparent);
+        var entries = await Crdt.GetEntries().ToArrayAsync();
+        var word = entries.Single(e => e.Senses.Any(s => s.Id == Id(part) || s.ExampleSentences.Any(x => x.Id == Id(part))));
+        await Crdt.DeleteEntry(word.Id);
+
+        var result = await SyncTwice();
+        result.Should().Contain(part[0] == 'e' ? "W(w1:" : $"X({part}").And.Contain(part);
+        result.Should().NotContain(Names[word.Id] + "(");
+    }
+
     private IChange MoveIntoW(string part) =>
         part[0] == 'e' ? new MoveExampleSentenceToSenseChange(Id(part), Id("w1"), 2) : new MoveSenseToEntryChange(Id(part), Id("W"), 2);
 
@@ -131,10 +163,4 @@ public class LateMoveAfterMergeTests(SyncFixture fixture) : MergeSyncTestsBase(f
     }
 
     private Task Receive(DateTimeOffset time, params (Guid EntityId, IChange Change)[] changes) => LateMoveSyncTests.Receive(Fixture, time, changes);
-
-    protected override async Task<SyncResult> Sync()
-    {
-        using var stamp = Fixture.Services.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
-        return await base.Sync();
-    }
 }

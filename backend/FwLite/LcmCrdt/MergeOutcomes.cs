@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -7,18 +8,23 @@ using SIL.Harmony.Core;
 namespace LcmCrdt;
 
 /// <summary>
-/// What became of merges, their undos and deletes, for Activity and the history. That isn't in the change: when somebody else
-/// changed the same objects meanwhile, a merge can do nothing, and a delete can bring back what was merged into the deleted object.
+/// What became of merges, their undos, new links and deletes, for Activity and the history. That isn't in the change: when somebody else
+/// changed the same objects meanwhile, a merge or a link can do nothing, and a delete can bring back what was merged into the deleted object.
 /// </summary>
 internal static class MergeOutcomes
 {
-    /// <summary>Whether this is a merge or undo that left everything as it was, although its author saw it work</summary>
+    /// <summary>Whether this is a merge, undo or new link that left everything as it was, although its author saw it work</summary>
     public static async Task<bool> HadNoEffect(DataModel dataModel, ChangeEntity<IChange> change) => change.Change switch
     {
         MergeChange<Entry> merge => await WasNotMerged<Entry>(dataModel, change, merge.IntoId),
         MergeChange<Sense> merge => await WasNotMerged<Sense>(dataModel, change, merge.IntoId),
         UndoMergeChange<Entry> => await IsStillGone<Entry>(dataModel, change),
         UndoMergeChange<Sense> => await IsStillGone<Sense>(dataModel, change),
+        // A word that it links was gone, or it would have closed a circle. Not when the same link was there already, or a merge took it away
+        AddVariantChange => await dataModel.GetLatest<Variant>(change.EntityId) is { DeletedAt: not null }
+            && await dataModel.GetAtCommit<Variant>(change.CommitId, change.EntityId) is { DeletedAt: not null, DroppedByMerge: false },
+        AddEntryComponentChange => await dataModel.GetLatest<ComplexFormComponent>(change.EntityId) is { DeletedAt: not null }
+            && await dataModel.GetAtCommit<ComplexFormComponent>(change.CommitId, change.EntityId) is { DeletedAt: not null, DroppedByMerge: false },
         _ => false
     };
 

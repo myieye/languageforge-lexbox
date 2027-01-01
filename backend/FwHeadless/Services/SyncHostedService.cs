@@ -6,6 +6,7 @@ using FwDataMiniLcmBridge.Api;
 using FwHeadless.Media;
 using FwLiteProjectSync;
 using LcmCrdt;
+using LcmCrdt.Merging;
 using LcmCrdt.MediaServer;
 using LcmCrdt.RemoteSync;
 using LcmCrdt.Utils;
@@ -570,6 +571,7 @@ public class SyncWorker(
                 await EnsureMergeArrived(pendingMerge, fork.Services, services);
                 failure = new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes, but Lexbox doesn't have them yet: {e.Message}");
             }
+            await CopyMergesOfFieldWorks(fork.Services, services);
         }
         pendingMergeService.Finish(fwDataProject);
         return failure;
@@ -580,6 +582,15 @@ public class SyncWorker(
     {
         var missing = (await GetMergeCommits(forkServices)).Except(await GetMergeCommits(ourServices)).Count();
         if (missing > 0) throw new InvalidOperationException($"{missing} commits of the merge {pendingMerge.Id} didn't arrive");
+    }
+
+    /// <summary>Everything else comes back as commits, but these are in no commit</summary>
+    internal static async Task CopyMergesOfFieldWorks(IServiceProvider forkServices, IServiceProvider ourServices)
+    {
+        await Store(ourServices).Save(await Store(forkServices).Load());
+
+        static FieldWorksMergeStore Store(IServiceProvider services) =>
+            new(services.GetRequiredService<DataModel>(), services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>());
     }
 
     private static async Task<HashSet<Guid>> GetMergeCommits(IServiceProvider projectServices)

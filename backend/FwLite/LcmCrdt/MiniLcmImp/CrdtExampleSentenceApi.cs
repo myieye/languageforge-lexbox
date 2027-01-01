@@ -1,16 +1,18 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.ExampleSentences;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task SubmitCreateExampleSentence(Guid entryId,
         Guid senseId,
@@ -20,7 +22,7 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         await using var repo = await repoFactory.CreateRepoAsync();
         exampleSentence.Order = await OrderPicker.PickOrder(repo.ExampleSentences.Where(s => s.SenseId == senseId), between);
         // first, because it gives a new example its id
-        var createChange = new CreateExampleSentenceChange(exampleSentence, senseId);
+        var createChange = new CreateExampleSentenceChange(exampleSentence, await Merges.ParentToName(dataModel, senseId, exampleSentence.SenseId));
         await harmonyChangeWriter.AddChanges([createChange, .. CrdtCustomFieldApi.NewObjectChanges(createChange.EntityId, exampleSentence, await repo.GetKnownCustomFields(exampleSentence))]);
     }
 

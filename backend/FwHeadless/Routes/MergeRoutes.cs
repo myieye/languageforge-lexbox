@@ -229,6 +229,7 @@ public static class MergeRoutes
                 await using var fork = await projectsService.OpenFork(new CrdtProject("crdt", PendingMergeService.ForkPath(fwDataProject)));
                 await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
                 await SyncWorker.EnsureMergeArrived(sentMerge, fork.Services, services);
+                await SyncWorker.CopyMergesOfFieldWorks(fork.Services, services);
                 finishedSentMerge = true;
             }
             catch (Exception e)

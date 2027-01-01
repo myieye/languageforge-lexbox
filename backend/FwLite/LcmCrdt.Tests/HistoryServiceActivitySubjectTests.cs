@@ -821,4 +821,19 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             ("Edit entry custom field", "run", null, "Label of LexEntry", null));
         (await Service.ListActivityChangeTypes()).Select(t => t.Label).Should().Contain(["Create custom field definition", "Edit sense custom field"]);
     }
+
+    [Fact]
+    public async Task AMovedSense_NamesTheEntryItWasIn()
+    {
+        var (firstId, secondId, thirdId) = (await CreateEntry("first"), await CreateEntry("second"), await CreateEntry("third"));
+        var senseId = await CreateSense(firstId, "house", 1);
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, secondId, 1), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, thirdId, 1), Meta());
+        // The names are those of now, also of what is gone
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Entry>(firstId), Meta());
+
+        var moves = (await Service.ProjectActivity()).SelectMany(a => a.Changes).Where(c => c.Entity.Change is MoveSenseToEntryChange).Select(c => c.Info);
+
+        moves.Select(m => (m.Entry?.Headword, m.Target?.Text)).Should().Equal(("third", "second"), ("third", "first"));
+    }
 }

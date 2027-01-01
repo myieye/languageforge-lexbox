@@ -235,9 +235,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+        var newInMerged = new NewInMerged(crdt, crdtApi, customFields.SingleTextFields);
+        await newInMerged.Start(mergeSync.MergesInFieldWorks);
         crdtChanges += await crdt.CollectCustomFieldTexts(() => EntrySync.SyncFull(
             HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi));
+        crdtChanges += await newInMerged.TakeAlong(projectSnapshot.Entries, mergeSync.MergesInFieldWorks);
         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
             fwdata.HomographWritingSystem, crdtApi);
         crdtChanges += numberChanges;
@@ -251,6 +254,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         (merged, var movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
         fwdataChanges += merged.Changes;
         crdtChanges += movedSubsenses;
+        crdtChanges += await RepeatedTranslationIds.Replace(merged.FwData, merged.Crdt, crdtApi);
         UnresolvedMedia.UseFwDataValues(merged.Crdt, merged.FwData, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();

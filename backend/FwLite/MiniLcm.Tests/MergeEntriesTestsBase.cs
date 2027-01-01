@@ -209,7 +209,8 @@ public abstract class MergeEntriesTestsBase : MiniLcmTestBase
         var merged = await Merge();
 
         merged.PublishIn.Select(p => p.Id).Should().BeEquivalentTo(publications.Select(p => p.Id));
-        merged.ComplexFormTypes.Select(t => t.Id).Should().BeEquivalentTo(types.Select(t => t.Id));
+        merged.ComplexFormTypes.Select(t => t.Id).Should().BeEquivalentTo(types.Select(t => t.Id)).And.OnlyHaveUniqueItems();
+        merged.ComplexFormTypes[^1].Id.Should().Be(types[0].Id, "those of the word that stays come first");
     }
 
     [Fact]

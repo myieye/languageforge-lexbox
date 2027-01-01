@@ -6,6 +6,7 @@ using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge.Tests;
 
+[Collection(ProjectOnDiskCollection.Name)]
 public class FwDataFactoryOnDiskTests : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);

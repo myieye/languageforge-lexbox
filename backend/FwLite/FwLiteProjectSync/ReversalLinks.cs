@@ -7,6 +7,7 @@ namespace FwLiteProjectSync;
 /// <summary>
 /// When FieldWorks deletes a sense, its reversal entries lose the link to it. A CRDT entry keeps the link, hidden until the sense is restored.
 /// The sync then creates the sense in FieldWorks again, so it has to bring the links back too, as undoing the delete in FieldWorks does.
+/// The link of a merged sense stays like that as well, as long as FieldWorks links the one that it became part of.
 /// </summary>
 /// <remarks>Create it before the sync writes the entries to FwData, while that still has the links of what was deleted in the CRDT.</remarks>
 internal class ReversalLinks
@@ -16,6 +17,7 @@ internal class ReversalLinks
     private readonly HashSet<Guid> _restored;
     private readonly HashSet<Guid> _deleted;
     private readonly Dictionary<Guid, List<Guid>> _linksBeforeDelete = [];
+    private Dictionary<Guid, Guid> _merged = [];
 
     public ReversalLinks(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwData, Entry[] fwDataEntries, Entry[] crdtEntries)
     {
@@ -31,8 +33,8 @@ internal class ReversalLinks
 
     private static HashSet<Guid> SenseIds(Entry[] entries) => [.. entries.SelectMany(e => e.Senses).Select(s => s.Id)];
 
-    /// <summary>What to compare FieldWorks with: also has the links of the senses that this sync deletes in FwData</summary>
-    public IAsyncEnumerable<ReversalEntry> ReadCrdt() => _crdt.GetReversalEntries(_deleted);
+    /// <summary>What to compare FieldWorks with: also has the links of the senses that this sync deletes in FwData, and of merged ones</summary>
+    public IAsyncEnumerable<ReversalEntry> ReadCrdt() => _crdt.GetReversalEntries(_deleted.Union(_merged.Keys).ToHashSet());
 
     /// <summary>
     /// Links the senses that this sync created in FwData to the reversal entries that the CRDT has for them. An entry that FieldWorks deleted stays deleted.
@@ -43,7 +45,8 @@ internal class ReversalLinks
     {
         var crdtSenseIds = SenseIds(crdtEntries);
         var (entries, unreadIds) = _fwData.ReadReversalEntries();
-        var crdtLinks = _restored.Count == 0 ? [] : await ReadCrdt().ToDictionaryAsync(e => e.Id, e => e.SenseIds);
+        _merged = await _crdt.Merges.GetMergedWithReversalLinks();
+        var crdtLinks = _restored.Count == 0 && _merged.Count == 0 ? [] : await ReadCrdt().ToDictionaryAsync(e => e.Id, e => e.SenseIds);
         var changes = 0;
         foreach (var entry in entries)
         {
@@ -57,6 +60,8 @@ internal class ReversalLinks
             }
             // So that a restore finds what FieldWorks changed before this sync deleted the sense there
             if (_linksBeforeDelete.TryGetValue(entry.Id, out var linksBefore)) PutBack(entry.SenseIds, linksBefore, _deleted);
+            // One that FieldWorks took off the remaining sense goes. If that is deleted too, nobody could
+            if (links is not null) PutBack(entry.SenseIds, links, [.. links.Where(id => _merged.TryGetValue(id, out var intoId) && (entry.SenseIds.Contains(intoId) || !crdtSenseIds.Contains(intoId)))]);
         }
         return (entries, [.. unreadIds], changes);
     }
