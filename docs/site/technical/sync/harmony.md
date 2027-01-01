@@ -22,7 +22,7 @@ document. Every edit becomes a *change* inside a *commit*; syncing is just excha
 **Edits of an entry that was merged meanwhile.** What somebody adds to it shows up in the remaining entry by itself. A text written in the
 merged entry's own fields doesn't. So after a successful sync, the device that sends its half later (the merge or the late edit) writes that text
 into the remaining entry, behind what is there. It uses ordinary edits, which every version reads, and marks the commit's metadata
-(`TakenAlong`), so that Activity can say why it is there. An own spelling of the merged entry isn't written; the app names it in a message.
+(`TakenAlong`) with the id of the entry or sense that the text is from, so that Activity can say why it is there. An own spelling of the merged entry isn't written; the app names it in a message.
 Which edits came too late is known exactly: each merge names the commits of those entries and senses that its author had (`SeenCommits`). A text that
 the author saw and left out isn't written again. An ordinary edit of the remaining entry says nothing like that, so whether its author knew the merge
 is told by which of the two was on their device first.

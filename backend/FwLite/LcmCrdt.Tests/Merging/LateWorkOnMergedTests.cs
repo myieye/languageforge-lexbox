@@ -845,6 +845,67 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         }
     }
 
+    /// <summary>He took his text along to the second word. She saw it there, and left it out when she merged that into the third one</summary>
+    [Fact]
+    public async Task WhatTheSecondMergeOfAChainLeftOut_StaysOut()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await SetNote(_ben, words.Merged, Late);
+        await SyncNearby(_ben, _ann);
+        (await Note(_ann, words.Into)).Should().Be(Late);
+        await MergeIntoThird(words);
+        await Sync(_ann, _server);
+        await Sync(_ben, _server);
+        await SyncAll();
+        ((await Note(_ann, words.Third)), (await Note(_ben, words.Third))).Should().Be(("", ""));
+    }
+
+    /// <summary>She didn't know that he had taken it along to the second word</summary>
+    [Fact]
+    public async Task WhatTheSecondMergeOfAChainDidNotKnow_IsInTheThird()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await Sync(_ann, _server);
+        await SetNote(_ben, words.Merged, Late);
+        // The app is closed before the second half of this sync, so only he has it in the second word
+        var results = await _ben.DataModel.SyncWith(_server.DataModel);
+        (await _ben.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: true)).ChangedEntryIds.Should().Equal(words.Into);
+        await MergeIntoThird(words);
+        await Sync(_ann, _server);
+        await Sync(_ben, _server);
+        await SyncAll();
+        ((await Note(_ann, words.Third)), (await Note(_ben, words.Third))).Should().Be((Late, Late));
+    }
+
+    private async Task MergeIntoThird(Words words)
+    {
+        var third = (await _ann.Api.GetEntry(words.Third))!;
+        await _ann.Api.MergeEntries((await _ann.Api.GetEntry(words.Into))!, third, third, new Dictionary<Guid, Guid>());
+    }
+
+    /// <summary>A sync can come between looking at the two and merging them. She never saw what it brought</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatArrivedAfterSheLooked_IsTakenAlong(bool isInMeaning)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        var (source, target) = ((await _ann.Api.GetEntry(words.Merged))!, (await _ann.Api.GetEntry(words.Into))!);
+        if (isInMeaning) await EditSense(_ben.Api, words.Merged, words.Combined, u => u.Set(s => s.Gloss["en"], Late));
+        else await SetNote(_ben, words.Merged, Late);
+        await Sync(_ben, _server);
+        await Sync(_ann, _server);
+        await _ann.Api.MergeEntries(source, target, target, new Dictionary<Guid, Guid> { [words.Combined] = words.IntoSense });
+        await SyncAll();
+        var into = (await _ben.Api.GetEntry(words.Into))!;
+        (isInMeaning ? into.Senses.Single(s => s.Id == words.IntoSense).Gloss["en"] : into.Note["en"].GetPlainText()).Should().Contain(Late);
+    }
+
     private static async Task SetNote(MiniLcmApiFixture device, Guid id, string text)
     {
         var before = (await device.Api.GetEntry(id))!;
@@ -901,7 +962,7 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Activity_NamesNoMergedWord_WhenItCanBeOneOfTwo()
+    public async Task Activity_NamesTheRightWord_WhenTwoWereMerged()
     {
         await CreateDevices();
         var words = await CreateSharedWords();
@@ -909,7 +970,10 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         await MergeThird(words);
         await SetNote(_ben, words.Merged, Late);
         await SyncAll();
-        (await KeptFrom(_ann)).Should().Equal([null]);
+        (await KeptFrom(_ann)).Should().Equal("merged");
+        await using var db = await _ann.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        // Stored for good
+        (await db.Set<Commit>().AsNoTracking().ToArrayAsync()).Select(c => c.Metadata["TakenAlong"]).Where(id => id is not null).Should().Equal(words.Merged.ToString());
     }
 
     private async Task MergeThird(Words words)

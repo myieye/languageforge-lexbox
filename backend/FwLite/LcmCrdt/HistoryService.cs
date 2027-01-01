@@ -205,7 +205,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
     /// <summary>
     /// By commit and what it edited: the entry whose merge was the reason for a commit of <see cref="LateEditsOfMerged"/>.
-    /// Nothing where several had been merged, because the commit doesn't say which one it was.
+    /// Nothing where the remaining one got its own text back beside that of another, and several had been merged: nobody knows which one that was.
     /// </summary>
     private async Task<Dictionary<(Guid CommitId, Guid EntityId), Guid>> KeptFrom(IEnumerable<UnresolvedActivity> activities)
     {
@@ -213,7 +213,10 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         foreach (var activity in activities.Where(a => a.Metadata[CommitHelpers.TakenAlongProp] is not null))
         foreach (var entityId in activity.Changes.Select(c => c.EntityId).Distinct())
         {
-            if (await dataModel.GetAtCommit<object>(activity.CommitId, entityId) is not IMergeable { MergedHere: [var mergedId] } into) continue;
+            if (await dataModel.GetAtCommit<object>(activity.CommitId, entityId) is not IMergeable { MergedHere: { } mergedHere } into) continue;
+            var fromId = activity.Metadata.TakenAlongFrom();
+            if (fromId == entityId) fromId = null;
+            if ((fromId ?? (mergedHere is [var only] ? only : null)) is not { } mergedId) continue;
             if (into is Entry) keptFrom[(activity.CommitId, entityId)] = mergedId;
             // A sense can also be combined with another one of the same entry
             else if (into is Sense sense && (await dataModel.GetLatest<Sense>(mergedId))?.EntryId is { } entryId && entryId != sense.EntryId) keptFrom[(activity.CommitId, entityId)] = entryId;
