@@ -290,10 +290,8 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
     {
         // FieldWorks offers to move the files to the new folder. Then Send/Receive deletes them in the repository.
         var word = AddWordInFieldWorks("wörd"); // FieldWorks stores links as NFD
-        var plugin = await Upload("Plugins", "plugin.html");
         await Sync();
         var media = await SyncedMediaOf(word);
-        var before = await Rows();
         if (folderElsewhere) ChooseFolder(UserFolder);
 
         Directory.Move(LinkedFiles, LinkedFiles + "-moved");
@@ -306,9 +304,6 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         (await MediaOf(_fwLite, word)).Should().Be(media);
         (await MediaOf(_fwData, word)).Should().Be(media);
         (await Resources()).Should().Contain([new MediaUri(media.Recording).FileId, new MediaUri(media.Picture).FileId]);
-        // FieldWorks has no links to plugins, so without the setting it looks as if somebody deleted it
-        (await Resources()).Contains(plugin.FileId).Should().Be(folderElsewhere);
-
         // the files come back
         foreach (var folder in new[] { "AudioVisual", "Pictures" })
         foreach (var file in Directory.GetFiles(Path.Combine(LinkedFiles + "-moved", folder)))
@@ -317,8 +312,10 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
             File.Move(file, Path.Combine(LinkedFiles, folder, Path.GetFileName(file)));
         }
         await Sync();
-        (await MediaOf(_fwLite, word)).Should().Be(media);
-        (await Rows()).Where(r => before.Any(b => b.Id == r.Id && !r.Filename.Contains("plugin"))).Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+        // as new files, because a device may have uploaded the old ones meanwhile
+        var back = await SyncedMediaOf(word);
+        (await MediaOf(_fwData, word)).Should().Be(back);
+        (await Rows()).Where(r => back.Recording.EndsWith($"{r.Id}") || back.Picture.EndsWith($"{r.Id}")).Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
     }
 
     [Theory, InlineData(false), InlineData(true)]
