@@ -6,11 +6,16 @@ export function tryStorage<R>(action: (storage: Storage) => R): R | undefined {
   }
 }
 
-function draftKeys(storage: Storage, project: string): string[] {
-  return Object.keys(storage).filter((key) => /^(draft|unsaved)-/.test(key) && key.split(':', 3).slice(1).join(':') === project);
+/** `project` is its type and code, as in the keys. */
+export function isDraftOf(key: string, project: string): boolean {
+  return /^(draft|unsaved)-/.test(key) && key.split(':', 3).slice(1).join(':') === project;
 }
 
-/** `project` is its type and code, as in the keys. A picture that was sent is no text, and an empty list is what remains of others. */
+function draftKeys(storage: Storage, project: string): string[] {
+  return Object.keys(storage).filter((key) => isDraftOf(key, project));
+}
+
+/** A picture that was sent is no text, and an empty list is what remains of others. */
 export function hasDrafts(project: string): boolean {
   return !!tryStorage((storage) => draftKeys(storage, project)
     .some((key) => !key.startsWith('draft-sent-picture:') && storage.getItem(key) !== '[]'));

@@ -13,6 +13,7 @@
     ISyncServiceJsInvokable
   } from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
   import {initProjectContext} from '$project/project-context.svelte';
+  import {bringBackDrafts} from '$lib/entry-editor/kept-drafts';
   import {forgetDeletion} from '$lib/open-project/unsaved-on-device';
   import {initProjectStorage} from '$lib/storage';
   import {useEventBus} from '$lib/services/event-bus';
@@ -73,6 +74,7 @@
     }
     projectScope = openedScope;
     if (projectType === 'crdt') forgetDeletion(code);
+    await bringBackDrafts(`${projectType}:${code}`, projectScope.projectData?.lastUserId);
     if (destroyed) {
       cleanup();
       return;

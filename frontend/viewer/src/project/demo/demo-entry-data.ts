@@ -1,6 +1,6 @@
 import {type IEntry, type IMorphType, type IWritingSystems, MorphTypeKind, WritingSystemType} from '$lib/dotnet-types';
 
-export const projectName = 'Sena 3';
+export {projectName} from './demo-project-name';
 
 /** Media URIs for the demo pictures, mapped to inline SVG markup in {@link demoPictureSvgs}. */
 export const demoPictureMediaUris = {
