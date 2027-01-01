@@ -123,7 +123,7 @@ msgstr "{0} (FieldWorks)"
 
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} activity types"
-msgstr "{0} 활동 유형"
+msgstr "활동 유형 {0}개"
 
 #. Time display format
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -219,13 +219,13 @@ msgstr "{num, plural, other {# 새 FieldWorks Lite 커밋}}"
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
-msgstr "{num, plural, one {# 읽지 않은 댓글} other {# 읽지 않은 댓글들}}"
+msgstr "{num, plural, one {읽지 않은 댓글 #개} other {읽지 않은 댓글 #개}}"
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
-msgstr "{num, plural, one {# 남은 단어 수} other {# 남은 단어 수}}"
+msgstr "{num, plural, one {남은 단어 #개} other {남은 단어 #개}}"
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -259,7 +259,7 @@ msgstr "**형태소 유형 감소** (*뿌리*, *결합된 뿌리*, *줄기*, *�
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
 msgid "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning* instead of *Sense*)"
-msgstr "**간단한 용어 사용** (예: *어휘 형태* 대신 *단어*, *의미* 대신 *의미*)"
+msgstr "**간단한 용어 사용** (예: *어휘형* 대신 *단어*, *Sense* 대신 *의미*)"
 
 #. A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -377,7 +377,7 @@ msgstr "이미 비슷한 단어가 있습니다"
 #. Classic view equivalent: "an entry"
 #: src/project/browse/BrowseView.svelte
 msgid "a word"
-msgstr "한 마디"
+msgstr "단어"
 
 #. Field label in the activity change-preview diff for vocabulary objects (part of speech, semantic domain, etc.). Shows the abbreviated form alongside the full name.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -456,7 +456,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add Example"
-msgstr "예제 추가"
+msgstr "예문 추가"
 
 #. Button label
 #. Relevant view: Lite
@@ -725,7 +725,7 @@ msgstr ""
 #. Confirmation prompt
 #: src/lib/entry-editor/DeleteDialog.svelte
 msgid "Are you sure you want to delete {0}?"
-msgstr "{0}을 삭제하시겠습니까?"
+msgstr "{0}을(를) 삭제하시겠습니까?"
 
 #: src/project/browse/ReadonlyChip.svelte
 msgid "Ask a project manager if you need edit access."
@@ -772,7 +772,7 @@ msgstr ""
 #. Success message for audio sync
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Audio saved and uploaded to Lexbox"
-msgstr "렉스박스에 오디오 저장 및 업로드"
+msgstr "오디오를 저장하고 Lexbox에 업로드했습니다"
 
 #. Status message for local audio save
 #: src/lib/components/audio/AudioDialog.svelte
@@ -802,7 +802,7 @@ msgstr "자동 동기화"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
-msgstr ""
+msgstr "자동 동기화. 마지막 동기화: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
@@ -1028,7 +1028,7 @@ msgstr "클래식 FieldWorks 프로젝트"
 #. Button to clear selection
 #: src/lib/components/field-editors/select.svelte
 msgid "clear"
-msgstr "clear"
+msgstr "지우기"
 
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -1206,7 +1206,7 @@ msgstr "대화"
 #. Success message after copying text
 #: src/lib/components/ui/button/copy-button.svelte
 msgid "Copied to clipboard"
-msgstr "클립보드에 복사"
+msgstr "클립보드에 복사됨"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy path"
@@ -1215,7 +1215,7 @@ msgstr ""
 #. Button
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy version"
-msgstr "복사 버전"
+msgstr "버전 복사"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Could not check for similar words"
@@ -1444,7 +1444,7 @@ msgstr "삭제"
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Delete {0}"
-msgstr "삭제 {0}"
+msgstr "{0} 삭제"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Delete Word"
@@ -1621,7 +1621,7 @@ msgstr "사진 다운로드"
 #. Dialog description
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Download project by project code"
-msgstr "프로젝트 코드별 프로젝트 다운로드"
+msgstr "프로젝트 코드로 프로젝트 다운로드"
 
 #: src/lib/plugins/studio/panels/ChangeAiPanel.svelte
 #: src/lib/plugins/studio/panels/NewPluginAiPanel.svelte
@@ -1646,12 +1646,12 @@ msgstr "업데이트 다운로드"
 #. Success notification with project name
 #: src/home/Server.svelte
 msgid "Downloaded {0}"
-msgstr "다운로드 {0}"
+msgstr "{0} 다운로드 완료"
 
 #. Progress message
 #: src/home/Server.svelte
 msgid "Downloading {0}..."
-msgstr "다운로드 {0}..."
+msgstr "{0} 다운로드 중..."
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "Downloading update in the background. We'll let you know when it's ready."
@@ -1765,7 +1765,7 @@ msgstr ""
 #. Role selector option
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Editor"
-msgstr "편집기"
+msgstr "편집자"
 
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Editor Lite"
@@ -1868,7 +1868,7 @@ msgstr ""
 #. Label for picker when creating relationships: select only the entry itself (not a specific sense/meaning)
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry Only"
-msgstr "입장 전용"
+msgstr "항목만"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
@@ -1929,7 +1929,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Example"
-msgstr "예"
+msgstr "예문"
 
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
 #: src/lib/entry-editor/diff-view/diff-fields.ts
@@ -2002,7 +2002,7 @@ msgstr "클립보드에 복사하지 못했습니다."
 #. Error notification
 #: src/home/Server.svelte
 msgid "Failed to download {0}"
-msgstr "다운로드에 실패했습니다 {0}"
+msgstr "{0} 다운로드에 실패했습니다"
 
 #. Error message when the activity feed fails to load (toast and empty state).
 #: src/lib/activity/ActivityView.svelte
@@ -2151,7 +2151,7 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Fill in Display as"
-msgstr "‘표시 방식’에 다음을 입력하세요"
+msgstr "'표시 방식'을 입력하세요"
 
 #. Intro line of the help card at the top of the Tasks list.
 #: src/project/tasks/TaskList.svelte
@@ -2176,14 +2176,14 @@ msgstr "필터"
 #. Placeholder text showing filtered count (# = number)
 #: src/project/browse/SearchFilter.svelte
 msgid "Filter # entries"
-msgstr "필터링 항목 수"
+msgstr "항목 #개 필터링"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Filter # entries"
 #. Placeholder text showing filtered count (# = number)
 #: src/project/browse/SearchFilter.svelte
 msgid "Filter # words"
-msgstr "필터 # 단어"
+msgstr "단어 #개 필터링"
 
 #. Filter dropdown label
 #: src/project/browse/filter/OpFilter.svelte
@@ -2308,7 +2308,7 @@ msgstr "지원 받기"
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
 msgid "Gloss"
-msgstr "광택"
+msgstr "글로스"
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Gloss or Definition is required"
@@ -2327,7 +2327,7 @@ msgstr ""
 #. {0} = entry/word name (e.g., "Go to banana")
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 msgid "Go to {0}"
-msgstr "{0}으로 이동"
+msgstr "{0}(으)로 이동"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
@@ -2431,7 +2431,7 @@ msgstr ""
 #: src/lib/history/HistoryView.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
-msgstr "역사"
+msgstr "기록"
 
 #. Instructions show above audio record button.
 #. The '#' character will be replace with a line break.
@@ -2500,7 +2500,7 @@ msgstr "가져오기"
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "in {0}"
-msgstr "in {0}"
+msgstr "{0} 후"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/StudioHeader.svelte
@@ -2771,7 +2771,7 @@ msgstr ""
 #. Warning shown in the delete-project confirmation dialog. Markdown link format: [link text]({0}) where {0} = URL to the sync dialog. "Lexbox" is a product name — do not translate.
 #: src/home/HomeView.svelte
 msgid "Make sure your [changes are synced]({0}) to Lexbox."
-msgstr "변경 사항이 렉스박스에 [동기화되었는지]({0}) 확인합니다."
+msgstr "변경 사항이 Lexbox에 [동기화되었는지]({0}) 확인하세요."
 
 #. Detail under "Still opening the project...". After an app update, opening a project can rebuild its data, and closing the app restarts that work.
 #: src/DotnetProjectView.svelte
@@ -3010,7 +3010,7 @@ msgstr ""
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Never"
-msgstr "절대로"
+msgstr "없음"
 
 #. Badge label on the primary "New Entry" / "New Word" button indicating it creates a new item.
 #: src/project/PrimaryNewEntryButton.svelte
@@ -3484,7 +3484,7 @@ msgstr "Part"
 #: src/lib/views/entity-config.ts
 #: src/lib/views/entity-config.ts
 msgid "Part of"
-msgstr "의 일부"
+msgstr "다음의 일부"
 
 #. Standalone noun used as {0} in activity-log strings (e.g. "Added part of speech", "Changed part of speech to"). Refers to the grammatical category of a word (noun, verb, adjective, etc.). Classic view calls this "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -3777,7 +3777,7 @@ msgstr ""
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
 msgid "Publication"
-msgstr "출판"
+msgstr "출판물"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Publications are dictionaries or word lists that entries can be assigned to for distribution.
 #: src/lib/activity/ChangeSummary.svelte
@@ -3793,7 +3793,7 @@ msgstr ""
 #. Field label: selects which publications an entry appears in.
 #: src/lib/views/entity-config.ts
 msgid "Publish Entry in"
-msgstr "에 항목 게시"
+msgstr "항목을 다음 위치에 게시"
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Publish in"
@@ -3867,23 +3867,23 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Citation form"
-msgstr "인용 양식 작성하기"
+msgstr "인용형 녹음하기"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Definition"
-msgstr "정의 기록하기"
+msgstr "정의 녹음하기"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Gloss"
-msgstr "글로스 기록하기"
+msgstr "글로스 녹음하기"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Lexeme form"
-msgstr "어휘형 기록하기"
+msgstr "어휘형 녹음하기"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Lexeme form or Citation form"
-msgstr "어휘형 또는 인용형을 기록하기"
+msgstr "어휘형 또는 인용형 녹음하기"
 
 #. Task instruction for an audio writing system: record a spoken translation of the highlighted sentence.
 #: src/project/tasks/tasks-service.ts
@@ -3892,7 +3892,7 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Word"
-msgstr "단어 기록하기"
+msgstr "단어 녹음하기"
 
 #. Task instruction for an audio writing system: record the sentence with the microphone.
 #: src/project/tasks/tasks-service.ts
@@ -3901,11 +3901,11 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record Display as"
-msgstr "표시 방식 기록하기"
+msgstr "'표시 방식' 녹음하기"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record Word or Display as"
-msgstr "단어 또는 표시 방식 기록하기"
+msgstr "'단어' 또는 '표시 방식' 녹음하기"
 
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
@@ -4240,7 +4240,7 @@ msgstr "{0} 선택"
 #. Empty state instruction text
 #: src/project/browse/BrowseView.svelte
 msgid "Select {0} to view details"
-msgstr "자세한 내용을 보려면 {0} 을 선택하세요."
+msgstr "자세한 내용을 보려면 {0}을(를) 선택하세요."
 
 #. Shown in the Activity detail pane when no change (commit) is selected.
 #: src/lib/activity/ActivityView.svelte
@@ -4615,12 +4615,12 @@ msgstr "동기화"
 #: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
 msgid "Sync Changes"
-msgstr "동기화 변경 사항"
+msgstr "변경 사항 동기화"
 
 #. Success message showing change counts
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync complete. {0} were applied to FieldWorks Classic. {1} were applied to FieldWorks Lite."
-msgstr "동기화 완료. {0} 는 FieldWorks Classic에 적용되었습니다. {1} 는 FieldWorks Lite에 적용되었습니다."
+msgstr "동기화 완료. {0}이(가) FieldWorks Classic에 적용되었습니다. {1}이(가) FieldWorks Lite에 적용되었습니다."
 
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4662,7 +4662,7 @@ msgstr "다른 FieldWorks Lite 사용자와 변경 사항 동기화"
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Synced"
-msgstr "동기화"
+msgstr "동기화됨"
 
 #. Sort option in activity view — by upload/download time, newest synced first (unsynced commits last).
 #: src/lib/activity/ActivityFilter.svelte
@@ -4702,7 +4702,7 @@ msgstr ""
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Syncing..."
-msgstr "동기화..."
+msgstr "동기화 중..."
 
 #. Theme option
 #: src/lib/activity/utils.ts
@@ -4878,7 +4878,7 @@ msgstr ""
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
-msgstr "이 {0} 삭제됨"
+msgstr "이 {0}이(가) 삭제되었습니다."
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -5017,7 +5017,7 @@ msgstr ""
 #. Description of sync operation
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "This will synchronize the FieldWorks Lite and FieldWorks Classic copies of your project in Lexbox."
-msgstr "이렇게 하면 렉스박스에서 프로젝트의 FieldWorks Lite 및 FieldWorks Classic 사본이 동기화됩니다."
+msgstr "이렇게 하면 Lexbox에 있는 프로젝트의 FieldWorks Lite 및 FieldWorks Classic 사본이 동기화됩니다."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "This entry may already exist"
@@ -5133,7 +5133,7 @@ msgstr "정의 입력"
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Gloss"
-msgstr "광택 입력"
+msgstr "글로스 입력"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form"
@@ -5219,7 +5219,7 @@ msgstr "프로젝트 생성 중 알 수 없는 오류가 발생했습니다."
 #. Error message
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Unknown error downloading {0}"
-msgstr "알 수 없는 오류 다운로드 중 {0}"
+msgstr "{0} 다운로드 중 알 수 없는 오류가 발생했습니다"
 
 #. Error placeholder
 #: src/project/sync/FwLiteSyncView.svelte
@@ -5275,7 +5275,7 @@ msgstr "제목 없음"
 #. Sync status - no pending changes
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Up to date"
-msgstr "최신 정보"
+msgstr "최신 상태"
 
 #. Dialog button with entry name
 #: src/lib/entry-editor/EditEntryDialog.svelte
@@ -5342,7 +5342,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Uploaded pending files"
-msgstr "업로드 대기 중인 파일"
+msgstr "대기 중이던 파일을 업로드했습니다"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Uploading pictures is not supported here"
@@ -5534,14 +5534,14 @@ msgstr "단어"
 #: src/lib/views/entity-config.ts
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
-msgstr "Word"
+msgstr "단어"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"
 #. Filter option: select only word-level (not meaning-level) items
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word only"
-msgstr "단어 전용"
+msgstr "단어만"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form or Citation form is required"
@@ -5549,7 +5549,7 @@ msgstr "단어 전용"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Word or Display as is required"
-msgstr "단어 또는 표시 이름은 필수 입력 사항입니다."
+msgstr "단어 또는 표시 방식은 필수 입력 사항입니다."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry or sense:"

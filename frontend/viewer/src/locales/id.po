@@ -179,7 +179,7 @@ msgstr "{0} telah diselesaikan"
 #. Display name for server
 #: src/home/Server.svelte
 msgid "{0} Server"
-msgstr "{0} Server"
+msgstr "Server {0}"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -210,12 +210,12 @@ msgstr ""
 #. Commit count display
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWorks Classic commits}}"
-msgstr "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWorks Classic commits}}"
+msgstr "{num, plural, other {# komit FieldWorks Classic baru}}"
 
 #. Commit count display
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
-msgstr "{num, plural, one {# new FieldWorks Lite commit} other {# new FieldWorks Lite commits}}"
+msgstr "{num, plural, other {# komit FieldWorks Lite baru}}"
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
@@ -249,7 +249,7 @@ msgstr ""
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
 msgid "**Fewer fields** (e.g. hides *Complex form types*, *Literal meaning*)"
-msgstr "**Bidang yang lebih sedikit** (misalnya menyembunyikan *Tipe bentuk kompleks*, *Makna harfiah*)"
+msgstr "**Bidang yang lebih sedikit** (misalnya menyembunyikan *Jenis bentuk kompleks*, *Arti harfiah*)"
 
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
@@ -259,7 +259,7 @@ msgstr "**Jenis morfem yang lebih sedikit** (hanya *Root*, *Bound Root*, *Stem*,
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
 msgid "**Simpler terminology** (e.g. *Word* instead of *Lexeme form*, *Meaning* instead of *Sense*)"
-msgstr "**Terminologi yang lebih sederhana** (mis. *Kata* alih-alih *Bentuk leksem*, *Makna* alih-alih *Rasa*)"
+msgstr "**Terminologi yang lebih sederhana** (mis. *Kata* alih-alih *Bentuk leksem*, *Arti* alih-alih *Pengertian*)"
 
 #. A link between two dictionary entries: first # is the component (a word plus maybe its sense), second # is the complex form it belongs to
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -423,7 +423,7 @@ msgstr ""
 #: src/lib/components/audio/AudioDialog.svelte
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Add audio"
-msgstr "Menambahkan audio"
+msgstr "Tambahkan audio"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Add part of"
@@ -437,7 +437,7 @@ msgstr "Menambahkan formulir kompleks"
 #. Example: If "sunflower" is a compound, add entries "sun" and "flower" as components
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 msgid "Add component"
-msgstr "Menambahkan komponen"
+msgstr "Tambahkan komponen"
 
 #: src/lib/plugins/PluginWriteConfirmDialog.svelte
 #: src/lib/plugins/plugin-api-adapter.ts
@@ -467,7 +467,7 @@ msgstr "Tambahkan Contoh"
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Add Meaning"
-msgstr "Tambahkan Makna"
+msgstr "Tambahkan arti"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Add my version"
@@ -691,7 +691,7 @@ msgstr ""
 #. Filter option: clear part of speech filter
 #: src/project/browse/filter/PartOfSpeechSelect.svelte
 msgid "Any part of speech"
-msgstr "Setiap bagian dari pidato"
+msgstr "Jenis kata apa pun"
 
 #. Filter dropdown option
 #. Clears publication filter
@@ -802,7 +802,7 @@ msgstr "Sinkronisasi otomatis"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
-msgstr ""
+msgstr "Sinkronisasi otomatis. Sinkronisasi terakhir: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
@@ -849,7 +849,7 @@ msgstr "Berdasarkan {0}"
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
-msgstr "Pertandingan terbaik"
+msgstr "Paling cocok"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -1018,7 +1018,7 @@ msgstr "Pilih tema"
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
-msgstr "Formulir kutipan"
+msgstr "Bentuk kutipan"
 
 #. Section header for projects from FieldWorks
 #: src/home/HomeView.svelte
@@ -1028,7 +1028,7 @@ msgstr "Proyek FieldWorks Klasik"
 #. Button to clear selection
 #: src/lib/components/field-editors/select.svelte
 msgid "clear"
-msgstr "jelas"
+msgstr "Kosongkan"
 
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -1144,7 +1144,7 @@ msgstr ""
 #. Examples: "compound", "derivative", "inflectional" (varies by project)
 #: src/lib/views/entity-config.ts
 msgid "Complex form types"
-msgstr "Jenis formulir yang kompleks"
+msgstr "Jenis bentuk kompleks"
 
 #. Field label
 #: src/lib/views/entity-config.ts
@@ -1215,7 +1215,7 @@ msgstr ""
 #. Button
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Copy version"
-msgstr "Versi salin"
+msgstr "Salin versi"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Could not check for similar words"
@@ -1436,7 +1436,7 @@ msgstr "Definisi"
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Delete"
-msgstr "Menghapus"
+msgstr "Hapus"
 
 #. Dialog title with item name
 #: src/lib/entry-editor/DeleteDialog.svelte
@@ -1462,7 +1462,7 @@ msgstr "Hapus Gambar"
 #. Menu option: opens confirmation dialog to permanently remove word
 #: src/project/browse/EntryMenu.svelte
 msgid "Delete Word"
-msgstr "Menghapus kata"
+msgstr "Hapus kata"
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
@@ -1593,7 +1593,7 @@ msgstr ""
 #: src/project/tasks/TaskList.svelte
 #: src/project/tasks/TaskView.svelte
 msgid "Done"
-msgstr "Selesai."
+msgstr "Selesai"
 
 #. Notification action button
 #: src/home/Server.svelte
@@ -1646,7 +1646,7 @@ msgstr "Unduh Pembaruan"
 #. Success notification with project name
 #: src/home/Server.svelte
 msgid "Downloaded {0}"
-msgstr "Diunduh {0}"
+msgstr "{0} telah diunduh"
 
 #. Progress message
 #: src/home/Server.svelte
@@ -1809,7 +1809,7 @@ msgstr ""
 #. Example: "Entries missing Definition" shows words without definitions
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Entries missing..."
-msgstr "Entri yang hilang..."
+msgstr "Entri tanpa..."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with a part of speech"
@@ -2431,7 +2431,7 @@ msgstr ""
 #: src/lib/history/HistoryView.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
-msgstr "Sejarah"
+msgstr "Riwayat"
 
 #. Instructions show above audio record button.
 #. The '#' character will be replace with a line break.
@@ -2559,7 +2559,7 @@ msgstr ""
 #. Button to continue to next task
 #: src/project/tasks/DoneView.svelte
 msgid "Keep going"
-msgstr "Teruskan."
+msgstr "Teruskan"
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
 msgid "Keep it"
@@ -2633,7 +2633,7 @@ msgstr "Bentuk leksem atau bentuk Kutipan diperlukan"
 
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
-msgstr "Cahaya"
+msgstr "Terang"
 
 #. Section header in the entry list view options popup. Controls whether the entry list shows simple rows or a preview. Options below it: "Simple" and "Preview".
 #: src/project/browse/EntryListViewOptions.svelte
@@ -2915,7 +2915,7 @@ msgstr "Kata yang Hilang {0}"
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
-msgstr "Hilang: {0}"
+msgstr "Belum ada: {0}"
 
 #. Section label in the theme picker popup for the light/dark/system mode selector. Options below it: "Light", "Dark", "System".
 #: src/lib/components/ThemePicker.svelte
@@ -3010,7 +3010,7 @@ msgstr ""
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Never"
-msgstr "Tidak pernah."
+msgstr "Belum pernah"
 
 #. Badge label on the primary "New Entry" / "New Word" button indicating it creates a new item.
 #: src/project/PrimaryNewEntryButton.svelte
@@ -3143,7 +3143,7 @@ msgstr ""
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
-msgstr "Tidak ada barang yang ditemukan"
+msgstr "Tidak ada item yang ditemukan"
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte
@@ -3365,7 +3365,7 @@ msgstr ""
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
-msgstr "Satu komit FieldWorks Classic dapat terdiri dari perubahan pada beberapa entri atau bidang. Di sisi lain, komit hanya dapat memengaruhi data yang tidak disinkronkan ke FieldWorks Lite."
+msgstr "Satu komit FieldWorks Classic dapat terdiri dari perubahan pada beberapa entri atau bidang. Sebaliknya, sebuah komit mungkin hanya memengaruhi data yang tidak disinkronkan ke FieldWorks Lite."
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -3499,7 +3499,7 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
-msgstr "Bagian dari pidato"
+msgstr "Jenis kata"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -3804,7 +3804,7 @@ msgstr ""
 #. Field label: selects which publications a word appears in.
 #: src/lib/views/entity-config.ts
 msgid "Publish Word in"
-msgstr "Menerbitkan Kata di"
+msgstr "Publikasikan kata di"
 
 #. List item under the heading "A plugin can"; it completes that sentence.
 #: src/lib/plugins/PluginsView.svelte
@@ -3867,7 +3867,7 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Citation form"
-msgstr "Rekam formulir kutipan"
+msgstr "Rekam bentuk kutipan"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Definition"
@@ -3936,7 +3936,7 @@ msgstr "Segarkan"
 #: src/home/HomeView.svelte
 #: src/home/Server.svelte
 msgid "Refresh Projects"
-msgstr "Menyegarkan Proyek"
+msgstr "Segarkan proyek"
 
 #. Field label in Troubleshoot. Takes the names of release channels or feature flags, separated by commas or spaces. Empty means the production channel (no preview flags).
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
@@ -3973,7 +3973,7 @@ msgstr "Menghapus"
 #. Button to delete audio from entry
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Remove audio"
-msgstr "Menghapus audio"
+msgstr "Hapus audio"
 
 #: src/lib/plugins/studio/panels/DetailsPanel.svelte
 msgid "Remove from project"
@@ -4047,7 +4047,7 @@ msgstr ""
 #. Button to overwrite audio file
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Replace audio"
-msgstr "Mengganti audio"
+msgstr "Ganti audio"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Replace Picture"
@@ -4098,7 +4098,7 @@ msgstr "Mulai Ulang"
 #. Button label to restore a deleted Entry or Word inside EntryView
 #: src/project/browse/EntryView.svelte
 msgid "Restore"
-msgstr "Mengembalikan"
+msgstr "Pulihkan"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Review & history"
@@ -4112,7 +4112,7 @@ msgstr ""
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
 msgid "rose"
-msgstr "naik"
+msgstr "merah muda"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Run"
@@ -4186,7 +4186,7 @@ msgstr "Simpan Sebagai"
 #. Button to save audio file
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Save audio"
-msgstr "Menyimpan audio"
+msgstr "Simpan audio"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Save for the team"
@@ -4615,7 +4615,7 @@ msgstr "Sinkronisasi"
 #: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
 msgid "Sync Changes"
-msgstr "Perubahan Sinkronisasi"
+msgstr "Sinkronkan perubahan"
 
 #. Success message showing change counts
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4741,7 +4741,7 @@ msgstr "Ceritakan kepada kami bagaimana cara Anda bekerja dan apa yang paling me
 #. View description
 #: src/project/browse/ViewPicker.svelte
 msgid "The *FieldWorks Classic* view, on the other hand, is designed for users who are familiar with *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."
-msgstr "Sebaliknya, tampilan *FieldWorks Classic* dirancang untuk pengguna yang sudah terbiasa dengan *[FieldWorks Language Explorer] (https://software.sil.org/fieldworks/) *."
+msgstr "Sebaliknya, tampilan *FieldWorks Classic* dirancang untuk pengguna yang sudah terbiasa dengan *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."
 
 #. View description
 #: src/project/browse/ViewPicker.svelte
@@ -5029,7 +5029,7 @@ msgstr "Kata ini mungkin sudah ada"
 #. Button to show/hide filter panel
 #: src/project/browse/SearchFilter.svelte
 msgid "Toggle filters"
-msgstr "Beralih filter"
+msgstr "Tampilkan atau sembunyikan filter"
 
 #. Button tooltip
 #: src/project/browse/EntryView.svelte
@@ -5123,7 +5123,7 @@ msgstr "Jenis"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Citation form"
-msgstr "Ketik formulir kutipan"
+msgstr "Ketik bentuk kutipan"
 
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
@@ -5155,7 +5155,7 @@ msgstr ""
 #. Label for audio file type
 #: src/lib/components/audio/audio-editor.svelte
 msgid "Type:"
-msgstr "Ketik:"
+msgstr "Jenis:"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Unable to convert captured image from {0} to a jpeg"
@@ -5219,7 +5219,7 @@ msgstr "Terjadi kesalahan yang tidak diketahui saat membuat proyek"
 #. Error message
 #: src/lib/admin-dialogs/GetProjectByCodeDialog.svelte
 msgid "Unknown error downloading {0}"
-msgstr "Kesalahan pengunduhan yang tidak diketahui {0}"
+msgstr "Kesalahan tidak diketahui saat mengunduh {0}"
 
 #. Error placeholder
 #: src/project/sync/FwLiteSyncView.svelte
@@ -5329,7 +5329,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Upload pending"
-msgstr "Pengunggahan sedang dalam proses"
+msgstr "Unggah yang tertunda"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Uploaded"
@@ -5342,7 +5342,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Uploaded pending files"
-msgstr "File yang sedang diunggah"
+msgstr "Berkas yang tertunda telah diunggah"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Uploading pictures is not supported here"
@@ -5416,7 +5416,7 @@ msgstr ""
 #. Button label
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
-msgstr "Melihat"
+msgstr "Tampilan"
 
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
@@ -5451,7 +5451,7 @@ msgstr "Kami juga mengumpulkan laporan kesalahan yang berisi rincian teknis meng
 
 #: src/lib/about/PrivacyDialog.svelte
 msgid "We collect usage data to understand how FieldWorks Lite is used and where to improve it. When you're signed in to Lexbox it's linked to your account, and it never includes your dictionary content."
-msgstr "Kami mengumpulkan data penggunaan untuk memahami bagaimana FieldWorks Lite digunakan dan di bagian mana aplikasi ini perlu ditingkatkan. Saat Anda masuk ke Lexbox, aplikasi ini terhubung dengan akun Anda, dan data tersebut tidak pernah mencakup isi kamus Anda."
+msgstr "Kami mengumpulkan data penggunaan untuk memahami bagaimana FieldWorks Lite digunakan dan di bagian mana aplikasi ini perlu ditingkatkan. Saat Anda masuk ke Lexbox, data tersebut terhubung dengan akun Anda, dan data tersebut tidak pernah mencakup isi kamus Anda."
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "What can a plugin do?"
@@ -5549,14 +5549,14 @@ msgstr "Hanya kata"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Word or Display as is required"
-msgstr "Kata atau Tampilan sesuai kebutuhan"
+msgstr "Kata atau \"Tampilkan sebagai\" harus diisi"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry or sense:"
 #. Label for picker: allows selecting word-level or meaning-level link
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word or meaning:"
-msgstr "Kata atau makna:"
+msgstr "Kata atau arti:"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "entries"

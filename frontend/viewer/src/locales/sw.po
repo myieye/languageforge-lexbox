@@ -123,7 +123,7 @@ msgstr "{0} (FieldWorks)"
 
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} activity types"
-msgstr "{0} aina za shughuli"
+msgstr "Aina {0} za shughuli"
 
 #. Time display format
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -219,7 +219,7 @@ msgstr "{num, plural, one {# kumbuka mpya ya FieldWorks Lite} other {# kumbukas 
 
 #: src/project/browse/filter/UnreadCommentBadge.svelte
 msgid "{num, plural, one {# unread comment} other {# unread comments}}"
-msgstr "{num, plural, one {# maoni yasiyosomewa} other {# maoni yasiyosomewa}}"
+msgstr "{num, plural, one {Maoni # ambayo hayajasomwa} other {Maoni # ambayo hayajasomwa}}"
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
@@ -249,7 +249,7 @@ msgstr ""
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
 msgid "**Fewer fields** (e.g. hides *Complex form types*, *Literal meaning*)"
-msgstr "**Sehemu chache** (kwa mfano inafichwa *aina za fomu zenye mabadiliko*, *maana halisi*)"
+msgstr "**Sehemu chache** (kwa mfano huficha *Aina za fomu changamano*, *Maana halisi*)"
 
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
@@ -691,7 +691,7 @@ msgstr ""
 #. Filter option: clear part of speech filter
 #: src/project/browse/filter/PartOfSpeechSelect.svelte
 msgid "Any part of speech"
-msgstr "Aina yoyote ya kielezeshi"
+msgstr "Aina yoyote ya neno"
 
 #. Filter dropdown option
 #. Clears publication filter
@@ -777,7 +777,7 @@ msgstr "Sauti ilihifadhiwa na kupakilizwa kwenye Lexbox"
 #. Status message for local audio save
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "Audio saved locally"
-msgstr "Sauti ilihifadhiwa mahallini"
+msgstr "Sauti imehifadhiwa kwenye kifaa hiki"
 
 #: src/home/CreateProjectDialog.svelte
 #: src/home/CreateProjectDialog.svelte
@@ -802,7 +802,7 @@ msgstr "Kuoanisha otomatiki"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
-msgstr ""
+msgstr "Kuoanisha otomatiki. Kuoanisha kwa mwisho: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
@@ -849,7 +849,7 @@ msgstr "Kulingana na {0}"
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
-msgstr "Ujumbe bora"
+msgstr "Inayolingana zaidi"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -1331,7 +1331,7 @@ msgstr "Tengeneza Mradi wa Mfano"
 #. Submit button in the create custom view dialog.
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
 msgid "Create View"
-msgstr "Tengeneza Mtazamo"
+msgstr "Tengeneza Muonekano"
 
 #. Activity-log line. {0} = singular noun for a vocabulary object type (e.g. "part of speech", "custom view"); a chip with the created item's name follows.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1362,7 +1362,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 msgid "Current Entry"
-msgstr "Ingizo Sasa"
+msgstr "Ingizo la sasa"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Current version"
@@ -1374,7 +1374,7 @@ msgstr ""
 #: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
 #: src/lib/entry-editor/field-editors/ComplexForms.svelte
 msgid "Current Word"
-msgstr "Neno Sasa"
+msgstr "Neno la sasa"
 
 #. Radio option in custom view writing system picker.
 #. Enables manual selection of individual writing systems.
@@ -1427,7 +1427,7 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
 msgid "Definition"
-msgstr "Maana"
+msgstr "Ufafanuzi"
 
 #. Button to delete project from local list
 #. Appears in project card; removes local project cache (not server copy)
@@ -1545,7 +1545,7 @@ msgstr "Kamusi"
 #. View option
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Dictionary Preview"
-msgstr "Mjumbe wa Kamusi"
+msgstr "Onyesho la awali la kamusi"
 
 #: src/project/sync/WifiSyncSection.svelte
 #: src/project/sync/WifiSyncSection.svelte
@@ -1646,7 +1646,7 @@ msgstr "Pakua Sasisho"
 #. Success notification with project name
 #: src/home/Server.svelte
 msgid "Downloaded {0}"
-msgstr "Kupakuwa {0}"
+msgstr "Imepakua {0}"
 
 #. Progress message
 #: src/home/Server.svelte
@@ -1723,7 +1723,7 @@ msgstr ""
 #. Dialog title when editing an existing custom view.
 #: src/lib/views/custom/EditCustomViewDialog.svelte
 msgid "Edit Custom View"
-msgstr "Hariri Muonekano Binafsi"
+msgstr "Hariri Muonekano Maalum"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Edit Word"
@@ -1829,7 +1829,7 @@ msgstr ""
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with senses"
-msgstr "Maingizo yenye hisia"
+msgstr "Maingizo yenye maana"
 
 #. Small note under the list item "Read this project's dictionary": examples of what a plugin can read.
 #: src/lib/plugins/PluginsView.svelte
@@ -2271,7 +2271,7 @@ msgstr ""
 #. Contact information in feedback dialog
 #: src/lib/about/FeedbackDialog.svelte
 msgid "For any other inquiries, feel free to send us an email."
-msgstr "Kwa kuuliza kingine chochote, tafadhali tuambii imeli."
+msgstr "Kwa maswali mengine yoyote, tafadhali tutumie barua pepe."
 
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "For morph type {0}, type \"{1}\"."
@@ -2709,7 +2709,7 @@ msgstr "Inapakia..."
 #: src/home/HomeView.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Local"
-msgstr "Mitaa"
+msgstr "Kwenye kifaa hiki"
 
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local and remote"
@@ -2719,7 +2719,7 @@ msgstr "Kwenye eneo na mbali"
 #: src/home/HomeView.svelte
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Local only"
-msgstr "Mitaa tu"
+msgstr "Kwenye kifaa hiki tu"
 
 #. Button label in the sync panel when the user is not logged in. Initiates authentication with the server.
 #: src/project/sync/FwClassicSyncView.svelte
@@ -2753,7 +2753,7 @@ msgstr ""
 #. Footer text in the project sidebar. The emoji flags are the countries of origin of the development team — do not translate.
 #: src/project/ProjectSidebar.svelte
 msgid "Made with ❤️ from 🇦🇹 🇹🇭 🇺🇸"
-msgstr "Iliyotengana na ❤️ kutoka 🇦🇹 🇹🇭 🇺🇸"
+msgstr "Imetengenezwa kwa ❤️ kutoka 🇦🇹 🇹🇭 🇺🇸"
 
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 msgid "Main publication"
@@ -2796,7 +2796,7 @@ msgstr "Msimamizi"
 #. Info message when manual update is required
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Manual update is required. Please follow the instructions provided."
-msgstr "Sasisho la mwongozo linahitajika. Tafadhali fuata maelekezo yaliyotolewa."
+msgstr "Unahitaji kusasisha mwenyewe. Tafadhali fuata maelekezo yaliyotolewa."
 
 #. Search setting (on/off switch). When on, searching "a" finds only plain "a", not á, à or ã. Diacritics are accent and tone marks on letters.
 #: src/project/browse/SearchFilter.svelte
@@ -2852,7 +2852,7 @@ msgstr "Maelezo ya faili ya media"
 #: src/lib/media-manager/MediaManagerView.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Media Manager"
-msgstr "Msimamizi wa Vyombo vya Habari"
+msgstr "Msimamizi wa Faili za Media"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Microphone"
@@ -2915,7 +2915,7 @@ msgstr "Neno Linalokosekana {0}"
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
-msgstr "Yenye kushindwa: {0}"
+msgstr "Inakosekana: {0}"
 
 #. Section label in the theme picker popup for the light/dark/system mode selector. Options below it: "Light", "Dark", "System".
 #: src/lib/components/ThemePicker.svelte
@@ -2978,7 +2978,7 @@ msgstr ""
 #. Placeholder text in the name input of the custom view form.
 #: src/lib/views/custom/CustomViewForm.svelte
 msgid "My custom view..."
-msgstr "Mtazamo wangu maalum..."
+msgstr "Muonekano wangu maalum..."
 
 #. Field label for the custom view name input.
 #: src/home/CreateProjectDialog.svelte
@@ -3021,7 +3021,7 @@ msgstr "Mpya"
 #. Button label in the manage custom views dialog; opens the create form.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "New Custom View"
-msgstr "Mtazamo Mpya Uliobinafsishwa"
+msgstr "Muonekano Mpya Maalum"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are pending changes waiting to be applied. Paired with "No new data".
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3035,7 +3035,7 @@ msgstr "Data mpya"
 #: src/project/PrimaryNewEntryButton.svelte
 #: src/project/PrimaryNewEntryButton.svelte
 msgid "New Entry"
-msgstr "Ingizo Mpya"
+msgstr "Ingizo jipya"
 
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/PluginStudioView.svelte
@@ -3125,7 +3125,7 @@ msgstr "Hakuna kamusi iliyopatikana"
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No entries found"
-msgstr "Hakuna ingizo liliyopatikana"
+msgstr "Hakuna ingizo lililopatikana"
 
 #. Error message in the audio upload dialog when the user tries to save/upload without having selected a file.
 #: src/lib/components/audio/AudioDialog.svelte
@@ -3168,7 +3168,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "No media files found"
-msgstr "Hakuna faili za vyombo vya habari zilizopatikana"
+msgstr "Hakuna faili za media zilizopatikana"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are no pending changes. Paired with "New data".
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3234,7 +3234,7 @@ msgstr ""
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 #: src/project/browse/EntriesListEmptyState.svelte
 msgid "No words found"
-msgstr "Hakuna neno liliyopatikana"
+msgstr "Hakuna neno lililopatikana"
 
 #. Selection option for optional fields
 #. Dropdown option: No value is selected (e.g. no part of speech or semantic domains)
@@ -3334,12 +3334,12 @@ msgstr ""
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Offline"
-msgstr "Nyuma ya mtandao"
+msgstr "Nje ya mtandao"
 
 #. Error when offline and trying to download audio
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Offline, unable to download"
-msgstr "Nyuma ya mtandao, haiwezi kupakua"
+msgstr "Nje ya mtandao, haiwezi kupakua"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Offline, unable to open file"
@@ -3499,7 +3499,7 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
-msgstr "Sehemu za mazungumzo"
+msgstr "Aina ya neno"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -4296,7 +4296,7 @@ msgstr "Miji ya kumkutania"
 #. Button text
 #: src/lib/about/FeedbackDialog.svelte
 msgid "Send us a message"
-msgstr "Tuambii ujumbe"
+msgstr "Tutumie ujumbe"
 
 #. Standalone noun (one meaning of a word), interpolated into a reorder activity-log line followed by the sense's gloss, e.g. "Apfel · Reordered sense apple".
 #: src/lib/activity/ChangeSummary.svelte
@@ -4314,7 +4314,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Sense"
-msgstr "Kwa maana"
+msgstr "Maana"
 
 #. Subtitle of the Add Example and Add complex form dialogs when the sense has no gloss or definition. {0} is its number.
 #: src/lib/entry-editor/sense-ref.ts
@@ -4485,7 +4485,7 @@ msgstr "Neno kuu linalofanana"
 #. Badge on a possible-duplicate result: one of its meanings matches the meaning being typed in the New Word dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Similar meaning"
-msgstr "Maana sawa"
+msgstr "Maana inayofanana"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar headword"
@@ -5128,12 +5128,12 @@ msgstr "Andika fomu ya nukuu"
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Definition"
-msgstr "Andika Maana"
+msgstr "Andika Ufafanuzi"
 
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Gloss"
-msgstr "Andika Fasihi"
+msgstr "Andika Glosi"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form"
@@ -5342,7 +5342,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Uploaded pending files"
-msgstr "Faili zilizopakiwa zinasubiri"
+msgstr "Faili zilizokuwa zikisubiri zimepakiwa"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Uploading pictures is not supported here"
@@ -5549,7 +5549,7 @@ msgstr "Neno tu"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Word or Display as is required"
-msgstr "Neno au Onyesha kulingana na inavyohitajika"
+msgstr "Lazima ujaze Neno au “Onyesha kama”"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry or sense:"
