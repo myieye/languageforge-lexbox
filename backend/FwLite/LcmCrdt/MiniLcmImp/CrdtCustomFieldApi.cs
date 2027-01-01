@@ -15,7 +15,7 @@ public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
     public async IAsyncEnumerable<CustomFieldDefinition> GetCustomFieldDefinitions()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var definition in repo.CustomFieldDefinitions.AsAsyncEnumerable())
+        await foreach (var definition in repo.CustomFieldDefinitions.OrderBy(f => f.Id).AsAsyncEnumerable())
         {
             yield return definition;
         }

@@ -43,7 +43,7 @@ public class CrdtVariantTypesApi(
             foreach (var variantType in CanonicalVariantTypes.All) yield return variantType.Copy();
             yield break;
         }
-        await foreach (var variantType in repo.VariantTypes.AsAsyncEnumerable())
+        await foreach (var variantType in repo.VariantTypes.OrderBy(t => t.Id).AsAsyncEnumerable())
         {
             yield return variantType;
         }

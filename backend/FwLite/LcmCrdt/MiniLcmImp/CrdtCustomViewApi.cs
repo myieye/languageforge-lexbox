@@ -15,7 +15,7 @@ public class CrdtCustomViewApi(
     public async IAsyncEnumerable<CustomView> GetCustomViews()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var customView in repo.CustomViews.AsAsyncEnumerable())
+        await foreach (var customView in repo.CustomViews.OrderBy(v => v.Id).AsAsyncEnumerable())
         {
             yield return customView;
         }
