@@ -171,7 +171,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     private static void Follow<TParent, T>(IReadOnlyDictionary<Guid, Guid> merged, TParent[] before, TParent[] fwData, TParent[] now, Func<TParent, List<T>> contents, Func<T, Guid> getId)
         where TParent : class, IObjectWithId
     {
-        var parentNow = now.SelectMany(p => contents(p).Select(c => (Id: getId(c), ParentId: p.Id))).ToDictionary(c => c.Id, c => c.ParentId);
+        // A picture can be in two
+        var parentNow = now.SelectMany(p => contents(p).Select(c => (Id: getId(c), ParentId: p.Id))).DistinctBy(c => c.Id).ToDictionary(c => c.Id, c => c.ParentId);
         foreach (var (sourceId, targetId) in merged)
         {
             if (Find(before, sourceId) is not { } source || Find(fwData, targetId) is not { } target || Find(now, sourceId) is not { } current) continue;
