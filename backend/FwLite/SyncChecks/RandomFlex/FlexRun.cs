@@ -52,7 +52,7 @@ public static partial class FlexRun
         await using var workspace = new Workspace();
         var (fwLite, flex) = await Timed("copy", () => Projects[project].CopyTo(workspace));
         var (objects, steps, parts, details) = (new FlexObjects(), new List<string>(), new List<IReadOnlyList<DoneEdit>>(), new List<string>());
-        var refused = new List<string>();
+        var start = flex.ReadFiles();
         var atEnd = false;
         while (!atEnd)
         {
@@ -107,6 +107,9 @@ public static partial class FlexRun
             if (done.Count == 0 && atEnd && steps.Count > 0) break;
             parts.Add([.. done]);
             steps.Add(Sync);
+            // LibLCM itself can leave these, and then a sync isn't to blame for what follows
+            if (References(flex.ReadFiles()).Except(References(start)).ToArray() is { Length: > 0 } broken)
+                return Failed(Finding.Sum(broken.Select(b => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {b.Subject} refers to something that is gone"))), "before the sync");
             var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, inFwLite);
             if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
         }
@@ -115,6 +118,11 @@ public static partial class FlexRun
         FlexResult Failed(IReadOnlyList<Finding> findings, string when) => new(new(steps, findings, when), parts, Named());
         string[] Named() => [.. details.Select(d => Id().Replace(d, id => objects.NameOf(Guid.Parse(id.Value)) ?? id.Value))];
     }
+
+    /// <summary>References to objects that don't exist</summary>
+    private static IEnumerable<(string Id, string Subject)> References(RawProject project) => project.Objects.Values
+        .SelectMany(o => o.Parts.Where(p => p.Key != RawObject.PartOfSpeech).SelectMany(p => p.Value.Elements("objsur")
+            .Where(target => !project.Objects.ContainsKey(target.Attribute("guid")!.Value)).Select(_ => (o.Id, $"{o.Class}.{p.Key.ReportedName}"))));
 
     public static readonly SortedDictionary<string, string> Refused = [];
 
@@ -146,6 +154,7 @@ public static partial class FlexRun
                 findings.AddRange(onlyCorrectsHomographNumbers ? damage.Where(f => f.Subject != RawComparison.CorrectedHomographNumber) : damage);
                 if (first.ChangedFlex && !onlyCorrectsHomographNumbers) findings.Add(new(FindingKind.Echo, "FLEx files"));
             }
+            findings.AddRange(References(first.FlexAfter).Except(References(first.FlexBefore)).Select(b => new Finding(FindingKind.BrokenOwnership, $"{b.Subject} refers to something that is gone")));
             if (New().Count > 0) return New();
 
             if (compareWithImport)

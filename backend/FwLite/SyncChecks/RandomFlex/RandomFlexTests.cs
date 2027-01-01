@@ -59,7 +59,19 @@ public class RandomFlexTests(ITestOutputHelper output)
         var options = new ParallelOptions { MaxDegreeOfParallelism = workers };
         var watch = Stopwatch.StartNew();
         var results = new ConcurrentBag<(int Seed, FlexResult Run)>();
-        await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), options, async (seed, _) => results.Add((seed, await PlaySeed(seed))));
+        await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), options, async (seed, _) =>
+        {
+            try
+            {
+                var run = await PlaySeed(seed);
+                results.Add((seed, run));
+                if (run.Result.Findings.Count > 0) Write($"seed {seed}: {Cause(run.Result)}");
+            }
+            catch (StepGeneratorFailed e)
+            {
+                Write($"seed {seed}: {e}");
+            }
+        });
 
         var syncs = results.Sum(r => r.Run.Done.Count);
         Write($"{results.Count} plans with {results.Sum(r => r.Run.Result.Steps.Count)} steps and {syncs} syncs took {watch.Elapsed.TotalMinutes:F1} minutes with {workers} at a time. "
