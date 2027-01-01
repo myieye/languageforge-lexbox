@@ -80,6 +80,7 @@ public class CurrentProjectService(
         if (_project != null && project != _project)
             throw new InvalidOperationException($"Cannot setup project context for '{project.Name}' when already in context of project '{_project.Name}'");
         _project = project;
+        CompiledQueries.MakeRoomFor(project);
         //migrate will only execute once with a static which tracks if we've already migrated
         await MigrateDb();
         return await RefreshProjectData();
