@@ -34,11 +34,17 @@
     const isNearEnd = belowContent(scroller) >= room - NEAR_END;
     room = Math.max(room, wanted);
     await tick();
-    const focused = document.activeElement;
-    if (focused?.matches('input, textarea, [contenteditable="true"]') && scroller.contains(focused)) {
-      focused.scrollIntoView({block: 'nearest'});
-    } else if (isNearEnd) {
-      scroller.scrollTo({top: scroller.scrollHeight, behavior: prefersReducedMotion.current ? 'auto' : 'smooth'});
+    const area = scroller.getBoundingClientRect();
+    const field = scroller.querySelector(':is(input, textarea, [contenteditable="true"]):focus');
+    const box = field?.getBoundingClientRect();
+    // What somebody types in stays in sight, but the page isn't moved to a field that they scrolled away from
+    const typingIn = box && box.bottom > area.top && box.top < area.bottom ? field : undefined;
+    if (isNearEnd) {
+      const toEnd = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+      const top = typingIn ? Math.min(toEnd, Math.max(0, box!.top - area.top - MARGIN)) : toEnd;
+      scroller.scrollBy({top, behavior: prefersReducedMotion.current ? 'auto' : 'smooth'});
+    } else {
+      typingIn?.scrollIntoView({block: 'nearest'});
     }
   }
 
