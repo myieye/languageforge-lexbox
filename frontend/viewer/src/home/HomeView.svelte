@@ -62,6 +62,11 @@
 
   const deleting = new SvelteSet<string>();
 
+  /** Its data couldn't be read, so its server isn't known */
+  function mayBeOnLexbox(project: IProjectModel): boolean {
+    return !project.server && (!project.id || project.lexbox);
+  }
+
   async function deleteProject(project: IProjectModel) {
     if (!deleteDialog) throw new Error('Delete dialog not initialized');
     const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
@@ -72,7 +77,7 @@
         : undefined,
       details: project.server
         ? $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`
-        : !project.id || project.lexbox
+        : mayBeOnLexbox(project)
           ? $t`FieldWorks Lite doesn't know if this project is on Lexbox. If this is the only copy, all its words will be lost.`
           : $t`This project isn't on Lexbox. If this is the only copy, all its words will be lost.`,
     })) return;
@@ -219,7 +224,7 @@
             icon: projectIcon,
             title: project.name,
             code: project.code,
-            subtitle: project.server ? $t`Syncs with ${project.server.displayName}` : $t`Only on this device`,
+            subtitle: project.server ? $t`Syncs with ${project.server.displayName}` : mayBeOnLexbox(project) ? undefined : $t`Only on this device`,
           }}
           {#if deleting.has(project.code)}
             <HomeRow {...row} busy={$t`Deleting...`}/>

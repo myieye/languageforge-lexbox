@@ -14,7 +14,9 @@ test.describe('List of keyboard shortcuts', () => {
     await page.keyboard.press('ControlOrMeta+/');
     const dialog = page.getByRole('dialog', {name: 'Keyboard shortcuts'});
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('New Word')).toBeVisible();
+    // The group, and the way to open it
+    await expect(dialog.getByRole('heading', {name: 'New word'})).toBeVisible();
+    await expect(dialog.getByRole('term').filter({hasText: 'New word'})).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(gloss).toBeFocused();

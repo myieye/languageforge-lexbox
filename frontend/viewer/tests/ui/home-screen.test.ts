@@ -256,6 +256,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
     test('says what is lost when a project is deleted that is only on this device', async ({page}) => {
       await openHome(page, {local: [sena, fakeProject('Own Dictionary', {server: undefined, lexbox: false}),
         fakeProject('Unreadable', {server: undefined, id: undefined, lexbox: false})]});
+      await expect(localRow(page, 'Unreadable')).toHaveAccessibleName('Unreadable (unreadable)');
       for (const [name, says] of [['Sena 3', 'Make sure your changes are synced'], ['Own Dictionary', "This project isn't on Lexbox. If this is the only copy, all its words will be lost"],
         ['Unreadable', "FieldWorks Lite doesn't know if this project is on Lexbox"]]) {
         await localRow(page, name).click({button: 'right'});
@@ -311,7 +312,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
     });
 
     test('each project is one stop with a full name', async ({page}) => {
-      const practice = fakeProject('Practice', {server: undefined});
+      const practice = fakeProject('Practice', {server: undefined, lexbox: false});
       const classic = fakeProject('Old Lexicon', {crdt: false, fwdata: true, server: undefined});
       await openHome(page, {local: [sena, practice, classic], remote});
       await expect(localRow(page, 'Sena 3')).toHaveAccessibleName('Sena 3 (sena-3) Syncs with Lexbox');

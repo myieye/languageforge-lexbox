@@ -274,7 +274,7 @@ test.describe('Words hidden by a filter', () => {
 
   test('a filter for empty fields names the languages that it looks at', async () => {
     await page.getByRole('button', {name: 'Toggle filters'}).click();
-    await page.getByRole('button', {name: 'Word', exact: true}).click();
+    await page.getByRole('button', {name: 'Field: Word'}).click();
     await page.getByRole('option', {name: 'Gloss'}).click();
     await expect(page.getByRole('button', {name: 'Any writing system'})).toBeVisible();
     await page.getByRole('button', {name: 'Contains'}).click();
@@ -283,8 +283,7 @@ test.describe('Words hidden by a filter', () => {
     await page.getByRole('option', {name: /\(pt\)/}).click();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('active-filters').getByRole('button')).toHaveText([/^Gloss \(.*Eng.*\): Is empty in a meaning$/]);
-    await expect(page.getByTestId('active-filters')).not.toContainText('Por');
+    await expect(page.getByTestId('active-filters').getByRole('button')).toHaveText(['Gloss (Eng, Fra): Is empty in a meaning']);
   });
 
   test('another sort order leaves the line in place', async () => {
