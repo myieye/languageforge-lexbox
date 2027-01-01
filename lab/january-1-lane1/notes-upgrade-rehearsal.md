@@ -4,3 +4,9 @@
 - Scenario: frontend/viewer/tests/rehearsal. Goes on after a failed check; artifact "rehearsal" has results.md, all server and client logs, lists of differences.
 - lexbox-ui and hgweb stay old: release 1 changes nothing in them.
 - Tried locally without a server: comparing, edits, opening an old folder.
+- Run 53083471616 (04:04): parts 1 and 2 all ok (29 checks), then the lock watcher crashed: SQLite resolves /proc/<pid>/root to /. Fixed with chroot.
+- Run 53086154314 (40 min, full): everything ok except one check, because the page was wrong: develop's FwHeadless hangs in the request (it opens the project in middleware), so nothing is queued and other projects sync.
+- Run 53090394973 (only the lock, 16 min): that check rewritten, green.
+- Page and README corrected on claude/lab-release1-fixes 61e5da092. No product fault found. Rehearsal branch 70c6a1ff8 (merge of that, no run).
+- Open: no single full run is green with the rewritten check. Caches rehearsal-old-* and rehearsal-new-* can't be deleted from here (403), they expire after a week unused.
+- Run 53078817626 ended green, round trip E2E passed at the first try.
