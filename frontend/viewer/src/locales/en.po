@@ -3509,6 +3509,10 @@ msgid "Part of"
 msgstr "Part of"
 
 #: src/lib/entry-editor/entry-autosave.svelte.ts
+msgid "Part of \"{0}\" was cleared somewhere else. Your text is kept."
+msgstr "Part of \"{0}\" was cleared somewhere else. Your text is kept."
+
+#: src/lib/entry-editor/entry-autosave.svelte.ts
 msgid "Part of \"{0}\" was removed or moved while you were changing it"
 msgstr "Part of \"{0}\" was removed or moved while you were changing it"
 
