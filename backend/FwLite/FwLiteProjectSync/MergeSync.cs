@@ -125,7 +125,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         // What stays keeps its texts
         var (entriesBefore, allSensesBefore) = (snapshot.ToDictionary(e => e.Id), Senses(snapshot).ToDictionary(s => s.Id));
         edited = [.. edited.Select(e => (kept.Contains(e.Id) ? entriesBefore[e.Id] : e) with { Senses = [.. e.Senses.Select(s => kept.Contains(s.Id) ? allSensesBefore[s.Id] : s)] })];
-        fwData = WithEditedTexts(snapshot, fwData, fwData, edited, merges, editedMerges, withCitationForms: true);
+        fwData = WithEditedTexts(snapshot, fwData, fwData, edited, merges, editedMerges);
 
         merges = new(merges.Entries.Where(m => !kept.Contains(m.Key)).ToDictionary(), merges.Senses.Where(m => !kept.Contains(m.Key)).ToDictionary());
         (snapshot, fwData) = (Copy(snapshot), Copy(fwData));
@@ -228,9 +228,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <param name="fwData">what the first diff gets. Only copies of its entries are changed</param>
     /// <param name="merged">the entries of the side that merged, as they are now</param>
     /// <param name="edited">the entries of the other side</param>
-    /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <param name="editedMerges">what the other side merged itself. Not needed for the merges of Lite: those of FieldWorks are in all of these by then</param>
-    private static Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges, bool withCitationForms = false)
+    private static Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges)
     {
         var (entriesBefore, entriesMerged, entriesEdited) = (lastSync.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
         var (sensesBefore, sensesMerged, sensesEdited) = (Senses(lastSync), Senses(merged), Senses(edited));
@@ -247,7 +246,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                     && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
                 {
                     var intoBefore = entriesBefore.GetValueOrDefault(entry.Id) ?? new();
-                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), withCitationForms);
+                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)));
                 }
             }
             // A text of one that was merged on there went along with it
@@ -255,7 +254,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             {
                 var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new(), mergedEntry, copy, editedEntry);
                 Guid[] sources = [.. From(merges.Entries, entry.Id).Where(id => id != entry.Id && entriesBefore.ContainsKey(id))];
-                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, withCitationForms);
+                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target);
             }
             foreach (var sense in copy.Senses)
             {
@@ -277,8 +276,17 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             return isChanged ? copy : entry;
         })];
 
-        static bool HasMerged(IReadOnlyDictionary<Guid, Guid> merged, Guid id, IEnumerable<Guid> others) =>
-            others.Any(other => merged.TryGetValue(other, out var intoId) && (intoId == id || HasMerged(merged, id, [intoId])));
+        static bool HasMerged(IReadOnlyDictionary<Guid, Guid> merged, Guid id, IEnumerable<Guid> others) => others.Any(other =>
+        {
+            HashSet<Guid> visited = [other];
+            while (merged.TryGetValue(other, out var intoId))
+            {
+                if (intoId == id) return true;
+                if (!visited.Add(intoId)) return false;
+                other = intoId;
+            }
+            return false;
+        });
         static Dictionary<Guid, Sense> Senses(Entry[] entries) => entries.SelectMany(e => e.Senses).ToDictionary(s => s.Id);
         // The one that stays too: somebody can have changed its text on one side, and the merge on the other
         static IEnumerable<Guid> From(IReadOnlyDictionary<Guid, Guid> merged, Guid id) =>

@@ -144,7 +144,8 @@ public class SyncResultsProcessor(
                     break;
                 case UndoMergeChange<Entry> undo:
                     // What it moved can have gone on from there with another merge
-                    for (var id = undo.EntityId; await dataModel.GetBeforeCommit<Entry>(commit.Id, id) is { Merged.IntoId: var intoId }; id = intoId) yield return intoId;
+                    HashSet<Guid> visited = [undo.EntityId];
+                    for (var id = undo.EntityId; await dataModel.GetBeforeCommit<Entry>(commit.Id, id) is { Merged.IntoId: var intoId } && visited.Add(intoId); id = intoId) yield return intoId;
                     break;
                 case MoveExampleSentenceToSenseChange move:
                     var example = await dataModel.GetBeforeCommit<ExampleSentence>(commit.Id, move.EntityId);

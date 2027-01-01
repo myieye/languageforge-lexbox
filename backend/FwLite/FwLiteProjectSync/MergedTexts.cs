@@ -20,14 +20,13 @@ internal static class MergedTexts
     /// <param name="Edited">as it is on the side that didn't merge, the one of <see cref="Edit{T}"/></param>
     public record struct Target<T>(T Before, T Merged, T FwData, T Edited);
 
-    /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <returns>whether anything was carried over</returns>
-    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, bool withCitationForms = false)
+    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into)
     {
         return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText)
             | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText)
             | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: true)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: !withCitationForms);
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText);
     }
 
     /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry})"/>
@@ -43,9 +42,9 @@ internal static class MergedTexts
     /// </summary>
     /// <param name="sources">what was merged, at the last sync</param>
     /// <param name="mergedThere">those of them that the other side merged the same way, so that its text can hold theirs in any form</param>
-    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into, bool withCitationForms = false)
+    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into)
     {
-        return (withCitationForms && KeepFirstTexts(sources.Select(s => s.CitationForm), mergedThere.Select(s => s.CitationForm), into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm))
+        return KeepFirstTexts(sources.Select(s => s.CitationForm), mergedThere.Select(s => s.CitationForm), into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm)
             | KeepFirstTexts(sources.Select(s => s.Note), mergedThere.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note)
             | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), mergedThere.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning);
     }

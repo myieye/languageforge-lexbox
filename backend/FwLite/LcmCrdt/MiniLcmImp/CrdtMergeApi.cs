@@ -1,14 +1,18 @@
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
+using Microsoft.Extensions.Options;
 using MiniLcm.Exceptions;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Config;
+using SIL.Harmony.Core;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
+public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel, IOptions<HarmonyConfig> harmonyConfig)
 {
     public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
     {
@@ -26,8 +30,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         }
 
         var edits = EntryMerge.ChosenValues(source, target, result, combinedSenses).ToArray();
-        var included = await MergedInto([source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)]);
-        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), included, edits));
+        Guid[] ids = [source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)];
+        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), await EntryMerge.AllMergedInto(dataModel, ids), edits, await GetSeenCommits(repo, ids, [source, target], current)));
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
@@ -43,7 +47,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         if (entries.Length != 2) return false;
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
-        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto([sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)]));
+        Guid[] ids = [sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)];
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await EntryMerge.AllMergedInto(dataModel, ids), seenCommits: await GetReadCommits(repo, ids));
         await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
@@ -59,19 +64,70 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         if (senseId == intoId || await repo.GetSense(senseId) is null || await repo.GetSense(intoId) is null) return false;
-        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await MergedInto([senseId, intoId])));
+        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await EntryMerge.AllMergedInto(dataModel, [senseId, intoId]), seenCommits: await GetReadCommits(repo, [senseId, intoId])));
         return true;
     }
 
-    /// <summary>What is merged into these entries and senses now, for <see cref="MergeChange{T}.Included"/></summary>
-    private async Task<Guid[]> MergedInto(IEnumerable<Guid> ids)
+    /// <summary>
+    /// For <see cref="MergeChange{T}.SeenCommits"/>. An edit can arrive after the user looked at the two. Whatever changed a field that isn't as it
+    /// was then isn't named: otherwise nobody would ever know that the user didn't leave that text out on purpose
+    /// </summary>
+    /// <param name="shown">as the user saw them</param>
+    private async Task<Guid[]> GetSeenCommits(MiniLcmRepository repo, Guid[] ids, Entry[] shown, Entry[] current)
     {
-        List<Guid> merged = [];
-        foreach (var id in ids.Distinct())
+        var commitIds = await GetReadCommits(repo, ids);
+        HashSet<Guid> unseen = [];
+        foreach (var entry in shown) await FindUnseen(entry, current.First(e => e.Id == entry.Id), EntryMerge.Edits);
+        foreach (var sense in shown.SelectMany(e => e.Senses).Where(s => ids.Contains(s.Id)))
         {
-            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } here }) merged.AddRange(here);
+            if (current.SelectMany(e => e.Senses).FirstOrDefault(s => s.Id == sense.Id) is { } now) await FindUnseen(sense, now, EntryMerge.Edits);
         }
-        return [.. merged];
+        return [.. commitIds.Except(unseen)];
+
+        async Task FindUnseen<T>(T seen, T now, Func<T, T, IEnumerable<IChange>> diff) where T : class, IMergeable
+        {
+            var changed = EntryMerge.FieldsOf(diff(seen, now)).ToHashSet();
+            if (changed.Count == 0) return;
+            foreach (var commitId in commitIds)
+            {
+                if (await dataModel.GetBeforeCommit<T>(commitId, seen.Id) is not { } before) continue;
+                var after = await dataModel.GetAtCommit<T>(commitId, seen.Id);
+                if (changed.Overlaps(EntryMerge.FieldsOf(diff(before, after)))) unseen.Add(commitId);
+            }
+        }
+    }
+
+    /// <summary>The commits that edited them, without those of a newer app that this one leaves out in part until it is updated: nobody here has seen what that part says</summary>
+    private async Task<Guid[]> GetReadCommits(MiniLcmRepository repo, Guid[] ids)
+    {
+        var commits = await repo.GetCommitsThatEdited(ids);
+        HashSet<Guid> unread = [];
+        var modelVersion = harmonyConfig.Value.CurrentModelVersion;
+        // Each of these looks through all changes, and there are hardly ever newer ones
+        foreach (var change in commits.Any(c => c.ModelVersion > modelVersion) ? await repo.GetEditsByNewerApps(ids, modelVersion) : [])
+        {
+            if (!await CanRead(change)) unread.Add(change.CommitId);
+        }
+        return [.. commits.Select(c => c.CommitId).Distinct().Except(unread)];
+
+        async Task<bool> CanRead(ChangeEntity<IChange> change)
+        {
+            if (change.Change is OpaqueChange) return false;
+            foreach (var edit in MiniLcmRepository.EditsOf(change.Change).Prepend(change.Change))
+            {
+                try
+                {
+                    // Harmony leaves out a whole patch when one of its paths is unknown here
+                    if (edit is JsonPatchChange<Entry> entryPatch) entryPatch.ApplyTo((await dataModel.GetBeforeCommit<Entry>(change.CommitId, edit.EntityId))?.Copy() ?? new());
+                    if (edit is JsonPatchChange<Sense> sensePatch) sensePatch.ApplyTo((await dataModel.GetBeforeCommit<Sense>(change.CommitId, edit.EntityId))?.Copy() ?? new());
+                }
+                catch (Exception) // as Harmony does
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     /// <summary>Where each of these entries and senses that was merged is now. That can be deleted too.</summary>
@@ -83,8 +139,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         foreach (var id in ids)
         {
             if (existing.Contains(id)) continue;
-            var intoId = id;
-            while (await dataModel.GetLatest<IObjectWithId>(intoId) is IMergeable { Merged: { } next }) intoId = next.IntoId;
+            var intoId = await Changes.Merging.Merges.Follow(id, async current => (await dataModel.GetLatest<IObjectWithId>(current) as IMergeable)?.Merged?.IntoId);
             if (intoId != id) merged[id] = intoId;
         }
         return merged;

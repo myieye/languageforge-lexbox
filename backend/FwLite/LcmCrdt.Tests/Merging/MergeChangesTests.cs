@@ -629,6 +629,111 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be(isWord ? "A#t(a1#ta:ea+pa) D() D~a1" : "A#t(a1#ta:ea+pa) B() C() D() C>A D~a1");
     }
 
+    /// <summary>Ann joins the texts of all three. Ben merges the last two without knowing that the first one is in them, so his text lacks that one's</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheLastTwoOfAChainAreMergedAgain_BySomebodyWhoDoesntKnowTheFirst_KeepsTheTextOfAll(bool isWord)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        var ofBen = isWord ? Merge("B", "C", [], Headword("C", "c; b")) : [MergeWriter.Combine(_words, Id("b1"), Id("c1"), Gloss("c1", "c; b"))];
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("A", "B", [], Headword("B", "b; a")) : [MergeWriter.Combine(_words, Id("a1"), Id("b1"), Gloss("b1", "b; a"))]);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("B", "C", [], Headword("C", "c; b; a")) : [MergeWriter.Combine(_words, Id("b1"), Id("c1"), Gloss("c1", "c; b; a"))]);
+        await devices.Ben.Commit(devices.Now(), ofBen);
+        (await ResultingTexts()).Should().Contain(isWord ? "C'c; b; a'(" : "c1'c; b; a'");
+    }
+
+    /// <summary>Ben merged the last two of a chain himself, and never saw the first one go. Who knows all three deletes them all</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task TheLastOfAChainIsDeleted_BySomebodyWhoDoesntKnowTheFirst(bool isWord, bool knowsAll)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        var ofBen = isWord ? Merge("B", "C") : [MergeWriter.Combine(_words, Id("b1"), Id("c1"))];
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("A", "B") : [MergeWriter.Combine(_words, Id("a1"), Id("b1"))]);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("B", "C") : [MergeWriter.Combine(_words, Id("b1"), Id("c1"))]);
+        await devices.Ben.Commit(devices.Now(), ofBen);
+        if (knowsAll) await devices.SyncAll();
+        var device = knowsAll ? devices.Ann : devices.Ben;
+        await device.Commit(devices.Now(), isWord ? await MergeWriter.Delete<Entry>(device, Id("C")) : await MergeWriter.Delete<Sense>(device, Id("c1")));
+        (await Result()).Should().Be((isWord, knowsAll) switch
+        {
+            (true, true) => "D()",
+            (true, false) => "A#t(a1#ta:ea+pa) D() D~a1",
+            (false, true) => "A#t() B() C() D() C>A",
+            (false, false) => "A#t(a1#ta:ea+pa) B() C() D() C>A D~a1"
+        });
+    }
+
+    /// <summary>Ben links the two without knowing that they are one word now. His link has to wait for an undo, as one from before the merge does</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ALinkBetweenTheTwo_AddedAfterTheMerge_IsThereAfterTheUndo(bool isVariant, bool isFromMerged)
+    {
+        var (from, to) = isFromMerged ? ("A", "B") : ("B", "A");
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), isVariant ? new AddVariantChange(Id($"{from}~{to}"), Id(from), Id(to)) : Component(from, to));
+        (await Result()).Should().NotContain($" {from}~").And.NotContain($" {from}>").And.NotContain(" B~B").And.NotContain(" B>B");
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().Contain(isVariant ? $"{from}~{to}" : $"{from}>{to}");
+    }
+
+    /// <summary>E into F, F into G, and then the undos. The link only comes back where its author put it, not between F and G</summary>
+    [Theory]
+    [InlineData(true, "E", "F")]
+    [InlineData(true, "F", "E")]
+    [InlineData(true, "F")]
+    [InlineData(false, "E", "F")]
+    [InlineData(false, "F", "E")]
+    [InlineData(false, "F")]
+    public async Task ALinkAddedAfterAChainOfMerges_ComesBackWhereItWas(bool isVariant, params string[] undone)
+    {
+        await devices.Server.Commit(devices.Now(), Entry("E"), Entry("F"), Entry("G"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), Merge("E", "F"));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("F", "G"));
+        await devices.Ben.Commit(devices.Now(), isVariant ? new AddVariantChange(Id("E~F"), Id("E"), Id("F")) : Component("E", "F"));
+        foreach (var name in undone) await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(name)));
+        var links = (await Result()).Split(' ').Where(l => l[0] is 'E' or 'F' or 'G' && l[1] != '(').ToArray();
+        links.Should().Equal(undone.Length == 2 ? [isVariant ? "E~F" : "E>F"] : []);
+    }
+
+    /// <summary>Ben takes his link away again before the undo</summary>
+    [Fact]
+    public async Task ALinkBetweenTheTwo_ThatItsAuthorDeleted_StaysAwayAfterTheUndo()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B"));
+        await devices.Ben.Commit(devices.Now(), new AddVariantChange(Id("A~B"), Id("A"), Id("B")));
+        await devices.Ben.Commit(devices.Now(), new DeleteChange<Variant>(Id("A~B")));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("A")));
+        (await Result()).Should().NotContain("A~B");
+    }
+
+    /// <summary>The undo names only what went into it directly, and that stays so</summary>
+    [Fact]
+    public async Task TheLastMergeOfAChainIsUndone_TakesItsTextBack()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [], Headword("B", "b; a")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C", [], Headword("C", "c; b; a")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "D", [], Headword("D", "d; c; b; a")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("C")));
+        (await ResultingTexts()).Should().Contain("C'c; b; a'").And.Contain("D'D'");
+    }
+
     /// <summary>Meanings were combined, and Ben deletes the words they went to. Nobody deleted A or a1</summary>
     [Theory]
     [InlineData("a1 into b1, b1 into c1", "B", "C")]
@@ -648,7 +753,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             _words = await devices.Ann.Words();
             await devices.Ann.Commit(devices.Now(), merge.Split(' ') switch
             {
-                [var a, "into", var b] when char.IsLower(a[0]) => [new MergeChange<Sense>(Id(a), Id(b), included: [.. _words.MergedHere(Id(a)), .. _words.MergedHere(Id(b))])],
+                [var a, "into", var b] when char.IsLower(a[0]) => [MergeWriter.Combine(_words, Id(a), Id(b))],
                 [var a, "into", var b] => Merge(a, b),
                 [var a, "into", var b, ..] => Merge(a, b, (a.ToLower() + "1", b.ToLower() + "1")),
                 _ => throw new ArgumentException(merge)
@@ -1446,7 +1551,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         ];
         string[] partOfAMerge =
         [
-            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included", "DeleteWithMerged:Entry.Included", "DeleteWithMerged:Sense.Included",
+            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "Merge:Entry.SeenCommits", "Merge:Sense.SeenCommits", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included", "DeleteWithMerged:Entry.Included", "DeleteWithMerged:Sense.Included",
         ];
         string[] namesSomethingElse =
         [

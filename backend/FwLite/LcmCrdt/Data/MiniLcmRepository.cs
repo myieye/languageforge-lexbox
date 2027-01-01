@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Data;
+using System.Text.Json;
 using Gridify;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
@@ -357,9 +358,36 @@ public class MiniLcmRepository(
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
 
+    /// <summary>For <see cref="MergeChange{T}.SeenCommits"/>. Another merge, or an undo, can have edits of them inside it</summary>
+    public async Task<(Guid CommitId, int ModelVersion)[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds) =>
+        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(ChangesThatEdited(entryAndSenseIds).Select(c => new { c.CommitId, c.AuthoredModelVersion }).Distinct())).Select(c => (c.CommitId, c.AuthoredModelVersion))];
+
+    /// <summary>Those of <see cref="GetCommitsThatEdited"/> that a newer app wrote</summary>
+    public async Task<ChangeEntity<IChange>[]> GetEditsByNewerApps(IEnumerable<Guid> entryAndSenseIds, int modelVersion) =>
+        await EntityFrameworkQueryableExtensions.ToArrayAsync(ChangesThatEdited(entryAndSenseIds).Where(c => c.AuthoredModelVersion > modelVersion));
+
+    private IQueryable<ChangeEntity<IChange>> ChangesThatEdited(IEnumerable<Guid> entryAndSenseIds)
+    {
+        var ids = JsonSerializer.Serialize(entryAndSenseIds);
+        return EntityFrameworkQueryableExtensions.AsNoTracking(dbContext.Set<ChangeEntity<IChange>>().FromSql($"""
+            SELECT * FROM ChangeEntities
+            WHERE EntityId IN (SELECT upper(value) FROM json_each({ids}))
+            OR (Change LIKE '%Merge:%' AND EXISTS (SELECT 1 FROM json_each({ids}) WHERE instr(Change, value) > 0))
+            """));
+    }
+
     public async Task<MergeChange<Entry>> GetMerge(Guid entryId, Guid commitId) =>
         (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
         .Select(c => c.Change).OfType<MergeChange<Entry>>().First();
+
+    public static IChange[] EditsOf(IChange change) => change switch
+    {
+        MergeChange<Entry> merge => merge.Edits,
+        MergeChange<Sense> merge => merge.Edits,
+        UndoMergeChange<Entry> undo => undo.Edits,
+        UndoMergeChange<Sense> undo => undo.Edits,
+        _ => null
+    } ?? [];
 
     /// <summary>The links of an entry that would close a loop through others when it is merged into another one. A link between the two just goes.</summary>
     public async Task<IObjectWithId[]> GetLinksThatCloseALoop(Guid sourceId, Guid targetId)
