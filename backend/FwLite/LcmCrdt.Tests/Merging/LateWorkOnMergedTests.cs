@@ -953,6 +953,18 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await _ben.Api.GetEntry(words.Into))!.CustomFields!.Texts[EntryField]["en"].GetPlainText().Should().Be(Late);
     }
 
+    /// <summary>A merge of two meanings by itself, as FieldWorks makes them, says what was seen too. What it did with their texts comes with the sync</summary>
+    [Fact]
+    public async Task WhatWasInAMeaningBeforeItWasCombinedByItself_IsNotTakenAlong()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await EditSense(_ann.Api, words.Merged, words.Combined, u => u.Set(s => s.Gloss["en"], "left out"));
+        await _ann.GetService<CrdtMergeApi>().SubmitCombineSenses(words.Combined, words.IntoSense);
+        (await Sync(_ann, _server)).Should().BeEmpty();
+        (await _ann.Api.GetSense(words.Into, words.IntoSense))!.Gloss["en"].Should().Be("own");
+    }
+
     private static async Task SetNote(MiniLcmApiFixture device, Guid id, string text)
     {
         var before = (await device.Api.GetEntry(id))!;
