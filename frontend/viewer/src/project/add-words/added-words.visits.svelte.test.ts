@@ -14,6 +14,7 @@ import {isOnlyPhoto, isSaved, type StoredWord, type WordStore} from './word-stor
 const HISTORIES = 300;
 const STEPS = 30;
 const [WORD, GLOSS, SOUND] = ['seh', 'en', 'seh-Zxxx-x-audio'];
+const WHILE_SAYING = ['end saying it', 'freeze', 'go on', 'lose the connection', 'reload the page', 'kill the app', 'open another window', 'somebody else signs in'];
 const LISTS = [['water', 'fire', 'stone'], ['fire', 'moon']];
 
 /** What one line got, by one person */
@@ -32,6 +33,9 @@ interface Window {
   focus: () => void;
   isAlive: boolean;
   isSettled: boolean;
+  /** Ends the recording that is going on. Nothing else can be pressed meanwhile. */
+  endSaying?: () => void;
+  sound?: string;
 }
 
 /** Whose code runs, so that a killed window does nothing more and loses its locks */
@@ -230,13 +234,21 @@ class History {
       window.isSettled = false;
     }
     this.#focused = window;
-    const [name, action] = this.#pick(Object.entries(this.#steps));
+    const [name, action] = this.#pick(Object.entries(this.#steps).filter(([name]) => !window.endSaying || WHILE_SAYING.includes(name)));
     const what = this.#in(window, () => action(window));
     if (what !== false) this.log.push(`${window.user} ${window.words.session.slice(0, 4)}: ${name} ${what ?? ''}`);
     for (const other of this.#windows) other.isSettled = false;
     if (this.#chance(.5)) await vi.advanceTimersByTimeAsync(this.#random() * 300);
     else for (let i = this.#random() * 40; i > 0; i--) await Promise.resolve();
+    this.#checkSaid();
     if (this.#chance(.4)) await this.#settle();
+    this.#checkSaid();
+  }
+
+  /** What is being said is on the device until the word with it is saved, whatever happens to the word meanwhile */
+  #checkSaid() {
+    const kept = [...this.#stored.values()].map(({recording}) => recording && this.#sounds.get(recording.pieces[0]));
+    for (const {sound} of this.#windows) if (sound && !kept.includes(sound)) this.problems.push(`${sound} is not on the device while it is said`);
   }
 
   async #settle() {
@@ -258,6 +270,26 @@ class History {
         recording.add(this.#pieceOf(sound));
         return recording.end(1000)!;
       });
+    },
+    'begin to say a word': (window) => {
+      if (window.words.current?.data.recording) return false;
+      const sound = window.sound = this.#text('sound');
+      return this.#gets(window, sound, () => {
+        const recording = window.words.beginRecording('audio/webm');
+        recording.add(this.#pieceOf(sound));
+        window.endSaying = () => {
+          window.endSaying = window.sound = undefined;
+          recording.end(1000);
+        };
+        return {data: [...this.#stored.values()].find(({recording}) => recording && this.#sounds.get(recording.pieces[0]) === sound)!};
+      });
+    },
+    'end saying it': ({endSaying}) => endSaying ? endSaying() : false,
+    'a slip of the finger': ({words}) => {
+      if (words.removed) return false; // the card is empty after it
+      const recording = words.beginRecording('audio/webm');
+      recording.add(this.#pieceOf(this.#text('slip')));
+      recording.end(100);
     },
     'killed while a word is said': (window) => {
       if (window.words.current?.data.recording) return false;
@@ -417,6 +449,7 @@ class History {
 
   /** Everybody opens the project once more. Then the dictionary has each card once, and nothing else. */
   async end(): Promise<string[]> {
+    for (const window of this.#windows) this.#in(window, () => window.endSaying?.());
     this.#isFrozen = this.#isLost = false;
     this.#waiting.splice(0).forEach(({go}) => go());
     this.#retry();
