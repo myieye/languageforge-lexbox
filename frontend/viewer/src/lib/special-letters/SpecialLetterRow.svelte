@@ -214,7 +214,7 @@
     onViewportChange();
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const cleanups = [on(viewport, 'resize', onViewportChange), on(viewport, 'scroll', placeAboveKeyboard)];
+    const cleanups = [on(viewport, 'resize', onViewportChange), on(viewport, 'scroll', () => void placeAboveKeyboard())];
     return () => cleanups.forEach((cleanup) => cleanup());
   });
 </script>
