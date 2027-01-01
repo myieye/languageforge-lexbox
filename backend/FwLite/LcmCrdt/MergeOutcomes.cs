@@ -30,11 +30,7 @@ internal static class MergeOutcomes
         // The same when somebody else merged the two before, either way round
         return await WentTo(change.EntityId) != await WentTo(intoId);
 
-        async Task<Guid> WentTo(Guid id)
-        {
-            while (await model.Get<T>(id) is { Merged: { } merged }) id = merged.IntoId;
-            return id;
-        }
+        ValueTask<Guid> WentTo(Guid id) => Merges.Follow(id, async current => (await model.Get<T>(current))?.Merged?.IntoId);
     }
 
     private static async Task<bool> IsStillGone<T>(DataModel dataModel, ChangeEntity<IChange> change) where T : class, IMergeable
@@ -76,8 +72,10 @@ internal static class MergeOutcomes
         if (await dataModel.GetBeforeCommit<Entry>(change.CommitId, change.EntityId) is not { DeletedAt: null, MergedHere: { } merged }) return [];
         await using var model = await dataModel.OpenAtCommit(change.CommitId);
         List<Guid> back = [];
+        HashSet<Guid> visited = [];
         for (var next = new Queue<Guid>(merged); next.TryDequeue(out var id);)
         {
+            if (!visited.Add(id)) continue;
             if (await model.Get<Entry>(id) is { DeletedAt: null }) back.Add(id);
             // Somebody deleted this one too, but what was merged into it before can be back
             else foreach (var inner in (await dataModel.GetBeforeCommit<Entry>(change.CommitId, id))?.MergedHere ?? []) next.Enqueue(inner);
