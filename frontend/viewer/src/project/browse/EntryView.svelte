@@ -9,6 +9,7 @@
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
@@ -408,7 +409,9 @@
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry && writingSystemService.viewBestHeadwordIn(entry, viewService.currentView));
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
-  const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
+  const headwordTitle = $derived(entry
+    ? writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular)
+    : $t`Untitled`);
   // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
   const switchingEntry = $derived(entry?.id !== entryId && !entryResource.error);
   const dictionaryPreview: DictionaryPreviewMode = $derived(
@@ -434,7 +437,7 @@
     return (await miniLcmApi.getEntryReviews([id]))[0]?.reviewedAt;
   }
   async function markReviewed() {
-    const marked = {id: entryId, headword: bestHeadword?.value || $t`Untitled`};
+    const marked = {id: entryId, headword: bestHeadword?.value || headwordTitle};
     if (entry?.id !== marked.id) return;
     reviewsInUse.marked(); // before, so the bar can also say why a word wasn't marked
     if (!await openWord.mark(() => editor?.commit(), loaded => putOnScreen(marked.id, loaded))) return;
@@ -726,7 +729,8 @@
         {/if}
         {#if deletedEntry.current}
           <h2 class="ml-4 text-2xl font-semibold min-w-0 flex-1 truncate">
-            {writingSystemService.viewBestHeadwordWithHomograph(deletedEntry.current.entry, viewService.currentView) || $t`Untitled`}
+            {writingSystemService.viewBestHeadwordWithHomograph(deletedEntry.current.entry, viewService.currentView)
+              || unwrittenName(deletedEntry.current.entry, writingSystemService.vernacular)}
           </h2>
         {/if}
       </div>
