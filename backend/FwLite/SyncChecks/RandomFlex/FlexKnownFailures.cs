@@ -18,9 +18,6 @@ public static class FlexKnownFailures
             new(FindingKind.Damaged, "LexEntryRef.ComponentLexemes"), new(FindingKind.Damaged, "LexEntryRef.PrimaryLexemes"), new(FindingKind.Damaged, "LexEntryRef.ShowComplexFormsIn"),
             new(FindingKind.Echo, "FLEx files")),
         .. Proposed("Links to two words, one without a text", "LinqToDB logs it and goes on, see SimulatorKnownFailures", new Finding(FindingKind.ErrorLogged, ErrorRecorder.SlowMode)),
-        .. Proposed("Part of speech of a derivation step changed",
-            "LibLCM alone: the sense gets new grammatical info and the old one is deleted, but the word still lists the old one in the file. No sync has run yet.",
-            new Finding(FindingKind.RejectedByFlex, "Edit in FieldWorks: LexEntry.MorphoSyntaxAnalyses refers to something that is gone")),
     ];
 
     /// <summary>No failure, because nothing that a user has can get lost. Also proposed.</summary>

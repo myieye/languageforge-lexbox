@@ -31,6 +31,8 @@ public static partial class FlexRun
         {
             RemoveSemanticDomains(cache);
             FilledInProject.Fill(cache);
+            RemoveInfoInOtherWords(cache);
+            cache.ActionHandlerAccessor.Commit();
         })),
         ["untidy"] = new(workspace => workspace.AddGeneratedProject("untidy", UntidyProject.AnalysisWritingSystems, UntidyProject.VernacularWritingSystems, cache =>
         {
@@ -43,6 +45,20 @@ public static partial class FlexRun
 
     private static void RemoveSemanticDomains(LcmCache cache) =>
         SIL.LCModel.Infrastructure.NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.SemanticDomainListOA.PossibilitiesOS.Clear());
+
+    /// <summary>
+    /// Grammatical info can be made of others (Components). When LibLCM takes one out or replaces it, it deletes that one through the word of the first,
+    /// so if it belongs to another word, that still lists it in the file. No screen of FieldWorks fills this field, and every second plan would end there.
+    /// </summary>
+    private static void RemoveInfoInOtherWords(LcmCache cache) =>
+        SIL.LCModel.Infrastructure.NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+        {
+            var all = cache.ServiceLocator.GetInstance<IMoMorphSynAnalysisRepository>().AllInstances().ToArray();
+            foreach (var info in all)
+                for (var i = info.ComponentsRS.Count - 1; i >= 0; i--)
+                    if (info.ComponentsRS[i].Owner != info.Owner) info.ComponentsRS.RemoveAt(i);
+            if (all.Any(info => !info.IsValidObject)) throw new InvalidOperationException("This deleted some of them, through the wrong word");
+        });
 
     /// <param name="next">The next step, or null at the end. A step that can't be done is left out of the result.</param>
     /// <param name="compareWithImport">Instead of only with FieldWorks as our bridge reads it. Takes longer.</param>
@@ -113,7 +129,7 @@ public static partial class FlexRun
             // LibLCM itself can leave these, and then a sync isn't to blame for what follows
             if (References(flex.ReadFiles()).Except(References(start)).ToArray() is { Length: > 0 } broken)
             {
-                details.AddRange(broken.Select(b => $"{b.Subject} of {b.Id}"));
+                details.AddRange(broken.Select(b => Describe(b, start)));
                 return Failed(Finding.Sum(broken.Select(b => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {b.Subject} refers to something that is gone"))), "before the sync");
             }
             var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, unsure, inFwLite);
@@ -126,9 +142,14 @@ public static partial class FlexRun
     }
 
     /// <summary>References to objects that don't exist</summary>
-    private static IEnumerable<(string Id, string Subject)> References(RawProject project) => project.Objects.Values
-        .SelectMany(o => o.Parts.Where(p => p.Key != RawObject.PartOfSpeech).SelectMany(p => p.Value.Elements("objsur")
-            .Where(target => !project.Objects.ContainsKey(target.Attribute("guid")!.Value)).Select(_ => (o.Id, $"{o.Class}.{p.Key.ReportedName}"))));
+    private static IEnumerable<(string Id, string Subject, string Target)> References(RawProject project) => project.Objects.Values
+        .SelectMany(o => o.Parts.Where(p => p.Key != RawObject.PartOfSpeech).SelectMany(p => p.Value.Elements("objsur").Select(target => target.Attribute("guid")!.Value)
+            .Where(target => !project.Objects.ContainsKey(target)).Select(target => (o.Id, $"{o.Class}.{p.Key.ReportedName}", target))));
+
+    /// <summary>What it was, and what referred to it. No text.</summary>
+    private static string Describe((string Id, string Subject, string Target) broken, RawProject start) =>
+        $"{broken.Subject} of {broken.Id}, {start.Objects.GetValueOrDefault(broken.Target)?.Class} {broken.Target}, which was in "
+        + string.Join(", ", start.Objects.Values.SelectMany(o => o.Parts.Where(p => p.Value.Elements("objsur").Any(r => r.Attribute("guid")!.Value == broken.Target)).Select(p => $"{o.Class}.{p.Key.ReportedName} {o.Id}")));
 
     public static readonly SortedDictionary<string, string> Refused = [];
 

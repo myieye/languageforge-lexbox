@@ -109,8 +109,7 @@ public class FlexGenerator
             ["complex"] => $"complex {One<ILexEntry>(objects)} of {WordOrSense(objects)}",
             ["variant"] => $"variant {One<ILexEntry>(objects)} of {WordOrSense(objects)} {(Chance(30) ? "none" : One<ILexEntryType>(objects, type => type.OwningList?.OwningFlid == LexDbTags.kflidVariantEntryTypes))}",
             ["relation"] => $"relation {New("r")} {One<ILexRefType>(objects)} {WordOrSense(objects)} {WordOrSense(objects)}",
-            // LibLCM damages the word when it changes that of a derivation step, see FlexKnownFailures
-            ["pos"] => $"pos {One<ILexSense>(objects, sense => sense.MorphoSyntaxAnalysisRA is not IMoDerivStepMsa)} {(Chance(15) ? "none" : One<IPartOfSpeech>(objects))}",
+            ["pos"] => $"pos {One<ILexSense>(objects)} {(Chance(15) ? "none" : One<IPartOfSpeech>(objects))}",
             ["morphtype"] => $"morphtype {One<ILexEntry>(objects)} {One<IMoMorphType>(objects)}",
             ["swap"] => One<IMoForm>(objects, form => form.Owner is ILexEntry entry && entry.LexemeFormOA != form) is { } form ? $"swap {objects.NameOf(objects.Get<IMoForm>(form).Owner)} {form}" : null,
             ["split"] => $"split {One<ILexSense>(objects)} {New("e")}",

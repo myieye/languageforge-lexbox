@@ -15,7 +15,7 @@ public static class FlexPlans
         [
             "in full", "put LexEntryType5 in LexEntryRef5.ComplexEntryTypes", "sync", "put LexEntryType3 in LexEntryRef5.ComplexEntryTypes before LexEntryType5", "sync",
         ],
-["FwLite edits the same words"] =
+        ["FwLite edits the same words"] =
         [
             "in full", "text LexSense1.Gloss en z", "lite text LexSense1.Gloss fr b", "lite text LexSense1.Definition en ab", "lite sense m1 to LexEntry1 a", "lite pos LexSense2 none",
             "lite word w1 abc", "sync", "text w1.Comment en b", "text m1.SemanticsNote en a", "lite move m1 to w1", "sync",
@@ -27,7 +27,7 @@ public static class FlexPlans
             "complex e1 of e2", "complex e3 of e1", "merge e3 into e2", "sync",
         ],
         ["Only the writing system of a text changed"] = ["in untidy", "text LexExampleSentence12.Reference es-419 ab", "sync", "text LexExampleSentence12.Reference en mixed", "sync"],
-        ["Part of speech of a derivation step changed"] = ["in full", "pos LexSense12 PartOfSpeech2", "sync"],
+        ["Part of speech of a derivational affix changed"] = ["in full", "pos LexSense12 PartOfSpeech2", "sync"],
         ["Gloss of one space in FwLite"] = ["in full", "lite text LexSense1.Gloss en space", "sync"],
         ["Words merged in FieldWorks into one that FwLite deletes"] =
         [
