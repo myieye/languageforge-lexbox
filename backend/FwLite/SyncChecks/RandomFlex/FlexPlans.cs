@@ -29,6 +29,8 @@ public static class FlexPlans
         ["Only the writing system of a text changed"] = ["in untidy", "text LexExampleSentence12.Reference es-419 ab", "sync", "text LexExampleSentence12.Reference en mixed", "sync"],
         ["Part of speech of a derivational affix changed"] = ["in full", "pos LexSense12 PartOfSpeech2", "sync"],
         ["Gloss of one space in FwLite"] = ["in full", "lite text LexSense1.Gloss en space", "sync"],
+        ["Meaning moved into another word and deleted there with its parent"] = ["in full", "move LexSense2 to LexSense9.Senses", "delete LexSense9", "sync"],
+        ["Text of a meaning that FieldWorks moves to another word meanwhile"] = ["in untidy", "move LexSense6 to LexSense46.Senses", "lite text LexSense6.Gloss fr ab", "sync"],
         ["Words merged in FieldWorks into one that FwLite deletes"] =
         [
             "in full", "merge LexEntry4 into LexEntry13", "merge LexEntry13 into LexEntry5", "lite delete LexEntry5", "sync",

@@ -15,6 +15,7 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
     public List<Typed> Texts { get; } = [];
     /// <summary>The entries that were edited, and those next to them</summary>
     public HashSet<string> Entries { get; } = [];
+    public HashSet<string> Senses { get; } = [];
     /// <summary>The senses that are in another entry since</summary>
     public HashSet<Guid> Moved { get; } = [];
     /// <summary>What FwLite deleted takes along what was in it and links to it</summary>
@@ -59,7 +60,12 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
     }
 
     private async Task<Entry> Entry(string name) => await api.GetEntry(objects.Id(name)) ?? throw new StepNotPossible($"FwLite has no {name}");
-    private async Task<Sense> Sense(string name) => await api.GetSense(objects.Id(name)) ?? throw new StepNotPossible($"FwLite has no {name}");
+    private async Task<Sense> Sense(string name)
+    {
+        var sense = await api.GetSense(objects.Id(name)) ?? throw new StepNotPossible($"FwLite has no {name}");
+        Senses.Add(sense.Id.ToString());
+        return sense;
+    }
 
     private DoneEdit Done(string subject, string how, Guid entry)
     {

@@ -69,7 +69,7 @@ public static partial class FlexRun
         var (fwLite, flex) = await Timed("copy", () => Projects[project].CopyTo(workspace));
         var (objects, steps, parts, details) = (new FlexObjects(), new List<string>(), new List<IReadOnlyList<DoneEdit>>(), new List<string>());
         var start = flex.ReadFiles();
-        var atEnd = false;
+        var (atEnd, isRefused) = (false, false);
         while (!atEnd)
         {
             var done = new List<DoneEdit>();
@@ -103,9 +103,11 @@ public static partial class FlexRun
                             catch (StepNotPossible) { tried++; }
                             catch (Exception e)
                             {
-                                tried++;
-                                // LibLCM refuses what some screens would not have offered
+                                // LibLCM refuses what some screens would not have offered. It doesn't always take back what it had done until then,
+                                // such as moved meanings, which are then in two words. So this plan proves nothing from here on
+                                isRefused = atEnd = true;
                                 lock (Refused) Refused[$"{Digits().Replace(step, "")}: {e.GetBaseException().GetType().Name}"] = e.GetBaseException().Message;
+                                break;
                             }
                         }
                         (typed, unsure) = (editor.Texts, editor.Unsure);
@@ -121,16 +123,22 @@ public static partial class FlexRun
                 details.Add(e.GetBaseException().ToString());
                 return Failed([new(FindingKind.RejectedByFlex, $"Save: {e.GetBaseException().GetType().Name}")], "on saving in FieldWorks");
             }
-            if (done.Count == 0 && atEnd && steps.Count > 0) break;
+            if (isRefused || (done.Count == 0 && atEnd && steps.Count > 0)) break;
             parts.Add([.. done]);
             steps.Add(Sync);
             // What FwLite knows of a word that was merged is now in the other one. If FwLite deleted that, the merged one comes back
             if (inFwLite.Entries.Count > 0) inFwLite.Entries.UnionWith(done.Where(d => d.How is "merged into" or "merged").Select(d => d.Root.ToString()));
             // LibLCM itself can leave these, and then a sync isn't to blame for what follows
-            if (References(flex.ReadFiles()).Except(References(start)).ToArray() is { Length: > 0 } broken)
+            var saved = flex.ReadFiles();
+            if (References(saved).Except(References(start)).ToArray() is { Length: > 0 } broken)
             {
                 details.AddRange(broken.Select(b => Describe(b, start)));
                 return Failed(Finding.Sum(broken.Select(b => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {b.Subject} refers to something that is gone"))), "before the sync");
+            }
+            if (ListedTwice(saved).ToArray() is { Length: > 0 } twice)
+            {
+                details.AddRange(twice.Select(t => $"{t.Subject} of {t.Id}: {t.Target}"));
+                return Failed(Finding.Sum(twice.Select(t => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {t.Subject} has something twice"))), "before the sync");
             }
             var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, unsure, inFwLite);
             if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
@@ -145,6 +153,10 @@ public static partial class FlexRun
     private static IEnumerable<(string Id, string Subject, string Target)> References(RawProject project) => project.Objects.Values
         .SelectMany(o => o.Parts.Where(p => p.Key != RawObject.PartOfSpeech).SelectMany(p => p.Value.Elements("objsur").Select(target => target.Attribute("guid")!.Value)
             .Where(target => !project.Objects.ContainsKey(target)).Select(target => (o.Id, $"{o.Class}.{p.Key.ReportedName}", target))));
+
+    private static IEnumerable<(string Id, string Subject, string Target)> ListedTwice(RawProject project) => project.Objects.Values
+        .SelectMany(o => o.Parts.SelectMany(p => p.Value.Elements("objsur").Where(r => r.Attribute("t")?.Value == "o").CountBy(r => r.Attribute("guid")!.Value)
+            .Where(c => c.Value > 1).Select(c => (o.Id, $"{o.Class}.{p.Key.ReportedName}", c.Key))));
 
     /// <summary>What it was, and what referred to it. No text.</summary>
     private static string Describe((string Id, string Subject, string Target) broken, RawProject start) =>
@@ -265,8 +277,15 @@ public static partial class FlexRun
 
         bool IsGone(string id) => !after.Objects.ContainsKey(id);
         bool IsMovedOrDeleted(string? id) => id is not null && Guid.Parse(id) is var guid && (inFwLite.Moved.Contains(guid) || inFwLite.Deleted.Contains(guid));
-        bool IsEdited(string id) => inFwLite.Entries.Contains(RootOf(after, id)) || inFwLite.Entries.Contains(RootOf(before, id));
+        bool IsEdited(string id) => inFwLite.Entries.Contains(RootOf(after, id)) || inFwLite.Entries.Contains(RootOf(before, id)) || IsInEditedSense(after, id);
         static string[] Ids(string references) => [.. Id().Matches(references).Select(m => m.Value)];
+
+        // FieldWorks can have moved it to another word meanwhile
+        bool IsInEditedSense(RawProject project, string id)
+        {
+            for (string? at = id; at is not null && project.Objects.GetValueOrDefault(at) is { } obj; at = obj.OwnerId) if (inFwLite.Senses.Contains(at)) return true;
+            return false;
+        }
 
         static string RootOf(RawProject project, string id)
         {
