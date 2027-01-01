@@ -96,10 +96,9 @@ internal static class LateMoves
         async Task<int> SyncMovedAway(ExampleSentence example)
         {
             toLeaveOut.Add(example.Id);
-            if (await crdt.GetExampleSentence(example.Id) is not { } current) return 0;
-            var entryId = (await crdt.GetSense(current.SenseId))!.EntryId;
-            if (examplesInFwData.GetValueOrDefault(example.Id) is { } inFieldWorks) return await ExampleSentenceSync.Sync(entryId, current.SenseId, example, inFieldWorks, crdtApi);
-            await crdtApi.DeleteExampleSentence(entryId, current.SenseId, example.Id);
+            if (await crdt.GetExampleSentence(example.Id) is not { } current || await crdt.GetSense(current.SenseId) is not { } sense) return 0;
+            if (examplesInFwData.GetValueOrDefault(example.Id) is { } inFieldWorks) return await ExampleSentenceSync.Sync(sense.EntryId, sense.Id, example, inFieldWorks, crdtApi);
+            await crdtApi.DeleteExampleSentence(sense.EntryId, sense.Id, example.Id);
             return 1;
         }
 

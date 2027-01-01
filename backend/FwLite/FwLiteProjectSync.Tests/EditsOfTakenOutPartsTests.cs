@@ -163,7 +163,7 @@ public class EditsOfTakenOutPartsTests(SyncFixture fixture) : IClassFixture<Sync
     {
         await FwData.CreateEntry(new Entry
         {
-            Id = word.Id("From"), LexemeForm = { ["en"] = "From" },
+            Id = word.Id("From"), LexemeForm = { ["en"] = word.Prefix + "From" },
             Senses =
             [
                 new Sense
@@ -178,9 +178,9 @@ public class EditsOfTakenOutPartsTests(SyncFixture fixture) : IClassFixture<Sync
                 }
             ],
         });
-        await FwData.CreateEntry(new Entry { Id = word.Id("Into"), LexemeForm = { ["en"] = "Into" }, Senses = [new() { Id = word.Id("own"), Gloss = { ["en"] = "own" } }] });
-        await FwData.CreateEntry(new Entry { Id = word.Id("Other"), LexemeForm = { ["en"] = "Other" }, Senses = [new() { Id = word.Id("otherSense"), Gloss = { ["en"] = "other" } }] });
-        await FwData.CreateEntry(new Entry { Id = word.Id("Third"), LexemeForm = { ["en"] = "Third" }, Senses = [new() { Id = word.Id("thirdSense"), Gloss = { ["en"] = "third" }, ExampleSentences = [new() { Id = word.Id("thirdExample"), Sentence = { ["en"] = Text("third") } }] }] });
+        await FwData.CreateEntry(new Entry { Id = word.Id("Into"), LexemeForm = { ["en"] = word.Prefix + "Into" }, Senses = [new() { Id = word.Id("own"), Gloss = { ["en"] = "own" } }] });
+        await FwData.CreateEntry(new Entry { Id = word.Id("Other"), LexemeForm = { ["en"] = word.Prefix + "Other" }, Senses = [new() { Id = word.Id("otherSense"), Gloss = { ["en"] = "other" } }] });
+        await FwData.CreateEntry(new Entry { Id = word.Id("Third"), LexemeForm = { ["en"] = word.Prefix + "Third" }, Senses = [new() { Id = word.Id("thirdSense"), Gloss = { ["en"] = "third" }, ExampleSentences = [new() { Id = word.Id("thirdExample"), Sentence = { ["en"] = Text("third") } }] }] });
 
         Picture Picture(string name) => new() { Id = word.Id(name), MediaUri = new(Guid.NewGuid(), "localhost"), Caption = { ["en"] = Text("old") } };
         CustomFieldValues CustomFields(string kind) => new() { Texts = { [One(kind)] = new() { ["en"] = Text("old") }, [Multi(kind)] = new() { ["en"] = Text("old") } } };
@@ -235,6 +235,7 @@ public class EditsOfTakenOutPartsTests(SyncFixture fixture) : IClassFixture<Sync
             ["examples"] = ([
                 new("example added", w => [(w.Id("added"), new CreateExampleSentenceChange(new ExampleSentence { Id = w.Id("added"), Order = 9, Sentence = { ["en"] = Text("Lite") } }, w.Id("moved")))]),
                 new("example added first", w => [(w.Id("added"), new CreateExampleSentenceChange(new ExampleSentence { Id = w.Id("added"), Order = 0.5, Sentence = { ["en"] = Text("Lite") } }, w.Id("moved")))]),
+                new("example text", w => [(w.Id("example2"), new JsonPatchExampleSentenceChange(w.Id("example2"), new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["de"], Text("Lite")).Patch))]),
                 new("example removed", w => [(w.Id("example2"), new DeleteChange<ExampleSentence>(w.Id("example2")))]),
                 new("example order", w => [(w.Id("example2"), new LcmCrdt.Changes.SetOrderChange<ExampleSentence>(w.Id("example2"), 0.5))]),
                 new("example moved in", w => [(w.Id("thirdExample"), new MoveExampleSentenceToSenseChange(w.Id("thirdExample"), w.Id("moved"), 9))]),
@@ -244,7 +245,8 @@ public class EditsOfTakenOutPartsTests(SyncFixture fixture) : IClassFixture<Sync
                 new("example removed", w => w.Test.FwData.DeleteExampleSentence(w.Place, w.Id("moved"), w.Id("example2"))),
                 new("moved in example text", w => w.Test.FwData.UpdateExampleSentence(w.Id("Third"), w.Id("thirdSense"), w.Id("thirdExample"), new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], Text("Flex")))),
                 new("moved in example removed", w => w.Test.FwData.DeleteExampleSentence(w.Id("Third"), w.Id("thirdSense"), w.Id("thirdExample"))),
-                new("example order", w => w.Test.FwData.MoveExampleSentence(w.Place, w.Id("moved"), w.Id("example2"), new(null, w.Id("example")))),
+                // Not when the other one isn't there any more
+                new("example order", w => w.Taken != Taken.Sense ? Task.CompletedTask : w.Test.FwData.MoveExampleSentence(w.Place, w.Id("moved"), w.Id("example2"), new(null, w.Id("example")))),
                 new("example text", w => w.Test.FwData.UpdateExampleSentence(w.Place, w.Id("moved"), w.Id("example2"), new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], Text("Flex"))))]),
             ["sentence"] = ([
                 OnExample("sentence", new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["en"], Text("Lite"))),
