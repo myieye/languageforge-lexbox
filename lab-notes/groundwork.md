@@ -69,7 +69,7 @@ In round 1 nothing understands that file. Block the project until then: logged i
 - **App errors in Mixpanel** (event `error`, property `message_template`):
   - "Failed to migrate database for project": the project **doesn't open**. Stop the rollout, unless `sqlite_error_code` is 13 (device full) or 5 (open in another program).
   - "Failed to reconcile model versions": the project opens with its old data, and the next start tries again. Stop only if it piles up without code 13.
-- **FwHeadless opens every project within 24 hours,** also those that nobody syncs. So faults with opening show on the first day.
+- **FwHeadless opens every project within 24 hours,** also those that nobody syncs. So faults with opening show on the first day. Left out are blocked projects and those whose first sync never finished: they are migrated and rebuilt when they sync again.
 - **FwHeadless's own log:** "can't be read completely" is a project to repair, but sync once more first, because too little memory can give the same message. "which this server can't read" means that somebody uses a newer app than the server.
 - **Failed syncs per day:** in Honeycomb, `SyncHostedService.ExecuteAsync` of `fw-headless` with an error, compared with the week before. Nobody is told about them.
 - **Memory and disk,** at 27,000 words: up to 2.1 of its 2.4 GB. The first sync needs about 600 MB of disk for a moment, every later one 420 MB. If the disk is full, syncs fail. Make room and sync again, nothing has to be repaired.
@@ -81,6 +81,9 @@ On the server it's never free after the first day, because FwHeadless has then o
 
 - **Server, to round 1's version: works.** It rebuilds each project once more. It can't finish what the new version has begun, so first sync the projects that this lists:
   `K exec deploy/fw-headless -c fw-headless -- find $P -mindepth 3 -maxdepth 4 '(' -path '*/pending_merge/state.json' -o -path '*/fw/.hg/unfinished-send-receive' ')'`
+  Then look for projects that the new version was migrating when it was stopped:
+  `K exec -i deploy/fw-headless -c fw-headless -- python3.12 - $P < locks.py`
+  The old version waits for such a project forever, and with it every other sync with FieldWorks, because they run one at a time. Sync it with the new version, which removes the lock, and look again.
   Also repair the projects first that stopped with "can't be read completely": the old version syncs them and loses what it can't read. Then run the workflow "Deploy" from that version's tag `lexbox-v…`, with `version` = `v…`, `image` = `ghcr.io/sillsdev/lexbox-fw-headless`, `k8s-environment` = `production`, `deploy-domain` = `languagedepot.org`. Lexbox can stay new.
 - **Server, to December 1: only with the backup** ("no such column: c.Hash"). Not tried. With the old version running and nobody syncing, rename the project's folder to `<code>-<id>.replaced`, unpack the one from the backup in its place, and restart the pod. **Don't delete the old folder:** pictures and recordings that weren't sent are only there. Lexbox still has every edit, but the next sync can put an older text from FieldWorks over a newer one. The older the backup, the more.
 - **Apps: don't go back, release a repaired version.** December 1's app opens the project and shows every word but can't save or sync, and the text stays in the field as if it were saved. Tell people not to start an old copy and not to uninstall, which deletes what isn't synced.

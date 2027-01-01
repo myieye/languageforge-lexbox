@@ -164,7 +164,7 @@ Harmony's source is identical to Harmony PR 16's branch. #123 asks for Harmony P
 - Pictures and other files
 
 ## Files
-- `backup.py`, `unreadable.py`, `behind.py`, `checks.sql`: for the day of the release, see the page
+- `backup.py`, `unreadable.py`, `behind.py`, `checks.sql`, `locks.py`: for the day of the release, see the page
 - `*.cs.txt`: copy `ThrowawayRandomTests` and `OtherBuildTests` to `LcmCrdt.Tests`, the other two to `Testing/FwHeadless/Services`, in both worktrees where two builds take part. The variables are described at the top of each.
 - `LargeProjectTests.cs.txt` (copy to `Testing/FwHeadless/Services` in both worktrees), `large.sh`, `large-measure.sh`, `lexbox.py`: the large project
 - `multi.sh`: several large projects at once, each needing a rebuild

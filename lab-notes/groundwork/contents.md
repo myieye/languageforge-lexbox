@@ -36,6 +36,7 @@ Also 230881b90 (search): an older app that edits a word no longer leaves an old 
 | A clock finer than Lexbox's database keeps | Commits get whole microseconds (Harmony 7), so everyone orders them alike |
 | A reset | Leaves a sign that the next version can see. This version doesn't act on it |
 | An error on the way of a Send/Receive that worked | No longer counts as a failed one |
+| Lexbox refuses FW Lite's wish to hear about changes, since .NET 11 (#160, on `claude/lab-release1-fixes`) | Changes of others arrive by themselves again, not only with the next own sync |
 
 **What users see of it, besides the page:** submeanings of a meaning that was deleted in FW Lite stay in FieldWorks, one level higher. FieldWorks users see `FieldWorks Lite sync` with a short code in the project's history. Damaged people, notebook records, styles and paragraphs of texts stop nothing, but a damaged link from a word in a text to the dictionary does.
 
