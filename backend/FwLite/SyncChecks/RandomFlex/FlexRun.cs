@@ -1,0 +1,168 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using SIL.LCModel;
+using SyncChecks.Checks;
+using SyncChecks.GeneratedProjects;
+using SyncChecks.Projects;
+using SyncChecks.RawFwData;
+
+namespace SyncChecks.RandomFlex;
+
+/// <param name="Done">What was done between each two syncs</param>
+/// <param name="Details">Which objects the findings are about, without text</param>
+public record FlexResult(PlanResult Result, IReadOnlyList<IReadOnlyList<DoneEdit>> Done, IReadOnlyList<string> Details);
+
+/// <summary>
+/// Plays a plan: edits in FieldWorks with LibLCM alone, and after each <c>sync</c> what FwHeadless does.
+/// FwLite must then show what a new import would, and the FieldWorks files may not have changed.
+/// </summary>
+public static partial class FlexRun
+{
+    public const string Sync = "sync";
+
+    /// <summary>One where every field has a value, and one with the oddities of old projects. Without the 1,800 semantic domains, which take most of the time.</summary>
+    public static IReadOnlyDictionary<string, SyncedProject> Projects { get; } = new Dictionary<string, SyncedProject>
+    {
+        ["full"] = new(workspace => workspace.AddGeneratedProject("full", FilledInProject.AnalysisWritingSystems, FilledInProject.VernacularWritingSystems, cache =>
+        {
+            RemoveSemanticDomains(cache);
+            FilledInProject.Fill(cache);
+        })),
+        ["untidy"] = new(workspace => workspace.AddGeneratedProject("untidy", UntidyProject.AnalysisWritingSystems, UntidyProject.VernacularWritingSystems, cache =>
+        {
+            RemoveSemanticDomains(cache);
+            UntidyProject.Fill(cache, without: UntidyProject.OwnScenario);
+        })),
+    };
+
+    public static readonly Dictionary<string, TimeSpan> Times = [];
+
+    private static void RemoveSemanticDomains(LcmCache cache) =>
+        SIL.LCModel.Infrastructure.NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.SemanticDomainListOA.PossibilitiesOS.Clear());
+
+    /// <param name="next">The next step, or null at the end. A step that can't be done is left out of the result.</param>
+    /// <param name="compareWithImport">Instead of only with FieldWorks as our bridge reads it. Takes longer.</param>
+    /// <param name="passKnown">Goes on after a known failure, or random plans would hardly get any further</param>
+    public static async Task<FlexResult> Play(string project, Func<FlexObjects, LcmCache, int, string?> next, bool compareWithImport = false, bool passKnown = false)
+    {
+        await using var workspace = new Workspace();
+        var (fwLite, flex) = await Timed("copy", () => Projects[project].CopyTo(workspace));
+        var (objects, steps, parts, details) = (new FlexObjects(), new List<string>(), new List<IReadOnlyList<DoneEdit>>(), new List<string>());
+        var refused = new List<string>();
+        var atEnd = false;
+        while (!atEnd)
+        {
+            var done = new List<DoneEdit>();
+            try
+            {
+                await Timed("edit", async () =>
+                {
+                    using (var api = flex.Open())
+                    {
+                        // After a save LibLCM can't undo any more
+                        api.StopAutoSave();
+                        objects.Use(api.Cache);
+                        var editor = new FlexSteps(objects, api.Cache);
+                        var tried = 0;
+                        while (true)
+                        {
+                            var step = next(objects, api.Cache, steps.Count + tried);
+                            atEnd = step is null;
+                            if (step is null or Sync) break;
+                            try
+                            {
+                                done.AddRange(editor.Do(step));
+                                steps.Add(step);
+                            }
+                            catch (StepNotPossible) { tried++; }
+                            catch (Exception e)
+                            {
+                                tried++;
+                                // LibLCM refuses what some screens would not have offered
+                                lock (Refused) Refused[$"{Digits().Replace(step, "")}: {e.GetBaseException().GetType().Name}"] = e.GetBaseException().Message;
+                            }
+                        }
+                        api.Cache.ServiceLocator.WritingSystemManager.Save();
+                        api.Save();
+                    }
+                    await flex.CloseAndWaitUntilWritten();
+                    return 0;
+                });
+            }
+            catch (Exception e)
+            {
+                return Failed([new(FindingKind.RejectedByFlex, $"Save: {e.GetBaseException().GetType().Name}")], "on saving in FieldWorks");
+            }
+            if (done.Count == 0 && atEnd && steps.Count > 0) break;
+            parts.Add([.. done]);
+            steps.Add(Sync);
+            var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown);
+            if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
+        }
+        return new(new(steps, [], "no findings"), parts, details);
+
+        FlexResult Failed(IReadOnlyList<Finding> findings, string when) => new(new(steps, findings, when), parts, details);
+    }
+
+    public static readonly SortedDictionary<string, string> Refused = [];
+
+    /// <param name="steps">The first says which project, such as <c>in full</c></param>
+    public static async Task<FlexResult> Play(IReadOnlyList<string> steps, bool compareWithImport = true, bool passKnown = false)
+    {
+        var at = 0;
+        var result = await Play(steps[0][3..], (_, _, _) => ++at < steps.Count ? steps[at] : null, compareWithImport, passKnown);
+        return result with { Result = result.Result with { Steps = [steps[0], .. result.Result.Steps] } };
+    }
+
+    private static async Task<IReadOnlyList<Finding>> SyncAndJudge(Workspace workspace, FwLiteProject fwLite, FlexProject flex, List<string> details, bool compareWithImport, bool passKnown)
+    {
+        var findings = new List<Finding>();
+        var step = "Sync";
+        try
+        {
+            var first = await Timed("sync", () => SyncStep.Run(fwLite, flex));
+            findings.AddRange(first.Findings);
+            var differences = SnapshotComparison.Compare(FindingKind.SidesDiffer, first.FlexRead, first.FwLiteRead);
+            findings.AddRange(differences);
+            var damage = RawComparison.FindDamage(first.FlexBefore, first.FlexAfter, details, out var onlyCorrectsHomographNumbers);
+            // As in a replay: FieldWorks can leave wrong numbers, which the sync puts right. Both sides have to agree then.
+            findings.AddRange(onlyCorrectsHomographNumbers ? damage.Where(f => f.Subject != RawComparison.CorrectedHomographNumber) : damage);
+            if (first.ChangedFlex && !onlyCorrectsHomographNumbers) findings.Add(new(FindingKind.Echo, "FLEx files"));
+            if (New().Count > 0) return New();
+
+            if (compareWithImport)
+            {
+                step = "Import";
+                // With it, it would be a sync
+                File.Delete(flex.SyncedStatePath);
+                var fresh = await Timed("import", () => workspace.Import(flex, $"fresh-{Guid.NewGuid():N}"));
+                findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, await fresh.Read(), first.FwLiteRead));
+                // The import is the last that saved the synced state
+                await fwLite.SaveSyncedState(flex);
+            }
+            step = "Sync again";
+            var again = await Timed("sync again", () => SyncStep.Run(fwLite, flex));
+            findings.AddRange(again.Findings);
+            findings.AddRange(again.StoredChanges.Select(c => new Finding(FindingKind.SecondSyncNotEmpty, c.Key, c.Value)));
+            if (again.ChangedFlex) findings.Add(new(FindingKind.SecondSyncNotEmpty, "FLEx files"));
+        }
+        catch (Exception e)
+        {
+            findings.Add(CrashFinding.From(step, e));
+            details.Add(e.GetBaseException().ToString());
+        }
+        return New();
+
+        IReadOnlyList<Finding> New() => [.. Finding.Sum(findings).Where(f => !passKnown || !FlexKnownFailures.IsKnown(f))];
+    }
+
+    private static async Task<T> Timed<T>(string what, Func<Task<T>> action)
+    {
+        var watch = Stopwatch.StartNew();
+        try { return await action(); }
+        finally { lock (Times) Times[what] = Times.GetValueOrDefault(what) + watch.Elapsed; }
+    }
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex Digits();
+}
