@@ -306,8 +306,17 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             return isChanged ? copy : entry;
         })];
 
-        static bool HasMerged(IReadOnlyDictionary<Guid, Guid> merged, Guid id, IEnumerable<Guid> others) =>
-            others.Any(other => merged.TryGetValue(other, out var intoId) && (intoId == id || HasMerged(merged, id, [intoId])));
+        static bool HasMerged(IReadOnlyDictionary<Guid, Guid> merged, Guid id, IEnumerable<Guid> others) => others.Any(other =>
+        {
+            HashSet<Guid> visited = [other];
+            while (merged.TryGetValue(other, out var intoId))
+            {
+                if (intoId == id) return true;
+                if (!visited.Add(intoId)) return false;
+                other = intoId;
+            }
+            return false;
+        });
         static Dictionary<Guid, Sense> Senses(Entry[] entries) => entries.SelectMany(e => e.Senses).ToDictionary(s => s.Id);
         // The one that stays too: somebody can have changed its text on one side, and the merge on the other
         static IEnumerable<Guid> From(IReadOnlyDictionary<Guid, Guid> merged, Guid id) =>

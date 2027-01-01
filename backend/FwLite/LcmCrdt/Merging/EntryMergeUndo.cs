@@ -120,11 +120,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     private async Task<IEnumerable<Guid>> GetEditedIds() =>
         (await repo.GetMerge(merged.Id, _merge.CommitId)).Edits?.Select(c => c.EntityId).Distinct() ?? [];
 
-    private async Task<Guid> Follow(Guid id)
-    {
-        while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { Merged: { } next }) id = next.IntoId;
-        return id;
-    }
+    private ValueTask<Guid> Follow(Guid id) => Merges.Follow(id, async current => (await dataModel.GetLatest<IObjectWithId>(current) as IMergeable)?.Merged?.IntoId);
 
     /// <summary>Each text that the merge changed, and nobody since</summary>
     /// <param name="merged">those of what comes back: a text that differs only by one of these has it from there</param>
