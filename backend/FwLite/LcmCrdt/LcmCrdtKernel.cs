@@ -48,6 +48,12 @@ namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
+    public const int LinksModelVersion = 4;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -480,7 +486,8 @@ public static class LcmCrdtKernel
             // Copies of other entities follow their source: the listed changes copy from current state instead of
             // their payload (a new link goes to where its sense is), entries reference what they copy, and CopiedDataReactions refresh stale copies.
             // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
-            .AddMajor(4, "Keep copied data in sync", v => v
+            // Links added from this version on also have other rules for loops, see AddEntryComponentChange.
+            .AddMajor(LinksModelVersion, "Keep copied data in sync", v => v
                 .Change<AddSemanticDomainChange>(invalidateFrom: 0)
                 .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
                 .Change<SetPartOfSpeechChange>(invalidateFrom: 0)

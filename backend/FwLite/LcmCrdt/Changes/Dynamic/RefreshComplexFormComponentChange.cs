@@ -15,6 +15,8 @@ namespace LcmCrdt.Changes.Dynamic;
 /// what a sync without this change wrote after a sense move: an add of a link to the new entry, then a delete of this
 /// one by id. That add takes the place of a link that only got there by following its sense, see
 /// <see cref="AddEntryComponentChange"/>, so one link survives both.
+/// A move never deletes a link, as in FieldWorks: not when it closes a loop, nor when the sense moves into the complex form itself.
+/// It can't make a duplicate either, because every link to a sense is under the entry of that sense.
 /// </remarks>
 public class RefreshComplexFormComponentChange(Guid entityId) : EditChange<ComplexFormComponent>(entityId)
 {
@@ -27,12 +29,6 @@ public class RefreshComplexFormComponentChange(Guid entityId) : EditChange<Compl
         {
             entity.FollowedSenseFrom ??= entity.ComponentEntryId;
             entity.ComponentEntryId = sense.EntryId;
-            // the complex form can't use its own sense, and may have this link already
-            if (await AddEntryComponentChange.CreatesReferenceCycleOrDuplicate(entity, context))
-            {
-                entity.DeletedAt = context.Commit.DateTime;
-                return;
-            }
         }
 
         entity.ComponentHeadword = (await context.GetCurrent<Entry>(entity.ComponentEntryId))?.Headword();

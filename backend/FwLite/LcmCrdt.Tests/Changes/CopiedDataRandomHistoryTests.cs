@@ -233,11 +233,14 @@ public class CopiedDataRandomHistoryTests
         foreach (var link in links)
         {
             live.Should().ContainKey(link.ComplexFormEntryId).And.ContainKey(link.ComponentEntryId);
-            link.ComponentEntryId.Should().NotBe(link.ComplexFormEntryId);
             if (link.ComponentSenseId is { } senseId)
             {
                 live.Should().ContainKey(senseId, $"link {link.Id} is live, so its sense is");
                 link.ComponentEntryId.Should().Be(((Sense)live[senseId]).EntryId, $"link {link.Id} follows its sense");
+            }
+            else
+            {
+                link.ComponentEntryId.Should().NotBe(link.ComplexFormEntryId);
             }
 
             link.ComponentHeadword.Should().Be(((Entry)live[link.ComponentEntryId]).Headword());
