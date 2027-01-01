@@ -14,6 +14,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import {useWritingSystemService, useCustomFieldDefinitions} from '$project/data';
+  import {useProjectContext} from '$project/project-context.svelte';
   import {watch} from 'runed';
   import {onDestroy, tick} from 'svelte';
   import {navigate, useLocation, useRouter} from 'svelte-routing';
@@ -26,6 +27,8 @@
   import MergeResult from './MergeResult.svelte';
 
   const api = useMiniLcmApi();
+  const projectContext = useProjectContext();
+  const isFieldWorksProject = $derived(projectContext.projectType === 'fwdata' || !!projectContext.projectData?.fwProjectId);
   const features = useFeatures();
   const saveHandler = useSaveHandler();
   const eventBus = useProjectEventBus();
@@ -115,6 +118,8 @@
   });
 
   const plan = $derived(merge?.plan);
+  /** FieldWorks has fields of a sense, such as its status, that have room for one value and that FieldWorks Lite doesn't read */
+  const joinsMeanings = $derived(!!plan && [...plan.groups.values()].some(ids => ids.length > 1));
   const problem = $derived.by(() => {
     if (plan?.problem === 'morphType') return $t`One is a stem and the other an affix, so they can't be merged.`;
     if (plan?.problem === 'loop' || linkedThroughOthers) {
@@ -220,6 +225,8 @@
             <Button variant="link" class="h-auto min-h-11 px-0 text-start whitespace-normal underline" onclick={showLost}>
               {$plural(lost, {one: '# thing will be lost', other: '# things will be lost'})}
             </Button>
+          {:else if plan?.notShown.single.length || (joinsMeanings && isFieldWorksProject)}
+            <p>{$t`Everything shown here is kept`}</p>
           {:else}
             <p>{$t`Everything is kept`}</p>
           {/if}

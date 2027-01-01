@@ -4,6 +4,7 @@ import type {DemoReversalEntry} from '$project/demo/in-memory-demo-api';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {ICustomFieldDefinition} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomFieldDefinition';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 
 export { }; // for some reason this is required in order to make global changes
 
@@ -26,7 +27,7 @@ declare global {
       /** Replace the project's custom fields, as a sync would after a change in FieldWorks. */
       setCustomFields: (definitions: ICustomFieldDefinition[]) => void;
       /** The demo has no history until a test sets one. */
-      setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
+      setHistoryService: (historyService: IHistoryServiceJsInvokable, projectData?: IProjectData) => void;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
       setProjectRole: (role: UserProjectRole) => void;
     };

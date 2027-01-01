@@ -2330,6 +2330,10 @@ msgstr ""
 msgid "Everything is kept"
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr ""
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte

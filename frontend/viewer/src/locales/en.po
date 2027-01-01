@@ -2325,6 +2325,10 @@ msgstr "Everyone on this project will see it under Plugins. You can change or re
 msgid "Everything is kept"
 msgstr "Everything is kept"
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr "Everything shown here is kept"
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
