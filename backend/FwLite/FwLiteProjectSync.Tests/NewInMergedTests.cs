@@ -1,8 +1,6 @@
 using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using LcmCrdt.Tests;
-using LcmCrdt.Utils;
-using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
@@ -40,16 +38,6 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await _device.DisposeAsync();
         await base.DisposeAsync();
     }
-
-    /// <summary>As the server does, whose deletes aren't those of a person</summary>
-    protected override async Task<SyncResult> Sync()
-    {
-        using var stamp = StampFieldWorks();
-        return await base.Sync();
-    }
-
-    private IDisposable StampFieldWorks() =>
-        CrdtServices.GetRequiredService<CommitMetadataInterceptor>().Intercept(metadata => metadata.AuthorName = CommitHelpers.FieldWorksAuthorName);
 
     private Task SyncDevice() => _device.DataModel.SyncWith(CrdtServices.GetRequiredService<DataModel>());
 

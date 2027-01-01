@@ -87,7 +87,8 @@ add the word again and move its meanings to it in FieldWorks Classic.
 
 **In a project from Lexbox,** someone merged the words in FieldWorks Classic, and then somebody pressed **Sync**. The page
 says **This word was deleted**. Its meanings are in the other word now, so don't choose **Restore**: search for the other word instead. What
-you added before the sync is there too, except comments. If something you had typed wasn't saved yet, a message shows it,
+you added is there too, also if you were offline and it arrived later. Three things don't go along: comments, a new
+spelling of the word, and the part of speech of a meaning that was merged too. Add those in the other word again. If something you had typed wasn't saved yet, a message shows it,
 so that you can copy it.
 
 **In a FieldWorks project on your computer,** the words were merged in another window. The page says which word it was
