@@ -144,21 +144,12 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
 
     private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion);
 
-    private static IChange[] EditsOf(IChange change) => change switch
-    {
-        MergeChange<Entry> merge => merge.Edits,
-        MergeChange<Sense> merge => merge.Edits,
-        UndoMergeChange<Entry> undo => undo.Edits,
-        UndoMergeChange<Sense> undo => undo.Edits,
-        _ => null
-    } ?? [];
-
     /// <summary>Also by what a merge or undo gave a chosen text, and by the senses that a merge combined</summary>
     private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => Edited(commits).ToLookup(c => c.Id, c => c.Commit);
 
     private static IEnumerable<(Commit Commit, Guid Id)> Edited(IEnumerable<Commit> commits) => commits
         .SelectMany(c => c.ChangeEntities.Where(e => e.Change.EntityType == typeof(Entry) || e.Change.EntityType == typeof(Sense))
-            .SelectMany(e => EditsOf(e.Change).Select(edit => edit.EntityId).Prepend(e.EntityId)
+            .SelectMany(e => MiniLcmRepository.EditsOf(e.Change).Select(edit => edit.EntityId).Prepend(e.EntityId)
                 .Concat((e.Change as MergeChange<Entry>)?.CombinedSenses?.Select(combined => combined.SenseId) ?? [])).Distinct(), (Commit, Id) => (Commit, Id));
 
     private async Task<LateEdits?> TakeAlong<T>(T merged, Commit merge, Commit[] commits, Commit[] exchanged) where T : class, IMergeable
@@ -244,7 +235,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         if (late.Count == 0) return [];
         await using var db = await dbContextFactory.CreateDbContextAsync();
         HashSet<TextKey> found = [];
-        for (var next = merged.Merged; next is not null; next = (await dataModel.GetLatest<T>(next.IntoId))?.Merged)
+        HashSet<Guid> visited = [];
+        for (var next = merged.Merged; next is not null && visited.Add(next.IntoId); next = (await dataModel.GetLatest<T>(next.IntoId))?.Merged)
         {
             var id = next.IntoId;
             var commits = await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).ToArrayAsync();

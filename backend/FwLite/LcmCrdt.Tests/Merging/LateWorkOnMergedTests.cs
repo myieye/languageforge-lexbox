@@ -918,6 +918,29 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await _ann.Api.GetSense(words.Into, words.IntoSense))!.Gloss["en"].Should().Be("own");
     }
 
+    /// <summary>Her app can't read a text when she merges, and is updated before the merge is sent</summary>
+    [Fact]
+    public async Task ATextThatHerAppCouldNotReadYet_IsTakenAlongAfterTheUpdate()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await Sync(_ben, _server);
+        await Sync(_ann, _server);
+        await using var db = await _ann.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var type = JsonPatchChange<Entry>.TypeName;
+        (await db.Database.ExecuteSqlAsync($"UPDATE ChangeEntities SET Change = replace(Change, {type}, 'ChangeFromTheFuture'), AuthoredModelVersion = AuthoredModelVersion + 1 WHERE EntityId = {words.Merged} AND instr(Change, {Late}) > 0")).Should().Be(1);
+        await _ann.DataModel.RegenerateSnapshots();
+        (await Note(_ann, words.Merged)).Should().NotContain(Late);
+        await Merge(_ann.Api, words);
+
+        await db.Database.ExecuteSqlAsync($"UPDATE ChangeEntities SET Change = replace(Change, 'ChangeFromTheFuture', {type}), AuthoredModelVersion = AuthoredModelVersion - 1 WHERE instr(Change, 'ChangeFromTheFuture') > 0");
+        await _ann.DataModel.RegenerateSnapshots();
+        await SyncAll();
+
+        foreach (var device in _devices) (await Note(device, words.Into)).Should().Contain(Late);
+    }
+
     private static async Task SetNote(MiniLcmApiFixture device, Guid id, string text)
     {
         var before = (await device.Api.GetEntry(id))!;
