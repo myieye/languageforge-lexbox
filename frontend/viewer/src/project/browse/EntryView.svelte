@@ -166,7 +166,7 @@
 
 {#snippet preview(entry: IEntry)}
   <div class="md:pb-3">
-    <DictionaryEntry {entry} showLinks class={cn('rounded bg-muted/80 dark:bg-muted/50 p-4')}>
+    <DictionaryEntry {entry} showLinks showSemanticDomains class={cn('rounded bg-muted/80 dark:bg-muted/50 p-4')}>
       {#snippet actions()}
         <Toggle bind:pressed={() => sticky, (value) => void dictionaryPreviewStorage.set(value ? 'sticky' : 'show')}
           aria-label={$t`Toggle pinned`} class="aspect-square" size="sm">
