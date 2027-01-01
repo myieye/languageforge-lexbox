@@ -21,8 +21,6 @@ public static class FlexKnownFailures
         .. Proposed("Part of speech of a derivation step changed",
             "LibLCM alone: the sense gets new grammatical info and the old one is deleted, but the word still lists the old one in the file. No sync has run yet.",
             new Finding(FindingKind.RejectedByFlex, "Edit in FieldWorks: LexEntry.MorphoSyntaxAnalyses refers to something that is gone")),
-        .. Proposed("Gloss of one space in FwLite", "FwLite keeps a gloss that is only a space, and writes it to FieldWorks, which has none after it opens the project again.",
-            new Finding(FindingKind.LostOnSave, "Entries.Senses.Gloss")),
     ];
 
     /// <summary>No failure, because nothing that a user has can get lost. Also proposed.</summary>
