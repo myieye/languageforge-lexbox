@@ -15,6 +15,8 @@ public class FlexGenerator
     [
         "LexEntry.HomographNumber", "LexEntry.EntryRefs", "LexEntry.LexemeForm", "LexEntry.MorphoSyntaxAnalyses", "LexEntry.DateCreated", "LexEntryRef.RefType",
         "LexEntry.LiftResidue", "LexSense.LiftResidue", "LexExampleSentence.LiftResidue", "LexSense.Pictures", "CmPicture.PictureFile", "LexRefType.Members", "LexRefType.MappingType",
+        // FieldWorks doesn't let users add morph types
+        "MoMorphType.SubPossibilities",
         "MoStemAllomorph.MorphType", "MoAffixAllomorph.MorphType", "MoAffixProcess.MorphType", "CmTranslation.Status",
         "ReversalIndex.WritingSystem", "CmFile.InternalPath", "CmFile.OriginalPath", "CmFile.Copyright", "CmMedia.MediaFile",
     ];
@@ -95,7 +97,7 @@ public class FlexGenerator
     {
         var at = _random.Next(_kinds.Sum(k => k.Weight));
         var kind = _kinds.First(k => (at -= k.Weight) < 0).Kind;
-        return kind.Split(' ') switch
+        return kind.Split(' ', 2) switch
         {
             ["field", var name] => EditField(objects, name),
             ["word"] => $"word {New("e")} {One<IMoMorphType>(objects)} {Ws(objects, "Form")} {Text(false)} {Text(false)}",

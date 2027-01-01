@@ -10,6 +10,13 @@ public static class FlexKnownFailures
         .. Proposed("Complex form type put first",
             "FieldWorks keeps the types of a complex form in order. FwLite appends each new one (ComplexFormTypesDiffApi), and no later sync puts them right.",
             new Finding(FindingKind.SidesDiffer, "Entries.ComplexFormTypes (order)")),
+        .. Proposed("Writing systems hidden", "A writing system that is hidden in FieldWorks stays in FwLite (#3204).",
+            new(FindingKind.SidesDiffer, "WritingSystems.Vernacular (count)"), new(FindingKind.SidesDiffer, "WritingSystems.Analysis (count)")),
+        .. Proposed("Merge that makes two words components of each other",
+            "FieldWorks refuses such a loop on its screens, but a merge can make one. FwLite never has one (AddEntryComponentChange.WouldCreateLoop), so the sync takes the component away in FieldWorks, and the main entry with it. "
+            + "FieldWorks breaks loops too, but only when it updates a project to a new version.",
+            new(FindingKind.Damaged, "LexEntryRef.ComponentLexemes"), new(FindingKind.Damaged, "LexEntryRef.PrimaryLexemes"), new(FindingKind.Damaged, "LexEntryRef.ShowComplexFormsIn"),
+            new(FindingKind.Echo, "FLEx files")),
     ];
 
     /// <summary>No failure, because nothing that a user has can get lost. Also proposed.</summary>
@@ -17,6 +24,9 @@ public static class FlexKnownFailures
     {
         ["Entries.Senses.ExampleSentences.Translations (order)"] = "FieldWorks keeps them as a collection without an order, and lists them in the order of the file, which follows random ids",
     };
+
+    /// <summary>A plan goes on after it, because it is only about what is shown. Damage ends a plan, so that the cause of each can be seen.</summary>
+    public static bool IsPassed(Finding finding) => finding.Kind is FindingKind.SidesDiffer or FindingKind.DiffersFromImport && IsKnown(finding);
 
     public static bool IsAllowed(Finding finding) => finding.Kind is FindingKind.SidesDiffer or FindingKind.DiffersFromImport && Allowed.ContainsKey(finding.Subject);
 

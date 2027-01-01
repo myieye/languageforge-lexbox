@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using MiniLcm.Models;
 using SIL.LCModel;
 using SyncChecks.Checks;
 using SyncChecks.GeneratedProjects;
@@ -7,6 +8,9 @@ using SyncChecks.Projects;
 using SyncChecks.RawFwData;
 
 namespace SyncChecks.RandomFlex;
+
+/// <summary>A fault of the test, so it isn't a finding.</summary>
+public class StepGeneratorFailed(Exception inner) : Exception("Choosing a step failed", inner);
 
 /// <param name="Done">What was done between each two syncs</param>
 /// <param name="Details">Which objects the findings are about, without text</param>
@@ -68,7 +72,9 @@ public static partial class FlexRun
                         var tried = 0;
                         while (true)
                         {
-                            var step = next(objects, api.Cache, steps.Count + tried);
+                            string? step;
+                            try { step = next(objects, api.Cache, steps.Count + tried); }
+                            catch (Exception e) { throw new StepGeneratorFailed(e); }
                             atEnd = step is null;
                             if (step is null or Sync) break;
                             try
@@ -93,8 +99,9 @@ public static partial class FlexRun
                     return 0;
                 });
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not StepGeneratorFailed)
             {
+                details.Add(e.GetBaseException().ToString());
                 return Failed([new(FindingKind.RejectedByFlex, $"Save: {e.GetBaseException().GetType().Name}")], "on saving in FieldWorks");
             }
             if (done.Count == 0 && atEnd && steps.Count > 0) break;
@@ -103,9 +110,10 @@ public static partial class FlexRun
             var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, inFwLite);
             if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
         }
-        return new(new(steps, [], "no findings"), parts, details);
+        return new(new(steps, [], "no findings"), parts, Named());
 
-        FlexResult Failed(IReadOnlyList<Finding> findings, string when) => new(new(steps, findings, when), parts, details);
+        FlexResult Failed(IReadOnlyList<Finding> findings, string when) => new(new(steps, findings, when), parts, Named());
+        string[] Named() => [.. details.Select(d => Id().Replace(d, id => objects.NameOf(Guid.Parse(id.Value)) ?? id.Value))];
     }
 
     public static readonly SortedDictionary<string, string> Refused = [];
@@ -126,6 +134,8 @@ public static partial class FlexRun
         {
             var first = await Timed("sync", () => SyncStep.Run(fwLite, flex));
             findings.AddRange(first.Findings);
+            NameUnknownLinks(first.FlexRead);
+            NameUnknownLinks(first.FwLiteRead);
             var differences = SnapshotComparison.Compare(FindingKind.SidesDiffer, first.FlexRead, first.FwLiteRead);
             findings.AddRange(differences);
             if (inFwLite.Entries.Count > 0) findings.AddRange(JudgeBothSides(first, typed, inFwLite, details));
@@ -144,7 +154,9 @@ public static partial class FlexRun
                 // With it, it would be a sync
                 File.Delete(flex.SyncedStatePath);
                 var fresh = await Timed("import", () => workspace.Import(flex, $"fresh-{Guid.NewGuid():N}"));
-                findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, await fresh.Read(), first.FwLiteRead));
+                var imported = await fresh.Read();
+                NameUnknownLinks(imported);
+                findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, imported, first.FwLiteRead));
                 // The import is the last that saved the synced state
                 await fwLite.SaveSyncedState(flex);
             }
@@ -161,7 +173,16 @@ public static partial class FlexRun
         }
         return New();
 
-        IReadOnlyList<Finding> New() => [.. Finding.Sum(findings).Where(f => !FlexKnownFailures.IsAllowed(f) && (!passKnown || !FlexKnownFailures.IsKnown(f)))];
+        IReadOnlyList<Finding> New() => [.. Finding.Sum(findings).Where(f => !FlexKnownFailures.IsAllowed(f) && (!passKnown || !FlexKnownFailures.IsPassed(f)))];
+    }
+
+    /// <summary>Proposed, as in <see cref="Twins.TwinRules"/>: a link to a word without any text has no headword in FwLite, and "(Unknown)" in FieldWorks.</summary>
+    private static void NameUnknownLinks(ProjectSnapshot snapshot)
+    {
+        foreach (var link in snapshot.Entries.SelectMany(e => e.Components.Concat(e.ComplexForms)))
+            (link.ComponentHeadword, link.ComplexFormHeadword) = (link.ComponentHeadword ?? Entry.UnknownHeadword, link.ComplexFormHeadword ?? Entry.UnknownHeadword);
+        foreach (var link in snapshot.Entries.SelectMany(e => e.VariantOf.Concat(e.Variants)))
+            (link.MainHeadword, link.VariantHeadword) = (link.MainHeadword ?? Entry.UnknownHeadword, link.VariantHeadword ?? Entry.UnknownHeadword);
     }
 
     /// <summary>What FwLite knows may have changed where somebody edited in FwLite, and everything else has to be as FieldWorks left it.</summary>
@@ -204,6 +225,9 @@ public static partial class FlexRun
         try { return await action(); }
         finally { lock (Times) Times[what] = Times.GetValueOrDefault(what) + watch.Elapsed; }
     }
+
+    [GeneratedRegex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")]
+    private static partial Regex Id();
 
     [GeneratedRegex(@"\d+")]
     private static partial Regex Digits();

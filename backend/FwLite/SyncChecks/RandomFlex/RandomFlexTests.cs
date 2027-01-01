@@ -27,6 +27,13 @@ public class RandomFlexTests(ITestOutputHelper output)
         Verdict.AssertOnlyKnownFailures(name, result.Result.Findings, FlexKnownFailures.All);
     }
 
+    /// <summary>Plays plans from the environment, with a semicolon between steps and a bar between plans, to find out more about a finding.</summary>
+    [Fact]
+    public async Task PlansToLookInto()
+    {
+        foreach (var plan in Environment.GetEnvironmentVariable("SYNC_CHECKS_FLEX_PLANS")?.Split('|') ?? []) output.WriteLine($"\n{Print(await FlexRun.Play(plan.Split(';')))}");
+    }
+
     /// <summary>Other seeds each time, so that many runs of the CI together try much.</summary>
     [Fact]
     public async Task SomeRandomPlans()
@@ -36,7 +43,7 @@ public class RandomFlexTests(ITestOutputHelper output)
         for (var seed = first; seed < first + SeedsInNormalRun; seed++)
         {
             var result = await PlaySeed(seed);
-            if (result.Result.Findings.Count == 0) continue;
+            if (result.Result.Findings.All(FlexKnownFailures.IsKnown)) continue;
             Assert.Fail($"Seed {seed}. Add the steps to {nameof(FlexPlans)}.\n{Print(await Shrink(result))}");
         }
     }

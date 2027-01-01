@@ -48,6 +48,8 @@ public class FlexObjects
 
     public string? NameOf(ICmObject obj) => _names.GetValueOrDefault(obj.Guid);
 
+    public string? NameOf(Guid id) => _names.GetValueOrDefault(id);
+
     public ICmObject? Find(string name) => _ids.TryGetValue(name, out var id) && _cache.ServiceLocator.ObjectRepository.TryGetObject(id, out var obj) && obj.IsValidObject ? obj : null;
 
     public T Get<T>(string name) where T : class, ICmObject => Find(name) as T ?? throw new StepNotPossible($"no {name}");

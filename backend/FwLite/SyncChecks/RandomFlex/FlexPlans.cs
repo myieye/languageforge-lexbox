@@ -20,5 +20,12 @@ public static class FlexPlans
             "in full", "text LexSense1.Gloss en z", "lite text LexSense1.Gloss fr b", "lite text LexSense1.Definition en ab", "lite sense m1 to LexEntry1 a", "lite pos LexSense2 none",
             "lite word w1 abc", "sync", "text w1.Comment en b", "text m1.SemanticsNote en a", "lite move m1 to w1", "sync",
         ],
+        ["Writing systems hidden"] = ["in full", "ws hide qaa-x-beta vernacular ab", "ws hide fr analysis ab", "sync"],
+        ["Merge that makes two words components of each other"] =
+        [
+            "in full", "word e1 MoMorphType1 qaa-x-alpha a a", "word e2 MoMorphType1 qaa-x-alpha b b", "word e3 MoMorphType1 qaa-x-alpha ab ab",
+            "complex e1 of e2", "complex e3 of e1", "merge e3 into e2", "sync",
+        ],
+        ["Only the writing system of a text changed"] = ["in untidy", "text LexExampleSentence12.Reference es-419 ab", "sync", "text LexExampleSentence12.Reference en mixed", "sync"],
     };
 }
