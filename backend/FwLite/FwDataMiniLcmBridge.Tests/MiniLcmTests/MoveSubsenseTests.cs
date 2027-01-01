@@ -150,6 +150,21 @@ public class MoveSubsenseTests(ProjectLoaderFixture fixture) : MiniLcmTestBase
         return Task.Run(() => Api.MoveSense(entry.Guid, _ids[sense], between, kind)).WaitAsync(Timeout);
     }
 
+    /// <summary>CreateEntryTests has the one where nothing moved</summary>
+    [Fact]
+    public async Task AddingADeletedEntryAgain_WhenAParentWasMovedAway_KeepsTheRestOfTheTree()
+    {
+        var entry = await CreateEntry("p(a(b),c),x");
+        var target = await CreateEntry("t");
+        var known = (await Api.GetEntry(entry.Guid))!;
+        await Move(target, "a", "t", null, MoveKind.Reparent);
+        await Api.DeleteEntry(known.Id);
+
+        await Api.CreateEntry(known, new CreateEntryOptions(LeaveOutExistingParts: true));
+
+        Describe(FwApi.EntriesRepository.GetObject(known.Id).SensesOS).Should().Be("p(c),b,x");
+    }
+
     private static string RandomTree(Random random, int seed)
     {
         var subsenses = Enumerable.Range(0, random.Next(3, 9)).Select(_ => new List<int>()).ToArray();

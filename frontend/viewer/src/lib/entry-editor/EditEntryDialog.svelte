@@ -1,5 +1,6 @@
 <script lang="ts">
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
+  import {onDestroy} from 'svelte';
   import {resource, watch} from 'runed';
   import type {IEntry, IPicture} from '$lib/dotnet-types';
   import * as Alert from '$lib/components/ui/alert';
@@ -10,7 +11,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import EntryEditor from '$lib/entry-editor/object-editors/EntryEditor.svelte';
   import {copy} from '$lib/entry-editor/copy';
-  import {useEntryAutosave, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
+  import {useEntryAutosave, useNotifyNotSaved, useWarnIfUnsaved} from '$lib/entry-editor/entry-autosave.svelte';
   import {changedTexts, mergeEdit, same, type Edit} from '$lib/entry-editor/merge-edit';
   import UnsavedAlert from '$lib/entry-editor/UnsavedAlert.svelte';
   import {useIdleService} from '$lib/services/idle-service.svelte';
@@ -46,6 +47,7 @@
   });
   const autosave = useEntryAutosave();
   const warnIfUnsaved = useWarnIfUnsaved();
+  const notifyNotSaved = useNotifyNotSaved();
   let loaded: ReadonlyDeep<IEntry> | undefined;
   /** The entry with what was saved here */
   let saved: ReadonlyDeep<IEntry> | undefined;
@@ -109,8 +111,17 @@
   }
   useIdleService().onLeaving(save);
 
-  function close() {
+  function saveOrName() {
     save();
+    if (!open || !mergedInto || !entry || !saved) return;
+    const edited = $state.snapshot(entry);
+    const texts = changedTexts(saved, edited);
+    if (texts.length) notifyNotSaved(edited, texts);
+  }
+  onDestroy(saveOrName); // e.g. it was opened beside a list, and the device is turned
+
+  function close() {
+    saveOrName();
     if (entry) warnIfUnsaved(entry);
     open = false;
   }

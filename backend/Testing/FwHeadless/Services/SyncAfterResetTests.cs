@@ -223,6 +223,30 @@ public class SyncAfterResetTests(SyncSimulationTemplate template) : IClassFixtur
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(Synced);
     }
 
+    /// <summary>That version only deleted the repo, and left no record</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AResetByAnOlderVersion_IsNoticedByTheFirstSync(bool afterAHarmonySync)
+    {
+        var (simulation, oldBackup, _) = await StartWithBackups();
+        await using var _s = simulation;
+        simulation.DeleteRepo();
+        // Such a version didn't write this either
+        File.Delete(Path.Join(simulation.FwDataProject.ProjectsPath, "fw_sent_to_fieldworks.json"));
+        simulation.Hub.Restore(oldBackup);
+        if (afterAHarmonySync) (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        (await simulation.GlossesInLite()).Should().Be(Synced);
+
+        (await simulation.RegenerateSnapshot()).Result.Should().BeOfType<Ok>();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        // The next time that the repo is gone, nobody has reset the project
+        simulation.DeleteRepo();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+    }
+
     [Fact]
     public async Task AHarmonySync_ComparesNoFilesWithAnOlderBackup()
     {

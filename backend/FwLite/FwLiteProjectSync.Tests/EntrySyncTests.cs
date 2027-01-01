@@ -862,6 +862,29 @@ public abstract class EntrySyncTestsBase(ExtraWritingSystemsSyncFixture fixture)
     }
 
     [Fact]
+    public async Task SyncComplexFormsAndComponents_KeepsALinkThatOnlyLoopsWithARemovedOne_WhenAnotherLinkStays()
+    {
+        var a = await Api.CreateEntry(new() { LexemeForm = { { "en", "a" } } });
+        var b = await Api.CreateEntry(new() { LexemeForm = { { "en", "b" } } });
+        var stays = await Api.CreateEntry(new() { LexemeForm = { { "en", "stays" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, stays));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(b, a));
+        Entry[] before = [(await Api.GetEntry(a.Id))!, (await Api.GetEntry(b.Id))!, (await Api.GetEntry(stays.Id))!];
+        Entry[] after = [.. before.Select(e => e.Copy())];
+        // b→a turns around, b→stays doesn't change
+        var turned = ComplexFormComponent.FromEntries(a, b);
+        after[0].ComplexForms = [];
+        after[0].Components = [turned];
+        after[1].Components.RemoveAll(c => c.ComponentEntryId == a.Id);
+        after[1].ComplexForms = [turned];
+
+        await EntrySync.SyncComplexFormsAndComponents(before, after, Api);
+
+        (await Api.GetEntry(a.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(b.Id);
+        (await Api.GetEntry(b.Id))!.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(stays.Id);
+    }
+
+    [Fact]
     public async Task SyncComplexFormsAndComponents_ThrowsExceptionIfEntryNotInBefore()
     {
         // Arrange

@@ -1455,6 +1455,40 @@ public class SyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task DeletingParentSenseInCrdt_WithNewLinkToSubsense_Syncs()
+    {
+        var crdtApi = _fixture.CrdtApi;
+        var fwdataApi = _fixture.FwDataApi;
+        Guid parentId = Guid.NewGuid(), childId = Guid.NewGuid();
+        var entry = await fwdataApi.CreateEntry(new Entry()
+        {
+            LexemeForm = { { "en", "Pear" } },
+            Senses = [new Sense() { Id = parentId, Gloss = { { "en", "parent" } } }]
+        });
+        var complexForm = (await fwdataApi.GetEntry(_complexEntryId))!;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create subsense",
+            "Remove subsense",
+            fwdataApi.Cache.ServiceLocator.ActionHandler,
+            () =>
+            {
+                var child = fwdataApi.Cache.ServiceLocator.GetInstance<ILexSenseFactory>().Create(childId);
+                fwdataApi.EntriesRepository.GetObject(entry.Id).SensesOS[0].SensesOS.Add(child);
+                child.Gloss.set_String(fwdataApi.Cache.DefaultAnalWs, "child");
+            });
+
+        // The delete used to take the subsense along, and then no sync could add the link any more
+        await ImportThenDeleteInCrdtAndSyncTwice(async api =>
+        {
+            await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, entry, childId));
+            await api.DeleteSense(entry.Id, parentId);
+        });
+
+        (await crdtApi.GetEntry(entry.Id))!.Senses.Select(s => s.Id).Should().Equal(childId);
+        (await crdtApi.GetEntry(complexForm.Id))!.Components.Select(c => c.ComponentSenseId).Should().Contain(childId);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task SemanticDomainsSyncBothWays()
     {
         var crdtApi = _fixture.CrdtApi;

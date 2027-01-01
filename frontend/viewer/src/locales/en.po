@@ -2171,6 +2171,18 @@ msgstr "Continuing your unfinished allomorph."
 msgid "Continuing your unfinished entry."
 msgstr "Continuing your unfinished entry."
 
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished example."
+msgstr "Continuing your unfinished example."
+
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished meaning."
+msgstr "Continuing your unfinished meaning."
+
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished sense."
+msgstr "Continuing your unfinished sense."
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Continuing your unfinished word."
 msgstr "Continuing your unfinished word."
@@ -4541,6 +4553,11 @@ msgstr "Let this version use the internet?"
 #: src/lib/shortcuts/KeyboardShortcutsDialog.svelte
 msgid "Letters"
 msgstr "Letters"
+
+#. Shown in the FwLite↔Classic sync panel instead of a number of commits, when Lexbox can't reach the project's Mercurial repository or has no copy of it yet.
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "Lexbox couldn't count the new FieldWorks Classic commits"
+msgstr "Lexbox couldn't count the new FieldWorks Classic commits"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
@@ -7132,8 +7149,8 @@ msgstr "Restore"
 #. Note beside the Restore button of a deleted entry/word in a FieldWorks Classic project, which FieldWorks Lite edits directly. "Restore" is the button's label.
 #: src/lib/restore/RestoreNote.svelte
 #: src/lib/restore/deleted-notice.ts
-msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
-msgstr "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+msgid "Restore adds what FieldWorks Lite shows, except allomorphs. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+msgstr "Restore adds what FieldWorks Lite shows, except allomorphs. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
 #: src/lib/activity/change-labels.ts
@@ -9339,6 +9356,7 @@ msgstr "Unfinished word: {0}"
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
 #: src/lib/merge/merge-labels.ts
+#: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Unknown"

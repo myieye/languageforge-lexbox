@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using LcmCrdt;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Models;
 
@@ -89,6 +90,15 @@ public class LocalApiErrorTests(TwoKindsLocalApiFixture server) : IClassFixture<
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         (await response.Content.ReadFromJsonAsync<JsonObject>())!["note"]!["en"]!["spans"]!.AsArray()
             .Should().OnlyContain(span => span!["ws"]!.GetValue<string>() == "en");
+    }
+
+    /// <summary>The app asks before it merges, and only offers it where it is switched on</summary>
+    [Fact]
+    public void MergingIsNotPartOfTheApi()
+    {
+        var routes = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(e => e.RoutePattern.RawText).ToArray();
+        routes.Should().Contain(route => route!.EndsWith("/entry/{id:Guid}"));
+        routes.Should().NotContain(route => route!.Contains("merge"));
     }
 
     [Theory]

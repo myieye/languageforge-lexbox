@@ -224,7 +224,7 @@ function firstLetters(words: string[], ws: string): IEntryLetter[] {
 }
 
 /** The demo has none, so it counts as local, unless a test has signed somebody in before it was opened. */
-function demoProjectData(): IProjectData | undefined {
+export function demoProjectData(): IProjectData | undefined {
   const lastUserId = sessionStorage.getItem('demo-user') ?? undefined;
   return lastUserId ? {name: projectName, code: projectName, id: 'demo', clientId: 'demo', role: UserProjectRole.Editor, lastUserId} : undefined;
 }

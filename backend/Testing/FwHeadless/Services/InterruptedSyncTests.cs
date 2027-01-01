@@ -377,11 +377,14 @@ public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixtu
         await FailASyncAndEditAgain(simulation, fault, crash);
         if (deleteRepo) simulation.DeleteRepo();
         simulation.Hub.NextFault = SendReceiveFault.PullFails;
+        // Once FieldWorks has the merge, nothing is left that the Harmony sync would have to wait with
+        simulation.Hub.CannotRecover = crash != CrashPoint.BeforeUpload;
 
         (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
 
         PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
         simulation.Hub.NextFault = null;
+        simulation.Hub.CannotRecover = false;
         await ShouldEndUpWithBothEdits(simulation);
     }
 
@@ -471,6 +474,36 @@ public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixtu
         await File.AppendAllTextAsync(simulation.FwDataProject.FilePath, "\n");
         simulation.Hub.HasOtherUncommittedFile = true;
 
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <summary>The recovery rebuilds the project file from the last commit, which doesn't have the merge</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("<languageproject")]
+    public async Task AFileThatIsUncommittedAfterTheProjectFileWasLost_IsNotMistakenForTheMerge(string? leftOfTheFile)
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PullFails);
+        if (leftOfTheFile is null) File.Delete(simulation.FwDataProject.FilePath);
+        else await File.WriteAllTextAsync(simulation.FwDataProject.FilePath, leftOfTheFile);
+        simulation.Hub.HasOtherUncommittedFile = true;
+
+        await ShouldEndUpWithBothEdits(simulation);
+    }
+
+    /// <summary>A Send/Receive of the merge was killed while it wrote the project file</summary>
+    [Fact]
+    public async Task HarmonySync_RepairsTheProjectFile_AndKeepsThePendingMerge()
+    {
+        await using var simulation = await template.StartSimulation();
+        await FailASyncAndEditAgain(simulation, SendReceiveFault.PushFails);
+        await File.WriteAllTextAsync(simulation.FwDataProject.FilePath, "<languageproject");
+
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeTrue();
         await ShouldEndUpWithBothEdits(simulation);
     }
 

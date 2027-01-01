@@ -115,7 +115,8 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
     [InlineData("move an example away", "B(b1:eb a2) C(c1:ea)")]
     [InlineData("move an example into it", "B(b1:ea:eb a2) C(c1)")]
     [InlineData("delete a meaning", "B(b1:eb:ea) C(c1)")]
-    [InlineData("delete the word", "B(b1:eb) C(c1)")]
+    [InlineData("delete the merged meaning", "B(b1:eb:ea a2) C(c1)")]
+    [InlineData("delete the word", "B(b1:eb:ea a2) C(c1)")]
     [InlineData("merge the other word into a third", "C(c1 b1:eb:ea a2 a3:e3)")]
     public async Task MeaningsAndExamples(string lite, string expected)
     {
@@ -137,6 +138,7 @@ public class MergesKeepWhatLiteTypedTests(SyncFixture fixture) : MergeSyncTestsB
             case "move an example away": await MoveExample("C", "c1", "ea"); break;
             case "move an example into it": await MoveExample("A", "a1", "eb"); break;
             case "delete a meaning": await Crdt.DeleteSense(Id("A"), Id("a2")); break;
+            case "delete the merged meaning": await Crdt.DeleteSense(Id("A"), Id("a1")); break;
             case "delete the word": await Crdt.DeleteEntry(Id("A")); break;
             case "merge the other word into a third":
                 await AddSense(Crdt, "A", Sense("a3", "e3"));

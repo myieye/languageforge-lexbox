@@ -42,7 +42,7 @@ public class SyncResultsProcessor(
             return await dataModel.SyncWith(recorder);
         }
         // An AggregateException or any other error means that receiving failed too
-        catch (Exception e) when (ReferenceEquals(e, recorder.SendError))
+        catch (Exception e) when (recorder.SendErrors.Contains(e, ReferenceEqualityComparer.Instance))
         {
             var received = new SyncResults(recorder.Received, [], false);
             try
@@ -61,7 +61,8 @@ public class SyncResultsProcessor(
     private class SyncRecorder(ISyncable remote, SyncRepository syncRepository, Func<Commit[], Task> beforeStoring) : ISyncable
     {
         public Commit[] Received { get; private set; } = [];
-        public Exception? SendError { get; private set; }
+        /// <summary>A push that failed is sent again in other ways, and each can fail</summary>
+        public List<Exception> SendErrors { get; } = [];
 
         public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
         {
@@ -80,7 +81,7 @@ public class SyncResultsProcessor(
             }
             catch (Exception e)
             {
-                SendError = e;
+                SendErrors.Add(e);
                 throw;
             }
         }

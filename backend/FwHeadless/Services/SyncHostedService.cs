@@ -647,10 +647,11 @@ public class SyncWorker(
             pendingMerge = null;
         }
 
-        if (!leavePendingMerge || !File.Exists(fwDataProject.FilePath))
+        var hasWholeFwData = SendReceiveHelpers.HasWholeFwData(fwDataProject);
+        if (!leavePendingMerge || !hasWholeFwData)
         {
-            // A missing file is rebuilt without what wasn't committed
-            if (!File.Exists(fwDataProject.FilePath) && pendingMerge is not null) pendingMerge = await pendingMergeService.MarkFwDataReplaced(fwDataProject, pendingMerge);
+            // A missing or damaged file is rebuilt without what wasn't committed
+            if (!hasWholeFwData && pendingMerge is not null) pendingMerge = await pendingMergeService.MarkFwDataReplaced(fwDataProject, pendingMerge);
             await srService.RecoverInterruptedSendReceive(fwDataProject);
         }
         if (File.Exists(fwDataProject.FilePath))
@@ -693,6 +694,13 @@ public class SyncWorker(
                     fwDataProject.FilePath);
             }
             if (pendingMerge is not null) pendingMerge = await pendingMergeService.MarkFwDataReplaced(fwDataProject, pendingMerge);
+            // Versions that didn't write SentToFieldWorks didn't record resets either. So this may be one, and the clone an older backup
+            if (pendingMerge is null && outdatedMerge is null && ProjectSnapshotService.HasSyncedSuccessfully(fwDataProject)
+                && await SentToFieldWorks.Read(fwDataProject) is null)
+            {
+                logger.LogWarning("The FieldWorks project of {ProjectId} is gone since the last merge, which was by an older version. Treating that as a reset", projectId);
+                await metadataService.RecordRepoResetAsync(projectId, []);
+            }
             try
             {
                 var srResult = await srService.Clone(fwDataProject, projectCode);

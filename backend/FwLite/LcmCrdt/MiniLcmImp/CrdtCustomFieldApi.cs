@@ -53,10 +53,35 @@ public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
         await harmonyChangeWriter.AddChange(new DeleteChange<CustomFieldDefinition>(id));
     }
 
+    private List<IChange>? _collected;
+
     public async Task SetCustomFieldTexts<T>(Guid objectId, IReadOnlyList<CustomFieldText> texts) where T : class, IHasCustomFields
     {
         if (texts.Count == 0) return;
-        await harmonyChangeWriter.AddChanges(texts.Select(t => new SetCustomFieldTextChange<T>(objectId, t.FieldId, t.Ws, t.Text)));
+        var changes = texts.Select(t => new SetCustomFieldTextChange<T>(objectId, t.FieldId, t.Ws, t.Text));
+        if (_collected is null) await harmonyChangeWriter.AddChanges(changes);
+        else _collected.AddRange(changes);
+    }
+
+    /// <summary>
+    /// The first sync of a field can set a text in every word. The history keeps every commit for good, so here all texts that <paramref name="sync"/>
+    /// sets share commits, which are written after it. If it fails, none are written, and the next sync finds them all again.
+    /// </summary>
+    public async Task<T> CollectTexts<T>(Func<Task<T>> sync)
+    {
+        List<IChange> collected = [];
+        _collected = collected;
+        T result;
+        try
+        {
+            result = await sync();
+        }
+        finally
+        {
+            _collected = null;
+        }
+        await harmonyChangeWriter.AddChanges(collected);
+        return result;
     }
 
     /// <summary>

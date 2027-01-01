@@ -221,6 +221,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
                 Role: project.Role.ToUserProjectRole(),
+                // or a download that was killed would be listed as an empty project
                 HideUntilFinished: true)))));
     }
 

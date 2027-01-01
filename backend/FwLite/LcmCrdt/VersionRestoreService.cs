@@ -77,8 +77,7 @@ public class VersionRestoreService(
         if (await dataModel.GetLatest<object>(objectId) is not (Entry or Sense or ExampleSentence)) return null;
         var snapshot = await dataModel.GetLatestSnapshotByObjectId(objectId);
         if (snapshot.EntityIsDeleted) return null;
-        var after = await dataModel.GetAtCommit<IObjectWithId>(commitId, objectId);
-        if (after.DeletedAt is not null) return null;
+        if (await dataModel.FindAtCommit(commitId, objectId) is not IObjectWithId { DeletedAt: null } after) return null;
         // null when the change created the object
         var before = await dataModel.GetBeforeCommit<IObjectWithId>(commitId, objectId);
         if (before?.DeletedAt is not null) before = null;

@@ -89,18 +89,18 @@ public class DataModelSnapshotTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// The versions of the release v2026-12-01, which projects have stored: an app that has a different one can't open
+    /// The versions of release 1, which projects have stored: an app that has a different one can't open
     /// them properly. So unlike the snapshot above this must not be accepted, only extended after a release.
     /// </summary>
     [Fact]
     public void ReleasedModelVersionsAreUnchanged()
     {
-        const int released = 3;
+        const int released = 4;
         var config = new HarmonyConfig();
         LcmCrdtKernel.ConfigureCrdt(config);
         var versions = config.DescribeModelVersions().Split('\n').Take(released).Select(line => line + '\n');
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(versions)));
-        Convert.ToHexString(hash).Should().Be("AF9740B2AB9D392F80F56B2E88106F3B1C739D5F4BFDEDCACC47F7718313EAF9");
+        Convert.ToHexString(hash).Should().Be("25F25019AD3BAB8237EE42C282B03B548EB2C2C108C7EF6E55F73E3FA7BD3DE9");
     }
 
     [Fact]

@@ -72,7 +72,7 @@ public class HubSendReceive(HgHub hub, SendReceiveObserver observer, SafeLogging
     public async Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(FwDataProject project, string? projectCode, string? commitMessage = null)
     {
         // The same check as in the product
-        if (await SendReceiveHelpers.HasMovedToNewerModel(project.ProjectFolder, Branch, progress) && await PendingCommitCountIncoming(project, projectCode) == 0)
+        if (await SendReceiveHelpers.HasMovedToNewerModel(project.ProjectFolder, Branch, progress) && await PendingCommitCountIncoming(project, projectCode) <= 0)
             return new SendReceiveHelpers.LfMergeBridgeResult("Sync failure: FieldWorks users have upgraded the project");
         return await observer.Observe(project, progress, observed => SendReceiveHelpers.SendReceive(project, projectCode, HubUrl, FlexUser.HubLogin, commitMessage: commitMessage, progress: observed));
     }
