@@ -1,3 +1,6 @@
+using FwLiteShared.LocalSync;
+using LcmCrdt.LocalSync;
+using LcmCrdt.Tests.LocalSync;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LcmCrdt.Utils;
@@ -235,6 +238,27 @@ public class OpenProjectTests
     }
 
     [Fact]
+    public async Task AProjectDoesNotSyncWhenReconcilingModelVersionsFailed()
+    {
+        var request = new CreateProjectRequest("Reconcile Fails", $"reconcile-fails-{Guid.NewGuid():N}", Id: Guid.NewGuid(),
+            AfterCreate: (services, _) => services.GetRequiredService<DataModel>().SetLocalState(ModelVersionsKey, EditedModelVersions()));
+
+        await WithProjectFromTemplate(request, "fr", async (services, api) =>
+        {
+            var before = await services.GetRequiredService<DataModel>().GetSyncState();
+            var identity = await services.GetRequiredService<ProjectIdentityService>().GetIdentity();
+            // Any use of the other copy throws something else
+            var syncs = () => services.GetRequiredService<LocalSyncService>().SyncWith(null!, identity);
+            await syncs.Should().ThrowAsync<ProjectUpgradeFailedException>();
+            var hosts = () => services.GetRequiredService<LocalSyncHost>().GetSyncState(request.Id!.Value);
+            await hosts.Should().ThrowAsync<ProjectUpgradeFailedException>();
+
+            await api.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "still saved" } });
+            (await services.GetRequiredService<DataModel>().GetSyncState()).Should().NotBeEquivalentTo(before);
+        }, configureServices: LocalSyncTestHelpers.AddLocalSyncServices);
+    }
+
+    [Fact]
     public async Task OpeningThrowsWhenReconcilingModelVersionsFailsAndConfiguredToThrow()
     {
         var request = new CreateProjectRequest("Reconcile Throws", $"reconcile-throws-{Guid.NewGuid():N}",
@@ -263,11 +287,13 @@ public class OpenProjectTests
         CreateProjectRequest request,
         WritingSystemId vernacularWs,
         Func<IServiceProvider, IMiniLcmApi, Task> test,
-        Action<LcmCrdtConfig>? configure = null)
+        Action<LcmCrdtConfig>? configure = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddTestLcmCrdtClient();
         if (configure is not null) builder.Services.Configure(configure);
+        configureServices?.Invoke(builder.Services);
         using var host = builder.Build();
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

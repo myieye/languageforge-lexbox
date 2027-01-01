@@ -43,7 +43,8 @@ A sync that can't run never throws away local work; the commits stay queued for 
 - **No server:** the project was never uploaded, or no server is configured for it.
 - **Not logged in:** no account for that server. The user can fix this, so it's reported ahead of offline.
 - **Offline:** the server is unreachable, the connection dropped, or the login can't be refreshed.
-- **Unknown error:** the exchange ran but didn't complete.
+- **Unknown error:** the exchange ran but didn't complete. Also when the project couldn't be updated for a new version of the app: what it
+  shows is then older than what it has stored, and it syncs with nobody until the next start of the app has updated it.
 
 None of this touches FieldWorks Classic (FLEx). Getting Harmony data into FwData is a separate, user-triggered job, see
 [The FwHeadless merge](./fwheadless-merge.md).

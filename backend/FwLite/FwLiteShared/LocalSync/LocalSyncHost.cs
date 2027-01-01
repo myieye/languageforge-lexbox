@@ -76,6 +76,7 @@ public class LocalSyncHost(
     {
         var hostedId = currentProjectService.ProjectData.Id;
         if (projectId != hostedId) throw new LocalSyncProjectNotFoundException(projectId, hostedId);
+        currentProjectService.ThrowIfUpgradeFailed();
     }
 }
 

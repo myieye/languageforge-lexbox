@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.Project;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SIL.Harmony;
+using SIL.Harmony.Config;
 
 namespace LcmCrdt;
 
@@ -63,6 +65,7 @@ public class CurrentProjectService(
     public void SetupProjectContextForNewDb(CrdtProject project)
     {
         _project = project;
+        FailedUpgrades.TryRemove(project.DbPath, out _);
     }
 
     public void ClearProjectContext()
@@ -93,6 +96,17 @@ public class CurrentProjectService(
     }
 
     private static readonly ConcurrentDictionary<string, Lazy<Task>> MigrationTasks = [];
+    private static readonly ConcurrentDictionary<string, Exception> FailedUpgrades = [];
+
+    /// <summary>
+    /// Call it before commits are exchanged. After a failed upgrade a project shows less than it has, what came while
+    /// an older app skipped it. Edits made on that are kept and worked out again once the upgrade succeeds, but what a sync works out from the old
+    /// snapshots may not be.
+    /// </summary>
+    public void ThrowIfUpgradeFailed()
+    {
+        if (FailedUpgrades.TryGetValue(Project.DbPath, out var failure)) throw new ProjectUpgradeFailedException(failure);
+    }
     private Task MigrateDb()
     {
         //ensure we only execute migrations once, this avoids race conditions, as well as doing duplicate work on startup
@@ -122,6 +136,7 @@ public class CurrentProjectService(
             try
             {
                 await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+                await LeftoverMigrationLock.Remove(dbContext, logger);
                 await dbContext.Database.MigrateAsync();
                 await ReconcileModelVersions();
 
@@ -146,13 +161,39 @@ public class CurrentProjectService(
         {
             //replays changes authored under model versions this db hasn't applied yet, must run before the db is used
             await services.GetRequiredService<DataModel>().ReconcileModelVersions();
+            FailedUpgrades.TryRemove(Project.DbPath, out _);
         }
         catch (Exception e) when (!services.GetRequiredService<IOptions<LcmCrdtConfig>>().Value.ThrowOnModelVersionReconcileFailure)
         {
-            //rolled back, so the snapshots are the ones the previous app version wrote; retried on the next app start
-            logger.LogError(e, "Failed to reconcile model versions for project {Project}", Project.Name);
+            //rolled back, so the snapshots are the ones the previous app version wrote; retried on the next app start, and no sync until then
+            FailedUpgrades[Project.DbPath] = e;
+            var (projectId, storedVersion) = await DescribeForErrorReport();
+            //the names matter: AnalyticsErrorLoggerProvider reports the project id and the versions, but not the project's name
+            logger.LogError(e,
+                "Failed to reconcile model versions for project {Project} ({ProjectId}), from {StoredModelVersion} to {CurrentModelVersion}",
+                Project.Name, projectId, storedVersion, services.GetRequiredService<IOptions<HarmonyConfig>>().Value.CurrentModelVersion);
         }
     }
+
+    private async Task<(Guid? ProjectId, int? StoredModelVersion)> DescribeForErrorReport()
+    {
+        try
+        {
+            await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+            var projectId = await dbContext.ProjectData.Select(p => (Guid?)p.Id).FirstOrDefaultAsync();
+            var stored = await services.GetRequiredService<DataModel>().GetLocalState<StoredModelVersion>("harmony:modelVersions");
+            //Harmony treats nothing stored as version 0
+            return (projectId, stored?.Version ?? 0);
+        }
+        catch (Exception e)
+        {
+            //the project still has to open, and the failure to report is the first one
+            logger.LogWarning(e, "Failed to look up the model version of project {Project}", Project.Name);
+            return (null, null);
+        }
+    }
+
+    private record StoredModelVersion(int Version);
 
     public async Task SetProjectSyncOrigin(Uri? domain, Guid? id)
     {
