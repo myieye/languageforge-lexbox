@@ -65,8 +65,9 @@ public class RefusedRepairTests
         await FluentActions.Awaiting(() => local.Syncable.SyncWith(new SlowConnection(remote.Syncable, failAfter: 1)))
             .Should().ThrowExactlyAsync<TaskCanceledException>();
 
-        (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id)
-            .Should().BeEquivalentTo(commits.Take(SyncService.PushPartChanges).Select(c => c.Id));
+        // Not BeEquivalentTo: with 2000 ids that don't match, it takes minutes and all memory to say so
+        (await remote.Syncable.GetChanges(new([], []))).MissingFromClient.Select(c => c.Id).ToHashSet()
+            .SetEquals(commits.Take(SyncService.PushPartChanges).Select(c => c.Id)).Should().BeTrue("the oldest are there");
         await local.Syncable.SyncWith(new SlowConnection(remote.Syncable));
         (await remote.Syncable.GetSyncState()).Should().BeEquivalentTo(await local.Syncable.GetSyncState());
     }
