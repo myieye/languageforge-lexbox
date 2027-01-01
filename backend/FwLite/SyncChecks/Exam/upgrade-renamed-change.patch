@@ -1,0 +1,16 @@
+Made up: a type of change gets another name. The ones that old apps still send are skipped as unknown.
+Test: DisplayName~OtherEditsSentByTheOldApp
+Finding: NotApplied: FwLite Entry.Senses
+diff --git a/backend/FwLite/LcmCrdt/Changes/SetOrderChange.cs b/backend/FwLite/LcmCrdt/Changes/SetOrderChange.cs
+index 705502070..0ab3af47c 100644
+--- a/backend/FwLite/LcmCrdt/Changes/SetOrderChange.cs
++++ b/backend/FwLite/LcmCrdt/Changes/SetOrderChange.cs
+@@ -7,7 +7,7 @@ namespace LcmCrdt.Changes;
+ public class SetOrderChange<T>(Guid entityId, double order) : EditChange<T>(entityId), IPolyType
+     where T : class, IOrderableNoId
+ {
+-    public static string TypeName => $"{nameof(SetOrderChange<T>)}:" + typeof(T).Name;
++    public static string TypeName => $"SetOrder:" + typeof(T).Name;
+ 
+     public double Order { get; init; } = order;
+ 

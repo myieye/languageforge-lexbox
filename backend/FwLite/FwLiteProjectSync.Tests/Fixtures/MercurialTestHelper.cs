@@ -27,5 +27,15 @@ public static class MercurialTestHelper
     {
         RunHgCommand(repoPath, $"update \"{rev}\"");
     }
-}
 
+    /// <summary>Writes the files of <paramref name="rev"/> to a new folder, without touching the repository's working copy.</summary>
+    public static void HgArchive(string repoPath, string rev, string destination, string exclude)
+    {
+        RunHgCommand(repoPath, $"archive --rev \"{rev}\" --exclude {exclude} \"{destination}\"");
+    }
+
+    public static string HgLog(string repoPath, string revs, string template)
+    {
+        return RunHgCommand(repoPath, $"log --rev \"{revs}\" --template \"{template}\"");
+    }
+}

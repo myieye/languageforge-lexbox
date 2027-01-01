@@ -1,0 +1,16 @@
+Made up: glosses are left out when the search index is made again, so they can't be found.
+Test: DisplayName~EditsWaitOnTheServer
+Finding: SearchIndexDiffers: Entry.Gloss
+diff --git a/backend/FwLite/LcmCrdt/FullTextSearch/EntrySearchService.cs b/backend/FwLite/LcmCrdt/FullTextSearch/EntrySearchService.cs
+index 4ef85f84a..8ccd55abd 100644
+--- a/backend/FwLite/LcmCrdt/FullTextSearch/EntrySearchService.cs
++++ b/backend/FwLite/LcmCrdt/FullTextSearch/EntrySearchService.cs
+@@ -340,7 +340,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
+             LexemeForm = LexemeForm(writingSystems, entry),
+             CitationForm = CitationForm(writingSystems, entry),
+             Definition = Definition(writingSystems, entry),
+-            Gloss = Gloss(writingSystems, entry)
++            Gloss = ""
+         };
+     }
+ 

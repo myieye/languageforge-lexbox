@@ -1,0 +1,36 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
+
+namespace SyncChecks.Checks;
+
+/// <summary>Turns logged errors into findings, because the code under test often logs a problem and carries on.</summary>
+public sealed class ErrorRecorder : ILoggerProvider
+{
+    private readonly ConcurrentQueue<string> _errors = [];
+
+    public IReadOnlyList<Finding> TakeErrors()
+    {
+        var errors = new List<string>();
+        while (_errors.TryDequeue(out var error)) errors.Add(error);
+        return [.. errors.CountBy(e => e).Select(e => new Finding(FindingKind.ErrorLogged, e.Key, e.Value))];
+    }
+
+    public ILogger CreateLogger(string categoryName) => new Logger(categoryName, _errors);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Logger(string category, ConcurrentQueue<string> errors) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        // The message can quote project content, so only say who logged it
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) errors.Enqueue(exception is null ? category : $"{category}: {exception.GetType().Name}");
+        }
+    }
+}

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Mercurial4ChorusDestDir>$(MSBuildProjectDirectory)</Mercurial4ChorusDestDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="GitHubActionsTestLogger">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="SIL.ChorusPlugin.LfMergeBridge" />
+    <PackageReference Include="SIL.Chorus.Mercurial" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\Harmony.App.References.props" />
+  <ItemGroup>
+    <!-- Reading raw project files, and the temporary folders -->
+    <ProjectReference Include="..\SyncChecks.csproj" />
+    <!-- The server under test. Its output holds chorusmerge too, which has to be beside Chorus. -->
+    <ProjectReference Include="..\..\..\FwHeadless\FwHeadless.csproj" Aliases="global,FwHeadlessProject" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Projects\Small\**" LinkBase="Small" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- FLEx Bridge starts FixFwData after a merge and expects it beside itself, so put it there as FwHeadless's publish does -->
+  <Target Name="PublishFixFwData" AfterTargets="Build">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\..\..\FixFwData\FixFwData.csproj" Targets="Publish"
+             Properties="Configuration=$(Configuration);NoBuild=true;PublishDir=$(MSBuildProjectDirectory)\$(OutDir)" />
+  </Target>
+  <!-- The package puts Mercurial in this folder during the build. That is too late for an item outside a target, so the first build would miss it. -->
+  <Target Name="CopyMercurialToOutput" AfterTargets="Build">
+    <ItemGroup>
+      <_MercurialFile Include="Mercurial\**;MercurialExtensions\**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_MercurialFile)" DestinationFiles="@(_MercurialFile->'$(OutDir)%(RelativeDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

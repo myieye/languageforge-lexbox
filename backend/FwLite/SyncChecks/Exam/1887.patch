@@ -1,0 +1,17 @@
+Writing system order was not synced.
+Test: DisplayName~WritingSystemTests.Order_EditedInFlex
+Finding: NotApplied: FwLite WritingSystems.Vernacular
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/WritingSystemSync.cs b/backend/FwLite/MiniLcm/SyncHelpers/WritingSystemSync.cs
+index 5f998055..60cf305c 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/WritingSystemSync.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/WritingSystemSync.cs
+@@ -94,8 +94,7 @@ public static class WritingSystemSync
+                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
+                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
+                 );
+-            await api.MoveWritingSystem(value.WsId, value.Type, betweenWsId);
+-            return 1;
++            return 0;
+         }
+ 
+         public Task<int> Replace(WritingSystem before, WritingSystem after)

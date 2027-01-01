@@ -300,9 +300,9 @@ public static class SendReceiveHelpers
         {
             throw new Exception($"""
                                  Failed to execute command {cmd}, with exit code {result.ExitCode},
-                                 ======= output =======
+                                 ======= output 
                                  output: {result.StandardOutput}
-                                 ======= error =======
+                                 ======= error 
                                  error: {result.StandardError}
                                  """);
         }
