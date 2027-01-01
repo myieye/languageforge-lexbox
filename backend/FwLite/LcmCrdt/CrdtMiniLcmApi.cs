@@ -335,6 +335,12 @@ public class CrdtMiniLcmApi(
         return await entryApi.GetEntry(id);
     }
 
+    /// <inheritdoc cref="Data.MovedIntoDeleted"/>
+    public Task<Data.MovedIntoDeleted> FindMovedIntoDeleted(IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, Guid> leftInFieldWorks)
+    {
+        return entryApi.FindMovedIntoDeleted(ids, leftInFieldWorks);
+    }
+
     public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
     {
         return await entryApi.GetEntriesByIds(ids);
@@ -446,6 +452,11 @@ public class CrdtMiniLcmApi(
         BetweenPosition? between = null)
     {
         return await exampleSentenceApi.CreateExampleSentence(entryId, senseId, exampleSentence, between);
+    }
+
+    public async Task<ExampleSentence?> GetExampleSentence(Guid id)
+    {
+        return await exampleSentenceApi.GetExampleSentence(id);
     }
 
     public async Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)

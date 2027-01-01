@@ -80,6 +80,15 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+A move in FieldWorks Lite can arrive late, for example from a device that was offline, when the entry or sense that something was moved into
+has already been deleted in FieldWorks. Harmony then deletes what was moved, but FieldWorks still has it in its old place, and nobody deleted it.
+So [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LateMoves.cs) first creates it again in Harmony
+where it was at the last merge, with what FieldWorks Lite changed in it since then and with its links to complex forms.
+It doesn't do that when somebody in FieldWorks Lite deleted it, or what it was in at that time.
+
+The same goes for the opposite: FieldWorks Lite deletes an entry that FieldWorks merged into another one, or took a sense out of. The senses stay where
+FieldWorks put them, as they do between two FieldWorks users, whichever of the two arrives first. A sense or example that was deleted by itself in FieldWorks Lite stays deleted.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types and
 morph types are synced before entries, because entries reference them. Complex forms are two-phase for the same
 reason. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless

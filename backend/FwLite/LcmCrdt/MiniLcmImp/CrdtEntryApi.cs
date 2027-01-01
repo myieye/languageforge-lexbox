@@ -46,6 +46,13 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id);
     }
 
+    /// <inheritdoc cref="MovedIntoDeleted"/>
+    public async Task<MovedIntoDeleted> FindMovedIntoDeleted(IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, Guid> leftInFieldWorks)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.FindMovedIntoDeleted(ids, leftInFieldWorks);
+    }
+
     public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
