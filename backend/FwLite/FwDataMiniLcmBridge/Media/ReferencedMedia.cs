@@ -12,22 +12,25 @@ public static class ReferencedMedia
         LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId, CmTranslationTags.kClassId,
         MoFormTags.kClassId, LexPronunciationTags.kClassId, LexEtymologyTags.kClassId, LexExtendedNoteTags.kClassId,
         CmPictureTags.kClassId, LexEntryRefTags.kClassId, LexReferenceTags.kClassId, ReversalIndexEntryTags.kClassId,
-        CmPossibilityTags.kClassId,
+        CmPossibilityTags.kClassId, // and its subclasses: parts of speech, semantic domains
     ];
 
-    /// <summary>The files that pictures and recordings in the dictionary refer to, whether they exist or not. Looks through the whole dictionary.</summary>
+    /// <summary>The files that FieldWorks has links to, in the dictionary and its lists, whether they exist or not. Looks through the whole dictionary.</summary>
     /// <param name="cache">the project</param>
     /// <param name="linkedFilesFolder">see <see cref="IMediaAdapter.LinkedFilesFolder"/></param>
     public static IEnumerable<string> ReferencedMediaPaths(this LcmCache cache, string linkedFilesFolder)
     {
-        var pictures = cache.ServiceLocator.GetInstance<ICmPictureRepository>().AllInstances()
-            .Select(picture => picture.PictureFileRA?.InternalPath)
+        var pictures = cache.ServiceLocator.GetInstance<ICmPictureRepository>().AllInstances().Select(picture => picture.PictureFileRA);
+        // FieldWorks links a pronunciation's recordings like this
+        var media = cache.ServiceLocator.GetInstance<ICmMediaRepository>().AllInstances().Select(media => media.MediaFileRA);
+        var files = pictures.Concat(media)
+            .Select(file => file?.InternalPath)
             .Where(path => !string.IsNullOrEmpty(path))
             .Select(path => LinkedFilesRelativePathHelper.GetFullPathFromRelativeLFPath(path, linkedFilesFolder));
-        return pictures.Concat(cache.AudioPaths(linkedFilesFolder));
+        return files.Concat(cache.AudioPaths(linkedFilesFolder));
     }
 
-    /// <summary>Recordings have no object of their own, only their file name as the text of an audio writing system.</summary>
+    /// <summary>Most recordings have no object of their own, only their file name as the text of an audio writing system.</summary>
     private static IEnumerable<string> AudioPaths(this LcmCache cache, string linkedFilesFolder)
     {
         int[] audioWritingSystems = [.. cache.ServiceLocator.WritingSystems.AllWritingSystems

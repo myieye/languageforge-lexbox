@@ -2114,7 +2114,6 @@ public class FwDataMiniLcmApi(
         if (fullPath is null) return;
         if (LinkedFilesFolder != Cache.LangProject.LinkedFilesRootDir)
         {
-            if (MediaUriFromLcmPicture(lcmPicture) == mediaUri) return; // FieldWorks may need the path it has
             SetPictureFileInOurFolder(lcmPicture, Path.GetRelativePath(LinkedFilesFolder, fullPath).Normalize(NormalizationForm.FormD));
             return;
         }
