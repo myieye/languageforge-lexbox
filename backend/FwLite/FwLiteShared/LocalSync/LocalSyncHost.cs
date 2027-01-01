@@ -49,6 +49,7 @@ public class LocalSyncHost(
             if (newCommits.Length == 0) return;
             // the joiner's Lexbox upload date isn't ours; keeping it would report a Lexbox sync this device never did
             foreach (var commit in newCommits) commit.SetSyncDate(null);
+            await syncResultsProcessor.MarkCommentsUnreadAhead(newCommits);
             await ((ISyncable)dataModel).AddRangeFromSync(newCommits);
             var results = new SyncResults(newCommits, [], true);
             await syncResultsProcessor.RestoreLateParts(remote: null, results, newCommits);

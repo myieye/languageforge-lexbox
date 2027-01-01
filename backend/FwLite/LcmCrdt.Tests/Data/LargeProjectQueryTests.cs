@@ -1,11 +1,17 @@
 using System.Data.Common;
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.FullTextSearch;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using MiniLcm.Filtering;
+using LcmCrdt.Tests.Utils;
+using SIL.Harmony;
+using SIL.Harmony.Db;
 using SQLitePCL;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Data;
 
@@ -99,6 +105,60 @@ public class LargeProjectQueryTests : IAsyncLifetime
         (await History.GetHistory(target.Id)).Select(h => (h.CommitId, h.changeIndex, h.ChangeName)).Should().Equal(expected);
     }
 
+    /// <summary>Compared with reading every change: those of the word, and those that go into it. Also of words that are merged, deleted or restored, and of an edit that arrived first</summary>
+    [Fact]
+    public async Task TheHistoryOfEveryWord_HasAllItsChangesInOrder()
+    {
+        var client = Guid.NewGuid();
+        var words = new List<Entry>();
+        foreach (var headword in new[] { "one", "two", "three", "four" }) words.Add(await NewEntry(headword));
+        var (one, two, three, four) = (words[0], words[1], words[2], words[3]);
+        await _fixture.DataModel.AddChange(client, new MergeChange<Entry>(one.Id, two.Id, [new CombinedSense(one.Senses[0].Id, two.Senses[0].Id)]));
+        await _fixture.DataModel.AddChange(client, new MergeChange<Entry>(two.Id, three.Id));
+        await _fixture.DataModel.AddChange(client, new UndoMergeChange<Entry>(one.Id, two.Id));
+        await _fixture.DataModel.AddChange(client, new MergeChange<Sense>(two.Senses[0].Id, three.Senses[0].Id));
+        await Api.DeleteEntry(four.Id);
+        await _fixture.GetService<EntryRestoreService>().RestoreEntry(four.Id);
+        await _fixture.DataModel.AddChange(client, new MergeChange<Entry>(four.Id, three.Id));
+        var late = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "late" } };
+        var edit = new JsonPatchChange<Entry>(late.Id, new JsonPatchDocument<Entry>().Replace(e => e.CitationForm["en"], "edited"));
+        await ((ISyncable)_fixture.DataModel).AddRangeFromSync([SyncedCommit.Create(DateTimeOffset.UtcNow.AddMinutes(1), edit)]);
+        await ((ISyncable)_fixture.DataModel).AddRangeFromSync([SyncedCommit.Create(DateTimeOffset.UtcNow.AddMinutes(2), new CreateEntryChange(late), new MergeChange<Entry>(late.Id, three.Id))]);
+
+        var commits = await ((ICrdtDbContext)_fixture.DbContext).Commits.AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync();
+        var all = commits.OrderBy(c => c.CompareKey).SelectMany(c => c.ChangeEntities.OrderBy(e => e.Index)
+            .Select(e => (c.Id, e.Index, e.EntityId, IntoId: e.Change.GetType().GetProperty("IntoId")?.GetValue(e.Change) as Guid?))).ToArray();
+        foreach (var id in words.Append(late).SelectMany(e => e.Senses.Select(s => s.Id).Append(e.Id)))
+        {
+            var expected = all.Where(c => c.EntityId == id || c.IntoId == id).Select(c => (c.Id, c.Index)).ToArray();
+            expected.Should().NotBeEmpty();
+            (await History.GetHistory(id)).Select(h => (h.CommitId, h.changeIndex)).Should().Equal(expected);
+        }
+    }
+
+    [Theory]
+    [InlineData("Senses=null", null, false)]
+    [InlineData("LexemeForm[en]=*a", null, false)]
+    [InlineData(null, "l", false)]
+    [InlineData(null, null, true)]
+    [InlineData("LexemeForm[en]=*a", "l", true)]
+    public async Task ThePagesOfAFilteredList_AreTheWholeList(string? filter, string? letter, bool needsReview)
+    {
+        foreach (var headword in new[] { "lamba", "lima", "lima", "mlima", "taa", "lala" }) await NewEntry(headword);
+        foreach (var headword in new[] { "lima", "laa", "taa" }) await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = headword } });
+        foreach (var field in Enum.GetValues<SortField>())
+        foreach (var ascending in new[] { true, false })
+        {
+            QueryOptions Page(int count, int offset) => new(new SortOptions(field, Ascending: ascending), letter is null ? null : new ExemplarOptions(letter, "en"), count, offset,
+                filter is null ? null : new EntryFilter { GridifyFilter = filter }) { NeedsReview = needsReview };
+            var all = await Api.GetEntries(Page(QueryOptions.QueryAll, 0)).ToListAsync();
+            all.Should().HaveCountGreaterThan(2);
+            var pages = new List<Entry>();
+            for (var offset = 0; offset < all.Count; offset += 2) pages.AddRange(await Api.GetEntries(Page(2, offset)).ToListAsync());
+            pages.Should().BeEquivalentTo(all, options => options.WithStrictOrdering());
+        }
+    }
+
     [Theory]
     [InlineData(SortField.Headword, true, null)]
     [InlineData(SortField.Headword, false, null)]
@@ -165,10 +225,9 @@ public class LargeProjectQueryTests : IAsyncLifetime
         var statement = _recorder.Stop().Should().ContainSingle(sql => sql.StartsWith("DELETE FROM EntrySearchRecord ")).Subject;
 
         var plan = await QueryPlan(statement);
-        plan.Should().Contain(step => step.Contains("IX_EntrySearchRecord_Id"))
-            .And.NotContain(step => step.StartsWith("SCAN EntrySearchRecord_content"));
+        plan.Should().Contain(step => step.StartsWith("SEARCH EntrySearchRow USING PRIMARY KEY"));
         // FTS5 calls everything a scan. With "=" it looks up one row
-        plan.Where(step => step.StartsWith("SCAN EntrySearchRecord ")).Should().OnlyContain(step => step.EndsWith("="));
+        plan.Where(step => step.StartsWith("SCAN EntrySearchRecord ")).Should().ContainSingle().Which.Should().EndWith("=");
         (await _fixture.DbContext.Set<EntrySearchRecord>().CountAsync()).Should().Be(2);
         (await Api.SearchEntries("house").Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
         (await Api.SearchEntries("gloss of nyumba").ToArrayAsync()).Should().BeEmpty();

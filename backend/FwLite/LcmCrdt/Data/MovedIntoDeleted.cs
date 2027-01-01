@@ -57,12 +57,12 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
         async Task<HashSet<Guid>> OnlyLost(Guid[] candidates)
         {
             await LoadHistory(candidates);
-            return [.. candidates.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0)).ToArray() is { Length: > 0 } deletes ? deletes.All(d => d.ByFieldWorks) : IsInMissing(id))];
+            return [.. candidates.Where(id => Deletes(id, (DateTimeOffset.MaxValue, 0, default, 0), []).ToArray() is { Length: > 0 } deletes ? deletes.All(d => d.ByFieldWorks) : IsInMissing(id, []))];
         }
 
         // Moved into something whose create hasn't arrived yet. Nobody deleted it, and once the create is here it is there
-        bool IsInMissing(Guid id) => history[id].Select(step => NewParent(step.Change)).LastOrDefault(p => p is not null) is { } parent
-            && (!history[parent].Any(step => step.Change.Undeletes()) || IsInMissing(parent));
+        bool IsInMissing(Guid id, HashSet<Guid> visited) => visited.Add(id) && history[id].Select(step => NewParent(step.Change)).LastOrDefault(p => p is not null) is { } parent
+            && (!history[parent].Any(step => step.Change.Undeletes()) || IsInMissing(parent, visited));
 
         // One query for all of them, one for what they were in, and one for what that was in
         async Task LoadHistory(Guid[] next)
@@ -80,8 +80,11 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
             }
         }
 
-        IEnumerable<Step> Deletes(Guid id, (DateTimeOffset, long, Guid, int) until)
+        // inside: what this is about and is in it. Something can be moved back to where it was, so only these are left out, not everything that was looked at
+        IEnumerable<Step> Deletes(Guid id, (DateTimeOffset, long, Guid, int) until, Guid[] inside)
         {
+            if (inside.Contains(id)) return [];
+            inside = [.. inside, id];
             var steps = Array.FindAll(history[id], step => step.Time.CompareTo(until) < 0);
             // Creating it again undoes a delete
             var lastCreate = Array.FindLastIndex(steps, step => step.Change.Undeletes());
@@ -94,7 +97,7 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
             {
                 var parentId = NewParent(move.Item.Change)!.Value;
                 Step? next = move.Index + 1 < moves.Length ? moves[move.Index + 1] : null;
-                var deletes = Deletes(parentId, next?.Time ?? until);
+                var deletes = Deletes(parentId, next?.Time ?? until, inside);
                 var wasTakenOutByFieldWorks = next?.ByFieldWorks ?? (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
                 // Not a merge in FW Lite: it moved this too, and somebody can have deleted it there
                 return wasTakenOutByFieldWorks ? deletes.Select(d => d.Change is MergeChange<Entry> or MergeChange<Sense> ? d : d with { ByFieldWorks = true }) : deletes;

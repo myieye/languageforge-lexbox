@@ -247,8 +247,8 @@ In a task or a dialog, for example for the caption of a picture, it is the other
 the other person stays, and a message shows yours, so you can copy it.
 
 Closing a task saves what you typed too. If you choose **Skip**, your text is kept until that word
-comes up again or you close the app. A new word, meaning, example or comment that you didn't finish is also kept until
-you add it, choose **Cancel** or close the app. In the app for phones and tablets, it is kept after that too.
+comes up again. A new word, meaning, example or comment that you didn't finish is also kept until
+you add it or choose **Cancel**, for up to a month. On Linux, it goes when you close the app.
 
 See [How sync works](/fw-lite/how-sync-works) for what happens to your changes, what to do
 if someone doesn't see them, and how FieldWorks Classic fits in.

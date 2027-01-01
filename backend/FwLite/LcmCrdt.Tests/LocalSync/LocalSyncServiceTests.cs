@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Linq;
+using FwLiteShared.Sync;
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.Changes;
@@ -120,6 +121,32 @@ public class LocalSyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WhenTheAppStopsRightAfterStoring_CommentsAreStillUnread()
+    {
+        await CommentOnANewEntry();
+        var remote = OverJsonFrom(_other);
+
+        await _local.GetService<SyncResultsProcessor>().SyncWith(remote);
+        // The app stops here. Nothing is left for the next sync to bring
+        (await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other))).Synced.Should().BeTrue();
+
+        (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task WhenStoringFails_NoCommentCountsAsUnread()
+    {
+        await CommentOnANewEntry();
+        var remote = new UnreliableCopy(OverJsonFrom(_other)) { HasABrokenCommit = true };
+
+        var sync = async () => await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other));
+
+        await sync.Should().ThrowAsync<Exception>();
+        (await _local.Api.CountUnreadComments()).Should().Be(0);
+        (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task WhenReceivingFailsToo_NothingIsAnnounced()
     {
         var onOther = await CommentOnANewEntry();
@@ -223,7 +250,7 @@ public class LocalSyncServiceTests : IAsyncLifetime
     /// <summary>A copy that can be read but not written to.</summary>
     private class UnreliableCopy(ISyncable inner) : ISyncable
     {
-        /// <summary>What a peer does to recover commits it thinks we miss</summary>
+        /// <summary>What a peer does to recover commits it thinks we miss. Without the first one: with that, it would look like a download</summary>
         public bool ResendsEverything { get; init; }
 
         /// <summary>The reply to an upload is lost, so it seems to have failed</summary>
@@ -239,6 +266,7 @@ public class LocalSyncServiceTests : IAsyncLifetime
         public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
         {
             var changes = await inner.GetChanges(ResendsEverything ? new SyncState([], []) : otherHeads);
+            if (ResendsEverything) changes = changes with { MissingFromClient = [.. changes.MissingFromClient.DefaultOrder().Skip(1)] };
             return HasABrokenCommit ? changes with { MissingFromClient = [.. changes.MissingFromClient, new TestCommit { ClientId = Guid.NewGuid(), HybridDateTime = null! }] } : changes;
         }
 

@@ -298,7 +298,7 @@
       const candidates = [...inputs].filter(input => input.checkVisibility() && isEditable(input));
       const target = candidates.find(input => input instanceof HTMLButtonElement
         || !(input instanceof HTMLInputElement ? input.value : input.textContent)) ?? candidates[0]
-        ?? fields.querySelector<HTMLElement>('[role="combobox"]'); // nothing to type in, such as a part of speech
+        ?? [...fields.querySelectorAll<HTMLElement>('[role="combobox"]')].find(box => box.checkVisibility()); // nothing to type in, such as a part of speech
       target?.focus();
       // What the field belongs to stays in view with it. The last highlight is the example, inside its meaning
       if (scroller) scroller.scrollTop = 0;

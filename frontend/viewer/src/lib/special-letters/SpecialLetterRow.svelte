@@ -187,10 +187,14 @@
   }
 
   // Where the phone keyboard covers the page instead of shrinking it (iPhone), the row moves up to stay above it.
-  function placeAboveKeyboard() {
+  async function placeAboveKeyboard() {
+    // A dialog that is still sliding in is below the window too, but not because of a keyboard
+    await Promise.allSettled(dialogOf(anchor)?.getAnimations().map(({finished}) => finished) ?? []);
     const viewport = window.visualViewport;
     if (!row || !viewport) return;
-    const bottom = row.getBoundingClientRect().bottom + lift;
+    // The newest lift may not be on the screen yet
+    const shownLift = new DOMMatrixReadOnly(getComputedStyle(row).transform).f;
+    const bottom = row.getBoundingClientRect().bottom - shownLift;
     lift = Math.max(0, bottom - (viewport.offsetTop + viewport.height));
   }
 
@@ -207,15 +211,11 @@
 
   $effect(() => {
     if (!letters.length || !row || !visible) return;
-    placeAboveKeyboard();
-    void revealField();
+    const onViewportChange = () => void placeAboveKeyboard().then(revealField);
+    onViewportChange();
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const onViewportChange = () => {
-      placeAboveKeyboard();
-      void revealField();
-    };
-    const cleanups = [on(viewport, 'resize', onViewportChange), on(viewport, 'scroll', placeAboveKeyboard)];
+    const cleanups = [on(viewport, 'resize', onViewportChange), on(viewport, 'scroll', () => void placeAboveKeyboard())];
     return () => cleanups.forEach((cleanup) => cleanup());
   });
 </script>

@@ -1,0 +1,63 @@
+OLD open A browse cold	11056	7.66
+A open again (reload) until rows	1997	2.93
+A search "goat" after the last key	829	2.93
+A search "ba" after the last key	1278	2.93
+A search "bitter drum" after the last key	433	2.93
+A search "nyumba" after the last key	258	3.73
+A search "بت" after the last key	1098	3.73
+A search "canoe" after the last key	330	3.73
+A clear search	283	3.73
+A filter: missing (first option)	438	3.75
+A search in a filtered list	1276	3.75
+A clear it	417	3.75
+A sort by gloss	618	3.44
+A gloss order: jump to the middle	76	3.44
+A search in gloss order "drum"	649	3.44
+A gloss order: letter S	423	3.89
+A letter M	454	3.73
+A letter W	398	3.73
+A letter D	353	3.73
+A open a word	421	3.09
+B phone open a word	570	2.92
+B phone Tasks page	1467	2.39
+A open a word	42	3.29
+A open a word	152	2.78
+A history of a word with 12 changes	1245	3.20
+A restore an older version	186	2.57
+B phone open a word	274	2.53
+A open a word	146	2.66
+A open a word	147	2.09
+A merge two words	857	2.17
+B phone open a word	190	2.17
+A open a word	210	1.84
+A open a word	203	1.77
+A open a word	34	1.65
+A Activity page	335	1.55
+A Dashboard	121	1.55
+A Possible duplicates	103	1.55
+A Media manager	613	1.46
+A Possible duplicates until compared	647	1.33
+B phone open a word	214	1.33
+B phone open a word	173	1.31
+B phone open a word	353	1.76
+A open a word	253	1.52
+A open a word	1478	3.24
+B phone open a word	368	3.30
+A create the example project	35	3.01
+A open a word	59	4.20
+A open a word	60	2.01
+B phone open a word	648	1.28
+A open a word with 40 meanings, 120 examples	3485	3.05
+new opens a word with 40 meanings	3302	1.56
+develop opens a word with 40 meanings	2425	1.25
+B phone search "canoe"	986	2.10
+B phone search "ba"	6432	4.61
+B phone search "to cook fish"	321	4.61
+B phone search "kup"	285	4.61
+A open a word	444	4.40
+B phone search "ba"	898	5.24
+B phone search "canoe"	324	5.24
+B phone search "mb"	746	5.24
+B phone search "zi"	810	5.46
+B phone search "ba"	828	5.46
+B phone search "ng"	817	5.46

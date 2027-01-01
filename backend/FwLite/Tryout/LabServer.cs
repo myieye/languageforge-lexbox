@@ -15,7 +15,7 @@ public static class LabServer
     {
         await using var db = NpgsqlDataSource.Create(pg);
         await using (var c = db.CreateCommand("CREATE TABLE IF NOT EXISTS crdt(id uuid primary key, client uuid, dt timestamptz, counter bigint, meta text, changes jsonb)")) await c.ExecuteNonQueryAsync();
-        var b = WebApplication.CreateSlimBuilder(); b.Logging.ClearProviders(); b.WebHost.UseUrls(url); var app = b.Build();
+        var b = WebApplication.CreateSlimBuilder(); b.Logging.ClearProviders(); b.WebHost.UseUrls(url).ConfigureKestrel(o => o.Limits.MaxRequestBodySize = null); var app = b.Build();
         // Kept in memory: with a large project, reading every commit for every sync would be the slowest part of the whole try-out
         var known = new Dictionary<Guid, ServerCommit>(); ServerCommit[] sorted = null; var gate = new SemaphoreSlim(1);
         async Task Load(Guid[] ids)
@@ -33,6 +33,7 @@ public static class LabServer
         app.MapPost("/api/crdt/{id}/changes", async (Guid id, SyncState theirs) => { var st = await State(); return new { MissingFromClient = (await All()).GetCommitsMissingFromRemote<ServerCommit, ServerJsonChange>(st, theirs).ToArray(), ServerSyncState = st }; });
         app.MapPost("/api/crdt/{id}/add", async (Guid id, ServerCommit[] added) =>
         {
+            known = null;
             foreach (var x in added)
             {
                 await using var c = db.CreateCommand("INSERT INTO crdt VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING");

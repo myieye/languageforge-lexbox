@@ -147,21 +147,21 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             .SqlQuery<long>($"SELECT rowid AS Value FROM EntrySearchRecord WHERE Id = {entry.Id}").SingleAsync();
     }
 
-    /// <summary>The id isn't indexed, so each lookup by id reads the whole table, however few words changed.</summary>
+    /// <summary>The id isn't indexed, so each lookup by id alone reads the whole table, however few words changed. Only new words need one: their rows aren't known.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(60)]
-    public async Task ASaveReadsTheIndexOnceHoweverManyWordsItChanges(int words)
+    public async Task OnlyASaveOfNewWordsReadsTheWholeIndex_AndOnlyOnce(int words)
     {
         var client = Guid.NewGuid();
         Entry[] entries = [.. Enumerable.Range(0, words).Select(i => new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = $"word{i}" } })];
         Sense[] senses = [.. entries.Select(e => new Sense { Id = Guid.NewGuid(), EntryId = e.Id, Gloss = { ["en"] = "gloss" } })];
 
         (await IndexReads([.. entries.Select(e => new CreateEntryChange(e)), .. senses.Select(s => new CreateSenseChange(s, s.EntryId))])).Should().Be(1);
-        (await IndexReads(senses.Select(s => Patch<Sense>(s.Id, p => p.Replace(x => x.Gloss, new MultiString { ["en"] = "edited" }))))).Should().Be(1);
+        (await IndexReads(senses.Select(s => Patch<Sense>(s.Id, p => p.Replace(x => x.Gloss, new MultiString { ["en"] = "edited" }))))).Should().Be(0);
         (await _first.DbContext.Set<EntrySearchRecord>().CountAsync(r => r.Gloss == "edited")).Should().Be(words);
         (await IndexReads(senses.Select(s => new SetPartOfSpeechChange(s.Id, null)))).Should().Be(0);
-        (await IndexReads(entries.Select(e => new DeleteChange<Entry>(e.Id)))).Should().Be(1);
+        (await IndexReads(entries.Select(e => new DeleteChange<Entry>(e.Id)))).Should().Be(0);
         (await _first.DbContext.Set<EntrySearchRecord>().CountAsync()).Should().Be(0);
 
         async Task<int> IndexReads(IEnumerable<IChange> changes)
@@ -171,6 +171,8 @@ public class SearchIndexStaysCurrentTests(ITestOutputHelper output) : IAsyncLife
             _indexUpdate.Statements.Clear();
             await _first.DataModel.AddChanges(client, changes);
             return _indexUpdate.Statements.Count(sql => sql.Contains(nameof(EntrySearchRecord))
+                // These go to single rows
+                && !sql.Contains("AND rowid IN (SELECT RowId FROM EntrySearchRow") && !sql.Contains("ORDER BY rowid DESC LIMIT 1")
                 // A new connection reads the settings of the full-text table when it first opens that, not the index
                 && !sql.Contains($"{nameof(EntrySearchRecord)}_config")
                 // Asks which columns the table has, which reads no rows

@@ -1,6 +1,7 @@
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.Data;
+using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Core;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
@@ -199,6 +200,26 @@ public class LocalSyncHostTests : IAsyncLifetime
         await Host.AddRange(ProjectId, JsonRoundTrip(everything.MissingFromClient, JsonOptions(_host)));
 
         (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhenTheHostStopsRightAfterStoring_TheJoinersCommentsAreStillUnread()
+    {
+        var entry = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { { "en", "commented" } } });
+        await _joiner.Api.CreateCommentThread(
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = entry.Id },
+            new UserComment { Id = Guid.NewGuid(), Text = "from the joiner" });
+        // Nothing is written about comments once they are stored, as if the app was gone by then
+        await _host.DbContext.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER Stopped BEFORE INSERT ON UnreadComments WHEN EXISTS (SELECT 1 FROM UserComment WHERE Id = NEW.CommentId)
+            BEGIN SELECT RAISE(ABORT, 'The app was stopped'); END
+            """);
+
+        await Record.ExceptionAsync(() => _joiner.DataModel.SyncWith(HostWire()));
+        await _host.DbContext.Database.ExecuteSqlRawAsync("DROP TRIGGER Stopped");
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
     }
 
     [Fact]

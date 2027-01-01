@@ -1,7 +1,9 @@
 using System.Text.Json;
 using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
+using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
+using FwLiteShared.Services;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.MediaServer;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +20,7 @@ public class OpenFromFolderTests : IAsyncLifetime
     private readonly TempFolder _folder = new();
     private readonly TempFolder _otherDeviceProjects = new();
     private readonly MiniLcmApiFixture _otherDevice;
+    private Action _whileDownloading = () => { };
 
     public OpenFromFolderTests()
     {
@@ -32,6 +35,7 @@ public class OpenFromFolderTests : IAsyncLifetime
             AddLocalSyncServices(services);
             services.Configure<LcmCrdtConfig>(config => config.ProjectPath = _otherDeviceProjects.Path);
             services.AddSingleton<ILocalAuthorProvider, PreferencesLocalAuthorProvider>();
+            services.AddSingleton<IPreferencesService>(new WatchedPreferences(() => _whileDownloading()));
         });
     }
 
@@ -85,6 +89,50 @@ public class OpenFromFolderTests : IAsyncLifetime
         (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
     }
 
+    // Otherwise an app that is stopped during the download has an empty project, which can't be opened or downloaded again
+    [Fact]
+    public async Task AProjectIsNotOnThisDeviceUntilItsDownloadIsComplete()
+    {
+        await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        var projects = _otherDevice.GetService<CrdtProjectsService>();
+        var existsWhileDownloading = true;
+        _whileDownloading = () => existsWhileDownloading = projects.ProjectExists("sena-3");
+
+        await OpenOnOtherDevice();
+
+        existsWhileDownloading.Should().BeFalse();
+        projects.ProjectExists("sena-3").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AnEmptyProjectThatAnEarlierVersionLeftIsFilled()
+    {
+        var apple = await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        // that version was stopped after this, before it stored the commits
+        await _otherDevice.GetService<CrdtProjectsService>().CreateProject(new("Sena 3", "sena-3", ProjectId));
+
+        var result = await OpenOnOtherDevice();
+
+        result.Outcome.Should().Be(OpenFromFolderOutcome.Downloaded);
+        (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
+    }
+
+    // Working out which entry each of a whole dictionary's senses and examples belongs to took longer than the download
+    [Fact]
+    public async Task ADownloadDoesNotAnnounceEveryEntryAsChanged()
+    {
+        await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        var events = new List<IFwEvent>();
+        using var _ = _otherDevice.GetService<GlobalEventBus>().OnGlobalEvent.Subscribe(e => events.Add(e is ProjectEvent projectEvent ? projectEvent.Event : e));
+
+        await OpenOnOtherDevice();
+
+        events.OfType<EntriesChangedEvent>().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task CommentsFromBeforeTheDownloadAreRead_AndLaterOnesAreNot()
     {
@@ -109,8 +157,9 @@ public class OpenFromFolderTests : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
         await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
 
-        var results = await scope.ServiceProvider.GetRequiredService<DataModel>().SyncWith(_source.DataModel);
-        await scope.ServiceProvider.GetRequiredService<SyncResultsProcessor>().ApplyCommentReadStatus(results);
+        var processor = scope.ServiceProvider.GetRequiredService<SyncResultsProcessor>();
+        var results = await processor.SyncWith(_source.DataModel);
+        await processor.ApplyCommentReadStatus(results);
 
         results.MissingFromLocal.Should().NotBeEmpty();
         (await UnreadOnOtherDevice()).Should().BeEmpty();
@@ -233,5 +282,15 @@ public class OpenFromFolderTests : IAsyncLifetime
         var result = await _otherDevice.GetService<FolderProjectOpener>().OpenFromFolder(_folder.Path);
 
         result.Outcome.Should().Be(OpenFromFolderOutcome.EmptyFolder);
+    }
+
+    /// <summary>The download from a folder ends with remembering the folder</summary>
+    private class WatchedPreferences(Action onSet) : InMemoryPreferencesService, IPreferencesService
+    {
+        void IPreferencesService.Set(string key, string value)
+        {
+            onSet();
+            Set(key, value);
+        }
     }
 }

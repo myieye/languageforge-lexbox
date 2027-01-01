@@ -224,7 +224,7 @@ function firstLetters(words: string[], ws: string): IEntryLetter[] {
 }
 
 /** The demo has none, so it counts as local, unless a test has signed somebody in before it was opened. */
-function demoProjectData(): IProjectData | undefined {
+export function demoProjectData(): IProjectData | undefined {
   const lastUserId = sessionStorage.getItem('demo-user') ?? undefined;
   return lastUserId ? {name: projectName, code: projectName, id: 'demo', clientId: 'demo', role: UserProjectRole.Editor, lastUserId} : undefined;
 }
@@ -337,14 +337,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           event: {type: FwEventType.CustomFieldsChanged, isGlobal: false} satisfies ICustomFieldsChangedEvent,
         } as IProjectEvent);
       },
-      setProjectRole(role: UserProjectRole) {
+      setProjectRole(role: UserProjectRole, lastUserId?: string) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
         projectContext.setup({
           api: inMemoryLexboxApi,
           projectName: inMemoryLexboxApi.projectName,
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
-          projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role},
+          projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role, lastUserId},
         });
       },
       async setSyncState(state: DemoSyncState) {
