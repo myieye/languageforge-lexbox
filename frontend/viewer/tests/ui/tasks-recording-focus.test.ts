@@ -4,6 +4,15 @@ import {DemoProjectPage} from './demo-project.page';
 const AUDIO = 'seh-Zxxx-x-audio';
 const PHONE = {width: 390, height: 780};
 
+/** One second */
+function silence(): Buffer {
+  const wav = Buffer.alloc(8044, 128);
+  wav.write('RIFF', 0); wav.writeUInt32LE(8036, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40);
+  return wav;
+}
+
 async function openTask(page: Page, taskId: string) {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
@@ -54,6 +63,26 @@ for (const [device, size] of [['a phone', PHONE], ['a computer', {width: 1280, h
     }
   });
 }
+
+test('Next after a recording shows the next sentence, with the focus on its recording', async ({page}) => {
+  // Without a microphone, messages about it lie over the buttons
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.resolve(new AudioContext().createMediaStreamDestination().stream);
+  });
+  await page.setViewportSize(PHONE);
+  const popup = await openTask(page, `example-sentence-${AUDIO}`);
+  const record = popup.getByRole('button', {name: 'Add audio'});
+  for (const step of [0, 1, 2]) {
+    await expect(popup.getByText(`Sentence ${step}`)).toBeInViewport({ratio: 1});
+    await expect(record).toBeInViewport({ratio: 1});
+    await expect(record).toBeFocused();
+    await record.press('Enter');
+    await page.locator('input[type="file"][accept*="audio"]').setInputFiles({name: 'sentence.wav', mimeType: 'audio/wav', buffer: silence()});
+    await page.getByRole('button', {name: 'Save audio'}).click();
+    await expect(record).toBeHidden();
+    await popup.getByRole('button', {name: 'Next'}).click();
+  }
+});
 
 for (const field of ['headword', 'lexeme-form', 'citation-form']) {
   test(`the task to record a ${field} starts on the recording, also for the next word`, async ({page}) => {
