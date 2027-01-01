@@ -177,10 +177,10 @@ public class ContainsCommitTests : IAsyncLifetime
     }
 
     // Not just a folder, because Lexbox is asked over HTTP too
-    private static Process ServeHg(string folder, out string lexboxUrl)
+    internal static Process ServeHg(string folder, out string lexboxUrl, bool acceptsPushes = true)
     {
         var config = Path.Combine(folder, "hgweb.config");
-        File.WriteAllText(config, $"[paths]\n/hg = {folder}/*\n[web]\npush_ssl = false\nallow_push = *\n");
+        File.WriteAllText(config, $"[paths]\n/hg = {folder}/*\n[web]\npush_ssl = false\n{(acceptsPushes ? "allow_push = *\n" : "")}");
         var server = Process.Start(new ProcessStartInfo(MercurialLocation.PathToHgExecutable,
             ["serve", "--web-conf", config, "--address", "127.0.0.1", "--port", "0", "--print-url"]) { RedirectStandardOutput = true })!;
         var port = new Uri(server.StandardOutput.ReadLine() ?? throw new InvalidOperationException("hg serve didn't start")).Port;
