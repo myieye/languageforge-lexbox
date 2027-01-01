@@ -92,6 +92,60 @@ export class FieldWorksRepo {
     await writeFile(file, changed);
   }
 
+  /** Replaces a text that is there exactly once, in the dictionary, the reversal indexes or the custom fields. */
+  async replaceText(text: string, by: string): Promise<void> {
+    const found = (await this.textFiles()).filter(f => f.content.includes(text));
+    const times = found.reduce((sum, f) => sum + f.content.split(text).length - 1, 0);
+    if (times !== 1) throw new Error(`"${text}" is ${times} times in the FieldWorks repo`);
+    await writeFile(found[0].file, found[0].content.replace(text, () => by));
+    await this.send();
+  }
+
+  /** Several changes in one Send/Receive. Each gets the content of every file of the dictionary, the reversal indexes and the custom fields. */
+  async changeFiles(change: (content: string, file: string) => string): Promise<void> {
+    let changed = 0;
+    for (const {file, content} of await this.textFiles()) {
+      const after = change(content, file);
+      if (after === content) continue;
+      changed++;
+      await writeFile(file, after);
+    }
+    if (!changed) throw new Error('The change does nothing');
+    await this.send();
+  }
+
+  /** The XML of all reversal entries, subentries included in their parents */
+  async getReversals(): Promise<string> {
+    return (await this.textFiles()).filter(f => f.file.endsWith('.reversal')).map(f => f.content).join('\n');
+  }
+
+  /** What identifies the state that FieldWorks users get */
+  async tip(): Promise<string> {
+    return (await run('hg', ['log', '-r', 'tip', '-T', '{node|short}'], {cwd: this.dir})).stdout;
+  }
+
+  /** How often an object is owned in the dictionary and the reversal indexes. More than once would break the project. */
+  async timesOwned(): Promise<Map<string, number>> {
+    const times = new Map<string, number>();
+    for (const {file, content} of await this.textFiles()) {
+      if (!/\.(lexdb|reversal)$/.test(file)) continue;
+      for (const [, tag, id] of content.matchAll(/<(\w+)(?:\s+class="\w+")?\s+guid="([^"]+)"/g)) {
+        if (!['objsur', 'refseq', 'refcol'].includes(tag)) times.set(id, (times.get(id) ?? 0) + 1);
+      }
+    }
+    return times;
+  }
+
+  private async textFiles(): Promise<{file: string, content: string}[]> {
+    const files = [join(this.dir, 'FLExProject.CustomProperties')];
+    for (const folder of ['Lexicon', 'Reversals']) {
+      for (const f of await readdir(join(this.dir, 'Linguistics', folder), {recursive: true})) {
+        if (/\.(lexdb|reversal)$/.test(f)) files.push(join(this.dir, 'Linguistics', folder, f));
+      }
+    }
+    return await Promise.all(files.map(async file => ({file, content: await readFile(file, 'utf8')})));
+  }
+
   private async send(): Promise<void> {
     await this.hg('commit', '--user', 'e2e', '--message', 'Change an entry like FieldWorks Classic would');
     await this.hg('push', ...this.remoteArgs);

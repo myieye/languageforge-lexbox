@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build.sh <old|new> <source folder> <version>: the server images and FW Lite of one version, into ~/rehearsal/<old|new>
+# build.sh <develop|old|new> <source folder> <version>: the server images and FW Lite of one version, into ~/rehearsal/<develop|old|new>. Of develop only FW Lite.
 set -euo pipefail
 which=$1 source=$2 version=$3 out=~/rehearsal/$1
 mkdir -p "$out"
@@ -19,10 +19,12 @@ client() {
 }
 
 client > "$out-client.log" 2>&1 & client=$!
-image lexbox-fw-headless backend backend/FwHeadless/Dockerfile
-image lexbox-api backend backend/Dockerfile
+if [ "$which" != develop ]; then
+  image lexbox-fw-headless backend backend/FwHeadless/Dockerfile
+  image lexbox-api backend backend/Dockerfile
+fi
 if [ "$which" = old ]; then
-  # Release 1 changes nothing in these two, so both versions run the old ones
+  # Release 2 changes nothing in hgweb, and in the web pages only the message after a sync, so both versions run the old ones
   image lexbox-ui frontend frontend/Dockerfile
   image lexbox-hgweb hgweb hgweb/Dockerfile
 fi

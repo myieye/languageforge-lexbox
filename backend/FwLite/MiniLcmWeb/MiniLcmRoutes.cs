@@ -79,6 +79,9 @@ public static class MiniLcmRoutes
         api.MapPost("/entry", MiniLcm.PostEntry).WithDoc(MiniLcmRouteDocs.CreateEntry);
         api.MapPut("/entry/{id:Guid}", MiniLcm.PutEntry).ProducesProblem(StatusCodes.Status400BadRequest).WithDoc(MiniLcmRouteDocs.UpdateEntry);
         api.MapDelete("/entry/{id:Guid}", MiniLcm.DeleteEntry).WithDoc(MiniLcmRouteDocs.DeleteEntry);
+        // Only on the rehearsal branch: the tests read with these what the app only has on its screens
+        api.MapGet("/rehearsal/custom-fields", ([FromServices] MiniLcmHolder holder) => holder.MiniLcmApi.GetCustomFieldDefinitions());
+        api.MapGet("/rehearsal/reversal-entries", ([FromServices] MiniLcmHolder holder) => holder.MiniLcmApi.GetReversalEntries());
         return api;
     }
 

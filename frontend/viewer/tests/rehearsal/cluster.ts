@@ -6,8 +6,10 @@ import {join, resolve} from 'node:path';
 import {promisify} from 'node:util';
 
 const run = promisify(execFile);
-export type Version = 'old' | 'new';
-export const versions: Record<Version, string> = {old: required('OLD_VERSION'), new: required('NEW_VERSION')};
+/** develop is only ever a client */
+export type Version = 'develop' | 'old' | 'new';
+export type ServerVersion = Exclude<Version, 'develop'>;
+export const versions: Record<Version, string> = {develop: 'develop', old: required('OLD_VERSION'), new: required('NEW_VERSION')};
 export const outputDir = required('REHEARSAL_OUTPUT');
 export const root = resolve(import.meta.dirname, '../../../..');
 export const projectsRoot = '/var/lib/fw-headless/projects';
@@ -82,7 +84,7 @@ export function stopFollowing(): void {
 }
 
 /** Changes the images like a deployment does, waits for it, and checks which versions run */
-export async function deploy(images: {lexbox: Version, headless: Version}): Promise<string> {
+export async function deploy(images: {lexbox: ServerVersion, headless: ServerVersion}): Promise<string> {
   const start = Date.now();
   const kustomization = join(root, 'deployment/gha/kustomization.yaml');
   for (const [image, version] of [['lexbox-api', images.lexbox], ['lexbox-fw-headless', images.headless]] as const) {

@@ -51,7 +51,7 @@ export class Client {
       serverUrl: serverUrl(this.lexbox),
       dataDir: this.dataDir,
       logFile: join(outputDir, `client-${this.name}-${++this.launches}-${this.version}.log`),
-      extraArgs: ['--FwDataBridge:ProjectsFolder', join(this.dataDir, 'fw')],
+      extraArgs: ['--FwDataBridge:ProjectsFolder', join(this.dataDir, 'fw'), '--Analytics:Enabled', 'false'],
       timeout: 60_000,
     });
     await this.page.goto(this.launcher.getBaseUrl());
@@ -139,7 +139,7 @@ export class Client {
   }
 
   async content(project: Project): Promise<Content> {
-    return await readContent(this.api(project.code));
+    return await readContent(this.api(project.code), this.version === 'new');
   }
 
   /** Reads a copy of FwHeadless's project folder with this version: FieldWorks' file and the server's database */
@@ -148,7 +148,10 @@ export class Client {
     cpSync(join(folder, 'fw'), join(this.dataDir, 'fw', name), {recursive: true, filter: path => !path.includes('/.hg')});
     cpSync(join(this.dataDir, 'fw', name, 'fw.fwdata'), join(this.dataDir, 'fw', name, `${name}.fwdata`));
     cpSync(join(folder, 'crdt.sqlite'), join(this.dataDir, `${name}.sqlite`));
-    return {fieldWorks: await readContent(this.api(name, 'FwData')), server: await readContent(this.api(name))};
+    return {
+      fieldWorks: await readContent(this.api(name, 'FwData'), this.version === 'new'),
+      server: await readContent(this.api(name), this.version === 'new'),
+    };
   }
 
   async getEntry(project: Project, id: string): Promise<IEntry | undefined> {
@@ -176,6 +179,29 @@ export class Client {
   async deleteEntry(project: Project, id: string): Promise<void> {
     const response = await this.page.request.delete(`${this.api(project.code)}/entry/${id}`);
     expect(response.ok(), await response.text()).toBe(true);
+  }
+
+  async openActivity(project: Project): Promise<void> {
+    await this.page.goto(`${this.launcher.getBaseUrl()}/project/${project.code}/activity`);
+    await this.page.waitForTimeout(4000);
+  }
+
+  /** What the "Activity" view says about the newest changes */
+  async activity(project: Project): Promise<string> {
+    const response = await this.page.request.get(`${this.launcher.getBaseUrl()}/api/activity/${project.code}?take=200`);
+    expect(response.ok(), (await response.text()).slice(0, 500)).toBe(true);
+    return await response.text();
+  }
+
+  /** The kinds of changes that it has, and how many of each */
+  changeTypes(project: Project): Map<string, number> {
+    const database = new DatabaseSync(join(this.dataDir, `${project.code}.sqlite`), {readOnly: true, timeout: 5000});
+    try {
+      const rows = database.prepare(`SELECT json_extract(Change, '$."$type"') AS type, count(*) AS n FROM ChangeEntities GROUP BY 1`).all();
+      return new Map(rows.map(r => [String(r.type), Number(r.n)]));
+    } finally {
+      database.close();
+    }
   }
 
   /** Changes a gloss on the screen, which also sends it */

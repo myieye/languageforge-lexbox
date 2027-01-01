@@ -1,15 +1,22 @@
-import type {IEntry} from '../../src/lib/dotnet-types';
+import type {IEntry, IReversalEntry} from '../../src/lib/dotnet-types';
 
 const lists = ['entries?count=1000000', 'parts-of-speech', 'semantic-domains', 'publications', 'complex-form-types', 'morph-types'];
+/** What only release 2 has. The last two are routes of the rehearsal branch. */
+const newLists = ['variant-types', 'rehearsal/custom-fields', 'rehearsal/reversal-entries'];
+const newKeys = ['variantOf', 'variants', 'customFields'];
 
 /** Every object of a project, by its list and id */
 export type Content = Map<string, unknown>;
 
 /** Reads a whole project, from a url like http://localhost:5000/api/mini-lcm/Harmony/sena-3 */
-export async function readContent(url: string): Promise<Content> {
+export async function readContent(url: string, all: boolean): Promise<Content> {
   const content: Content = new Map();
-  for (const list of lists) {
-    for (const item of await getJson(`${url}/${list}`) as {id: string}[]) content.set(`${list.split('?')[0]} ${item.id}`, item);
+  for (const list of all ? [...lists, ...newLists] : lists) {
+    for (const item of await getJson(`${url}/${list}`) as {id: string}[]) {
+      const key = `${list.split('?')[0].replace('rehearsal/', '')} ${item.id}`;
+      if (content.has(key)) throw new Error(`${url} has ${key} twice`);
+      content.set(key, item);
+    }
   }
   const writingSystems = await getJson(`${url}/writing-systems`) as Record<string, {wsId: string}[]>;
   for (const [kind, all] of Object.entries(writingSystems)) {
@@ -28,6 +35,20 @@ async function getJson(url: string): Promise<unknown> {
 
 export function entriesOf(content: Content): IEntry[] {
   return [...content].filter(([key]) => key.startsWith('entries ')).map(([, entry]) => entry as IEntry);
+}
+
+export function reversalsOf(content: Content): IReversalEntry[] {
+  return [...content].filter(([key]) => key.startsWith('reversal-entries ')).map(([, entry]) => entry as IReversalEntry);
+}
+
+/** What an app from before release 2 can show of it */
+export function withoutRelease2(content: Content): Content {
+  const old: Content = new Map();
+  for (const [key, value] of content) {
+    if (newLists.some(list => key.startsWith(`${list.replace('rehearsal/', '')} `))) continue;
+    old.set(key, JSON.parse(JSON.stringify(value, (k, v: unknown) => newKeys.includes(k) ? undefined : v)));
+  }
+  return old;
 }
 
 /** One line per value that differs */

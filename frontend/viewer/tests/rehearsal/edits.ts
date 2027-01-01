@@ -1,6 +1,7 @@
+import type {ICustomFieldDefinition} from '../../src/lib/dotnet-types';
 import type {FieldWorksRepo} from '../e2e/helpers/fieldworks-repo';
 import type {Client, Project} from './client';
-import type {Ledger} from './ledger';
+import {inRelease2, type Ledger} from './ledger';
 
 export interface Rehearsed extends Project {
   ledger: Ledger;
@@ -9,7 +10,25 @@ export interface Rehearsed extends Project {
   fieldWorks: FieldWorksRepo;
   /** What already differed between FieldWorks and FW Lite before the update */
   knownDifferences: Set<string>;
+  /** What release 2's edits left, for FieldWorks and older apps to work on */
+  linked: Linked[];
+  /** Words that were made in a client and that FieldWorks has, for merging them there */
+  made: string[];
+  /** Made in FieldWorks: one to change, one to delete */
+  reversals?: {changed: string, deleted: string};
 }
+
+interface Linked {
+  /** Has texts in custom fields, a variant and a complex form */
+  word: string;
+  variant: string;
+  complexForm: string;
+}
+
+function rich(ws: string, text: string): object {
+  return {[ws]: {spans: [{text, ws}]}};
+}
+
 function newWord(text: string): object {
   return {
     lexemeForm: {seh: text},
@@ -23,13 +42,19 @@ function newWord(text: string): object {
   };
 }
 
+async function createWord(client: Client, project: Rehearsed): Promise<string> {
+  const word = project.ledger.make(project.ledger.text(`${project.code}-${client.name}`));
+  const {id} = await client.createEntry(project, newWord(word));
+  for (const suffix of 'cngpds') project.ledger.write(id, suffix, `${word} ${suffix}`);
+  project.made.push(id);
+  return id;
+}
+
 /** A few edits of every kind in one client: new words, changed and added meanings, a deleted word */
 export async function editIn(client: Client, project: Rehearsed): Promise<void> {
   const {ledger} = project;
   const by = `${project.code}-${client.name}`;
-  const word = ledger.text(by);
-  const created = await client.createEntry(project, newWord(word));
-  for (const suffix of 'cngpds') ledger.write(created.id, suffix, `${word} ${suffix}`);
+  const created = {id: await createWord(client, project)};
 
   const gloss = ledger.text(by);
   const changed = take(project);
@@ -50,6 +75,139 @@ export async function editIn(client: Client, project: Rehearsed): Promise<void> 
   const gone = take(project);
   await client.deleteEntry(project, gone);
   ledger.delete(gone);
+}
+
+/** What only release 2 has: texts in custom fields that are written, changed and emptied, a variant and a complex form. Nobody can write reversal entries in the app. */
+export async function editRelease2In(client: Client, project: Rehearsed): Promise<void> {
+  const {ledger} = project;
+  const by = `${project.code}-${client.name}-r2`;
+  const content = await client.content(project);
+  const fields = [...content].filter(([key]) => key.startsWith('custom-fields ')).map(([, f]) => f as ICustomFieldDefinition);
+  const types = (list: string) => [...content].filter(([key]) => key.startsWith(`${list} `)).map(([, t]) => t as {id: string, name: object});
+  const write = async (entryId: string, name: string, texts: string[]) => {
+    const field = fields.find(f => f.name === name);
+    if (!field) return; // FieldWorks deleted it
+    const ws = name === 'Plural' ? 'seh' : 'en';
+    for (const text of texts) {
+      await client.changeEntry(project, entryId, e => {
+        const owner = field.class === 'LexSense' ? e.senses[0] : e;
+        const others = owner.customFields?.texts ?? {};
+        delete others[field.id];
+        owner.customFields = {texts: {...others, ...text ? {[field.id]: rich(ws, text)} : {}}} as typeof owner.customFields;
+      });
+      if (text) ledger.write(entryId, inRelease2 + name, text);
+      else ledger.empty(inRelease2 + name, entryId);
+    }
+  };
+
+  const word = await createWord(client, project);
+  await write(word, 'Plural', [ledger.text(by), ledger.text(by)]);
+  await write(word, 'Singular', [ledger.text(by)]);
+  await write(word, 'Parsing Note', [ledger.text(by)]);
+  await write(take(project), 'Plural', [ledger.text(by), '']);
+
+  const variant = await createWord(client, project);
+  for (let round = 0; round < 2; round++) {
+    const comment = ledger.text(by);
+    await client.changeEntry(project, variant, e => {
+      if (round) e.variantOf[0].comment = rich('en', comment) as typeof e.variantOf[0]['comment'];
+      else e.variantOf.push({variantEntryId: variant, mainEntryId: word, types: types('variant-types').slice(0, 1), hideMinorEntry: true, comment: rich('en', comment)} as unknown as typeof e.variantOf[0]);
+    });
+    ledger.write(variant, `${inRelease2}comment`, comment);
+  }
+
+  const complexForm = await createWord(client, project);
+  await client.changeEntry(project, complexForm, e => {
+    e.components.push({complexFormEntryId: complexForm, componentEntryId: word} as typeof e.components[0]);
+    if (!e.complexFormTypes.length) e.complexFormTypes.push(types('complex-form-types')[0] as typeof e.complexFormTypes[0]);
+  });
+
+  project.linked.push({word, variant, complexForm});
+}
+
+/** An app that doesn't know them works on words that have custom fields, variants and reversal entries */
+export async function editLinkedIn(client: Client, project: Rehearsed): Promise<void> {
+  const {ledger} = project;
+  const [kept, gone] = project.linked.splice(0, 2);
+  const gloss = ledger.text(`${project.code}-${client.name}-linked`);
+  await client.changeEntry(project, kept.word, e => { e.senses[0].gloss['en'] = gloss; });
+  ledger.write(kept.word, 'g', gloss);
+  project.linked.push(kept);
+  // Its variant and its complex form stay, without the link, and its reversal entries too
+  await client.deleteEntry(project, gone.word);
+  ledger.delete(gone.word);
+  ledger.forget(gone.variant, `${inRelease2}comment`);
+  project.made = project.made.filter(id => id !== gone.word);
+}
+
+/** FieldWorks changes what release 2 synced: a text in a custom field, the comment on a variant and a reversal entry */
+export async function editRelease2InFieldWorks(project: Rehearsed): Promise<void> {
+  const {ledger, fieldWorks} = project;
+  const {word, variant} = project.linked[0];
+  await fieldWorks.pull();
+  for (const [id, field] of [[word, `${inRelease2}Plural`], [variant, `${inRelease2}comment`]]) {
+    const text = ledger.text(`${project.code}-fieldworks-r2`);
+    await fieldWorks.replaceText(`>${ledger.get(id, field)}<`, `>${text}<`);
+    ledger.write(id, field, text);
+  }
+
+  if (project.reversals) {
+    const {changed, deleted} = project.reversals;
+    const text = ledger.text(`${project.code}-fieldworks-r2`);
+    await fieldWorks.replaceText(`>${ledger.getReversal(changed)}<`, `>${text}<`);
+    ledger.writeReversal(changed, text);
+    await fieldWorks.changeFiles(content => content.replace(new RegExp(`<ReversalIndexEntry\\s+guid="${deleted}">[\\s\\S]*?</ReversalIndexEntry>`), ''));
+    ledger.deleteReversal(deleted);
+  }
+  const sense = /class="LexSense"\s+guid="([^"]+)"/.exec(await fieldWorks.getEntry(word))![1];
+  const reversal = (inside = '') => {
+    const id = crypto.randomUUID();
+    const text = ledger.text(`${project.code}-fieldworks-r2`);
+    ledger.writeReversal(id, text);
+    return {id, xml: `<ReversalIndexEntry guid="${id}"><ReversalForm><AUni ws="en">${text}</AUni></ReversalForm><Senses><refseq guid="${sense}" t="r" /></Senses>${inside}</ReversalIndexEntry>`};
+  };
+  const parent = reversal(`<Subentries>${reversal().xml}</Subentries>`);
+  const gone = reversal();
+  await fieldWorks.changeFiles((content, file) => file.endsWith('en.reversal') ? content.replace('</Reversal>', () => `${parent.xml}${gone.xml}</Reversal>`) : content);
+  project.reversals = {changed: parent.id, deleted: gone.id};
+}
+
+/** Custom fields are defined in FieldWorks only: a new one with a text, another label for one, and one deleted */
+export async function changeFieldsInFieldWorks(project: Rehearsed): Promise<void> {
+  const {ledger, fieldWorks} = project;
+  const {word} = project.linked[0];
+  const text = ledger.text(`${project.code}-fieldworks-dialect`);
+  await fieldWorks.pull();
+  await fieldWorks.changeFiles((content, file) => file.endsWith('.CustomProperties')
+    ? content
+      .replace('<AdditionalFields>', start => `${start}<CustomField class="LexEntry" key="LexEntryDialect" name="Dialect" type="String" wsSelector="-1" />`)
+      .replace(/<CustomField\s[^>]*key="LexEntrySingular"[^>]*\/>/, '')
+      .replace('key="LexSenseParsing Note"', key => `${key} label="Parsing remark"`)
+    : content
+      .replace(/<Custom\s+name="Singular">[\s\S]*?<\/Custom>\s*/g, '')
+      .replace(new RegExp(`<LexEntry\\s+guid="${word}">`), start => `${start}<Custom name="Dialect"><Str><Run ws="en">${text}</Run></Str></Custom>`));
+  ledger.empty(`${inRelease2}Singular`);
+  ledger.write(word, `${inRelease2}Dialect`, text);
+}
+
+/** FieldWorks merges a word into another, like its "Merge with entry": the meanings go over with their ids */
+export async function mergeInFieldWorks(project: Rehearsed, source: string, target: string): Promise<void> {
+  const {ledger, fieldWorks} = project;
+  await fieldWorks.pull();
+  const from = await fieldWorks.getEntry(source);
+  const inside = (name: string) => new RegExp(`<${name}>([\\s\\S]*)</${name}>`).exec(from)?.[1] ?? '';
+  await fieldWorks.changeFiles(content => content
+    .replace(from, '')
+    .replace(new RegExp(`<LexEntry\\s+guid="${target}"[\\s\\S]*?</LexEntry>`), entry => {
+      for (const name of ['MorphoSyntaxAnalyses', 'Senses']) {
+        const end = entry.lastIndexOf(`</${name}>`);
+        if (end < 0) entry = entry.replace('</LexEntry>', () => `<${name}>${inside(name)}</${name}></LexEntry>`);
+        else entry = entry.slice(0, end) + inside(name) + entry.slice(end);
+      }
+      return entry;
+    }));
+  project.made = project.made.filter(id => id !== source);
+  ledger.merge(source, target, ['g', 'p', 'd', 's']);
 }
 
 /** Edits of FieldWorks: two words, and another field of the word that was given */

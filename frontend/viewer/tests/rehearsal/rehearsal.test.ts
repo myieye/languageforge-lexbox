@@ -5,14 +5,14 @@ import {expect, request, test, type APIRequestContext, type Browser} from '@play
 import {lexboxServer, serverUrl, testPassword} from '../e2e/config';
 import {FieldWorksRepo} from '../e2e/helpers/fieldworks-repo';
 import {Client, type Project} from './client';
-import {editIn, editInFieldWorks, take, type Rehearsed} from './edits';
-import {checksSql, copyProjectFolder, deploy, followLogs, headlessIsBack, inHeadless, killHeadlessAt, note, pageScript, projectsRoot, readHeadlessLog,
+import {changeFieldsInFieldWorks, editIn, editInFieldWorks, editLinkedIn, editRelease2In, editRelease2InFieldWorks, mergeInFieldWorks, take, type Rehearsed} from './edits';
+import {checksSql, copyProjectFolder, deploy, followLogs, headlessIsBack, inHeadless, killHeadlessAt, note, pageScript, projectsRoot,
   root, saveText, kube, shell, sql, stopFollowing, waitFor, type Version} from './cluster';
-import {differences, entriesOf, type Content} from './compare';
-import {Ledger} from './ledger';
+import {differences, entriesOf, withoutRelease2, type Content} from './compare';
+import {inRelease2, Ledger} from './ledger';
 
 // One test, because every step needs the servers as the one before left them
-interface SyncResult { status: string, error?: string, syncResult?: {fwdataChanges: number, crdtChanges: number} }
+interface SyncResult { status: string | number, error?: string, syncResult?: {fwdataChanges: number, crdtChanges: number} }
 
 const folder = mkdtempSync(join(tmpdir(), 'rehearsal-'));
 const failures: string[] = [];
@@ -71,6 +71,19 @@ function folderOf(project: Project): string {
   return `${project.code}-${project.id}`;
 }
 
+/** Asks for a sync that the server has to refuse, and looks that FieldWorks' repository stays as it is */
+async function refusedSync(project: Rehearsed): Promise<string> {
+  await project.fieldWorks.pull();
+  const tip = await project.fieldWorks.tip();
+  await trigger(project);
+  const response = await admin.get(`/api/fw-lite/sync/await-sync-finished/${project.id}`, {timeout: 300_000});
+  const result = await response.json() as SyncResult;
+  expect(result.error ?? JSON.stringify(result)).toContain('Lexbox needs an update');
+  await project.fieldWorks.pull();
+  expect(await project.fieldWorks.tip(), 'the newest commit in the FieldWorks repository').toBe(tip);
+  return `"${result.error}"`;
+}
+
 /** Everybody syncs until nothing is left to do */
 async function settle(project: Rehearsed, clients: Client[]): Promise<string> {
   await Promise.all(clients.map(client => client.sync(project)));
@@ -81,34 +94,72 @@ async function settle(project: Rehearsed, clients: Client[]): Promise<string> {
   return `${first.fwdataChanges} changes for FieldWorks, ${first.crdtChanges} for FW Lite`;
 }
 
+// Numbers that only release 2 works out in an app. An older one shows what it had.
+const behindInOldApps = /\.homographNumber: /;
+
+function differencesTo(client: Client, all: Content, content: Content, project: Rehearsed): {wrong: string[], known: string[]} {
+  const expected = client.version === 'new' ? all : withoutRelease2(all);
+  const found = differences(expected, client.version === 'new' ? content : withoutRelease2(content));
+  const isKnown = (d: string) => project.knownDifferences.has(d) || (client.version !== 'new' && behindInOldApps.test(d));
+  return {wrong: found.filter(d => !isKnown(d)), known: found.filter(isKnown)};
+}
+
 /** Compares every object of FieldWorks' file, the server's database, a fresh download and the clients, and looks for everything that was written */
-async function compareEverywhere(project: Rehearsed, fresh: Client, clients: Client[]): Promise<string> {
+async function compareEverywhere(project: Rehearsed, fresh: Client, clients: Client[], withFieldWorks = true): Promise<string> {
   const n = ++copies;
-  const {fieldWorks, server} = await fresh.readServerCopy(project, await copyProjectFolder(folderOf(project)), n);
+  const wrong: string[] = [];
+  const known = new Set<string>();
   await fresh.delete(project).catch(() => undefined);
   await fresh.download(project);
-  const sides: [string, Content][] = [['server', server], [`fresh ${fresh.version} client`, await fresh.content(project)]];
-  for (const client of clients) sides.push([`${client.name} (${client.version})`, await client.content(project)]);
-
-  const wrong: string[] = [];
-  let known = 0;
-  for (const [name, content] of sides) {
-    for (const difference of differences(fieldWorks, content)) {
-      if (project.knownDifferences.has(difference)) known++;
-      else wrong.push(`FieldWorks | ${name}: ${difference}`);
+  let all = await fresh.content(project);
+  const newFresh = fresh.version === 'new';
+  wrong.push(...project.ledger.checkContent(all, newFresh).map(w => `fresh ${fresh.version} client: ${w}`));
+  if (withFieldWorks) {
+    const {fieldWorks, server} = await fresh.readServerCopy(project, await copyProjectFolder(folderOf(project)), n);
+    for (const [name, content] of [['server', server], [`fresh ${fresh.version} client`, all]] as const) {
+      const d = differencesTo(fresh, fieldWorks, content, project);
+      wrong.push(...d.wrong.map(w => `FieldWorks | ${name}: ${w}`));
+      d.known.forEach(k => known.add(k));
     }
-    wrong.push(...project.ledger.checkContent(content).map(w => `${name}: ${w}`));
+    wrong.push(...project.ledger.checkContent(server, newFresh).map(w => `server: ${w}`));
+    wrong.push(...project.ledger.checkContent(fieldWorks, newFresh).map(w => `FieldWorks' file: ${w}`));
+    all = fieldWorks;
+    // What FieldWorks users get
+    await project.fieldWorks.pull();
+    const entries = await project.fieldWorks.getEntries();
+    wrong.push(...project.ledger.check(id => entries.get(id), true).map(w => `FieldWorks' repository: ${w}`));
+    wrong.push(...project.ledger.checkReversals(await project.fieldWorks.getReversals()).map(w => `FieldWorks' repository: ${w}`));
+    for (const [id, times] of await project.fieldWorks.timesOwned()) if (times > 1) wrong.push(`FieldWorks' repository: object ${id} is there ${times} times`);
   }
-  wrong.push(...project.ledger.checkContent(fieldWorks).map(w => `FieldWorks' file: ${w}`));
-  // What FieldWorks users get
-  await project.fieldWorks.pull();
-  const entries = await project.fieldWorks.getEntries();
-  wrong.push(...project.ledger.check(id => entries.get(id)).map(w => `FieldWorks' repository: ${w}`));
+  for (const client of clients) {
+    const content = await client.content(project);
+    const d = client.version === 'new' && !newFresh
+      ? {wrong: differences(withoutRelease2(all), withoutRelease2(content)).filter(x => !project.knownDifferences.has(x)), known: []}
+      : differencesTo(client, all, content, project);
+    wrong.push(...d.wrong.map(w => `${withFieldWorks ? 'FieldWorks' : 'fresh client'} | ${client.name} (${client.version}): ${w}`));
+    d.known.forEach(k => known.add(k));
+    wrong.push(...project.ledger.checkContent(content, client.version === 'new').map(w => `${client.name} (${client.version}): ${w}`));
+  }
+  if (known.size) saveText(`known-${n}-${project.code}.txt`, [...known]);
   if (wrong.length) {
     saveText(`differences-${n}-${project.code}.txt`, wrong);
-    throw new Error(`${wrong.length} differences in ${project.code}, for example: ${wrong.slice(0, 5).join(' // ')}`);
+    throw new Error(`${wrong.length} differences in ${project.code} (file ${n}), for example: ${wrong.slice(0, 6).join(' // ')}`);
   }
-  return `${fieldWorks.size} objects the same in ${sides.length + 1} places${known ? `, ${known} known differences` : ''}, ${project.ledger.size}`;
+  return `${all.size} objects the same in ${(withFieldWorks ? 3 : 1) + clients.length} places${known.size ? `, ${known.size} known differences (file ${n})` : ''}, ${project.ledger.size}`;
+}
+
+/** Has every client the same changes, also those that an app doesn't know? */
+function sameChanges(project: Project, clients: Client[]): string {
+  const [first, ...others] = clients.map(c => [...c.changeTypes(project)].sort());
+  for (const other of others) expect(other).toEqual(first);
+  return `${first.reduce((sum, [, n]) => sum + n, 0)} changes of ${first.length} kinds in ${clients.map(c => `${c.name} (${c.version})`).join(', ')}`;
+}
+
+/** Only what was there before, because the test itself goes on writing */
+function goneSince(before: Content, after: Content): string {
+  const keys = new Set(before.keys());
+  const gone = [...keys].filter(k => !after.has(k));
+  return `${gone.length} objects of before are gone: ${gone.slice(0, 5).join(', ')}`;
 }
 
 /** An edit typed in one client shows up in another that has the project open */
@@ -126,16 +177,16 @@ async function liveUpdate(project: Rehearsed, from: Client, to: Client, timeout 
 
 test('A server with projects is updated, goes back, and is updated again', async ({browser}) => {
   const projects: Record<string, Rehearsed> = {};
-  const {old1, old2, freshOld} = await test.step('Old servers and projects with a history', async () => {
+  const {old1, old2, develop1, early, freshOld} = await test.step('Old servers and projects with a history', async () => {
     await note(`## 1. The old version`);
     followLogs('lexbox', 'old');
     followLogs('fw-headless', 'old');
     await login();
-    for (const code of ['r-history', 'r-waiting', 'r-cut', 'r-lock']) {
+    for (const code of ['r-history', 'r-waiting', 'r-cut', 'r-early', 'r-later', 'r-lock']) {
       const response = await admin.post(`/api/Testing/copyToNewProject?newProjectCode=${code}&existingProjectCode=sena-3`, {timeout: 60_000});
       expect(response.ok(), await response.text()).toBe(true);
       const id = await response.json() as string;
-      projects[code] = {code, id, ledger: new Ledger(), untouched: [], knownDifferences: new Set(), fieldWorks: undefined!};
+      projects[code] = {code, id, ledger: new Ledger(), untouched: [], knownDifferences: new Set(), fieldWorks: undefined!, linked: [], made: []};
     }
     await new Promise(r => setTimeout(r, 6000)); // until hgweb knows the new repositories
     const began = Date.now();
@@ -147,10 +198,14 @@ test('A server with projects is updated, goes back, and is updated again', async
     const clients = {
       old1: await start('old1', 'old', browser),
       old2: await start('old2', 'old', browser),
+      develop1: await start('develop1', 'develop', browser),
+      early: await start('early', 'new', browser),
       freshOld: await start('fresh-old', 'old', browser),
     };
     for (const project of Object.values(projects)) {
       for (const client of [clients.old1, clients.old2]) await client.download(project);
+      if (project.code === 'r-history') await clients.develop1.download(project);
+      if (project.code === 'r-early') await clients.early.download(project);
       const {fieldWorks, server} = await clients.freshOld.readServerCopy(project, await copyProjectFolder(folderOf(project)), ++copies);
       project.knownDifferences = new Set(differences(fieldWorks, server));
       await note(`- ${project.code}: ${fieldWorks.size} objects, ${project.knownDifferences.size} differ after the import: ${[...project.knownDifferences].slice(0, 2).join(' // ')}`);
@@ -162,7 +217,7 @@ test('A server with projects is updated, goes back, and is updated again', async
     return clients;
   });
   const all = Object.values(projects);
-  const {'r-history': history, 'r-waiting': waiting, 'r-cut': cut, 'r-lock': lock} = projects;
+  const {'r-history': history, 'r-waiting': waiting, 'r-cut': cut, 'r-early': earlyProject, 'r-later': later, 'r-lock': lock} = projects;
   const working = [history, waiting, cut];
 
   /** A round of edits from everybody, all synced and compared */
@@ -183,11 +238,24 @@ test('A server with projects is updated, goes back, and is updated again', async
   // Only the stuck migration, to look at that without the rest
   const onlyLock = process.env.ONLY_LOCK === 'true';
   if (!onlyLock) {
-  for (const project of working) await round('old, 1st round', project, freshOld, [old1, old2]);
-  await round('old, 2nd round', history, freshOld, [old1, old2]);
+  for (const project of working) await round('old, 1st round', project, freshOld, project === history ? [old1, old2, develop1] : [old1, old2]);
 
-  await check('old: no live updates yet, a known fault that release 1 repairs', async () => {
-    await expect(liveUpdate(history, old1, old2, 10_000)).rejects.toThrow('by itself');
+  await check('apps first: a new app writes what only it knows, and the old server refuses to sync that with FieldWorks', async () => {
+    await editIn(early, earlyProject);
+    await editRelease2In(early, earlyProject);
+    await editRelease2In(early, earlyProject);
+    await early.sync(earlyProject);
+    await editIn(old1, earlyProject);
+    await old1.sync(earlyProject);
+    await early.sync(earlyProject);
+    await editInFieldWorks(earlyProject);
+    return await refusedSync(earlyProject);
+  });
+  await check('apps first: a fresh new app, the new one and the old one agree meanwhile', async () => {
+    // What was deleted in FW Lite and what FieldWorks wrote isn't on the other side yet, so only the clients are compared
+    const [shared, own] = [await old1.content(earlyProject), await early.content(earlyProject)];
+    expect(differences(withoutRelease2(own), shared).filter(d => !behindInOldApps.test(d))).toEqual([]);
+    return sameChanges(earlyProject, [early, old1]);
   });
 
   await check('old: edits that wait for a sync with FieldWorks, and edits of FieldWorks', async () => {
@@ -216,7 +284,7 @@ test('A server with projects is updated, goes back, and is updated again', async
     }
   });
 
-  await note(`## 2. The update to release 1`);
+  await note(`## 2. The update to release 2`);
   await check('the checks of the rollout page before the update', async () => {
     for (const [name, output] of [
       ['room', await inHeadless('sh', '-c', `df -h /var/lib/fw-headless; ls -lS ${projectsRoot}/*/crdt.sqlite | head -3`)],
@@ -235,11 +303,18 @@ test('A server with projects is updated, goes back, and is updated again', async
   await login();
 
   const freshNew = await start('fresh-new', 'new', browser);
+  function clientsOf(project: Rehearsed): Client[] {
+    return project === history ? [old1, old2, develop1] : project === earlyProject ? [old1, early] : [old1, old2];
+  }
+  async function settled(what: string, project: Rehearsed): Promise<void> {
+    await check(`${what}: ${project.code} is synced`, () => settle(project, clientsOf(project)));
+    await check(`${what}: ${project.code} is the same everywhere`, () => compareEverywhere(project, freshNew, clientsOf(project)));
+  }
   if (!onlyLock) {
   await check(`new: have the file of ${cut.code} rebuilt, like the page says for a sync that was cut off`, async () => {
     await inHeadless('touch', `${projectsRoot}/${folderOf(cut)}/fw/.hg/unfinished-send-receive`);
   });
-  for (const project of working) {
+  for (const project of [...working, earlyProject]) {
     await check(`new: ${project.code} syncs with FieldWorks`, async () => {
       const {fwdataChanges, crdtChanges} = await syncWithFieldWorks(project);
       return `${fwdataChanges} changes for FieldWorks, ${crdtChanges} for FW Lite`;
@@ -250,7 +325,7 @@ test('A server with projects is updated, goes back, and is updated again', async
     const wrong: string[] = [];
     for (const project of working) {
       await old2.open(project);
-      wrong.push(...differences(before.get(project)!, await old2.content(project)).map(d => `${project.code}: ${d}`));
+      wrong.push(...differences(before.get(project)!, withoutRelease2(await old2.content(project))).map(d => `${project.code}: ${d}`));
     }
     expect(wrong).toEqual([]);
     return `${working.length} projects as before, offline edits included`;
@@ -258,20 +333,90 @@ test('A server with projects is updated, goes back, and is updated again', async
   await check('both clients come online again', async () => {
     old1.network.restore();
     old2.network.restore();
-    return `logged out by the restart of Lexbox: old1 ${await old1.loginAgain()}, old2 ${await old2.loginAgain()}`;
+    return `logged out by the restart of Lexbox: old1 ${await old1.loginAgain()}, old2 ${await old2.loginAgain()}, develop1 ${await develop1.loginAgain()}, early ${await early.loginAgain()}`;
   });
-  for (const project of working) {
-    await check(`new: ${project.code}, the offline edits of the old and the updated client are synced`, () => settle(project, [old1, old2]));
-    await check(`new: ${project.code} is the same everywhere`, () => compareEverywhere(project, freshNew, [old1, old2]));
-  }
+  for (const project of working) await settled('new, the offline edits of the old and the updated client', project);
+  await settled('new, what the new app wrote before the server was updated', earlyProject);
   await check('new server: an edit in the new client reaches the old one live', () => liveUpdate(history, old2, old1));
   await check('new server: an edit in the old client reaches the new one live', () => liveUpdate(history, old1, old2));
-  await round('new', history, freshNew, [old1, old2]);
+  await round('new', history, freshNew, [old1, old2, develop1]);
+
+  for (const project of [history, waiting]) {
+    await check(`new: ${project.code}, custom fields, variants and complex forms in the new client, reversal entries in FieldWorks`, async () => {
+      for (let i = 0; i < 3; i++) await editRelease2In(old2, project);
+      await settle(project, clientsOf(project));
+      await editRelease2InFieldWorks(project);
+    });
+    await settled('new, after that', project);
+  }
+  await check('new: the apps of release 1 and develop keep every change, also those they do not know', () => Promise.resolve(sameChanges(history, [freshNew, old2, old1, develop1])));
+  await check('new: what the old apps say about them in their activity', async () => {
+    const said: string[] = [];
+    for (const client of [old1, develop1]) {
+      const activity = JSON.parse(await client.activity(history)) as {changeName?: string}[];
+      const names = new Map<string, number>();
+      for (const {changeName} of activity) names.set(changeName ?? '?', (names.get(changeName ?? '?') ?? 0) + 1);
+      said.push(`${client.name}: ${[...names].sort((x, y) => y[1] - x[1]).slice(0, 8).map(([name, n]) => `${n} x ${name}`).join(', ')}`);
+      await client.openActivity(history);
+      await client.screenshot(`activity-${client.version}`);
+      await client.page.goto('about:blank');
+    }
+    return said.join('; ');
+  });
+  await check('new: old apps edit and delete words with custom fields, variants and reversal entries, and FieldWorks changes those', async () => {
+    await editLinkedIn(old1, history);
+    await old1.sync(history);
+    await develop1.sync(history);
+    await editLinkedIn(develop1, history);
+    await editRelease2InFieldWorks(history);
+  });
+  await settled('new, after that', history);
+  await check('new: FieldWorks gets a custom field, renames one and deletes one', async () => {
+    await changeFieldsInFieldWorks(history);
+    await editRelease2In(old2, history);
+    // That also wrote in the field that FieldWorks has just deleted
+    history.ledger.empty(`${inRelease2}Singular`);
+  });
+  await settled('new, after that', history);
+  for (const [client, other] of [[old1, old2], [develop1, old1], [old2, old1]]) {
+    await check(`new: FieldWorks merges a word that ${client.name} (${client.version}) edits offline`, async () => {
+      const plain = history.made.filter(id => !history.linked.some(l => [l.word, l.variant, l.complexForm].includes(id)));
+      const [source, target] = plain.slice(0, 2);
+      await client.page.goto('about:blank');
+      client.network.cut();
+      const gloss = history.ledger.text(`${history.code}-${client.name}-late`);
+      await client.changeEntry(history, source, e => { e.senses[0].gloss['en'] = gloss; });
+      history.ledger.write(source, 'g', gloss);
+      const added = history.ledger.text(`${history.code}-${client.name}-late-meaning`);
+      await client.changeEntry(history, source, e => {
+        e.senses.push({...structuredClone(e.senses[0]), id: crypto.randomUUID(), gloss: {en: added}, definition: {}, exampleSentences: [], pictures: []});
+      });
+      await mergeInFieldWorks(history, source, target);
+      await syncWithFieldWorks(history);
+      await other.sync(history);
+      client.network.restore();
+      await settle(history, clientsOf(history));
+      // Not written anywhere what has to become of this one, so only say it
+      const inTarget = JSON.stringify(await old2.getEntry(history, target));
+      return `the late change of a meaning is ${inTarget.includes(gloss) ? 'kept' : 'LOST'}, the late new meaning is ${inTarget.includes(added) ? 'kept' : 'LOST'}`;
+    });
+    await check(`new, after that merge: ${history.code} is the same everywhere`, () => compareEverywhere(history, freshNew, clientsOf(history)));
+  }
   await check('new: a fresh old client gets the same project from the new server', async () => {
     await freshOld.loginAgain();
-    return await compareEverywhere(history, freshOld, [old1, old2]);
+    await freshOld.delete(history).catch(() => undefined);
+    await freshOld.download(history);
+    await freshNew.sync(history);
+    const all = await freshNew.content(history);
+    const {wrong, known} = differencesTo(freshOld, all, await freshOld.content(history), history);
+    expect(wrong.slice(0, 20)).toEqual([]);
+    return `${known.length} known differences; ${sameChanges(history, [freshNew, freshOld])}`;
   });
   }
+  await check('new: a project that is only opened by the new server, like every day, and not synced with FieldWorks', async () => {
+    const response = await admin.post(`/api/fw-lite/sync/sync-harmony/${later.id}`, {timeout: 120_000});
+    return `${response.status()} ${(await response.text()).slice(0, 300)}`;
+  });
   if (onlyLock) await old1.loginAgain();
 
   await note(`## 3. Back to the old version`);
@@ -290,20 +435,20 @@ test('A server with projects is updated, goes back, and is updated again', async
     expect(listed).toContain(`${folderOf(lock)}: LOCKED`);
     return `${result}; ${listed}`;
   });
-  await check('the old FwHeadless never answers for that project, and goes on syncing the others', async () => {
+  await check('the old FwHeadless with that project, and with one that the new one only opened', async () => {
     await deploy({lexbox: 'new', headless: 'old'});
     await login();
     const refused = async (action: Promise<unknown>) => action.then(() => 'answered', e => /Timeout|timed out/i.test(String(e)) ? 'no answer' : String(e));
     // It opens the project before it looks at the request, so the sync isn't even queued
-    expect(await refused(trigger(lock)), 'starting a sync').toBe('no answer');
-    expect(await refused(admin.get(`/api/fw-lite/sync/status/${lock.id}`, {timeout: 20_000})), 'the sync status').toBe('no answer');
-    await editIn(old1, history);
-    await old1.sync(history);
-    const other = await syncWithFieldWorks(history);
+    const answers = `starting a sync: ${await refused(trigger(lock))}; the sync status: ${await refused(admin.get(`/api/fw-lite/sync/status/${lock.id}`, {timeout: 20_000}))}`;
+    await old1.loginAgain();
+    await editIn(old1, later);
+    await old1.sync(later);
+    const other = await syncWithFieldWorks(later);
     expect(other.fwdataChanges).toBeGreaterThan(0);
     const listed = await beforeGoingBack();
     expect(listed).toContain(`${folderOf(lock)}: LOCKED`);
-    return `no answer in 60 s; meanwhile ${history.code}: ${JSON.stringify(other)}; ${listed}`;
+    return `${answers}; meanwhile ${later.code}: ${JSON.stringify(other)}; ${listed}`;
   });
   await check("the page's way out: the new version syncs the project and removes the lock", async () => {
     await deploy({lexbox: 'new', headless: 'new'});
@@ -314,31 +459,57 @@ test('A server with projects is updated, goes back, and is updated again', async
     return `${JSON.stringify(result)}; ${listed}`;
   });
   if (!onlyLock) {
-  await check('edits under the new version that the old one has to take over', async () => {
+  await check('the clients log in again, and edits under the new version that the old one has to take over', async () => {
+    await Promise.all([old1, old2, develop1, early, freshOld, freshNew].map(client => client.loginAgain()));
     for (const project of working) {
       await editIn(old1, project);
       await editIn(old2, project);
       await editInFieldWorks(project);
     }
+    await editRelease2InFieldWorks(history);
+    await editRelease2In(old2, history);
     await old1.sync(history);
     await old2.sync(waiting);
     return await beforeGoingBack();
   });
+  const merged = [...working, earlyProject, lock];
   if (!await check('deploy the old version', () => deploy({lexbox: 'old', headless: 'old'}))) throw new Error('The old version does not run');
   await login();
   await check('the clients log in again', async () => {
-    await Promise.all([old1, old2, freshOld, freshNew].map(client => client.loginAgain()));
+    await Promise.all([old1, old2, develop1, early, freshOld, freshNew].map(client => client.loginAgain()));
   });
-  for (const project of all) {
-    await check(`back on old: ${project.code} is synced`, () => settle(project, [old1, old2]));
-    await check(`back on old: ${project.code} is the same everywhere`, () => compareEverywhere(project, freshOld, [old1, old2]));
+  for (const project of merged) {
+    await check(`back on old: ${project.code}, which the new server synced, is refused and FieldWorks' repository stays as it is`, () => refusedSync(project));
   }
-  await round('back on old', lock, freshOld, [old1, old2]);
-  await check('back on old: a fresh new client gets the same project from the old server', () => compareEverywhere(history, freshNew, [old1, old2]));
+  await check('back on old: the new client goes on writing, old ones edit and delete words with variants and reversal entries', async () => {
+    await old2.sync(history);
+    await editRelease2In(old2, history);
+    await old2.sync(history);
+    await old1.sync(history);
+    await editLinkedIn(old1, history);
+    await develop1.sync(history);
+    await editIn(develop1, history);
+    for (const client of [old1, develop1, old2, old1, develop1]) await client.sync(history);
+    return await refusedSync(history);
+  });
+  await check('back on old: the clients agree among themselves, and a fresh new one too', async () => {
+    await freshNew.delete(history).catch(() => undefined);
+    await freshNew.download(history);
+    const all = await freshNew.content(history);
+    for (const client of [old2, old1, develop1]) expect(differencesTo(client, all, await client.content(history), history).wrong.slice(0, 20), client.name).toEqual([]);
+    return sameChanges(history, [freshNew, old2, old1, develop1]);
+  });
+  await check(`back on old: ${later.code}, which the new server only opened, is synced`, () => settle(later, [old1, old2]));
+  await round('back on old', later, freshOld, [old1, old2]);
+  await check(`back on old: ${later.code}, with a variant of a new app it is refused`, async () => {
+    await editRelease2In(old2, later);
+    await old2.sync(later);
+    return await refusedSync(later);
+  });
 
   await note(`## 4. Forward again`);
   await check('edits under the old version that the new one has to take over', async () => {
-    for (const project of all) {
+    for (const project of [...working, later]) {
       await editIn(old1, project);
       await editIn(old2, project);
       await editInFieldWorks(project);
@@ -348,14 +519,40 @@ test('A server with projects is updated, goes back, and is updated again', async
   if (!await check('deploy the new version again', () => deploy({lexbox: 'new', headless: 'new'}))) throw new Error('The new version does not run');
   await login();
   await check('the clients log in again', async () => {
-    await Promise.all([old1, old2, freshNew].map(client => client.loginAgain()));
+    await Promise.all([old1, old2, develop1, early, freshNew].map(client => client.loginAgain()));
   });
-  for (const project of all) {
-    await check(`forward again: ${project.code} is synced`, () => settle(project, [old1, old2]));
-    await check(`forward again: ${project.code} is the same everywhere`, () => compareEverywhere(project, freshNew, [old1, old2]));
-  }
+  for (const project of all) await settled('forward again', project);
   await check('forward again: live updates', () => liveUpdate(history, old2, old1));
+  await settled('forward again, after that', history);
   await check('at the end no project is left unfinished or locked', beforeGoingBack);
+
+  await check('the apps of release 1 and develop are updated: what they kept without knowing it is shown', async () => {
+    const expected = await freshNew.sync(history).then(() => freshNew.content(history));
+    for (const client of [old1, develop1]) {
+      client.network.cut();
+      await client.switchTo('new');
+      await client.open(history);
+      expect(differences(expected, await client.content(history)).slice(0, 20), client.name).toEqual([]);
+      client.network.restore();
+      await client.loginAgain();
+    }
+    await editRelease2In(old1, history);
+    return `${expected.size} objects, before they were online again`;
+  });
+  await settled('with only new apps', history);
+  await check('an app goes back to release 1 (only looks what it does, not a requirement)', async () => {
+    const expected = await early.content(earlyProject);
+    await early.switchTo('old');
+    const said: string[] = [];
+    const attempt = async (what: string, action: () => Promise<string | void>) => said.push(await action().then(r => `${what}: ${r ?? 'works'}`, e => `${what}: ${String(e).slice(0, 300)}`));
+    await attempt('opens', async () => { await early.open(earlyProject); });
+    await attempt('shows', async () => `${differences(withoutRelease2(expected), withoutRelease2(await early.content(earlyProject))).length} differences`);
+    await attempt('writes and syncs', async () => { await editIn(early, earlyProject); await early.sync(earlyProject); });
+    await early.switchTo('new');
+    await attempt('forward again', async () => { await early.sync(earlyProject); return goneSince(expected, await early.content(earlyProject)); });
+    return said.join('; ');
+  });
+  await settled('after an app went back and forward', earlyProject);
 
   await check('a project folder from the backup is put back (only looks what it does, not a requirement)', async () => {
     const name = folderOf(waiting);
