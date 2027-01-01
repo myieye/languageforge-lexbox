@@ -555,9 +555,57 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await api.DeleteEntry(Id(from));
 
         await SyncShouldGive("Into(own:out moved:one:two)");
+        await ShouldHaveAll(Id("Into"), partOfSpeech);
+    }
+
+    /// <summary>The same when both took it out, to different words. FieldWorks wins, as always</summary>
+    [Theory]
+    [InlineData("From")]
+    [InlineData("A")]
+    public async Task WhatBothTookOutOfAWordThatFwLiteThenDeletes_KeepsAllItHas(string from)
+    {
+        var partOfSpeech = await FwData.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "noun " + Guid.NewGuid() } });
+        await Import($"{from}(moved:one:two last)", "Into(own)", "Third(other)");
+        await FwData.SetSensePartOfSpeech(Id("moved"), partOfSpeech.Id);
+        await FwData.CreatePicture(Id(from), Id("moved"), new Picture { Id = Id("picture"), MediaUri = new(Guid.NewGuid(), "localhost") });
+        await Sync();
+
+        await FwData.MoveSense(Id("Into"), Id("moved"), new(Id("own"), null), MoveKind.Reparent);
+        await Crdt.MoveSense(Id("Third"), Id("moved"), new(Id("other"), null), MoveKind.Reparent);
+        await Crdt.DeleteEntry(Id(from));
+
+        await SyncShouldGive("Into(own moved:one:two) Third(other)");
+        await ShouldHaveAll(Id("Into"), partOfSpeech);
+    }
+
+    /// <summary>The move and the delete arrive together, from another device</summary>
+    [Theory]
+    [InlineData(false, "Into(own) Third(other moved:one:two)")]
+    [InlineData(true, "Into(own moved:one:two) Third(other)")]
+    public async Task WhatAnotherDeviceTookOutOfAWordBeforeItDeletedThat_KeepsItsExamples(bool movedByFieldWorks, string expected)
+    {
+        await Import("From(moved:one:two last)", "Into(own)", "Third(other)");
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        await Task.Delay(10);
+        if (movedByFieldWorks)
+        {
+            await FwData.MoveSense(Id("Into"), Id("moved"), new(Id("own"), null), MoveKind.Reparent);
+            await Sync();
+        }
+
+        await Receive(time,
+            (Id("moved"), new MoveSenseToEntryChange(Id("moved"), Id("Third"), 2)),
+            (Id("From"), new DeleteChange<Entry>(Id("From"))));
+
+        await SyncShouldGive(expected);
+    }
+
+    private async Task ShouldHaveAll(Guid entryId, PartOfSpeech partOfSpeech)
+    {
         foreach (var side in new[] { FwData, Crdt })
         {
-            var moved = (await side.GetSense(Id("Into"), Id("moved")))!;
+            var moved = (await side.GetSense(entryId, Id("moved")))!;
             moved.PartOfSpeechId.Should().Be(partOfSpeech.Id);
             moved.Pictures.Select(p => p.Id).Should().Equal(Id("picture"));
         }
