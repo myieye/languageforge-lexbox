@@ -15,12 +15,14 @@ public static class LabServer
     {
         await using var db = NpgsqlDataSource.Create(pg);
         await using (var c = db.CreateCommand("CREATE TABLE IF NOT EXISTS crdt(id uuid primary key, client uuid, dt timestamptz, counter bigint, meta text, changes jsonb)")) await c.ExecuteNonQueryAsync();
-        var b = WebApplication.CreateSlimBuilder(); b.Logging.ClearProviders(); b.WebHost.UseUrls(url); var app = b.Build();
+        var b = WebApplication.CreateSlimBuilder(); b.Logging.ClearProviders(); b.WebHost.UseUrls(url).ConfigureKestrel(o => o.Limits.MaxRequestBodySize = null); var app = b.Build();
+        List<ServerCommit> known = null;
         async Task<List<ServerCommit>> All()
         {
+            if (known is not null) return known;
             var l = new List<ServerCommit>(); await using var c = db.CreateCommand("SELECT id,client,dt,counter,meta,changes::text FROM crdt"); await using var r = await c.ExecuteReaderAsync();
             while (await r.ReadAsync()) l.Add(new ServerCommit(r.GetGuid(0)) { ClientId = r.GetGuid(1), HybridDateTime = new(r.GetFieldValue<DateTimeOffset>(2), r.GetInt64(3)), Metadata = JsonSerializer.Deserialize<CommitMetadata>(r.GetString(4)), ChangeEntities = JsonSerializer.Deserialize<List<ChangeEntity<ServerJsonChange>>>(r.GetString(5)) });
-            return [.. l.DefaultOrder()];
+            return known = [.. l.DefaultOrder()];
         }
         async Task<SyncState> State() => new(await SIL.Harmony.Core.QueryHelpers.BuildSyncState((await All()).Select(c => new SimpleCommit(c.ClientId, c.Id, c.DateTime)).ToAsyncEnumerable()));
         app.MapGet("/api/crdt/checkConnection", () => Results.Ok());
@@ -28,12 +30,14 @@ public static class LabServer
         app.MapPost("/api/crdt/{id}/changes", async (Guid id, SyncState theirs) => { var st = await State(); return new { MissingFromClient = (await All()).GetCommitsMissingFromRemote<ServerCommit, ServerJsonChange>(st, theirs).ToArray(), ServerSyncState = st }; });
         app.MapPost("/api/crdt/{id}/add", async (Guid id, ServerCommit[] added) =>
         {
+            known = null;
             foreach (var x in added)
             {
                 await using var c = db.CreateCommand("INSERT INTO crdt VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING");
                 c.Parameters.AddWithValue(x.Id); c.Parameters.AddWithValue(x.ClientId); c.Parameters.AddWithValue(x.DateTime.ToUniversalTime()); c.Parameters.AddWithValue(x.HybridDateTime.Counter);
                 c.Parameters.AddWithValue(JsonSerializer.Serialize(x.Metadata)); c.Parameters.AddWithValue(JsonSerializer.Serialize(x.ChangeEntities)); await c.ExecuteNonQueryAsync();
             }
+            known = null;
         });
         // files, as FwHeadless keeps them: in the folder of the FieldWorks project, with a row in a table
         var fw = Environment.GetEnvironmentVariable("LAB_FW");

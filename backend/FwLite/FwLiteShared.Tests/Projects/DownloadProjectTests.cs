@@ -96,6 +96,27 @@ public class DownloadProjectTests : IAsyncLifetime
         CrdtProjects.ListProjects().Should().BeEmpty();
     }
 
+    // Otherwise an app that is stopped during the download has an empty project, which can't be opened or downloaded again
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProjectIsNotOnThisDeviceUntilItsDownloadIsComplete(bool useProjectFolders)
+    {
+        _services.GetRequiredService<IOptions<LcmCrdtConfig>>().Value.UseProjectFolders = useProjectFolders;
+        var (filesExisted, listed) = (false, true);
+        _lexbox.OnChanges = () =>
+        {
+            filesExisted = Directory.EnumerateFiles(_projectPath, "*.sqlite", SearchOption.AllDirectories).Any();
+            listed = CrdtProjects.ListProjects().Any();
+        };
+
+        await CombinedProjects.DownloadProject(Project);
+
+        filesExisted.Should().BeTrue();
+        listed.Should().BeFalse();
+        CrdtProjects.ListProjects().Should().ContainSingle();
+    }
+
     [Fact]
     public async Task AProjectWithNoCommits_CanBeDownloaded()
     {
@@ -112,7 +133,13 @@ public class DownloadProjectTests : IAsyncLifetime
         {
             CrdtProjects.ListProjects().Should().BeEmpty("it isn't complete yet");
             // what is on the disk if the app stops here; SQLite makes the -shm file again, and Windows may lock it
-            foreach (var file in Directory.GetFiles(_projectPath).Where(f => !f.EndsWith("-shm"))) File.Copy(file, Path.Join(killed, Path.GetFileName(file)), overwrite: true);
+            foreach (var file in Directory.GetFiles(_projectPath).Where(f => !f.EndsWith("-shm")))
+            {
+                var copy = Path.Join(killed, Path.GetFileName(file));
+                // can't be read during the download
+                if (file.EndsWith(".unfinished")) File.WriteAllText(copy, "");
+                else File.Copy(file, copy, overwrite: true);
+            }
         };
         await CombinedProjects.DownloadProject(Project);
         _lexbox.OnChanges = null;

@@ -1,6 +1,7 @@
 import type {IProjectModel} from '$lib/dotnet-types';
 import type {ICombinedProjectsService} from '$lib/dotnet-types/generated-types/FwLiteShared/Projects/ICombinedProjectsService';
 import {forgetKeptAudio, hasKeptAudio} from '$lib/components/audio/kept-audio';
+import {forgetKeptDrafts, hasKeptDrafts} from '$lib/entry-editor/kept-drafts';
 import {forgetDrafts, hasDrafts} from '$lib/utils/try-storage';
 import {forgetWords, hasUnsavedWords} from '$project/add-words/unsaved-words';
 
@@ -12,6 +13,7 @@ interface Place {
 /** Everything that was typed or recorded and isn't in its project yet, whoever it is from. A new place that keeps such things belongs in here. */
 const places: Place[] = [
   {has: hasDrafts, forget: forgetDrafts},
+  {has: hasKeptDrafts, forget: forgetKeptDrafts},
   {has: hasUnsavedWords, forget: forgetWords},
   {has: hasKeptAudio, forget: forgetKeptAudio},
 ];

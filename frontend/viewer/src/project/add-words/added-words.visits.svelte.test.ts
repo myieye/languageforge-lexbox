@@ -4,7 +4,7 @@ import {ConnectionLostError} from '$lib/services/backend-connection';
 import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {flushSync} from 'svelte';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import {AddedWords, type AddedWord} from './added-words.svelte';
+import {AddedWords, WordsByUser, type AddedWord} from './added-words.svelte';
 import {isOnlyPhoto, isSaved, type StoredWord, type WordStore} from './word-store';
 
 /**
@@ -14,6 +14,7 @@ import {isOnlyPhoto, isSaved, type StoredWord, type WordStore} from './word-stor
 const HISTORIES = 300;
 const STEPS = 30;
 const [WORD, GLOSS, SOUND] = ['seh', 'en', 'seh-Zxxx-x-audio'];
+const WHILE_SAYING = ['end saying it', 'freeze', 'go on', 'lose the connection', 'reload the page', 'kill the app', 'open another window', 'somebody else signs in'];
 const LISTS = [['water', 'fire', 'stone'], ['fire', 'moon']];
 
 /** What one line got, by one person */
@@ -26,12 +27,15 @@ interface Card {
 
 interface Window {
   user: string;
-  words: AddedWords;
+  readonly words: AddedWords;
   leave: () => void;
   /** Then it looks for what other windows left */
   focus: () => void;
   isAlive: boolean;
   isSettled: boolean;
+  /** Ends the recording that is going on. Nothing else can be pressed meanwhile. */
+  endSaying?: () => void;
+  sound?: string;
 }
 
 /** Whose code runs, so that a killed window does nothing more and loses its locks */
@@ -121,7 +125,15 @@ class History {
   }
 
   #open(user: string): Window {
-    const window = {user, isAlive: true} as Window;
+    let signedIn = $state(user);
+    let page!: WordsByUser;
+    const window = {
+      get user() { return signedIn; },
+      set user(other) { signedIn = other; },
+      get words() { return page.current; },
+      isAlive: true,
+    } as Window;
+    const mine = (entry: IEntry) => this.#checkWhoSends(window, [...Object.values(entry.lexemeForm), ...entry.senses.flatMap(({pictures}) => pictures.map(({mediaUri}) => mediaUri))]);
     const whileAlive = <T>(action: () => T) => window.isAlive
       ? Promise.resolve(action()).then(result => window.isAlive ? result : new Promise<T>(() => {})) : new Promise<T>(() => {});
     const call = <T>(action: () => T) => !window.isAlive ? new Promise<T>(() => {}) : new Promise<T>((resolve, reject) => {
@@ -149,17 +161,17 @@ class History {
     const api = {
       getEntry: (id: string) => call(() => this.#entries.get(id)),
       getMergedInto: () => call(() => undefined),
-      createEntry: (entry: IEntry) => call(() => {
+      createEntry: (entry: IEntry) => mine(entry) && call(() => {
         if (this.#entries.has(entry.id)) throw new Error('exists');
         this.#entries.set(entry.id, structuredClone(entry));
       }),
-      updateEntryIfUnchanged: (before: IEntry, after: IEntry) => call(() => {
+      updateEntryIfUnchanged: (before: IEntry, after: IEntry) => mine(after) && call(() => {
         if (JSON.stringify(change(after.id)) !== JSON.stringify(before)) return null;
         this.#entries.set(after.id, structuredClone(after));
         return after;
       }),
       createPicture: (entryId: string, senseId: string, picture: IPicture) => call(() => void change(entryId).senses.find(({id}) => id === senseId)!.pictures.push(picture)),
-      deleteEntryIfUnchanged: (seen: IEntry) => call(() => {
+      deleteEntryIfUnchanged: (seen: IEntry) => mine(seen) && call(() => {
         this.#entries.delete(seen.id);
         return true;
       }),
@@ -173,10 +185,9 @@ class History {
       put: word => whileAlive(() => void this.#stored.set(word.id, copyOf(word))),
       delete: id => whileAlive(() => void this.#stored.delete(id)),
     };
-    const listen = vi.spyOn(globalThis.window, 'addEventListener');
-    this.#in(window, () => {
+    this.#listening(window, () => {
       window.leave = $effect.root(() => {
-        window.words = new AddedWords({
+        page = new WordsByUser(() => new AddedWords({
           api: () => api,
           find: text => call(() => [...this.#entries.values()].filter(({lexemeForm}) => lexemeForm[WORD] === text)),
           project: 'crdt:demo',
@@ -186,8 +197,18 @@ class History {
           store,
           saveHandler: new SaveHandler(),
           toFlac: file => Promise.resolve(file),
-        });
+        }));
       });
+    });
+    this.#windows.push(window);
+    return window;
+  }
+
+  /** The page starts, for the first time or for another user */
+  #listening(window: Window, start: () => void) {
+    const listen = vi.spyOn(globalThis.window, 'addEventListener');
+    this.#in(window, () => {
+      start();
       flushSync();
       if (this.#chance(.7)) this.#ask(window, this.#pick(this.#list));
       void window.words.start();
@@ -195,8 +216,13 @@ class History {
     const onFocus = listen.mock.calls.find(([type]) => type === 'focus')![1] as (event: Event) => void;
     window.focus = () => this.#in(window, () => onFocus.call(globalThis.window, new Event('focus')));
     listen.mockRestore();
-    this.#windows.push(window);
-    return window;
+  }
+
+  /** The dictionary takes a change for one by who is signed in */
+  #checkWhoSends({user}: Window, parts: string[]): true {
+    const card = this.#cards.find(card => card.parts.some(part => parts.includes(part)));
+    if (card && card.user !== user) this.problems.push(`${parts.join()} of ${card.user} was sent by ${user}`);
+    return true;
   }
 
   #in<T>(window: Window, action: () => T): T {
@@ -230,13 +256,21 @@ class History {
       window.isSettled = false;
     }
     this.#focused = window;
-    const [name, action] = this.#pick(Object.entries(this.#steps));
+    const [name, action] = this.#pick(Object.entries(this.#steps).filter(([name]) => !window.endSaying || WHILE_SAYING.includes(name)));
     const what = this.#in(window, () => action(window));
     if (what !== false) this.log.push(`${window.user} ${window.words.session.slice(0, 4)}: ${name} ${what ?? ''}`);
     for (const other of this.#windows) other.isSettled = false;
     if (this.#chance(.5)) await vi.advanceTimersByTimeAsync(this.#random() * 300);
     else for (let i = this.#random() * 40; i > 0; i--) await Promise.resolve();
+    this.#checkSaid();
     if (this.#chance(.4)) await this.#settle();
+    this.#checkSaid();
+  }
+
+  /** What is being said is on the device until the word with it is saved, whatever happens to the word meanwhile */
+  #checkSaid() {
+    const kept = [...this.#stored.values()].map(({recording}) => recording && this.#sounds.get(recording.pieces[0]));
+    for (const {sound} of this.#windows) if (sound && !kept.includes(sound)) this.problems.push(`${sound} is not on the device while it is said`);
   }
 
   async #settle() {
@@ -259,6 +293,26 @@ class History {
         return recording.end(1000)!;
       });
     },
+    'begin to say a word': (window) => {
+      if (window.words.current?.data.recording) return false;
+      const sound = window.sound = this.#text('sound');
+      return this.#gets(window, sound, () => {
+        const recording = window.words.beginRecording('audio/webm');
+        recording.add(this.#pieceOf(sound));
+        window.endSaying = () => {
+          window.endSaying = window.sound = undefined;
+          recording.end(1000);
+        };
+        return {data: [...this.#stored.values()].find(({recording}) => recording && this.#sounds.get(recording.pieces[0]) === sound)!};
+      });
+    },
+    'end saying it': ({endSaying}) => endSaying ? endSaying() : false,
+    'a slip of the finger': ({words}) => {
+      if (words.removed) return false; // the card is empty after it
+      const recording = words.beginRecording('audio/webm');
+      recording.add(this.#pieceOf(this.#text('slip')));
+      recording.end(100);
+    },
     'killed while a word is said': (window) => {
       if (window.words.current?.data.recording) return false;
       const sound = this.#text('sound');
@@ -278,6 +332,11 @@ class History {
         words.setGloss(added, '');
         return added;
       });
+    },
+    'type a word, but no meaning yet': (window) => {
+      const {words} = window;
+      const word = this.#text('word');
+      return this.#gets(window, word, () => words.begin(words.prompt, word));
     },
     'correct the word': ({words}) => {
       const {current} = words;
@@ -361,12 +420,19 @@ class History {
     },
     'open another window': () => this.#windows.length < 2 && void this.#open(this.#windows[0].user),
     'somebody else signs in': (window) => {
-      window.user = window.user === 'one' ? 'two' : 'one';
+      const other = window.user === 'one' ? 'two' : 'one';
       this.#focused = undefined;
-      if (this.#chance(.3)) return `${window.user}, on the open page`;
+      if (this.#chance(.3)) {
+        const before = window.words;
+        this.#listening(window, () => (window.user = other));
+        // The page of the one before closes
+        window.endSaying?.();
+        before.commitRemoval();
+        return `${other}, on the open page`;
+      }
       this.#kill(window);
-      this.#open(window.user);
-      return window.user;
+      this.#open(other);
+      return other;
     },
   };
 
@@ -412,6 +478,7 @@ class History {
 
   /** Everybody opens the project once more. Then the dictionary has each card once, and nothing else. */
   async end(): Promise<string[]> {
+    for (const window of this.#windows) this.#in(window, () => window.endSaying?.());
     this.#isFrozen = this.#isLost = false;
     this.#waiting.splice(0).forEach(({go}) => go());
     this.#retry();

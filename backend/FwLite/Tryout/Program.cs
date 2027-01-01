@@ -39,6 +39,7 @@ ServiceProvider Services(string crdtDir)
     s.AddSingleton<TableMedia>();
     s.AddSingleton<IMediaAdapter>(p => p.GetRequiredService<TableMedia>());
     s.Configure<FwDataBridgeConfig>(c => { c.ProjectsFolder = FwDir(); c.TemplatesFolder = Path.Combine(root, "templates"); });
+    s.AddSingleton<TimeProvider>(new Huge.Clock());
     s.Configure<LcmCrdtConfig>(c => c.ProjectPath = crdtDir);
     return s.BuildServiceProvider();
 }
@@ -58,6 +59,10 @@ switch (args[0])
     case "dump-crdt": await DumpCrdt(args[1], args[2], args[3]); break;
     case "dump-fw": await DumpFw(args[1], args[2]); break;
     case "seed": Seed(args[1]); break;
+    case "seedhuge": WithCache(args[1], c => Seed29.Seed(c, root), create: true); WithCache(args[1], c => Huge.Seed(c, root, int.Parse(args[2]))); break;
+    case "fwbulk": WithCache(args[1], c => Huge.FieldWorks(c, int.Parse(args[2]), int.Parse(args[3]))); break; // code seed count
+    case "history": await History(args[1], args[2], args[3], int.Parse(args[4]), int.Parse(args[5]), double.Parse(args[6]), double.Parse(args[7])); break; // crdtDir code person seed count, from how many days ago, to
+
     case "seed29": WithCache(args[1], c => Seed29.Seed(c, root), create: true); break;
     case "seed-links": Seed(args[1]); WithCache(args[1], World.LabSeed); break;
     case "http": await Http(args[1], args[2], args[3]); break;       // crdtDir code url
@@ -77,6 +82,7 @@ switch (args[0])
 
 async Task Sync(string crdtDir, string code, string fwName)
 {
+    if (Environment.GetEnvironmentVariable("TRYOUT_DAYS_AGO") is { } ago) Huge.Clock.Now = DateTimeOffset.UtcNow.AddDays(-double.Parse(ago));
     await using var sp = Services(crdtDir);
     await using var scope = sp.CreateAsyncScope();
     var s = scope.ServiceProvider;
@@ -138,6 +144,15 @@ async Task Replay(string dir, string code, string outDir)
     await using var sp = Services(outDir); await using var scope = sp.CreateAsyncScope();
     await scope.ServiceProvider.OpenCrdtProject(sp.GetRequiredService<CrdtProjectsService>().GetProject(code)!);
     await scope.ServiceProvider.GetRequiredService<DataModel>().RegenerateSnapshots();
+}
+
+async Task History(string dir, string code, string person, int seed, int count, double from, double to)
+{
+    await using var sp = Services(dir); await using var scope = sp.CreateAsyncScope();
+    var api = (CrdtMiniLcmApi)await scope.ServiceProvider.OpenCrdtProject(sp.GetRequiredService<CrdtProjectsService>().GetProject(code)!);
+    await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().UpdateLastUser("User " + person, person);
+    var start = DateTimeOffset.UtcNow;
+    await Huge.History(api, seed, count, i => Huge.Clock.Now = start.AddDays(-from + (from - to) * i / count));
 }
 
 async Task DumpCrdt(string dir, string code, string file)
