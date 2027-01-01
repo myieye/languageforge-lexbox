@@ -180,6 +180,9 @@ test('A server with projects is updated, goes back, and is updated again', async
     await check(`${what}: ${project.code} is the same everywhere`, () => compareEverywhere(project, fresh, clients));
   }
 
+  // Only the stuck migration, to look at that without the rest
+  const onlyLock = process.env.ONLY_LOCK === 'true';
+  if (!onlyLock) {
   for (const project of working) await round('old, 1st round', project, freshOld, [old1, old2]);
   await round('old, 2nd round', history, freshOld, [old1, old2]);
 
@@ -224,12 +227,15 @@ test('A server with projects is updated, goes back, and is updated again', async
       ['backup.py', await shell(`kubectl --context kind-lexbox -n languagedepot exec -i deploy/fw-headless -c fw-headless -- python3.12 - < '${join(root, 'lab-notes/groundwork/backup.py')}' | gzip > /tmp/backup.tar.gz; gunzip -c /tmp/backup.tar.gz | tar t | tail -1`)],
     ]) await note(`  - ${name}:\n\`\`\`\n${output}\n\`\`\``);
   });
+  }
   // Also how the clients look just before, to compare after the update of the app
   const before = new Map<Rehearsed, Content>();
   for (const project of working) before.set(project, await old2.content(project));
   if (!await check('deploy the new version', () => deploy({lexbox: 'new', headless: 'new'}))) throw new Error('The new version does not run');
   await login();
 
+  const freshNew = await start('fresh-new', 'new', browser);
+  if (!onlyLock) {
   await check(`new: have the file of ${cut.code} rebuilt, like the page says for a sync that was cut off`, async () => {
     await inHeadless('touch', `${projectsRoot}/${folderOf(cut)}/fw/.hg/unfinished-send-receive`);
   });
@@ -254,7 +260,6 @@ test('A server with projects is updated, goes back, and is updated again', async
     old2.network.restore();
     return `logged out by the restart of Lexbox: old1 ${await old1.loginAgain()}, old2 ${await old2.loginAgain()}`;
   });
-  const freshNew = await start('fresh-new', 'new', browser);
   for (const project of working) {
     await check(`new: ${project.code}, the offline edits of the old and the updated client are synced`, () => settle(project, [old1, old2]));
     await check(`new: ${project.code} is the same everywhere`, () => compareEverywhere(project, freshNew, [old1, old2]));
@@ -266,6 +271,8 @@ test('A server with projects is updated, goes back, and is updated again', async
     await freshOld.loginAgain();
     return await compareEverywhere(history, freshOld, [old1, old2]);
   });
+  }
+  if (onlyLock) await old1.loginAgain();
 
   await note(`## 3. Back to the old version`);
   async function beforeGoingBack(): Promise<string> {
@@ -283,17 +290,20 @@ test('A server with projects is updated, goes back, and is updated again', async
     expect(listed).toContain(`${folderOf(lock)}: LOCKED`);
     return `${result}; ${listed}`;
   });
-  await check('the old FwHeadless waits for that project, and so does every other sync', async () => {
+  await check('the old FwHeadless never answers for that project, and goes on syncing the others', async () => {
     await deploy({lexbox: 'new', headless: 'old'});
     await login();
-    await trigger(lock);
-    await trigger(history);
-    for (const project of [lock, history]) {
-      const result = await awaitSync(project, 60_000).then(r => JSON.stringify(r), e => String(e));
-      expect(result, `${project.code} should still be waiting`).toMatch(/Timeout|TimedOut|timed out/i);
-    }
-    expect(readHeadlessLog()).not.toMatch(/Sync job (result|failed)/);
-    return 'nothing finished in two minutes';
+    const refused = async (action: Promise<unknown>) => action.then(() => 'answered', e => /Timeout|timed out/i.test(String(e)) ? 'no answer' : String(e));
+    // It opens the project before it looks at the request, so the sync isn't even queued
+    expect(await refused(trigger(lock)), 'starting a sync').toBe('no answer');
+    expect(await refused(admin.get(`/api/fw-lite/sync/status/${lock.id}`, {timeout: 20_000})), 'the sync status').toBe('no answer');
+    await editIn(old1, history);
+    await old1.sync(history);
+    const other = await syncWithFieldWorks(history);
+    expect(other.fwdataChanges).toBeGreaterThan(0);
+    const listed = await beforeGoingBack();
+    expect(listed).toContain(`${folderOf(lock)}: LOCKED`);
+    return `no answer in 60 s; meanwhile ${history.code}: ${JSON.stringify(other)}; ${listed}`;
   });
   await check("the page's way out: the new version syncs the project and removes the lock", async () => {
     await deploy({lexbox: 'new', headless: 'new'});
@@ -303,6 +313,7 @@ test('A server with projects is updated, goes back, and is updated again', async
     expect(listed).toContain(', 0 listed');
     return `${JSON.stringify(result)}; ${listed}`;
   });
+  if (!onlyLock) {
   await check('edits under the new version that the old one has to take over', async () => {
     for (const project of working) {
       await editIn(old1, project);
@@ -356,6 +367,7 @@ test('A server with projects is updated, goes back, and is updated again', async
     const synced = await settle(waiting, [old1, old2]);
     return `${synced}; ${await compareEverywhere(waiting, freshNew, [old1, old2]).catch(e => String(e))}`;
   });
+  }
 
   await note(`\n${failures.length ? `${failures.length} checks failed` : 'Everything passed'}`);
   for (const client of running) await client.stop();

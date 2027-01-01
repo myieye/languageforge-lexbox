@@ -4,6 +4,11 @@ name: Fork rehearsal
 # What happens is in frontend/viewer/tests/rehearsal. Images are only kept in the Actions cache.
 on:
   workflow_dispatch:
+    inputs:
+      only_lock:
+        description: Only the stuck migration
+        type: boolean
+        default: false
   push:
     branches:
       - claude/lab-release1-rehearsal
@@ -100,6 +105,7 @@ jobs:
           OLD_VERSION: ${{ steps.versions.outputs.old }}
           NEW_VERSION: ${{ steps.versions.outputs.new }}
           REHEARSAL_OUTPUT: ${{ github.workspace }}/rehearsal-output
+          ONLY_LOCK: ${{ inputs.only_lock || contains(github.event.head_commit.message, '[only the lock]') }}
           TEST_SERVER_PROTOCOL: https
           TEST_SERVER_PORT: 6580
         run: pnpm exec playwright test -c tests/rehearsal/playwright.config.ts
