@@ -141,6 +141,23 @@ public sealed class HeadlessServer : IAsyncDisposable
         settings.SetLength(settings.Length / 2);
     }
 
+    /// <summary>A file from FwLite, as Lexbox hands it on</summary>
+    public async Task<MiniLcm.Media.MediaUri> Upload(string subfolder, string name)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var id = Guid.NewGuid();
+        var row = new LexCore.Entities.MediaFile { Id = id, ProjectId = SimulatedProject.Id, Filename = FwHeadless.Media.MediaFilePath.ForUpload(subfolder, id, name), Revision = 0 };
+        await scope.ServiceProvider.GetRequiredService<FwHeadless.Media.MediaFileService>().SaveMediaFile(row, new MemoryStream([1, 2, 3]));
+        return new(id, _services.GetRequiredService<IOptions<FwHeadlessConfig>>().Value.MediaFileAuthority);
+    }
+
+    public async Task<bool> HasFile(Guid id)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var files = scope.ServiceProvider.GetRequiredService<FwHeadless.Media.MediaFileService>();
+        return await files.FindMediaFileAsync(id) is { } row && File.Exists(files.FilePath(row));
+    }
+
     public string FlexFolder => FlexProject.ProjectFolder;
 
     public string PendingMergeFolder => Path.Combine(FlexProject.ProjectsPath, "pending_merge");
