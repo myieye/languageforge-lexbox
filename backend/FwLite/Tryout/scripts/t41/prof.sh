@@ -1,0 +1,5 @@
+. /tmp/run/h41/env.sh; export PATH=$PATH:/root/.dotnet/tools; W=$TRYOUT_ROOT/worlds/hour; V=$W/C; rm -rf $V; nt join $V $W/srv lab; mkdir -p $H/fwC
+export LAB_USER=C ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:6142 http_ports=6142 FwLiteWeb__OpenBrowser=false FwLiteWeb__BaseDataDir=$V LcmCrdt__ProjectPath=$V FwDataBridge__ProjectsFolder=$H/fwC FwLiteWeb__EnableFileLogging=false FwLite__UpdateCheckCondition=Never Logging__LogLevel__LinqToDB=Warning
+cd $H/app; dotnet FwLiteWeb.dll > $H/logs/C.out 2>&1 & P=$!; sleep 6
+curl -s -w ' %{time_total}s\n' -X POST "http://localhost:6142/api/test/lab/lab-http?url=$URL" > $H/out/C.txt &
+t0=$(date +%s); for i in $(seq 40); do sleep 5; echo "== $(( $(date +%s)-t0 )) $(stat -c %s $V/lab.sqlite)"; timeout 20 dotnet-stack report -p $P | grep -i 'SIL.Harmony\|LcmCrdt!\|FwLiteShared!\|SQLitePCL\|System.Text.Json!System.Text.Json.JsonSerializer' | sort | uniq -c| head -12 | cut -c1-200; [ -s $H/out/C.txt ] && break; done > $H/out/profC.txt; cat $H/out/C.txt; kill $P
