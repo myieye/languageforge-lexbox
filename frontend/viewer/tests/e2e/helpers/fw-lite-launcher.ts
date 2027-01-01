@@ -2,6 +2,7 @@ import {spawn, type ChildProcess} from 'node:child_process';
 import {access, constants} from 'node:fs/promises';
 import {createServer, type AddressInfo} from 'node:net';
 import {platform} from 'node:os';
+import {join} from 'node:path';
 
 export interface LaunchConfig {
   binaryPath: string;
@@ -9,6 +10,8 @@ export interface LaunchConfig {
   port?: number;
   timeout?: number;
   logFile?: string;
+  /** Where the projects and the login are kept. The working directory if omitted. */
+  dataDir?: string;
 }
 
 const DEFAULT_LAUNCH_TIMEOUT_MS = 30_000;
@@ -91,6 +94,7 @@ export class FwLiteLauncher {
       // Serve the published viewer assets, not vite-served ones.
       '--FwLite:UseDevAssets', 'false',
     ];
+    if (config.dataDir) args.push('--LcmCrdt:ProjectPath', config.dataDir, '--Auth:CacheFileName', join(config.dataDir, 'msal.json'));
     if (config.logFile) args.push('--FwLiteWeb:LogFileName', config.logFile);
 
     return new Promise((resolve, reject) => {
