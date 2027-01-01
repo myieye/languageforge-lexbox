@@ -88,7 +88,7 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
                 var parentId = NewParent(move.Item.Change)!.Value;
                 Step? next = move.Index + 1 < moves.Length ? moves[move.Index + 1] : null;
                 var deletes = Deletes(parentId, next?.Time ?? until);
-                var wasTakenOutByFieldWorks = next?.ByFieldWorks ?? (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
+                var wasTakenOutByFieldWorks = next?.ByFieldWorks is true || (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
                 return wasTakenOutByFieldWorks ? deletes.Select(d => d with { ByFieldWorks = true }) : deletes;
             }));
         }

@@ -454,6 +454,11 @@ public class CrdtMiniLcmApi(
         return await exampleSentenceApi.CreateExampleSentence(entryId, senseId, exampleSentence, between);
     }
 
+    public async Task<ExampleSentence?> GetExampleSentence(Guid id)
+    {
+        return await exampleSentenceApi.GetExampleSentence(id);
+    }
+
     public async Task<ExampleSentence?> GetExampleSentence(Guid entryId, Guid senseId, Guid id)
     {
         return await exampleSentenceApi.GetExampleSentence(entryId, senseId, id);
