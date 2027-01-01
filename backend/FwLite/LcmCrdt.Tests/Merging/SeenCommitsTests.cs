@@ -1,9 +1,14 @@
+using System.Text.Json;
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Tests.Utils;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
+using SystemTextJsonPatch;
+using SystemTextJsonPatch.Operations;
 
 namespace LcmCrdt.Tests.Merging;
 
@@ -138,6 +143,42 @@ public class SeenCommitsTests : IAsyncLifetime
         var typed = await SetNote(_ann, _source, "typed");
         await Merge(_target);
         (await Seen(_ann)).Should().Contain(typed);
+    }
+
+    public enum FromNewerApp { UnknownType, UnknownField, UnknownFieldInsideAMerge, Readable, UnknownTypeAboutSomethingElse }
+
+    /// <summary>An update brings the part that her app left out. She never decided about it</summary>
+    [Theory]
+    [InlineData(FromNewerApp.UnknownType, false)]
+    [InlineData(FromNewerApp.UnknownField, false)]
+    [InlineData(FromNewerApp.UnknownFieldInsideAMerge, false)]
+    [InlineData(FromNewerApp.Readable, true)]
+    [InlineData(FromNewerApp.UnknownTypeAboutSomethingElse, true)]
+    public async Task WhatANewerAppWrote_IsNamedOnlyIfAllOfItCouldBeRead(FromNewerApp kind, bool isNamed)
+    {
+        // The first path could be applied
+        IChange patch = Patch(new Operation<Entry>("replace", "/Note/en", null, new RichString("new", "en")));
+        IChange unknownField = Patch(new Operation<Entry>("replace", "/Note/en", null, new RichString("new", "en")), new Operation<Entry>("add", "/FieldFromTheFuture", null, "text"));
+        IChange[] changes = kind switch
+        {
+            FromNewerApp.UnknownType => [patch, Unknown(_source.Id)],
+            FromNewerApp.UnknownField => [unknownField],
+            FromNewerApp.UnknownFieldInsideAMerge => [new MergeChange<Entry>(_other.Id, _source.Id, edits: [unknownField])],
+            FromNewerApp.Readable => [patch],
+            FromNewerApp.UnknownTypeAboutSomethingElse => [patch, Unknown(Guid.NewGuid())],
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        var commit = SyncedCommit.Create((await Commits(_ann))[^1].HybridDateTime.DateTime.AddSeconds(1), changes);
+        foreach (var change in commit.ChangeEntities) change.AuthoredModelVersion = _ann.HarmonyConfig.CurrentModelVersion + 1;
+        await ((ISyncable)_ann.DataModel).AddRangeFromSync([commit]);
+
+        await Merge(_target);
+
+        (await Seen(_ann)).Contains(commit.Id).Should().Be(isNamed);
+
+        IChange Patch(params Operation<Entry>[] operations) => new JsonPatchChange<Entry>(_source.Id, new JsonPatchDocument<Entry>([.. operations], _ann.HarmonyConfig.JsonSerializerOptions));
+
+        IChange Unknown(Guid id) => JsonSerializer.Deserialize<IChange>($$"""{"$type":"ChangeFromTheFuture","EntityId":"{{id}}"}""", _ann.HarmonyConfig.JsonSerializerOptions)!;
     }
 
     [Fact]
