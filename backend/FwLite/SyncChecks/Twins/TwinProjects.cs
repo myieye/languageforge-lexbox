@@ -4,6 +4,7 @@ using MiniLcm.Models;
 using SIL.IO;
 using SIL.LCModel;
 using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.Infrastructure;
 using SyncChecks.Projects;
 using static SyncChecks.Twins.TwinObjects;
 
@@ -39,7 +40,12 @@ public sealed class TwinProjects : IAsyncDisposable
     public static async Task<TwinProjects> Create()
     {
         var twins = new TwinProjects();
-        twins._flex = await twins._workspace.AddGeneratedProject("twins", AnalysisWritingSystems, VernacularWritingSystems, _ => { });
+        twins._flex = await twins._workspace.AddGeneratedProject("twins", AnalysisWritingSystems, VernacularWritingSystems, cache =>
+        {
+            // The 1,800 of the template would take most of the time
+            NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => cache.LangProject.SemanticDomainListOA.PossibilitiesOS.Clear());
+            cache.ActionHandlerAccessor.Commit();
+        });
         using (var api = twins._flex.Open())
         {
             await CreateLists(api);
@@ -57,7 +63,7 @@ public sealed class TwinProjects : IAsyncDisposable
     private static async Task CreateLists(IMiniLcmApi api)
     {
         foreach (var name in new[] { "p1", "p2" }) await api.CreatePartOfSpeech(new PartOfSpeech { Id = Id(name), Name = { ["en"] = name } });
-        foreach (var name in new[] { "d1", "d2", "d3" }) await api.CreateSemanticDomain(new SemanticDomain { Id = Id(name), Name = { ["en"] = name }, Code = name[1..] });
+        foreach (var name in new[] { "d1", "d2", "d3" }) await api.CreateSemanticDomain(new SemanticDomain { Id = Id(name), Name = { ["en"] = name }, Code = name[1..], Abbreviation = { ["en"] = name[1..] } });
         foreach (var name in new[] { "t1", "t2" }) await api.CreateComplexFormType(new ComplexFormType { Id = Id(name), Name = new() { ["en"] = name } });
         foreach (var name in new[] { "b1", "b2" }) await api.CreatePublication(new Publication { Id = Id(name), Name = { ["en"] = name } });
     }

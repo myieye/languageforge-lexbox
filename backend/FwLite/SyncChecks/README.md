@@ -12,6 +12,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `Upgrade` | Opens and syncs projects made by old FW Lite releases. [Its own README](Upgrade/README.md) lists what can go wrong in an update. |
 | `FlexJudge` | Lets FieldWorks' own code decide whether a project is all right after a sync |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
+| `Twins` | Makes the same random edits in a FieldWorks project and in an FwLite project, without a sync, and compares both after each |
 | `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
 | `Exam` | Past and planted bugs as patches, to prove that the checks still catch them |
 
@@ -77,6 +78,32 @@ The other checks compare with rules and values that we wrote. Here code from Fie
 `EveryEdit` holds the edits. If FwLite starts to support another property, the test on the untidy project fails until it is edited there. `JudgesTests` damage a project file by hand, to show that each judge does complain.
 
 **`SameEditTests`** make an edit in FwLite and sync it, and make the same edit in a copy with the code that FLEx's screens call. Both projects must then hold the same, also in what FwLite doesn't know of. Add a test there when sync replaces something that FLEx has a method for.
+
+## Twins
+
+FwLite edits FieldWorks projects through liblcm, and its own projects with its own code. Both should do the same. `Twins` makes the same edits in one of each, through the same wrappers as the app, and compares everything that the MiniLcm API shows after each step: a difference, an edit that only one of them refuses, and a text that neither shows as it was typed. At the end, one plan in five also makes the FwLite project again from its history.
+
+A plan is a list of steps. Ids follow from the names in them: `e4` is an entry, `s` a sense, `x` an example sentence, `p` a part of speech, `d` a semantic domain, `t` a complex form type, `v` a variant type and `b` a publication. 1 to 3 exist at the start. A step about something that isn't there is left out.
+
+| Step | Examples |
+|---|---|
+| Add | `add e4, lexeme seh ab, morph Root, sense s4`, `add s5 to e4 before s4, gloss en a, pos p1`, `add x4 to s4, sentence seh bold` |
+| Edit | `set gloss en of s4 to b`, `set pos of s4 to none`, `set morph of e4 to Suffix` |
+| Move, delete, merge | `move s4 to e5 before s5`, `delete x4`, `merge e4 into e5` |
+| Lists and links | `put d1 on s4`, `take t1 off e4`, `link s4 to e5 before e6`, `unlink s4 from e5`, `variant e4 of s5, type v4` |
+| The lists themselves | `add p4, name en a`, `rename p1 en to b`, `delete p1` |
+| Read | `find ab, everywhere, by relevance`, `list, where no-sense, sorted in ar, backwards, from 1 take 2`, `find a, count`, `list, index of e4` |
+
+Changes in an entry are saved with the whole entry, as the editor does it. `, alone` uses the call for just that one, and `, as patch` a patch. Steps with `&` between them are saved together. Texts have names, see `TwinTexts`.
+
+`TwinRules` has every difference that is allowed, with its reason. When a random plan fails, it is shortened and printed. Copy it to `TwinPlans`, and if it can't be fixed now, its finding to `TwinKnownFailures`. Random plans stop at the first difference, so a known one can hide what comes after it.
+
+```sh
+SYNC_CHECKS_TWIN_SEEDS=1-1000 SYNC_CHECKS_TWIN_WORKERS=3 SYNC_CHECKS_TWIN_OUTPUT=twins.txt dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter FullyQualifiedName~ManyRandomPlans
+SYNC_CHECKS_TWIN_KINDS="add e,add s,set"  # only these kinds of steps, by their names in TwinGenerator
+```
+
+Each run of `SomeRandomPlans` takes other seeds, and prints them. Use a folder in memory as `TMPDIR`. Both projects are made once and reset for each plan, and a merge costs a second, because liblcm can't undo it.
 
 ## Run it
 

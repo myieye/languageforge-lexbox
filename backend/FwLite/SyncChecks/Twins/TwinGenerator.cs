@@ -64,6 +64,7 @@ public class TwinGenerator
         ("variant", () => PickOf('e') is { } variant && PickOf('e', 'e', 's') is { } main ? ToggleVariant(variant, main) : null, 4),
         ("merge", () => PickOf('e') is { } source && PickOf('e') is { } target && source != target ? $"merge {source} into {target}" : null, 1),
         ("lists", ChangeList, 2),
+        ("read", Read, 6),
     ];
 
     public string? Next(TwinRun run)
@@ -89,7 +90,7 @@ public class TwinGenerator
         Guid EntryOf(TwinStep step) => _shown.EntryWith(Id(TwinSide.EntryPart(step))).Id;
         bool CanBeTogether(TwinStep step) => step switch
         {
-            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename", ..] => false,
+            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename" or "find" or "list", ..] => false,
             ["add", ['s' or 'x', ..], ..] => true,
             ["add", ..] => false,
             ["delete", [var letter, ..]] => letter is 's' or 'x',
@@ -107,7 +108,8 @@ public class TwinGenerator
         return deleted.Length > 1 || (deleted.Length == 1 && parsed.Any(s => s is not ["delete", ..]));
     }
 
-    private static string AsPatch(TwinStep step) => step is ["set", ..] ? ", as patch" : "";
+    // Nothing checks a patch for empty texts, but the app only makes one from what it has checked
+    private static string AsPatch(TwinStep step) => step is ["set", .., not "empty"] ? ", as patch" : "";
 
     private string? MakeOne()
     {
@@ -193,6 +195,20 @@ public class TwinGenerator
         if (Chance(0.3)) return $"add {New(letter)}, name {Analysis()} {Pick(_texts)}";
         if (PickOf(letter) is not { } item) return null;
         return Chance(0.4) ? $"delete {item}" : $"rename {item} {Analysis()} to {(Chance(0.15) ? TwinTexts.None : Pick(_texts))}";
+    }
+
+    private string Read()
+    {
+        var step = Chance(0.5) ? "list" : $"find {Pick(_richTexts)}";
+        if (Chance(step == "list" ? 0.7 : 0.2)) step += $", where {Pick(TwinReads.Filters.Keys.ToArray())}";
+        if (step.StartsWith("find") && Chance(0.3)) step += ", everywhere";
+        if (step.StartsWith("find") && Chance(0.3)) step += ", accents";
+        if (Chance(0.15)) return step + ", count";
+        if (step.StartsWith("find") && Chance(0.4)) step += ", by relevance";
+        if (Chance(0.2)) step += $", sorted in {Pick(TwinProjects.VernacularWritingSystems)}";
+        if (Chance(0.2)) step += ", backwards";
+        if (Chance(0.2) && PickOf('e') is { } entry) return $"{step}, index of {entry}";
+        return Chance(0.2) ? $"{step}, from {_random.Next(3)} take {_random.Next(1, 3)}" : step;
     }
 
     private string Before(Guid[] siblings)

@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SystemTextJsonPatch.Operations;
@@ -46,9 +48,40 @@ public class TwinSide(IMiniLcmApi api)
         };
     }
 
+    public Task<string> Ask(string step) => TwinReads.Read(api, TwinStep.Parse(step));
+
     private IEnumerable<Sense> Senses => Shown.Entries.SelectMany(e => e.Senses);
     public Entry EntryWith(Guid id) => Shown.Entries.Single(e => e.Id == id || e.Senses.Any(s => s.Id == id || s.ExampleSentences.Any(x => x.Id == id)));
     public Sense SenseWith(Guid id) => Senses.Single(s => s.Id == id || s.ExampleSentences.Any(x => x.Id == id));
+
+    /// <summary>Whether this side shows what the step put in a text. Both sides could lose an edit in the same way.</summary>
+    public bool ShowsText(TwinStep step)
+    {
+        if (step is not ["set", not "morph" and not "pos", var ws, "of", var target, "to", var name]) return true;
+        var entry = EntryWith(Id(target));
+        object shown = target[0] switch { 'e' => entry, 's' => SenseWith(Id(target)), _ => entry.Senses.SelectMany(s => s.ExampleSentences).Single(x => x.Id == Id(target)) };
+        var text = Comparable((shown, step[1]) switch
+        {
+            (Entry e, "lexeme") => e.LexemeForm.Values.TryGetValue(ws, out var value) ? value : null,
+            (Entry e, "citation") => e.CitationForm.Values.TryGetValue(ws, out var value) ? value : null,
+            (Entry e, "literal") => Rich(e.LiteralMeaning),
+            (Entry e, "note") => Rich(e.Note),
+            (Sense s, "gloss") => s.Gloss.Values.TryGetValue(ws, out var value) ? value : null,
+            (Sense s, "definition") => Rich(s.Definition),
+            (ExampleSentence x, "sentence") => Rich(x.Sentence),
+            (ExampleSentence x, "translation") => Rich(x.Translations.FirstOrDefault()?.Text),
+            (ExampleSentence x, "reference") => x.Reference,
+            _ => throw new ArgumentException($"{step}"),
+        });
+        var isPlain = step[1] is "lexeme" or "citation" or "gloss";
+        return text == (name is TwinTexts.None or "empty" ? null : Comparable(isPlain ? TwinTexts.Text(name) : TwinTexts.RichText(name, ws)));
+
+        RichString? Rich(RichMultiString? texts) => texts is not null && texts.TryGetValue(ws, out var value) ? value : null;
+
+        static string? Comparable(object? value) => value is null ? null : JsonSerializer.Serialize(value, PlainJson).Normalize();
+    }
+
+    private static readonly JsonSerializerOptions PlainJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public async Task Do(string step)
     {
@@ -104,7 +137,7 @@ public class TwinSide(IMiniLcmApi api)
                 await api.CreatePartOfSpeech(new PartOfSpeech { Id = Id(name), Name = NameOf(step) });
                 return true;
             case ["add", ['d', ..] name]:
-                await api.CreateSemanticDomain(new SemanticDomain { Id = Id(name), Name = NameOf(step), Code = name[1..] });
+                await api.CreateSemanticDomain(new SemanticDomain { Id = Id(name), Name = NameOf(step), Code = name[1..], Abbreviation = { ["en"] = name[1..] } });
                 return true;
             case ["add", ['t', ..] name]:
                 await api.CreateComplexFormType(new ComplexFormType { Id = Id(name), Name = NameOf(step) });

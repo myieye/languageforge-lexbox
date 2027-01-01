@@ -42,6 +42,9 @@ public partial class TwinStep : IReadOnlyList<string>
         _ => _words[0],
     } + (Has("alone") ? " alone" : Has("as patch") ? " patch" : "");
 
+    /// <summary>What decides which part of the code reads, and the order of the result</summary>
+    public string ReadKind => string.Concat(Extras.Where(e => e is "count" or "by relevance" or "everywhere" || e.StartsWith("index") || e.StartsWith("where")).Select(e => $", {e.Split(" of ")[0]}"));
+
     [GeneratedRegex(@"(?<= )[esxpdtvb]\d+\b")]
     private static partial Regex ObjectName();
 

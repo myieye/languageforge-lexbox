@@ -29,14 +29,37 @@ public static partial class TwinRules
         _ => e.GetType().Name,
     };
 
-    public static ProjectSnapshot Comparable(ProjectSnapshot snapshot) => snapshot;
-
-    /// <summary>The entries, without what is empty, and with the names that the plan uses</summary>
-    public static string Print(ProjectSnapshot snapshot)
+    /// <summary>Takes away what may differ.</summary>
+    public static ProjectSnapshot Comparable(ProjectSnapshot snapshot)
     {
-        var json = (JsonArray)SnapshotComparison.ToJson(snapshot.Entries.OrderBy(e => e.Id))!;
-        var lines = json.Select(entry => WithoutEmpty(entry)!.ToJsonString(PrintOptions));
-        return AnyId().Replace(string.Join("\n  ", lines), id => TwinObjects.Name(Guid.Parse(id.Value)) ?? id.Value);
+        return snapshot with { Entries = [.. snapshot.Entries.Select(Comparable)] };
+
+        static Entry Comparable(Entry entry)
+        {
+            entry = entry.Copy();
+            // Proposed: a link to an entry without any text has no headword in FwLite, and "(Unknown)" in FieldWorks. See TwinPlans.LinkToEntryWithoutText.
+            foreach (var link in entry.Components.Concat(entry.ComplexForms))
+            {
+                link.ComponentHeadword ??= Entry.UnknownHeadword;
+                link.ComplexFormHeadword ??= Entry.UnknownHeadword;
+            }
+            foreach (var link in entry.VariantOf.Concat(entry.Variants))
+            {
+                link.VariantHeadword ??= Entry.UnknownHeadword;
+                link.MainHeadword ??= Entry.UnknownHeadword;
+            }
+            // Proposed: FieldWorks keeps the semantic domains of a sense as a collection without an order, and lists them differently after one was taken away.
+            foreach (var sense in entry.Senses) sense.SemanticDomains = [.. sense.SemanticDomains.OrderBy(d => d.Id)];
+            return entry;
+        }
+    }
+
+    /// <summary>What plans made in one part of the project, without what is empty, and with the names that the plan uses</summary>
+    public static string Print(ProjectSnapshot snapshot, string part)
+    {
+        var json = SnapshotComparison.ToJson(typeof(ProjectSnapshot).GetProperty(part)!.GetValue(snapshot));
+        var lines = json is JsonArray array ? array.Where(item => TwinObjects.Name(item!["Id"]!.GetValue<Guid>()) is not null).OrderBy(item => item!["Id"]!.ToString()) : Enumerable.Repeat(json, 1);
+        return AnyId().Replace(string.Join("\n  ", lines.Select(item => WithoutEmpty(item)?.ToJsonString(PrintOptions))), id => TwinObjects.Name(Guid.Parse(id.Value)) ?? id.Value);
     }
 
     private static JsonNode? WithoutEmpty(JsonNode? node)

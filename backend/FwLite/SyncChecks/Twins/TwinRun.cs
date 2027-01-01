@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using MiniLcm.Models;
 using SyncChecks.Checks;
@@ -35,13 +36,20 @@ public class TwinRun
         await projects.Reset();
         TwinTimes.Add("reset", start);
         var run = new TwinRun(projects);
-        await run.Flex.Read(withLists: true);
-        await run.FwLite.Read(withLists: true);
+        await run.ReadAll();
+        if (run.CompareAll("start").Count > 0)
+        {
+            projects.CannotBeUndone = true;
+            await projects.Reset();
+            run = new TwinRun(projects);
+            await run.ReadAll();
+            if (run.CompareAll("start") is { Count: > 0 } wrong) return new([], wrong, run.Details);
+        }
         while (next(run) is { } step)
         {
             if (!run.CanDo(step)) continue;
             run._steps.Add(step);
-            if (await run.Do(step) is { Count: > 0 } findings) return new(run._steps, findings, run.Details);
+            if (await (TwinReads.IsRead(step) ? run.Ask(step) : run.Do(step)) is { Count: > 0 } findings) return new(run._steps, findings, run.Details);
         }
         start = Stopwatch.GetTimestamp();
         var atEnd = await run.CheckEnd();
@@ -71,10 +79,9 @@ public class TwinRun
         start = TwinTimes.Add("edit in FieldWorks", start);
         var fwLiteRefusal = await Refusal(() => FwLite.Do(step));
         start = TwinTimes.Add("edit in FwLite", start);
-        TwinTimes.Steps++;
+        TwinTimes.AddStep(flexRefusal is not null || fwLiteRefusal is not null);
         if (flexRefusal is not null || fwLiteRefusal is not null)
         {
-            TwinTimes.Refused++;
             if (TwinRules.Refused(flexRefusal, fwLiteRefusal) is { } refused)
             {
                 Details = $"FieldWorks: {flexRefusal?.ToString() ?? "done"}\nFwLite: {fwLiteRefusal?.ToString() ?? "done"}";
@@ -91,24 +98,51 @@ public class TwinRun
         var findings = withLists ? Compare(Flex.Shown, FwLite.Shown, FindingKind.TwinsDiffer, kind)
             : Compare(ProjectSnapshot.Empty with { Entries = Flex.Shown.Entries }, ProjectSnapshot.Empty with { Entries = FwLite.Shown.Entries }, FindingKind.TwinsDiffer, kind);
         TwinTimes.Add("compare", start);
-        return findings;
+        if (findings.Count > 0 || fwLiteRefusal is not null || step.Contains(" & ") || FwLite.ShowsText(TwinStep.Parse(step))) return findings;
+        Details = $"Both: {TwinRules.Print(FwLite.Shown, nameof(ProjectSnapshot.Entries))}";
+        return [new(FindingKind.EditNotSaved, $"{kind}: the text in both")];
     }
+
+    private async Task<IReadOnlyList<Finding>> Ask(string step)
+    {
+        var kind = TwinStep.Parse(step).Kind;
+        var (flex, fwLite) = ("", "");
+        var start = Stopwatch.GetTimestamp();
+        var flexRefusal = await Refusal(async () => flex = await Flex.Ask(step));
+        start = TwinTimes.Add("search FieldWorks", start);
+        var fwLiteRefusal = await Refusal(async () => fwLite = await FwLite.Ask(step));
+        TwinTimes.Add("search FwLite", start);
+        TwinTimes.AddStep(flexRefusal is not null);
+        Details = $"FieldWorks: {flexRefusal?.ToString() ?? flex}\nFwLite:     {fwLiteRefusal?.ToString() ?? fwLite}\n{TwinRules.Print(FwLite.Shown, nameof(ProjectSnapshot.Entries))}";
+        if (TwinRules.Refused(flexRefusal, fwLiteRefusal) is { } refused) return [new(FindingKind.RefusedByOne, $"{kind}: {refused}")];
+        if (flex == fwLite) return [];
+        var what = flex.Split(' ').Order().SequenceEqual(fwLite.Split(' ').Order()) ? "the order" : "what is found";
+        return [new(FindingKind.TwinsDiffer, $"{kind}: {what}{TwinStep.Parse(step).ReadKind}")];
+    }
+
+    private async Task ReadAll()
+    {
+        await Flex.Read(withLists: true);
+        await FwLite.Read(withLists: true);
+    }
+
+    private IReadOnlyList<Finding> CompareAll(string when) => Compare(Flex.Shown, FwLite.Shown, FindingKind.TwinsDiffer, when);
 
     private IReadOnlyList<Finding> Compare(ProjectSnapshot flex, ProjectSnapshot fwLite, FindingKind findingKind, string when)
     {
         var findings = SnapshotComparison.Compare(findingKind, TwinRules.Comparable(flex), TwinRules.Comparable(fwLite));
         if (findings.Count == 0) return findings;
-        Details = $"FieldWorks: {TwinRules.Print(flex)}\nFwLite:     {TwinRules.Print(fwLite)}";
+        var part = findings[0].Subject.Split('.', ' ')[0];
+        Details = $"FieldWorks: {TwinRules.Print(flex, part)}\nFwLite:     {TwinRules.Print(fwLite, part)}";
         return [.. findings.Select(f => f with { Subject = $"{when}: {f.Subject}" })];
     }
 
     private async Task<IReadOnlyList<Finding>> CheckEnd()
     {
-        await Flex.Read(withLists: true);
-        await FwLite.Read(withLists: true);
-        if (Compare(Flex.Shown, FwLite.Shown, FindingKind.TwinsDiffer, "end") is { Count: > 0 } findings) return findings;
+        await ReadAll();
+        if (CompareAll("end") is { Count: > 0 } findings) return findings;
         // It takes as long as twenty steps
-        if (++_ends % 5 != 0) return [];
+        if (Interlocked.Increment(ref _ends) % 5 != 0) return [];
         var before = FwLite.Shown;
         await _projects.FwLiteProject.ReplayHistory();
         await FwLite.Read(withLists: true);
@@ -132,17 +166,24 @@ public class TwinRun
 /// <summary>Where the time goes</summary>
 public static class TwinTimes
 {
-    private static readonly Dictionary<string, TimeSpan> Times = [];
-    public static int Steps { get; set; }
-    public static int Refused { get; set; }
+    private static readonly ConcurrentDictionary<string, TimeSpan> Times = [];
+    private static int _steps;
+    private static int _refused;
+
+    public static void AddStep(bool refused)
+    {
+        Interlocked.Increment(ref _steps);
+        if (refused) Interlocked.Increment(ref _refused);
+    }
 
     public static long Add(string part, long start)
     {
         var now = Stopwatch.GetTimestamp();
-        Times[part] = Times.GetValueOrDefault(part) + Stopwatch.GetElapsedTime(start, now);
+        var took = Stopwatch.GetElapsedTime(start, now);
+        Times.AddOrUpdate(part, took, (_, before) => before + took);
         return now;
     }
 
-    public static string Print() => $"{Steps} steps, {Refused} refused, {Steps / Times.Values.Sum(t => t.TotalSeconds):F0} a second. Milliseconds a step: "
-        + string.Join(", ", Times.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value.TotalMilliseconds / Steps:F2}"));
+    public static string Print() => $"{_steps} steps, {_refused} refused. Milliseconds a step: {Times.Values.Sum(t => t.TotalMilliseconds) / _steps:F1}, "
+        + string.Join(", ", Times.OrderByDescending(t => t.Value).Select(t => $"{t.Key} {t.Value.TotalMilliseconds / _steps:F2}"));
 }
