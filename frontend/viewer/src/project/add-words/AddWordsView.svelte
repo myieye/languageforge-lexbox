@@ -19,7 +19,7 @@
   import TypedWord from './TypedWord.svelte';
   import WordCard from './WordCard.svelte';
 
-  const words = useAddedWords();
+  const words = useAddedWords().current;
   const features = useFeatures();
   const platform = usePlatformFeaturesService();
   const writingSystems = useWritingSystemService();

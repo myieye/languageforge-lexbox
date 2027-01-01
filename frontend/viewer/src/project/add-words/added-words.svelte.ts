@@ -10,6 +10,8 @@ import {defaultEntry, defaultSense, randomId} from '$lib/utils';
 import {delay} from '$lib/utils/time';
 import {generatedMediaFilename} from '$lib/utils/media-filename';
 import {useWritingSystemService} from '$project/data';
+import {useEventListener} from 'runed';
+import {untrack} from 'svelte';
 import {gt} from 'svelte-i18n-lingui';
 import {AppNotification} from '$lib/notifications/notifications';
 import {morphTypeChangeProblem} from '$project/data/morph-type-change';
@@ -29,6 +31,8 @@ interface Options {
   /** The words of the dictionary with this text */
   find: (text: string) => Promise<IEntry[]>;
   project: string;
+  /** Who is signed in, if anybody */
+  user?: () => string | undefined;
   languages: () => WordLanguages;
   /** Before that they are empty */
   languagesReady: () => Promise<void>;
@@ -49,6 +53,7 @@ export interface KnownWord {
 /** A shorter recording is a slip of the finger */
 const MIN_RECORDING_MS = 400;
 const CLOSING_MS = 1000;
+const ENDING_MS = 3 * CLOSING_MS;
 
 /** A word added on this device in this visit. What isn't saved yet is also in the store. */
 export class AddedWord {
@@ -74,6 +79,8 @@ export class AddedWord {
   /** The same words, but this one was added all the same: it had a sound or photo already, or was saved under another text */
   twins: IEntry[] = [];
   running: Promise<void> | undefined;
+  /** Neither the project nor the device has it: the device is full, or keeps nothing */
+  onlyHere = false;
   /** It was removed and is only here because that failed */
   removalFailed = false;
 
@@ -128,11 +135,11 @@ async function convertToFlac(file: File): Promise<File> {
 
 const symbol = Symbol.for('fw-lite-added-words');
 
-export function useAddedWords(): AddedWords {
+export function useAddedWords(): WordsByUser {
   const project = useProjectContext();
   const writingSystems = useWritingSystemService();
   const saveHandler = useSaveHandler();
-  return project.getOrAdd(symbol, () => new AddedWords({
+  return project.getOrAdd(symbol, () => new WordsByUser(() => new AddedWords({
     api: () => project.api,
     find: async (text) => {
       const [language] = writingSystems.vernacularNoAudio;
@@ -145,6 +152,7 @@ export function useAddedWords(): AddedWords {
     },
     // The type too: a FieldWorks project and its copy share their code and ids.
     project: `${project.projectType}:${project.projectCode}`,
+    user: () => project.projectData?.lastUserId,
     languages: () => ({
       word: writingSystems.vernacularNoAudio[0]?.wsId,
       gloss: writingSystems.analysisNoAudio[0]?.wsId,
@@ -156,16 +164,40 @@ export function useAddedWords(): AddedWords {
     },
     store: new IndexedDbWordStore(),
     saveHandler,
-  }));
+  })));
+}
+
+/** When somebody else signs in on the open page, it starts again for them. What isn't saved waits for the one who made it. */
+export class WordsByUser {
+  current = $state.raw() as AddedWords;
+  #close!: () => void;
+
+  constructor(private readonly create: () => AddedWords) {
+    this.#open();
+    $effect(() => {
+      if (this.current.isSignedIn) return;
+      this.#close();
+      untrack(() => this.#open());
+    });
+    $effect(() => () => this.#close());
+  }
+
+  #open() {
+    this.#close = $effect.root(() => void (this.current = this.create()));
+  }
 }
 
 /**
- * The words added in this visit, newest first. A sound, photo or text goes to the current word while that has none,
+ * The words that one user added in this visit, newest first. A sound, photo or text goes to the current word while that has none,
  * and otherwise starts a new word. It belongs to the project, so that saving goes on after the page is left.
  */
 export class AddedWords {
   readonly #options: Options;
-  readonly #session = randomId();
+  /** Names the lock that this window holds as long as it works on its words and drafts */
+  readonly session = randomId();
+  /** Their words are here, or come when they end */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- never shown
+  readonly #knownSessions = new Set([this.session]);
   words = $state.raw<AddedWord[]>([]);
   current = $state.raw<AddedWord>();
   /** Taken off the list, but still in the project until something else is done */
@@ -173,11 +205,14 @@ export class AddedWords {
   /** To be told: the last word that was in the dictionary already */
   known = $state.raw<KnownWord>();
   topic = $state.raw<ISemanticDomain>();
-  readonly #project: string;
+  readonly project: string;
+  /** Until then, what was added last isn't safe from closing the app */
+  stored: Promise<void> = Promise.resolve();
   #release!: () => void;
   readonly #closed = new Promise<void>(resolve => (this.#release = resolve));
   readonly #abort = new AbortController();
   #started: Promise<void> | undefined;
+  #user: string | undefined;
   #converting: Promise<unknown> = Promise.resolve();
   #asking: Promise<void> = Promise.resolve();
   #capturing: Promise<unknown> = Promise.resolve();
@@ -185,9 +220,27 @@ export class AddedWords {
 
   constructor(options: Options) {
     this.#options = options;
-    this.#project = options.project;
+    this.project = options.project;
     onConnectionRestored(() => this.retryAll());
+    // A window that was opened later may be closed now
+    useEventListener(() => window, 'focus', () => this.#started && void this.#takeOverAll());
     $effect(() => () => void this.#close());
+  }
+
+  /** Until somebody signs in, nobody in particular */
+  get user(): string | undefined {
+    return this.#user ??= this.#options.user?.();
+  }
+
+  get isSignedIn(): boolean {
+    const now = this.#options.user?.();
+    return !now || now === this.user;
+  }
+
+  /** Saving takes several steps, and the dictionary takes each for a change by who is signed in then */
+  get #api(): IMiniLcmJsInvokable {
+    if (!this.isSignedIn) throw new Error('Somebody else is signed in now');
+    return this.#options.api();
   }
 
   /** Call when the project is open: saves what was left when the app or the project was closed. */
@@ -196,11 +249,16 @@ export class AddedWords {
   }
 
   async #start(): Promise<void> {
-    if (navigator.locks) void navigator.locks.request(lockName(this.#session), () => this.#closed);
+    if (navigator.locks) void navigator.locks.request(lockName(this.session), () => this.#closed);
+    await this.#takeOverAll();
+  }
+
+  async #takeOverAll(): Promise<void> {
     try {
-      const sessions = (await this.#stored()).map(({session}) => session).filter(session => session !== this.#session);
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- only to have each once
-      await Promise.all([...new Set(sessions)].map(session => this.#takeOver(session)));
+      const sessions = new Set((await this.#stored()).map(({session}) => session).filter(session => !this.#knownSessions.has(session)));
+      sessions.forEach(session => this.#knownSessions.add(session));
+      await Promise.all([...sessions].map(session => this.#takeOver(session)));
     } catch (error) {
       logError(error);
     }
@@ -213,6 +271,7 @@ export class AddedWords {
         if (data.session !== session || this.words.some(word => word.id === data.id)) continue;
         this.#adopt(data);
       }
+      await this.stored; // or the next window that waits would find them under the old session
     };
     if (!navigator.locks) return adopt();
     const isFree = await navigator.locks.request(lockName(session), {ifAvailable: true}, async (lock) => {
@@ -225,8 +284,15 @@ export class AddedWords {
     }
   }
 
+  /** Does nothing if that window goes on. One that was just reloaded or left ends in a moment. */
+  async whenEnded(session: string, action: () => void): Promise<void> {
+    if (!navigator.locks) return action();
+    const signal = AbortSignal.timeout(ENDING_MS);
+    await navigator.locks.request(lockName(session), {signal}, action).catch(error => signal.aborted || logError(error));
+  }
+
   #adopt(data: StoredWord): AddedWord {
-    const word = new AddedWord({...data, session: this.#session});
+    const word = new AddedWord({...data, session: this.session, user: this.user ?? data.user});
     word.complete = true;
     if (data.removed) {
       void this.#store({...word.data});
@@ -234,14 +300,20 @@ export class AddedWords {
       return word;
     }
     this.words = [word, ...this.words];
+    void this.#store({...word.data}); // as this window's, or the next one that waits would take it too
     // It may have got a sound or photo in the moment before the app closed
     if (data.recording || data.photo) this.#save(word);
     else this.retry(word);
     return word;
   }
 
-  #stored(): Promise<StoredWord[]> {
-    return this.#options.store.all(this.#project);
+  /** What another user of this device added waits for them. */
+  async #stored(): Promise<StoredWord[]> {
+    return (await this.#options.store.all(this.project)).filter(word => this.#isOwn(word));
+  }
+
+  #isOwn({user}: StoredWord): boolean {
+    return !user || user === this.user;
   }
 
   /** The project closes: what is still being saved is finished or stays in the store, and then somebody else may take it. */
@@ -267,8 +339,9 @@ export class AddedWords {
       id: randomId(),
       senseId: randomId(),
       pictureId: randomId(),
-      project: this.#project,
-      session: this.#session,
+      project: this.project,
+      session: this.session,
+      user: this.user,
       addedAt: Date.now(),
       topic: $state.snapshot(this.topic), // the store cannot clone a proxy
     });
@@ -336,7 +409,7 @@ export class AddedWords {
     if (target.data.unchecked) {
       if (!existing.length || gloss && !same) return this.#save(target);
       if (same && topic && !same.semanticDomains.some(({id}) => id === topic.id)) {
-        await unlessConnectionLost(() => this.#options.api().addSemanticDomainToSense(same.id, topic));
+        await unlessConnectionLost(() => this.#api.addSemanticDomainToSense(same.id, topic));
       }
     }
     // It may have got a sound or photo while the topic was added
@@ -462,7 +535,7 @@ export class AddedWords {
     const word = this.words.find(({id}) => id === data.id)
       ?? (stored && this.#adopt(stored))
       // It may have a photo already, which isn't known here and has the old id
-      ?? new AddedWord({...data, session: this.#session, pictureId: randomId(), unchecked: true, saved: data.unchecked ? undefined : {word: data.marked ?? data.word}});
+      ?? new AddedWord({...data, session: this.session, pictureId: randomId(), unchecked: true, saved: data.unchecked ? undefined : {word: data.marked ?? data.word}});
     if (this.words.includes(word)) return word;
     this.words = [word, ...this.words];
     this.current = word;
@@ -474,7 +547,7 @@ export class AddedWords {
   async #askIfSaved(word: AddedWord): Promise<void> {
     let isSaved = true;
     try {
-      isSaved = !!(await unlessConnectionLost(() => this.#options.api().getEntry(word.id)));
+      isSaved = !!(await unlessConnectionLost(() => this.#api.getEntry(word.id)));
     } catch (error) {
       logError(error); // saving asks again
     }
@@ -546,7 +619,7 @@ export class AddedWords {
     await word.running;
     try {
       // Also when saving failed: the answer may have been lost, not the word
-      const entry = await unlessConnectionLost(() => this.#options.api().getEntry(word.id));
+      const entry = await unlessConnectionLost(() => this.#api.getEntry(word.id));
       if (refused) throwIfSame(refused, entry);
       if (entry && hasMoreThanAdded(word.data, entry)) {
         word.data.removed = undefined;
@@ -556,13 +629,14 @@ export class AddedWords {
         AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
-      if (entry && !(await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntryIfUnchanged(entry))))) {
+      if (entry && !(await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#api.deleteEntryIfUnchanged(entry))))) {
         return await this.#deleteUnlessChanged(word, entry); // it changed since it was read
       }
       await this.#forget(word);
       word.release();
     } catch (error) {
       logError(error);
+      if (!this.isSignedIn) return; // it is done when its user is back
       word.data.removed = undefined; // the store still says it, so the next start tries again
       word.removalFailed = true;
       word.status = 'failed';
@@ -570,13 +644,22 @@ export class AddedWords {
     }
   }
 
-  async #store(data: StoredWord): Promise<void> {
+  #store(data: StoredWord): Promise<void> {
     const said = this.words.find(({id}) => id === data.id)?.said;
-    try {
-      await this.#options.store.put(said ? {...data, recording: said} : data);
-    } catch (error) {
+    return this.stored = this.#options.store.put(said ? {...data, recording: said} : data).then(() => true, (error) => {
       logError(error); // full or blocked: the word is still saved to the project
-    }
+      return false;
+    }).then((isKept) => {
+      const word = this.words.find(({id}) => id === data.id);
+      if (word) word.onlyHere = !isKept;
+    });
+  }
+
+  /** Every other word that isn't saved yet is still there at the next start */
+  async #tellIfOnlyHere(word: AddedWord): Promise<void> {
+    await this.stored;
+    if (!word.onlyHere || word.status !== 'failed') return;
+    AppNotification.error(gt`"${word.text ?? word.gloss ?? ''}" is not saved, and this device has no room to keep it. Try again before you close the app.`);
   }
 
   async #forget(word: {id: string}): Promise<void> {
@@ -616,7 +699,9 @@ export class AddedWords {
         }
       } catch (error) {
         logError(error); // the word shows it, and has the way to try again
-        if (!word.dirty) word.status = 'failed';
+        if (word.dirty) continue;
+        word.status = 'failed';
+        void this.#tellIfOnlyHere(word);
       }
     }
   }
@@ -635,14 +720,13 @@ export class AddedWords {
 
   /** False if somebody deleted the word meanwhile. The ids stay the same, so a second try never makes a second word. */
   async #saveWhatIsMissing(data: StoredWord, refused?: IEntry): Promise<boolean> {
-    const api = this.#options.api();
     if (data.recording && !data.recording.mediaUri) data.recording.mediaUri = await this.#upload(data.recording, true);
     if (data.photo && !data.photo.mediaUri) data.photo.mediaUri = await this.#upload(data.photo, false);
     await this.#store({...data});
 
     // More can arrive while this is saved
     await this.#options.languagesReady();
-    let existing: IEntry | undefined = (await unlessConnectionLost(() => api.getEntry(data.id))) ?? undefined;
+    let existing: IEntry | undefined = (await unlessConnectionLost(() => this.#api.getEntry(data.id))) ?? undefined;
     if (refused) throwIfSame(refused, existing);
     if (!existing && data.saved && !(await this.#startOver(data))) return false;
     if (existing && this.#wasFilledIn(data, existing)) {
@@ -658,15 +742,15 @@ export class AddedWords {
     if (existing) {
       const before = existing;
       const after = this.#filled(saving, structuredClone(before), true);
-      if (JSON.stringify(before) !== JSON.stringify(after) && !(await unlessConnectionLost(() => api.updateEntryIfUnchanged(before, after)))) {
+      if (JSON.stringify(before) !== JSON.stringify(after) && !(await unlessConnectionLost(() => this.#api.updateEntryIfUnchanged(before, after)))) {
         return this.#saveWhatIsMissing(data, before); // somebody else changed it since it was read
       }
       const sense = before.senses.find(({id}) => id === data.senseId);
       if (sense && this.#isNew(saving, 'photo') && !sense.pictures.some(({id}) => id === data.pictureId)) {
-        await unlessConnectionLost(() => api.createPicture(data.id, data.senseId, pictureOf(saving)));
+        await unlessConnectionLost(() => this.#api.createPicture(data.id, data.senseId, pictureOf(saving)));
       }
     } else {
-      await unlessConnectionLost(() => api.createEntry(this.#filled(saving, defaultEntry(), false), createEntryOptions.withMainPublication));
+      await unlessConnectionLost(() => this.#api.createEntry(this.#filled(saving, defaultEntry(), false), createEntryOptions.withMainPublication));
     }
     data.saved = {word: saving.marked ?? saving.word, gloss: saving.gloss, recording: saving.recording?.mediaUri, photo: saving.photo?.mediaUri};
     return true;
@@ -753,7 +837,7 @@ export class AddedWords {
   async #upload(stored: StoredFile, isRecording: boolean): Promise<string> {
     const file = isRecording ? await this.#toFlac(asFile(stored)) : asFile(stored);
     const metadata = {filename: file.name, mimeType: file.type, extraFields: {}};
-    const response = await unlessConnectionLost(() => this.#options.api().saveFile(file, metadata));
+    const response = await unlessConnectionLost(() => this.#api.saveFile(file, metadata));
     if (!response.mediaUri) throw new Error(response.errorMessage ?? `Saving the file failed: ${UploadFileResult[response.result] ?? response.result}`);
     return response.mediaUri;
   }
