@@ -64,6 +64,14 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
                 Revert(reverted.LiteralMeaning, oldEntry.LiteralMeaning, leftEntry.LiteralMeaning);
                 Revert(reverted.Note, oldEntry.Note, leftEntry.Note);
                 if (now.MorphType == leftEntry.MorphType) reverted.MorphType = oldEntry.MorphType;
+                var others = await GetStillMerged(now);
+                foreach (var other in others)
+                {
+                    Keep(reverted.LexemeForm, now.LexemeForm, other.LexemeForm, isJoined: false);
+                    Keep(reverted.CitationForm, now.CitationForm, other.CitationForm, isJoined: false);
+                    Keep(reverted.LiteralMeaning, now.LiteralMeaning, other.LiteralMeaning);
+                    Keep(reverted.Note, now.Note, other.Note);
+                }
                 return EntryMerge.Edits(now, reverted);
             }
             case (Sense oldSense, Sense leftSense, Sense now):
@@ -73,6 +81,13 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
                 Revert(reverted.Gloss.Values, oldSense.Gloss.Values, leftSense.Gloss.Values, keepsTexts);
                 Revert(reverted.Definition, oldSense.Definition, leftSense.Definition, keepsTexts);
                 if (now.PartOfSpeechId == leftSense.PartOfSpeechId) reverted.PartOfSpeechId = oldSense.PartOfSpeechId;
+                var others = await GetStillMerged(now);
+                foreach (var other in others)
+                {
+                    Keep(reverted.Gloss, now.Gloss, other.Gloss);
+                    Keep(reverted.Definition, now.Definition, other.Definition);
+                    if (reverted.PartOfSpeechId is null && other.PartOfSpeechId == now.PartOfSpeechId) reverted.PartOfSpeechId = now.PartOfSpeechId;
+                }
                 return EntryMerge.Edits(now, reverted);
             }
             default: return [];
@@ -111,6 +126,38 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     /// <summary>What got the texts that were chosen for the result</summary>
     private async Task<IEnumerable<Guid>> GetEditedIds() =>
         (await repo.GetMerge(merged.Id, _merge.CommitId)).Edits?.Select(c => c.EntityId).Distinct() ?? [];
+
+    /// <summary>What was merged into it, directly or through others, and doesn't come back with this undo</summary>
+    private async Task<T[]> GetStillMerged<T>(T into) where T : class, IMergeable
+    {
+        List<T> still = [];
+        foreach (var id in (into.MergedHere ?? []).Except(await GetCombinedSenses()).Where(id => id != merged.Id))
+        {
+            foreach (var mergedId in new[] { id }.Concat(await EntryMerge.AllMergedInto(dataModel, [id])))
+            {
+                if (await dataModel.GetLatest<T>(mergedId) is { } other) still.Add(other);
+            }
+        }
+        return [.. still];
+    }
+
+    /// <summary>A text that the undo takes away, but that another merged one has too, which stays</summary>
+    private static void Keep(MultiString reverted, MultiString now, MultiString other, bool isJoined = true)
+    {
+        foreach (var (ws, text) in other.Values)
+        {
+            if (string.IsNullOrEmpty(text) || !JoinedTexts.HasPart(now[ws], text)) continue;
+            if (reverted[ws] == "") reverted[ws] = text;
+            else if (isJoined && !JoinedTexts.HasPart(reverted[ws], text)) reverted[ws] = $"{reverted[ws]}; {text}";
+        }
+    }
+
+    /// <inheritdoc cref="Keep(MultiString, MultiString, MultiString, bool)"/>
+    internal static void Keep(RichMultiString reverted, RichMultiString now, RichMultiString other)
+    {
+        var kept = new RichMultiString(other.Where(t => now.TryGetValue(t.Key, out var text) && !t.Value.IsEmpty && JoinedTexts.HasPart(text.GetPlainText(), t.Value.GetPlainText())).ToDictionary());
+        foreach (var (ws, text) in JoinedTexts.Join(reverted, kept)) reverted[ws] = text;
+    }
 
     private ValueTask<Guid> Follow(Guid id) => Merges.Follow(id, async current => (await dataModel.GetLatest<IObjectWithId>(current) as IMergeable)?.Merged?.IntoId);
 
