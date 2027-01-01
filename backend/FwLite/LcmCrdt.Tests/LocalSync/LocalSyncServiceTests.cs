@@ -250,7 +250,7 @@ public class LocalSyncServiceTests : IAsyncLifetime
     /// <summary>A copy that can be read but not written to.</summary>
     private class UnreliableCopy(ISyncable inner) : ISyncable
     {
-        /// <summary>What a peer does to recover commits it thinks we miss</summary>
+        /// <summary>What a peer does to recover commits it thinks we miss. Without the first one: with that, it would look like a download</summary>
         public bool ResendsEverything { get; init; }
 
         /// <summary>The reply to an upload is lost, so it seems to have failed</summary>
@@ -266,6 +266,7 @@ public class LocalSyncServiceTests : IAsyncLifetime
         public async Task<ChangesResult<Commit>> GetChanges(SyncState otherHeads)
         {
             var changes = await inner.GetChanges(ResendsEverything ? new SyncState([], []) : otherHeads);
+            if (ResendsEverything) changes = changes with { MissingFromClient = [.. changes.MissingFromClient.DefaultOrder().Skip(1)] };
             return HasABrokenCommit ? changes with { MissingFromClient = [.. changes.MissingFromClient, new TestCommit { ClientId = Guid.NewGuid(), HybridDateTime = null! }] } : changes;
         }
 

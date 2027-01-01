@@ -157,8 +157,9 @@ public class OpenFromFolderTests : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
         await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
 
-        var results = await scope.ServiceProvider.GetRequiredService<DataModel>().SyncWith(_source.DataModel);
-        await scope.ServiceProvider.GetRequiredService<SyncResultsProcessor>().ApplyCommentReadStatus(results);
+        var processor = scope.ServiceProvider.GetRequiredService<SyncResultsProcessor>();
+        var results = await processor.SyncWith(_source.DataModel);
+        await processor.ApplyCommentReadStatus(results);
 
         results.MissingFromLocal.Should().NotBeEmpty();
         (await UnreadOnOtherDevice()).Should().BeEmpty();
