@@ -65,6 +65,28 @@ public abstract class PartOfSpeechTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task SetSensePartOfSpeech_LeavesOtherSensesWithTheSamePartOfSpeechAlone()
+    {
+        var parts = await Api.GetPartsOfSpeech().ToArrayAsync();
+        var (noun, verb) = (parts[0], parts[1]);
+        var entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "run" } },
+            Senses =
+            [
+                new Sense { Gloss = { { "en", "a" } }, PartOfSpeechId = noun.Id },
+                new Sense { Gloss = { { "en", "b" } }, PartOfSpeechId = noun.Id }
+            ]
+        });
+
+        await Api.SetSensePartOfSpeech(entry.Senses[0].Id, verb.Id);
+
+        var actual = await Api.GetEntry(entry.Id);
+        actual!.Senses[0].PartOfSpeechId.Should().Be(verb.Id);
+        actual.Senses[1].PartOfSpeechId.Should().Be(noun.Id);
+    }
+
+    [Fact]
     public async Task SetSensePartOfSpeech_UpdatesPartOfSpeech()
     {
         var entry = await Api.GetEntries().FirstAsync(e => e.Senses.Any(s => s.PartOfSpeech is not null));
