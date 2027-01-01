@@ -196,7 +196,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             {
                 if (await model.Get<Entry>(change.EntityId) is not { } then) continue;
                 var edited = then.Copy();
-                foreach (var edit in edits) edit.PatchDocument.ApplyTo(edited);
+                foreach (var edit in edits) edit.ApplyTo(edited);
                 if (EntrySync.EntryDiffToUpdate(then, edited) is not null) continue;
             }
             var isRepeated = change.Change is MergeChange<Entry> merge && await model.Get<Entry>(merge.EntityId) is { Merged.CommitId: var first } && first != change.CommitId;

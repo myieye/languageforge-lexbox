@@ -58,6 +58,14 @@ public class RepeatedMergeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         return [.. ids];
     }
 
+    private async Task<Guid[]> SensesInACircle(int count)
+    {
+        var ids = new List<Guid>();
+        for (var i = 0; i < count; i++) ids.Add((await NewEntry("word " + i)).Senses[0].Id);
+        await MergeInACircle([.. ids]);
+        return [.. ids];
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -94,6 +102,40 @@ public class RepeatedMergeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
+    public async Task RestoringSuchAMeaning_SaysThatItIsntThere(int count)
+    {
+        var ids = await SensesInACircle(count);
+
+        var restore = () => Ends(() => fixture.GetService<EntryRestoreService>().RestorePart(ids[0]));
+
+        await restore.Should().ThrowAsync<MiniLcm.Exceptions.NotFoundException>();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task TheReversalEntryOfSuchAMeaning_CanBeRead(int count)
+    {
+        var ids = await SensesInACircle(count);
+        var id = Guid.NewGuid();
+        await Add(new CreateReversalEntryChange(id, "en", new MultiString { ["en"] = "reversal" }, null, 1, null, [ids[0]]));
+
+        (await Ends(() => Api.GetReversalIndexRows("en", [id]))).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task TheChangeThatMergedSuchAWord_CanBeShown()
+    {
+        var (one, two) = (await Api.CreateEntry(new Entry()), await Api.CreateEntry(new Entry()));
+        var commit = await fixture.DataModel.AddChange(_client, new MergeChange<Entry>(one.Id, two.Id));
+        await MergeInACircle(one.Id, two.Id);
+
+        (await Ends(() => fixture.GetService<HistoryService>().LoadChangeContext(commit.Id, 0))).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
     public async Task WhatWasMergedIntoOneInACircle_IsLookedAtOnce(int count)
     {
         var entries = Enumerable.Range(0, count).Select(_ => new Entry { Id = Guid.NewGuid(), DeletedAt = DateTimeOffset.UtcNow }).ToArray();
@@ -115,6 +157,40 @@ public class RepeatedMergeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AReversalEntryBelowALoop_StaysWhereItIs(int count)
+    {
+        ReversalEntry New() => new() { Id = Guid.NewGuid(), WritingSystem = "en", Form = { ["en"] = "form" } };
+        var loop = Enumerable.Range(0, count).Select(_ => New()).ToArray();
+        for (var i = 0; i < count; i++) loop[i].ParentId = loop[(i + 1) % count].Id;
+        var (entry, parent) = (New(), New());
+        entry.ParentId = parent.Id;
+        var context = new LimitedContext([.. loop, entry, parent]);
+
+        await new SetReversalEntryParentChange(entry.Id, loop[0].Id).ApplyChange(entry, context);
+        entry.ParentId.Should().Be(parent.Id);
+        await new SetReversalEntryParentChange(loop[0].Id, parent.Id).ApplyChange(loop[0], context);
+        loop[0].ParentId.Should().Be(parent.Id, "it leaves the loop");
+    }
+
+    /// <summary>A meaning whose entry is itself, and two that are each other's</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task LookingForWhatFieldWorksDeleted_Ends(int count)
+    {
+        var ids = new List<Guid>();
+        for (var i = 0; i < count; i++) ids.Add((await NewEntry("word " + i)).Senses[0].Id);
+        await Add([.. ids.Select(id => new DeleteChange<Sense>(id))]);
+        await Ends(() => Add([.. ids.Select((id, i) => new MoveSenseToEntryChange(id, ids[(i + 1) % count], 1))]));
+
+        var found = await Ends(() => Api.FindMovedIntoDeleted(ids, new Dictionary<Guid, Guid>()));
+
+        found.Parts.Keys.Concat(found.Deleted).Should().BeEquivalentTo(ids);
+    }
+
+    [Theory]
     [InlineData("replace", "/Merged", null)]
     [InlineData("add", "/merged", null)]
     [InlineData("replace", "MERGED/IntoId", null)]
@@ -132,6 +208,23 @@ public class RepeatedMergeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         await Received<Entry>(new(operation, path, from, null), new("replace", "/CitationForm/en", null, "citation")).ApplyChange(entry, null!);
 
         before.CitationForm["en"] = "citation";
+        entry.Should().BeEquivalentTo(before);
+    }
+
+    [Theory]
+    [InlineData("replace", "/ParentId")]
+    [InlineData("replace", "/parentid")]
+    [InlineData("remove", "/PARENTID")]
+    [InlineData("add", "/SenseIds")]
+    [InlineData("add", "/senseIds/-")]
+    public async Task APatchLeavesTheParentAndTheMeaningsOfAReversalEntryAlone_AndDoesTheRest(string operation, string path)
+    {
+        var before = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", ParentId = Guid.NewGuid(), SenseIds = [Guid.NewGuid()] };
+        var entry = (ReversalEntry)before.Copy();
+
+        await Received<ReversalEntry>(new(operation, path, null, null), new("replace", "/Form/en", null, "form")).ApplyChange(entry, null!);
+
+        before.Form["en"] = "form";
         entry.Should().BeEquivalentTo(before);
     }
 

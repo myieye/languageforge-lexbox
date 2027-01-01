@@ -150,7 +150,12 @@ public class EntryRestoreService(
         {
             case Sense { DeletedAt: null } sense: return await Restored(sense.EntryId, []);
             case ExampleSentence { DeletedAt: null } example: return await Restored((await dataModel.GetLatest<Sense>(example.SenseId))!.EntryId, []);
-            case Sense { Merged: not null }: return await RestoreDeletedPart(await FollowMerges(dataModel, partId), changedEntryIds);
+            case Sense { Merged: not null }:
+            {
+                var wentTo = await FollowMerges(dataModel, partId);
+                if (await dataModel.GetLatest<Sense>(wentTo) is { DeletedAt: not null, Merged: not null }) throw NotFoundException.ForType<Sense>(partId);
+                return await RestoreDeletedPart(wentTo, changedEntryIds);
+            }
             case Sense sense:
             {
                 await using var history = await PartsHistory.Load(dataModel, db, partId);
@@ -483,7 +488,8 @@ public class EntryRestoreService(
 
         Guid FollowMerges(Guid id)
         {
-            while (mergedInto.TryGetValue(id, out var intoId)) id = intoId;
+            HashSet<Guid> visited = [id];
+            while (mergedInto.TryGetValue(id, out var intoId) && visited.Add(intoId)) id = intoId;
             return id;
         }
     }
@@ -624,11 +630,8 @@ public class EntryRestoreService(
 
     }
 
-    private static async Task<Guid> FollowMerges(DataModel dataModel, Guid id)
-    {
-        while (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, Merged: { } merged }) id = merged.IntoId;
-        return id;
-    }
+    private static ValueTask<Guid> FollowMerges(DataModel dataModel, Guid id) => Merges.Follow(id, async current =>
+        await dataModel.GetLatest<IObjectWithId>(current) is IMergeable { DeletedAt: not null, Merged: { } merged } ? merged.IntoId : null);
 
     private class References(DataModel dataModel, WritingSystems writingSystems)
     {
