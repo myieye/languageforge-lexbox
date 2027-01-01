@@ -591,20 +591,23 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Note(_ann, words.Into)).Should().Be("chosen");
     }
 
-    /// <summary>Her merge comes first and counts, but he has decided about his own text too</summary>
+    /// <summary>He had his own text in the third word. Her merge comes first, so his does nothing and that text isn't there</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task WhatHeLeftOutOfHisOwnMergeOfTheTwo_DoesNotComeBackWithHers(bool sheSyncsFirst)
+    public async Task WhatHeMergedIntoAnotherWord_IsTakenAlongToWhereHerMergePutIt(bool sheSyncsFirst)
     {
         await CreateDevices();
         var words = await CreateSharedWords();
         await SetNote(_ben, words.Merged, Late);
         await Merge(_ann.Api, words, note: "chosen");
-        await Merge(_ben.Api, words, note: "chosen");
+        var (source, target) = ((await _ben.Api.GetEntry(words.Merged))!, (await _ben.Api.GetEntry(words.Third))!);
+        var result = target.Copy();
+        result.Note = new() { ["en"] = Text(Late) };
+        await _ben.Api.MergeEntries(source, target, result);
         foreach (var device in sheSyncsFirst ? new[] { _ann, _ben, _ann } : [_ben, _ann, _ben]) await Sync(device, _server);
-        (await Note(_ann, words.Into)).Should().Be("chosen");
-        (await Note(_ben, words.Into)).Should().Be("chosen");
+        (await Note(_ann, words.Into)).Should().Be("chosen; LATE");
+        (await Note(_ben, words.Into)).Should().Be("chosen; LATE");
     }
 
     /// <summary>Somebody's later edit can arrive before an earlier one, after an upload that failed halfway</summary>
