@@ -19,7 +19,7 @@ change them in FieldWorks Lite.
 
 ## Can I search for them?
 
-Yes. In a **Classic FieldWorks Project**, search finds an entry by its allomorphs too, in both views, and
+Yes. In a **Classic FieldWorks project**, search finds an entry by its allomorphs too, in both views, and
 so does the check for similar words when you add a new one. The project from Lexbox doesn't know
 them, so search doesn't find them there.
 
