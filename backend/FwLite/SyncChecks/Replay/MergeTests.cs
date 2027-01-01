@@ -13,7 +13,7 @@ public class MergeTests(ITestOutputHelper output)
     public const string MergesVariable = "SYNC_CHECKS_MERGES";
     public static string ReportFile { get; } = Path.Combine(TestData.CacheFolder, "merges.txt");
 
-    /// <summary>Another 47 real merges are in merges.tsv, and there are as many seeds as you like.</summary>
+    /// <summary>The others are in merges.tsv, and there are as many seeds as you like.</summary>
     [Theory]
     [InlineData("be806ab198a1", true)]
     public async Task ARealMerge_KeepsBothSides(string merge, bool firstInFlex)

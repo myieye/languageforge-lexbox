@@ -288,6 +288,8 @@ public class RawComparison
     {
         null => "none",
         { HasElements: true } when value.Elements("objsur").Any() => string.Join(' ', value.Elements("objsur").Select(o => o.Attribute("guid")!.Value)),
+        // Codes of writing systems
+        _ when value.Name.LocalName.EndsWith("Wss") => $"'{value.Value}'",
         // A number, a date or yes and no
         { HasElements: false } when value.Attribute("val") is { } plain => plain.Value,
         _ => "a value",

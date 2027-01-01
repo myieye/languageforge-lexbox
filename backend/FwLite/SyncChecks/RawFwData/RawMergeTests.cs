@@ -47,4 +47,14 @@ public class RawMergeTests
     public void AReorderAndNewOnes_AllStay() =>
         Check(Project((One, "one", "um"), (FlexNew, "x", "x"), (Two, "two", "dois")), Project((Two, "two", "dois"), (One, "one", "um"), (FwLiteNew, "y", "y")),
             Project((Two, "two", "dois"), (One, "one", "um"), (FlexNew, "x", "x"), (FwLiteNew, "y", "y")));
+
+    [Fact]
+    public void ListsOfWritingSystems_AreJoined()
+    {
+        var merged = RawMerge.Join(WithWritingSystems("en th"), WithWritingSystems("en th fr"), WithWritingSystems("pt en")).Merged;
+        RawComparison.FindDamage(WithWritingSystems("pt en fr"), merged).Should().BeEmpty();
+
+        static RawProject WithWritingSystems(string codes) => RawProject.Parse(
+            $"""<languageproject version="7000072"><rt class="LangProject" guid="{Entry}"><CurVernWss><Uni>{codes}</Uni></CurVernWss></rt></languageproject>""");
+    }
 }

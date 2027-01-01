@@ -131,7 +131,8 @@ public class RawMerge
     private static XElement JoinCodes(XElement? before, XElement? flex, XElement? fwLite, bool isSorted)
     {
         var codes = JoinItems(Codes(before), Codes(flex), Codes(fwLite));
-        return new XElement((flex ?? fwLite)!.Name, new XElement("Uni", string.Join(' ', isSorted ? codes.Order(StringComparer.Ordinal) : codes)));
+        if (isSorted) codes.Sort(StringComparer.Ordinal);
+        return new XElement((flex ?? fwLite)!.Name, new XElement("Uni", string.Join(' ', codes)));
 
         static string[] Codes(XElement? list) => list?.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
     }

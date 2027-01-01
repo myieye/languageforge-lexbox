@@ -56,6 +56,8 @@ public class MergeKnownDifferences
             (_, "WfiMorphBundle.Form") when Items(before, "Morph") is [var morph] && !_result.ContainsKey(morph) => "liblcm keeps the text of a deleted form in the texts that use it",
             (_, "WfiMorphBundle.Form" or "WfiMorphBundle.Morph") when Items(before, "Sense") is [var sense] && EntryOf(_flex.Objects, sense) is { } old && EntryOf(_result, sense) is { } entry && old != entry
                 => TextsUseIt,
+            (FindingKind.WrongValue, $"{RawProject.WritingSystemClass}.special/external-resources" or $"{RawProject.SharedSettingsClass}.SpellCheckingId") when before is null && id.Contains("-Zxxx-") && id.Contains("audio")
+                => "New audio gets the fonts and the spelling dictionary of its text",
             (FindingKind.Damaged, $"{RawObject.OtherAllomorphClass}.{RawComparison.Created}") when _gotUsedMeaning.Value.Contains(id.Split(' ')[^1]) => TextsUseIt,
             (FindingKind.WrongValue, "LexEntry.AlternateForms") when _gotUsedMeaning.Value.Contains(id) => TextsUseIt,
             (_, _) when subject.StartsWith($"{RawProject.SharedSettingsClass}.") && _hidden.Contains(id.Split(' ')[^1]) => "#3204: a hidden writing system comes back",
