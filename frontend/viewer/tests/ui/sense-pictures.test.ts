@@ -764,7 +764,7 @@ test.describe('Sense pictures', () => {
 
     await expect(dialog).toHaveCount(0);
     const toast = page.locator('[data-sonner-toast]');
-    await expect(toast).toContainText('The picture was not saved, because its meaning was deleted');
+    await expect(toast).toContainText('The picture was not saved, because its meaning was deleted or moved');
     await expect(toast).toContainText('typed caption');
     const downloading = page.waitForEvent('download');
     await toast.getByRole('button', {name: 'Download picture'}).click();

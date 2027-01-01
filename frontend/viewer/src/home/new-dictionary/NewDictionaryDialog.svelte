@@ -195,7 +195,7 @@
           <p class="font-medium">{$t`This dictionary is only on this device`}</p>
           <p>{$t`It isn't backed up: if this device is lost or broken, the dictionary is lost too. You can't share it through Lexbox or open it in FieldWorks Classic yet.`}</p>
           {#if showFolderHint}
-            <p>{$t`You can keep a copy on a USB drive: open Sync changes in the dictionary and choose USB drive / folder.`}</p>
+            <p>{$t`You can keep a copy on a USB drive: open "Sync changes" in the dictionary and choose "USB drive / folder".`}</p>
           {/if}
         </div>
       </div>

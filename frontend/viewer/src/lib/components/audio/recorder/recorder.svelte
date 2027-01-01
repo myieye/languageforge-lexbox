@@ -25,6 +25,7 @@
   import type WaveSurfer from 'wavesurfer.js';
   import RecordPlugin from 'wavesurfer.js/dist/plugins/record.esm.js';
   import {watch} from 'runed';
+  import {logError} from '$lib/errors/global-errors';
   import {useWaveSurfer} from '../wavesurfer/wavesurfer-utils';
 
   type Props = {
@@ -32,6 +33,8 @@
     children?: Snippet;
     recording?: boolean;
     duration?: number;
+    /** The microphone can't be used, usually because the person refused it */
+    blocked?: boolean;
     onRecordingStart?: () => void;
     onRecordingStop?: () => void;
     onRecordingComplete?: (blob: Blob) => void;
@@ -40,6 +43,7 @@
   let {
     recording = $bindable(false),
     duration = $bindable(),
+    blocked = $bindable(false),
     container,
     onRecordingStart,
     onRecordingStop,
@@ -61,12 +65,19 @@
       // Not using any browser recording features (e.g. echoCancellation, noiseSuppression, autoGainControl)
       // because ffmpeg can do that better
       const starting = recorder;
-      await starting.startRecording();
+      try {
+        await starting.startRecording();
+      } catch (error) {
+        logError(error);
+        if (starting === recorder) blocked = true;
+        return;
+      }
       if (starting !== recorder) {
         // The dialog was closed before the microphone was ready
         discard(starting);
         return;
       }
+      blocked = false;
       recording = true;
       onRecordingStart?.();
 
@@ -130,14 +141,23 @@
     // except when the user has previously denied access, in which case this could be sub-optimal
 
     // assign the promise before we wait for it so onDestroy can always see it
-    micActivatorStreamPromise = navigator.mediaDevices.getUserMedia({audio: true});
-    await micActivatorStreamPromise;
+    try {
+      micActivatorStreamPromise = navigator.mediaDevices.getUserMedia({audio: true});
+      await micActivatorStreamPromise;
+      blocked = false;
+    } catch (error) {
+      logError(error);
+      blocked = true;
+    }
   }
 
   function cleanUpStream() {
-    void micActivatorStreamPromise?.then((stream) => {
-      stream.getTracks().forEach((track) => track.stop());
-    });
+    void micActivatorStreamPromise?.then(
+      (stream) => {
+        stream.getTracks().forEach((track) => track.stop());
+      },
+      () => {},
+    ); // refused: prepareMic says so
     micActivatorStreamPromise = undefined;
   }
 

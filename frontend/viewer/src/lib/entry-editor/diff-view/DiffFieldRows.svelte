@@ -97,7 +97,7 @@
       {@const old = b?.[field]}
       {@const now = a?.[field]}
       <Editor.Field.Root>
-        <Editor.Field.Title name={$t(row.label)} />
+        <Editor.Field.Title name={pt($tvt(row.label), viewService.currentView)} />
         <Editor.Field.Body subGrid={row.kind === 'multiString' || row.kind === 'richMultiString'}>
           {#if row.kind === 'richMultiString'}
             <DiffRichText before={old as IRichMultiString} after={now as IRichMultiString} writingSystems={analysisWss} />

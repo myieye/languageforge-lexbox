@@ -2,6 +2,7 @@
   import {plural, t} from 'svelte-i18n-lingui';
   import {tick} from 'svelte';
   import {Icon} from '$lib/components/ui/icon';
+  import {shortLabel} from '$lib/writing-system/short-label';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt, tvt} from '$lib/views/view-text';
   import {semanticDomainLabel} from '$project/data/semantic-domains';
@@ -45,7 +46,14 @@
   }
 
   const customField = $derived(customFieldService.searchable.find(({fieldId}) => fieldId === filters.field));
-  const fieldLabel = $derived(isCustomFieldId(filters.field) ? customField?.label : pt($tvt(filterFieldConfig(filters.field).label), view));
+  const fieldLabel = $derived.by(() => {
+    if (isCustomFieldId(filters.field)) return customField?.label;
+    const {label, ws} = filterFieldConfig(filters.field);
+    const name = pt($tvt(label), view);
+    if (!filters.fieldWs?.length) return name;
+    const offered = writingSystemService.pickWritingSystems(ws);
+    return `${name} (${offered.filter(({wsId}) => filters.fieldWs!.includes(wsId)).map(ws => shortLabel(ws, offered)).join(', ')})`;
+  });
   const fieldEntity = $derived(isCustomFieldId(filters.field) ? customField?.entity : filterFieldConfig(filters.field).entity);
 
   /** The same filters as hasUserFilters() counts */

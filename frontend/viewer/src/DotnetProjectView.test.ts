@@ -37,7 +37,7 @@ describe('DotnetProjectView', () => {
     view = mount(DotnetProjectView, {target: document.body, props: {code: 'deleted-project', type}});
 
     await vi.waitFor(() => expect(document.body.textContent).toContain('Project not found'));
-    expect(document.body.querySelector('button')?.textContent).toContain('Go to home page');
+    expect(document.body.querySelector('button')?.textContent).toContain('Go to home screen');
   });
 
   function notifyDeleted(name: string) {

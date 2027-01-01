@@ -97,7 +97,7 @@
 </script>
 
 <Hotkey key="f" onHotkey={focusSearch} />
-<ViewErrorBoundary class="flex flex-col h-full" {title}>
+<ViewErrorBoundary class="flex flex-col h-full" title={pt($t`Failed to load reversal entries`, $t`Failed to load the meaning index`, viewService.currentView)}>
   <MasterDetailView bind:this={masterDetail} idParam={BrowseParam.EntryId} openParam={BrowseParam.EntryOpen} defaultLayout={[40, 60]}>
     {#snippet master({selectedId: masterSelectedId, select})}
       <div class="flex flex-col h-full p-2 md:p-4 md:pr-0">

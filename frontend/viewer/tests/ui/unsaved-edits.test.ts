@@ -3,7 +3,7 @@ import {expect, test, type Page} from '@playwright/test';
 import type {IEntry} from '$lib/dotnet-types';
 import {DemoProjectPage} from './demo-project.page';
 
-const DISCONNECTED = 'Not saved yet: your last changes will be saved when the connection is back.';
+const DISCONNECTED = "Not saved yet: your last changes will be saved when the connection is back. Don't close this page until then.";
 
 /** Refuses a save that changes the lexeme form to something containing "refuse", and otherwise saves only what differs. */
 async function refuseSomeSaves(page: Page) {

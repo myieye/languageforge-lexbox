@@ -148,7 +148,7 @@
       </HomeRow>
     {:else}
       <HomeMessage message={serverProjects.length
-        ? $t`All your projects from ${server.displayName} are on this device.`
+        ? $t`All your projects from ${server.displayName} that are set up for FieldWorks Lite are on this device.`
         : $t`Your account on ${server.displayName} has no projects for FieldWorks Lite yet.`}>
         {@render whereAreMyProjects(serverProjects.length ? $t`I don't see my project` : $t`Where are my projects?`)}
       </HomeMessage>

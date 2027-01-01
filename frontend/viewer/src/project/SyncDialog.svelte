@@ -64,7 +64,7 @@
     lite: $t`Other FieldWorks Lite users`,
     classic: $t`FieldWorks Classic (in Lexbox)`,
     folder: $t`USB drive / folder`,
-    nearby: 'Nearby devices',
+    nearby: $t`Nearby devices`,
   });
   let uploadDialog = $state<UploadToLexboxDialog>();
 

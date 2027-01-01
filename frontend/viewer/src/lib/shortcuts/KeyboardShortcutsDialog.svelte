@@ -3,7 +3,7 @@
   import ResponsiveDialog from '$lib/components/responsive-dialog/responsive-dialog.svelte';
   import {getOpenDialogCount} from '$lib/components/ui/dialog-shared/dialog-shared-root.svelte';
   import {useFeatures} from '$lib/services/feature-service';
-  import {isApplePlatform, primaryShortcut} from '$lib/utils/platform';
+  import {isApplePlatform, primaryShortcut, altShortcut} from '$lib/utils/platform';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
 
@@ -12,14 +12,10 @@
   const features = useFeatures();
   const viewService = useViewService();
 
-  function alt(key: string): string {
-    return isApplePlatform() ? `⌥${key}` : `Alt+${key}`;
-  }
-
   /** A new shortcut belongs here and in docs/site/fw-lite/keyboard.md */
   const groups = $derived([
     {
-      name: pt($t`Entries`, $t`Words`, viewService.currentView),
+      name: $t`Browse`,
       shortcuts: [
         ...(features.write
           ? [{keys: [primaryShortcut('E')], action: pt($t`New entry`, $t`New word`, viewService.currentView)}]
@@ -27,7 +23,7 @@
         {keys: [primaryShortcut('F')], action: $t`Search`},
         {keys: ['↓', '↑'], action: $t`From the search box to the results, and through them`},
         {
-          keys: [alt('PgDn'), alt('PgUp')],
+          keys: [altShortcut('PgDn'), altShortcut('PgUp')],
           action: pt($t`Next or previous entry, in the same field`, $t`Next or previous word, in the same field`, viewService.currentView),
         },
       ],
@@ -35,7 +31,7 @@
     ...(features.write
       ? [
           {
-            name: $t`While adding`,
+            name: pt($t`New entry`, $t`New word`, viewService.currentView),
             shortcuts: [
               {keys: ['Enter'], action: $t`Add and open it`},
               {keys: [primaryShortcut('Enter')], action: $t`Add and start another`},
@@ -56,7 +52,7 @@
       name: $t`Everywhere`,
       shortcuts: [
         {keys: ['Tab', isApplePlatform() ? '⇧Tab' : 'Shift+Tab'], action: $t`Next or previous field`},
-        ...(features.write ? [{keys: [alt('↓')], action: $t`Go to the special letters`}] : []),
+        ...(features.write ? [{keys: [altShortcut('↓')], action: $t`Go to the special letters`}] : []),
         {keys: ['Esc'], action: $t`Close a list or dialog`},
         {keys: [primaryShortcut('B')], action: $t`Show or hide the sidebar`},
         {keys: [primaryShortcut('/')], action: $t`Show these shortcuts`},

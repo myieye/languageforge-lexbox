@@ -217,7 +217,7 @@
         {#if join.media}
           <p class="text-sm text-foreground/70 text-center">{mediaCopyMessage(join.media)}</p>
         {:else if join.mediaFailed}
-          <p class="text-sm text-warning text-center">{mediaFailedMessage(join.mediaFailed)}</p>
+          <p class="text-sm text-warning text-center">{mediaFailedMessage(join.mediaFailed, join.fullDevice)}</p>
         {/if}
         <Button
           variant="outline"

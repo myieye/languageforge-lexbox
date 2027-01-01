@@ -148,7 +148,7 @@
       <div class="font-medium">{$t`Project not found`}</div>
       <p class="text-sm text-muted-foreground">{$t`It may have been deleted from this device.`}</p>
       {#if !paratext}
-        <Button variant="outline" onclick={() => navigate('/')}>{$t`Go to home page`}</Button>
+        <Button variant="outline" onclick={() => navigate('/')}>{$t`Go to home screen`}</Button>
       {/if}
     </div>
   </div>

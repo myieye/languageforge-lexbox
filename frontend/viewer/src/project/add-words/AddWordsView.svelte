@@ -50,7 +50,7 @@
   const recorder = new VoiceRecorder(words, (word) => {
     // Hearing it is the confirmation that needs no reading
     play(word);
-    announcement = $t`Recording saved`;
+    void announceSaved(word, $t`Recording saved`);
   });
   let preparingPhoto = $state(false);
   // What is being recorded or photographed belongs to what is on the screen now
@@ -58,6 +58,11 @@
   // A recording that starts a new word isn't on the card yet
   const cardWord = $derived(busy && words.current?.soundUrl ? undefined : words.current);
   const needsSound = $derived(canRecord && !busy && !!words.current?.photoUrl && !words.current.soundUrl);
+
+  async function announceSaved(word: AddedWord, saved: string) {
+    await word.running;
+    if (!busy) announcement = word.status === 'saved' ? saved : $t`Not saved`;
+  }
 
   function toggleRecording() {
     player.pause(); // or it would be on the next recording
@@ -117,8 +122,8 @@
     } finally {
       preparingPhoto = false;
     }
-    words.addPhoto(photo, prompt);
-    announcement = $t`Photo saved`;
+    announcement = ''; // or a second photo isn't announced
+    void announceSaved(words.addPhoto(photo, prompt), $t`Photo saved`);
   }
 
   let choosingList = $state(false);
@@ -154,7 +159,7 @@
       <TopicBar {words} />
       {#if list.loaded && !words.topic && writingSystems.analysisNoAudio.length}
         <Button variant="ghost" size="icon" class="ms-auto max-h-none max-w-none size-14 shrink-0" icon="i-mdi-format-list-numbered" iconProps={{class: 'size-8'}}
-          title={$t`Word list`} onclick={() => canResume ? list.resume() : (choosingList = true)} />
+          title={$t`List of meanings`} onclick={() => canResume ? list.resume() : (choosingList = true)} />
       {/if}
     {/if}
   </header>
@@ -231,7 +236,7 @@
         title={$t`Add a photo`} disabled={openingCamera || busy} onclick={() => takePhoto()} />
     </div>
     {#if recorder.blocked}
-      <p class="text-muted-foreground text-center text-sm">{$t`FieldWorks Lite may not use the microphone. Allow it in the settings of your device.`}</p>
+      <p class="text-muted-foreground text-center text-sm">{$t`FieldWorks Lite can't use the microphone. Allow it in the settings of your device or browser.`}</p>
     {:else if Recorder.recordingSupported && !writingSystems.recordingWs}
       <TurnOnAudioButton />
     {/if}

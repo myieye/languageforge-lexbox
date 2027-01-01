@@ -122,7 +122,7 @@
       const result = await loader(id);
       if (result === LOADER_ERROR_HANDLED) return false;
       if (!result) {
-        AppNotification.error(`Failed to load audio ${id}`);
+        AppNotification.error($t`Failed to load audio`, id);
         return;
       }
       // Response(stream).blob() drops Content-Type, and WebKit refuses to play an untyped blob (NotSupportedError)

@@ -97,9 +97,16 @@ function fieldClause({field, fieldWs, fieldOp, fieldText}: ListFilters, {matchDi
   return fieldFilterClause(field, usedWs, fieldOp, fieldText, matchDiacritics);
 }
 
+function missingClause(missing: MissingOption, wsIds: FilterContext['wsIds']): string {
+  const analysis = wsIds('analysis');
+  // Also finds translations whose text was taken out
+  if (missing === 'translations' && analysis.length) return emptyFilterClause('senses.exampleSentences.translations.text', analysis, 'empty');
+  return MISSING_CLAUSES[missing];
+}
+
 function userClauses(filters: ListFilters, context: Omit<FilterContext, 'base'>): string[] {
   const clauses: string[] = [];
-  if (filters.missing) clauses.push(MISSING_CLAUSES[filters.missing]);
+  if (filters.missing) clauses.push(missingClause(filters.missing, context.wsIds));
   const field = fieldClause(filters, context);
   if (field) clauses.push(field);
   if (filters.semanticDomain) clauses.push(semanticDomainFilterClause(filters.semanticDomain, filters.includeSubDomains));

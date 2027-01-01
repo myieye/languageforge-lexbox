@@ -1,4 +1,5 @@
 import type {ICombinedProjectsService, IProjectModel} from '$lib/dotnet-types';
+import {logError} from '$lib/errors/global-errors';
 import {AppNotification} from '$lib/notifications/notifications';
 import {gt} from 'svelte-i18n-lingui';
 import {SvelteSet} from 'svelte/reactivity';
@@ -22,6 +23,11 @@ export const projectDownloads = {
   },
 };
 
+/** The words are those of CombinedProjectsService.DownloadProject */
+function isSyncFailure(error: unknown): boolean {
+  return String(error).includes("couldn't be downloaded");
+}
+
 /** Downloads a project once, and shows it in a toast that stays when the user moves on. It counts as downloading until `loaded` is done. */
 export async function downloadProject(projectsService: ICombinedProjectsService, project: IProjectModel, open: () => void, loaded?: () => Promise<void>): Promise<void> {
   if (downloading.has(project.code)) return;
@@ -31,14 +37,23 @@ export async function downloadProject(projectsService: ICombinedProjectsService,
     AppNotification.promise(download, {
       loading: gt`Downloading ${project.name}...`,
       success: () => gt`Downloaded ${project.name}`,
-      error: () => gt`Failed to download ${project.name}`,
+      error: (error) => isSyncFailure(error)
+        ? gt`Failed to download ${project.name}. Check that you are online and logged in, then try again.`
+        : gt`Failed to download ${project.name}`,
       timeout: 'short',
+      errorTimeout: 'long',
       action: {
         label: gt`Open`,
         onClick: open,
       },
     });
-    await download;
+    try {
+      await download;
+    } catch (error) {
+      if (!isSyncFailure(error)) throw error;
+      logError(error); // the toast says what to do
+      return;
+    }
     await loaded?.();
   } finally {
     downloading.delete(project.code);

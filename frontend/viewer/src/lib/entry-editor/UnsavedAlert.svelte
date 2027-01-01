@@ -12,7 +12,7 @@
     <Alert.Root variant="destructive">
       <Icon icon="i-mdi-alert-circle" />
       <Alert.Description>
-        {$t`Not saved yet: your last changes will be saved when the connection is back.`}
+        {$t`Not saved yet: your last changes will be saved when the connection is back. Don't close this page until then.`}
       </Alert.Description>
     </Alert.Root>
   </div>

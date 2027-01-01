@@ -51,7 +51,7 @@ export const STANDARD_PARTS_OF_SPEECH: ReadonlyArray<{id: string; name: IMultiSt
   {id: 'e28bb667-fcaa-4c6e-944b-9b90683a2570', name: {en: 'Pro-adjective'}},
   {id: 'd599dd69-b445-4627-a7f3-b9647abdb905', name: {en: 'Pro-adverb'}},
   {id: 'a3274cfd-225f-45fd-8851-a7b1a1e1037a', name: {en: 'Pronoun', es: 'Pronombre', fr: 'Pronom', 'zh-CN': '代词', ko: '대명사', fa: 'ضمیر', ru: 'местоимение', id: 'Pronomina'}},
-  {id: 'b5d9ab85-fa93-4d6a-892b-837efb299ef7', name: {en: 'Indefinite pronoun', es: 'Pronombre indefinido', fr: 'Pronom indéfini', 'zh-CN': '人称代词', ko: '부정대명사', fa: 'ضمیر ناشناخته', ru: 'Неопределённое местоимение'}},
+  {id: 'b5d9ab85-fa93-4d6a-892b-837efb299ef7', name: {en: 'Indefinite pronoun', es: 'Pronombre indefinido', fr: 'Pronom indéfini', 'zh-CN': '不定代词', ko: '부정대명사', fa: 'ضمیر ناشناخته', ru: 'Неопределённое местоимение'}},
   {id: '2fad3a89-47d7-472a-a8cc-270e7e3e0239', name: {en: 'Personal pronoun', es: 'Pronombre personal', fr: 'Pronom personnel', 'zh-CN': '人称代词', ko: '인칭대명사', fa: 'ضمیر شخصی', ru: 'Личное местоимение'}},
   {id: '98f5507f-bf51-43e4-8e08-e066c36c6d6e', name: {en: 'Emphatic pronoun', fr: 'Pronom emphatique', ko: '강세대명사', fa: 'ضمیر تأکیدی', ru: 'Эмфатическое местоимение'}},
   {id: '64e3b502-90f5-4df0-9212-65f6e5c96c30', name: {en: 'Possessive pronoun', es: 'pronombre posesivo', fr: 'Pronom possessif', 'zh-CN': '物主代词', ko: '소유대명사', fa: 'ضمیر ملکی', ru: 'Притяжательное местоимение'}},

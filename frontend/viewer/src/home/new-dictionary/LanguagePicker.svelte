@@ -14,7 +14,7 @@
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {resource, watch} from 'runed';
   import {tick} from 'svelte';
-  import {t} from 'svelte-i18n-lingui';
+  import {plural, t} from 'svelte-i18n-lingui';
   import {unlistedLanguageCode, type ChosenLanguage} from './new-dictionary';
 
   interface Props {
@@ -148,7 +148,7 @@
         <Input id="{uid}-name" bind:ref={nameInput} bind:value={unlistedName} maxlength={100} autocapitalize="words" autocomplete="off" aria-describedby="{uid}-code" />
       </div>
       <p id="{uid}-code" class="text-sm text-muted-foreground">
-        {$t`Every language has a short code. Yours will be ${unlistedLanguageCode(unlistedName)}, and you can't change it later. If others work on this language too, first ask them if it already has a code, and search for that.`}
+        {$t`Every language has a short code. Yours will be ${unlistedLanguageCode(unlistedName)}, and you can't change it later. If others work on this language too, ask them for their code first. If it is another one, go back and search for it. If you can't find it, work in their dictionary instead of starting a new one.`}
       </p>
       <Button type="submit" class="w-full" disabled={!unlistedName.trim()}>{$t`Use this language`}</Button>
     </form>
@@ -194,7 +194,7 @@
           {:else if !languages.length}
             {$t`No languages found. Try another spelling, or another name for the language.`}
           {:else}
-            {$t`${languages.length} languages found`}
+            {$plural(languages.length, {one: '# language found', other: '# languages found'})}
           {/if}
         </p>
       </CommandList>

@@ -150,7 +150,7 @@
   const linkedSense = $derived.by(() => {
     const found = link && (senseInEntry(fromEntry, link.from.senseId) ?? senseInEntry(toEntry, link.to.senseId));
     if (!found) return undefined;
-    if (found === 'deleted') return {deleted: true, label: $t`(deleted sense)`};
+    if (found === 'deleted') return {deleted: true, label: pt($t`(deleted sense)`, $t`(deleted meaning)`, viewService.currentView)};
     const label = senseLabel(writingSystemService, viewService.currentView, found);
     return label ? {label: `(${label})`} : undefined;
   });

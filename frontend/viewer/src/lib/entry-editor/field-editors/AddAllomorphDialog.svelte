@@ -97,7 +97,7 @@
   function validate(): string[] {
     showNotes = true;
     if (!checks.length) return [$t`${$t`Allomorph`} is required`];
-    if (checks.some(problemWith)) return [$t`Check the form.`];
+    if (checks.some(problemWith)) return [$t`Check the allomorph.`];
     // An earlier try that was added without an answer isn't the same form twice
     const sameType = alternateForms.filter(allomorph => allomorph.id !== id && allomorph.morphType === morphType).map(allomorph => allomorph.form);
     if ([entry.lexemeForm, ...sameType].some(other => isSameForm(other, stored))) return [$t`The entry already has this form.`];
@@ -105,6 +105,15 @@
   }
 
   async function submit() {
+    try {
+      await add();
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      throw new ConnectionLostError($t`The allomorph may not have been added. Try again when the connection is back.`, {cause: error});
+    }
+  }
+
+  async function add() {
     const [toEntryId, newId, text] = [entryId, id, $state.snapshot(stored)];
     function added() {
       drafts.delete(toEntryId);
@@ -133,7 +142,7 @@
           open = false;
         }
         if (!(error instanceof ConnectionLostError)) throw error;
-        if (!isAdded) throw new Error($t`The allomorph may not have been added. Try again when the connection is back.`, {cause: error});
+        if (!isAdded) throw error;
         return;
       }
       added();

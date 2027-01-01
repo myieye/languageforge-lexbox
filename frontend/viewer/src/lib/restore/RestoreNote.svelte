@@ -24,6 +24,6 @@
   {:else if recreates}
     {$t`Restore adds what FieldWorks Lite shows, except allomorphs. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`}
   {:else}
-    {$t`If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone.`}
+    {$t`If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations, allomorphs and links from texts, may be gone.`}
   {/if}
 </p>

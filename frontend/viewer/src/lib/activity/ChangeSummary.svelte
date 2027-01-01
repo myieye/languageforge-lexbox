@@ -157,7 +157,7 @@
 {#snippet contextToken(name: IActivitySenseName)}<span class="me-1 font-semibold text-foreground"><span class="me-1 font-normal text-foreground/60">›</span>{#if !name.label && !name.number}<span class="font-normal italic text-foreground/60">{$t`Untitled`}</span>{:else}{@render senseName(name)}{/if}</span>{/snippet}
 {#snippet chip(text: string, noLeadingMargin = false)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground {noLeadingMargin ? '' : 'ms-1'}"><bdi>{text}</bdi></span>{/snippet}
 <!-- Names the change refers to (a part of speech, a linked component), which can carry a homograph number; user values stay plain text -->
-{#snippet labelChip(text: string, homographNumber = 0)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground ms-1"><bdi>{text}<HomographNumber {homographNumber} /></bdi></span>{/snippet}
+{#snippet labelChip(text: string, homographNumber = 0, noLeadingMargin = false)}<span class="rounded border border-border bg-background px-1 font-medium text-foreground {noLeadingMargin ? '' : 'ms-1'}"><bdi>{text}<HomographNumber {homographNumber} /></bdi></span>{/snippet}
 <!-- foreground/60, not text-muted-foreground, which misses WCAG AA on (selected) list rows. Muted and in parentheses so the abbreviation reads as part of the field label, not as data (chips) or a homograph number (subscript) -->
 {#snippet wsAbbr(wsId: string)}{@const ws = writingSystemService.getWritingSystem(wsId) ?? {wsId, name: wsId, abbreviation: wsId}}<span class="ms-1 whitespace-nowrap text-foreground/60" title={ws.name === ws.wsId ? ws.wsId : `${ws.name} (${ws.wsId})`}>(<bdi>{ws.abbreviation}</bdi>)</span>{/snippet}
 {#snippet noHeadword()}<span class="ms-1 italic text-foreground/60">{pt($t`(no headword)`, $t`(no text)`, viewService.currentView)}</span>{/snippet}
@@ -228,23 +228,28 @@
     {:else if fact.undo}<T msg="Undid the merge of # into #" cmt="Both # are words of the dictionary: the first one was part of the second, and is a word of its own again">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
     {:else}<T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>{/if}
   {:else}
-    {#if info?.hadNoEffect && fact.undo}{$t`Still merged into`}{:else if info?.hadNoEffect}{$t`Not merged into`}{:else if fact.undo}{$t`Undid the merge into`}{:else}{$t`Merged into`}{/if}{#if target}{@render labelChip(target.text)}{:else}&nbsp;–{/if}
+    {#if info?.hadNoEffect && fact.undo}<T msg="Still merged into #" cmt="A line in Activity that begins with the name of a meaning. # is the meaning it is still part of: undoing the merge did nothing, because somebody else changed one of them first">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+    {:else if info?.hadNoEffect}<T msg="Not merged into #" cmt="A line in Activity that begins with the name of a meaning. # is the meaning it should have become part of. The merge did nothing, because somebody else changed one of them first">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+    {:else if fact.undo}<T msg="Undid the merge into #" cmt="A line in Activity that begins with the name of a meaning. # is the meaning it was part of until then">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+    {:else}<T msg="Merged into #" cmt="A line in Activity that begins with the name of a meaning. # is the meaning it is now part of">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>{/if}
   {/if}
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
-  {$t`Moved from another entry`}
+  {pt($t`Moved from another entry`, $t`Moved from another word`, viewService.currentView)}
 {:else if fact.kind === 'senseParent'}
-  {#if fact.isSubsense}{$t`Placed under another sense in FieldWorks Classic`}{:else}{$t`No longer under another sense in FieldWorks Classic`}{/if}
+  {#if fact.isSubsense}{pt($t`Placed under another sense in FieldWorks Classic`, $t`Placed under another meaning in FieldWorks Classic`, viewService.currentView)}{:else}{pt($t`No longer under another sense in FieldWorks Classic`, $t`No longer under another meaning in FieldWorks Classic`, viewService.currentView)}{/if}
 {:else if fact.kind === 'moveExample'}
-  {$t`Moved from another sense`}
+  {pt($t`Moved from another sense`, $t`Moved from another meaning`, viewService.currentView)}
 {:else if fact.kind === 'componentLink'}
   {#if fact.action === 'add'}
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
 {:else if fact.kind === 'variantLink'}
-  {#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}
+  {#if fact.action === 'add'}<T msg="Linked as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+  {:else if fact.action === 'remove'}<T msg="Unlinked as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>
+  {:else}<T msg="Edited the link as a variant of #">{#if target}{@render labelChip(target.text, target.homographNumber, true)}{:else}–{/if}</T>{/if}
 {:else if fact.kind === 'variantType'}
   {#if fact.action === 'add'}{$t`Added variant type`}{:else}{$t`Removed variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
 {:else if fact.kind === 'customFieldText'}
@@ -260,7 +265,7 @@
   {$t`Edited ${objectNoun(fact.object)}`}{#if name}{@render nameToken(name, 0, true)}{/if}{#if fact.readOnlyFields}{$t`and which fields are read-only`}{/if}
 {:else if fact.kind === 'editObjectField'}
   {@const objectType = capitalize(objectNoun(fact.object))}
-  {@const field = $t(objectFieldLabel(fact.object, fact.field) ?? fact.field)}
+  {@const field = resolve(objectFieldLabel(fact.object, fact.field) ?? fact.field)}
   {objectType}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}{#if fact.cleared}{$t`Cleared ${field}`}{#if fact.ws}{@render wsAbbr(fact.ws)}{/if}{:else if fact.value !== undefined}{@const value = fact.value}{#if fact.ws}<T msg="Set # to #" cmt="First # is a field label plus writing-system abbreviation, second # is the new value">{field}{@render wsAbbr(fact.ws)}{#snippet second()}{@render chip(value, true)}{/snippet}</T>{:else}{$t`Set ${field} to`}{@render chip(value)}{/if}{:else}{$t`Changed ${field}`}{/if}
 {:else if fact.kind === 'deleteObject'}
   {$t`Deleted ${objectNoun(fact.object)}`}{#if info?.objectName}{@render nameToken(info.objectName, 0, true)}{/if}

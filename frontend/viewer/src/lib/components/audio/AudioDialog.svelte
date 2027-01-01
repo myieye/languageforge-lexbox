@@ -9,7 +9,7 @@
   import AudioEditor from './audio-editor.svelte';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
-  import {unlessConnectionLost} from '$lib/services/backend-connection';
+  import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
   import {AppNotification} from '$lib/notifications/notifications';
   import {tick, type Snippet} from 'svelte';
   import {cn} from '$lib/utils';
@@ -118,6 +118,13 @@
       if (!isCurrent() || !canSave) return;
       onSubmit(audioId);
       close();
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      if (isCurrent())
+        AppNotification.display($t`The audio may not have been saved. Try again when the connection is back.`, {
+          type: 'warning',
+          timeout: 'long',
+        });
     } finally {
       if (isCurrent()) submitting = false;
     }

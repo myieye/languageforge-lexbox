@@ -281,7 +281,29 @@ test.describe('Audio that is not saved yet', () => {
       window.dispatchEvent(new Event('fwlite-connection-restored'));
     });
     await expect(saveButton(page)).toBeEnabled();
+    await expect(page.getByText('The audio may not have been saved. Try again when the connection is back.')).toBeVisible();
+    await expect(page.getByText('Error', {exact: true})).toHaveCount(0);
     await saveButton(page).press('Enter');
     await expect(audioDialog(page)).toBeHidden();
+  });
+
+  test('says what to do when the microphone is refused, and a file can still be chosen', async ({page}) => {
+    await page.keyboard.press('Escape');
+    await expect(audioDialog(page)).toBeHidden();
+    await page.evaluate(() => navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')));
+    await page.getByRole('button', {name: 'Add audio'}).first().click();
+    const problem = audioDialog(page).getByRole('alert');
+    await expect(problem).toHaveText("FieldWorks Lite can't use the microphone. Allow it in the settings of your device or browser.");
+    await audioDialog(page).locator('[data-recorder-trigger], button:has(.i-mdi-microphone)').first().click();
+    await expect(problem).toBeVisible();
+    await expect(page.getByText('NotAllowedError')).toHaveCount(0);
+    await chooseFile(page);
+  });
+
+  test('a file that is no audio is refused with a reason', async ({page}) => {
+    await page.locator('input[type="file"][accept*="audio"]').setInputFiles({name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes')});
+    await expect(page.getByText("This file can't be used as audio. Select another one.")).toBeVisible();
+    await expect(saveButton(page)).toBeHidden();
+    await chooseFile(page);
   });
 });

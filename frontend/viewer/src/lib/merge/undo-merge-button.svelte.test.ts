@@ -11,6 +11,7 @@ vi.mock('$lib/services/feature-service', () => ({useFeatures: () => features}));
 vi.mock('$lib/services/service-provider', () => ({useMiniLcmApi: () => ({getMergeCommit})}));
 const project = vi.hoisted(() => ({projectData: {fwProjectId: undefined as string | undefined}, api: {isMergeSynced: vi.fn(() => Promise.resolve(true))}}));
 vi.mock('$project/project-context.svelte', () => ({useProjectContext: () => project}));
+vi.mock('$lib/views/view-service.svelte', () => ({useViewService: () => ({currentView: {base: 'FwLite'}})}));
 vi.mock('$lib/services/event-bus', () => ({useProjectEventBus: () => ({onEntriesChanged: () => {}})}));
 vi.mock('./merge-undo.svelte', () => ({useMergeUndo: () => ({undo})}));
 

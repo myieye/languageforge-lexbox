@@ -18,3 +18,7 @@ export function hasPrimaryModifier(e: KeyboardEvent): boolean {
 export function primaryShortcut(key: string): string {
   return isApplePlatform() ? `⌘${key}` : `Ctrl+${key}`;
 }
+
+export function altShortcut(key: string): string {
+  return isApplePlatform() ? `⌥${key}` : `Alt+${key}`;
+}

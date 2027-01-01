@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
   import {createEntryOptions} from '$lib/create-entry-options';
@@ -361,6 +362,12 @@
     return writingSystemService.viewBestHeadword(newEntry, viewService.currentView) || $t`Untitled`;
   }
 
+  function draftName({entry, sense}: Draft): string {
+    return writingSystemService.viewBestHeadword(entry, viewService.currentView)
+      || (sense && writingSystemService.viewFirstGlossOrDef(sense, viewService.currentView))
+      || unwrittenName({...entry, senses: sense ? [sense] : []}, writingSystemService.vernacular);
+  }
+
   /** Someone who goes to another word doesn't want to end up at the last one that was added. */
   function closeForAnotherEntry() {
     lastAdded = undefined;
@@ -632,11 +639,11 @@
       {#if continuing}
         <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
           {pt($t`Continuing your unfinished entry.`, $t`Continuing your unfinished word.`, viewService.currentView)}
-          <Button variant="outline" size="xs" onclick={() => { drafts.delete(entry.id); startNew(); focusFirstField(); }}>{$t`Start new`}</Button>
+          <Button variant="outline" size="xs" onclick={() => { drafts.delete(entry.id); startNew(); focusFirstField(); }}>{$t`Discard and start new`}</Button>
         </div>
       {:else if offered}
         {@const draft = offered}
-        {@const headword = writingSystemService.viewBestHeadword(draft.entry, viewService.currentView)}
+        {@const headword = draftName(draft)}
         <div role="status" class="mb-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
           <span class="truncate">{pt($t`Unfinished entry: ${headword}`, $t`Unfinished word: ${headword}`, viewService.currentView)}</span>
           <Button variant="outline" size="xs" onclick={() => { keepDraft(); continueDraft(draft); focusFirstField(); }}>{$t`Continue`}</Button>

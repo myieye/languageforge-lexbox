@@ -9,7 +9,7 @@ const collected = async (page: Page, prompts: string[]) => (await find(page, ({s
 
 async function openList(page: Page, text: string, hasKeyboard = false) {
   const ui = await openPage(page, hasKeyboard);
-  await page.getByRole('button', {name: 'Word list'}).click();
+  await page.getByRole('button', {name: 'List of meanings'}).click();
   await page.getByLabel('One meaning per line').fill(text);
   await page.getByRole('button', {name: /^Start with/}).click();
   await expect(page.getByRole('dialog')).toBeHidden(); // the fields behind it can be filled, but not by a person
@@ -72,14 +72,14 @@ test.describe('on a small phone', () => {
   test('everything is in reach under a long prompt', async ({page}) => {
     const ui = await openList(page, `zz${' to carry something heavy'.repeat(8)}`);
     await say(ui, page);
-    for (const button of [ui.next, ui.back, ui.record, page.getByRole('button', {name: 'Close the word list'})]) await expect(button).toBeInViewport({ratio: 1});
+    for (const button of [ui.next, ui.back, ui.record, page.getByRole('button', {name: 'Close the list of meanings'})]) await expect(button).toBeInViewport({ratio: 1});
     await expect(ui.card.getByRole('button', {name: /Play|Pause/})).toBeInViewport({ratio: 1});
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
   test('a long line does not push the dialog off the screen', async ({page}) => {
     await openPage(page);
-    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByRole('button', {name: 'List of meanings'}).click();
     await page.getByLabel('One meaning per line').fill(`to carry something heavy on the head over a long distance\tporter\nmoon\tlune`);
     await expect(page.getByLabel('Column')).toBeInViewport({ratio: 1});
     await expect(page.getByRole('button', {name: 'Start with 2 meanings'})).toBeInViewport({ratio: 1});
@@ -159,7 +159,7 @@ test.describe('an answer stays with the meaning it was given for', () => {
       const outlines = demoApi.getEntryOutlines.bind(demoApi);
       demoApi.getEntryOutlines = async (...args) => { await new Promise(resolve => setTimeout(resolve, 2000)); return outlines(...args); };
     });
-    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByRole('button', {name: 'List of meanings'}).click();
     await page.getByLabel('One meaning per line').fill('father\nzzmoon');
     await page.getByRole('button', {name: 'Start with 2 meanings'}).click();
     await page.keyboard.press('Escape');
@@ -188,7 +188,7 @@ test.describe('on a computer', () => {
     await expect.poll(() => collected(page, ['zzwater', 'zzmoon', 'zzsun'])).toEqual([['zza', {en: 'zzwater'}], ['zzb', {en: 'zzmoon'}]]);
   });
 
-  for (const button of ['Next', 'Close the word list']) {
+  for (const button of ['Next', 'Close the list of meanings']) {
     test(`text without Enter is saved with its own prompt: ${button}`, async ({page}) => {
       const ui = await openList(page, 'zzwater\nzzmoon', true);
       // The answer comes after the prompt has changed
@@ -234,11 +234,11 @@ test.describe('on a computer', () => {
     await expect(ui.prompt).toHaveText('zzmoon');
     await page.reload();
     await expect(ui.prompt).toHaveText('zzmoon');
-    await page.getByRole('button', {name: 'Close the word list'}).click();
+    await page.getByRole('button', {name: 'Close the list of meanings'}).click();
     await expect(ui.gloss).toBeVisible();
     await page.reload();
     await expect(ui.gloss).toBeVisible();
-    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByRole('button', {name: 'List of meanings'}).click();
     await expect(ui.prompt).toHaveText('zzmoon');
   });
 
@@ -254,7 +254,7 @@ test.describe('on a computer', () => {
     const ui = await openPage(page, true);
     const languages = await page.evaluate(async () => (await window.__PLAYWRIGHT_UTILS__.demoApi.getWritingSystems()).analysis.filter(ws => !ws.isAudio).map(({wsId, name}) => ({wsId, name})));
     const other = languages[1];
-    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByRole('button', {name: 'List of meanings'}).click();
     const file = page.getByTestId('word-list-file');
     await file.setInputFiles({name: 'list.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from([0x50, 0x4B, 3, 4, 0, 0])});
     await expect(page.getByRole('alert')).toContainText("This file can't be read");

@@ -51,7 +51,7 @@
   }
 
   function hint(field: CustomField): string | undefined {
-    if (!field.valuesAreSynced) return $t`Shows here after the next sync with FieldWorks`;
+    if (!field.valuesAreSynced) return $t`Shows here after the next sync with FieldWorks Classic`;
     return fieldHint(field, fields);
   }
 </script>
@@ -96,7 +96,7 @@
     </Checkbox.Group>
     {#if onlyInFieldWorks.length}
       <p class="mt-2 text-xs text-muted-foreground">
-        {$t`Only in FieldWorks: ${onlyInFieldWorks.join(', ')}`}
+        {$t`Only in FieldWorks Classic: ${onlyInFieldWorks.join(', ')}`}
       </p>
     {/if}
     <span class="sr-only" aria-live="polite">{announcement}</span>

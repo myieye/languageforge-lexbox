@@ -680,7 +680,7 @@ describe('taking a word off', () => {
     await settled(words);
     expect(entries.size).toBe(0);
     expect(words.words).toEqual([]);
-    expect(told).toHaveBeenCalledExactlyOnceWith('"nyumba" was deleted while you were changing it', 'house', 'house');
+    expect(told).toHaveBeenCalledExactlyOnceWith('"nyumba" was deleted while you were changing it. Your last changes were not saved.', 'house', 'house');
   });
 });
 
@@ -1394,6 +1394,16 @@ describe('when the device is full', () => {
     await settled(words);
     await vi.waitFor(() => expect(messages()).toHaveLength(1));
     expect(messages()[0]).toContain('mwezi');
+  });
+
+  it.each([['Recorded word', (words: AddedWords) => void record(words)], ['Photo without a word', (words: AddedWords) => void words.addPhoto(photo())]])('one without text is called %s', async (name, add) => {
+    vi.spyOn(store, 'put').mockRejectedValue(new DOMException('full', 'QuotaExceededError'));
+    failNext.createEntry = 'before';
+    const words = open();
+    add(words);
+    await settled(words);
+    await vi.waitFor(() => expect(messages()).toHaveLength(1));
+    expect(messages()[0]).toContain(`"${name}" is not saved`);
   });
 
   it('nothing is said about a word that is saved', async () => {

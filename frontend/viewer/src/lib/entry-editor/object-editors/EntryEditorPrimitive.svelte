@@ -113,9 +113,9 @@
   function morphTypeDisabledReason(kind: MorphTypeKind): string | undefined {
     if (newEntry) return undefined;
     switch (morphTypeChangeProblem(entry, kind, !!alternateForms.current.length)) {
-      case 'unsupported': return $t`Only in FieldWorks`;
+      case 'unsupported': return $t`Only in FieldWorks Classic`;
       case 'hasComponents': return $t`Remove the components first`;
-      case 'hasAllomorphs': return $t`Change the allomorphs too, in FieldWorks`;
+      case 'hasAllomorphs': return $t`Change the allomorphs too, in FieldWorks Classic`;
     }
   }
   const canChangeMorphType = $derived(morphTypeOptions

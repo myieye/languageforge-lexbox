@@ -83,7 +83,7 @@
         {pt($t`The sense's own fields go back to how they were then. Its example sentences stay as they are now.`,
             $t`The meaning's own fields go back to how they were then. Its example sentences stay as they are now.`, viewService.currentView)}
       {:else}
-        {$t`All fields go back to how they were then.`}
+        {$t`All fields go back to how they were then. Translations that were added later stay.`}
       {/if}
     </p>
     <Editor.Root>

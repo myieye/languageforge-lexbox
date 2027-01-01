@@ -169,7 +169,11 @@
         {/if}
         {#if works}
           <p>
-            {link.requiresApproval ? $t('project_page.invite_link.who_can_ask') : $t('project_page.invite_link.who_can_use_it')}
+            {#if link.role === ProjectRole.Observer}
+              {link.requiresApproval ? $t('project_page.invite_link.who_can_ask') : $t('project_page.invite_link.who_can_use_it')}
+            {:else}
+              {link.requiresApproval ? $t('project_page.invite_link.who_can_ask_editor') : $t('project_page.invite_link.who_can_use_it_editor')}
+            {/if}
           </p>
           <div class="join w-full">
             <input

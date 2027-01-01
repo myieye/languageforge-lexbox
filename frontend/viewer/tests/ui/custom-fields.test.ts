@@ -307,7 +307,7 @@ test('a field deleted in FieldWorks while typing gives the text back, and the wo
   await page.keyboard.type(' bank');
   await changeInFieldWorks(page, {deleted: ids.region});
   await expect(field(page, ids.region)).toHaveCount(0);
-  const notice = page.getByText('The field "Region" was deleted in FieldWorks');
+  const notice = page.getByText('The field "Region" was deleted in FieldWorks Classic');
   await expect(notice).toBeVisible();
   await expect(page.getByText('Along the river bank')).toBeVisible();
 
@@ -322,7 +322,7 @@ test('a field shows once its definition and its texts are here', async ({page}) 
   await openAmbuk(page);
   await changeInFieldWorks(page, {notSynced: ids.region});
   await expect(field(page, ids.region)).toHaveCount(0);
-  await expect(page.getByText('was deleted in FieldWorks')).toHaveCount(0);
+  await expect(page.getByText('was deleted in FieldWorks Classic')).toHaveCount(0);
   await page.evaluate(async (region) => {
     const {demoApi, setCustomFields} = window.__PLAYWRIGHT_UTILS__;
     setCustomFields((await demoApi.getCustomFieldDefinitions()).map((f: ICustomFieldDefinition) => f.id === region ? {...f, valuesAreSynced: true} : f));
@@ -400,7 +400,7 @@ test.describe('in the view form', () => {
     await openAmbuk(page);
     await addView(page, 'Fields', {entryFields: [{fieldId: 'lexemeForm'}, custom('deleted'), custom(ids.region)]});
     const form = await openForm(page, 'Fields');
-    await expect(form.getByText('Only in FieldWorks: Date collected')).toBeVisible();
+    await expect(form.getByText('Only in FieldWorks Classic: Date collected')).toBeVisible();
     await expect(form.getByRole('button', {name: 'Move Region'})).toHaveCount(0); // the only one
     await form.getByRole('checkbox', {name: 'Praise name'}).click();
     await form.getByRole('button', {name: 'Move Region'}).focus();

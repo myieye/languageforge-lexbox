@@ -11,7 +11,7 @@
   import {useProjectContext} from '$project/project-context.svelte';
   import {resource} from 'runed';
   import {SvelteSet} from 'svelte/reactivity';
-  import {t} from 'svelte-i18n-lingui';
+  import {plural, t} from 'svelte-i18n-lingui';
   import MediaFileDetail from './MediaFileDetail.svelte';
   import {mediaFileDisplayName, mediaFileLocation, mediaFileLocationLabel} from './media-file-utils';
 
@@ -107,10 +107,17 @@
   function showUploadResult(status: ConnectionStatus) {
     switch (status) {
       case ConnectionStatus.Online:
+        if (pendingUploadCount) {
+          AppNotification.display($plural(pendingUploadCount, {
+            one: "# file wasn't uploaded, because it is damaged or missing on this device.",
+            other: "# files weren't uploaded, because they are damaged or missing on this device.",
+          }), {type: 'warning', timeout: 'long'});
+          break;
+        }
         AppNotification.display($t`Uploaded pending files`, {timeout: 'short'});
         break;
       case ConnectionStatus.NoServer:
-        AppNotification.display($t`Nothing was uploaded: this project has no server`, {
+        AppNotification.display($t`Nothing was uploaded: this project isn't on Lexbox`, {
           type: 'warning', timeout: 'long', description: $t`Your files are saved on this device.`,
         });
         break;

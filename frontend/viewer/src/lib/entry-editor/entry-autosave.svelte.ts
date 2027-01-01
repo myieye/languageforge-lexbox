@@ -74,7 +74,7 @@ export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
     if (!autosave.interrupted || !autosave.hasUnsaved(entry.id)) return;
     const title = writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular);
     AppNotification.display(
-      gt`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`,
+      gt`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back. Don't close this page until then.`,
       {type: 'warning', timeout: 'long'},
     );
   };
@@ -111,8 +111,8 @@ export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: 
     const text = typedTexts.join('\n');
     const title =
       typeof removed === 'object' ? gt`"${headword}" was merged into "${removed.mergedInto}" while you were changing it`
-      : removed === 'all' ? gt`"${headword}" was deleted while you were changing it`
-      : removed === 'part' ? gt`Part of "${headword}" was removed or moved while you were changing it`
+      : removed === 'all' ? gt`"${headword}" was deleted while you were changing it. Your last changes were not saved.`
+      : removed === 'part' ? gt`Part of "${headword}" was removed or moved while you were changing it. Your changes to that part were not saved.`
       : gt`Some of your last changes to "${headword}" were not saved`;
     // A field that is removed is reported at once, and again when its text is saved.
     const dismiss = AppNotification.error(title, text, text, `not-saved-${edited.id}-${text}`);

@@ -1,3 +1,4 @@
+import {FullDevice} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/FullDevice';
 import {HostingProblem} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/HostingProblem';
 import {JoinRejection} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/JoinRejection';
 import {LocalSyncProblem} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/LocalSyncProblem';
@@ -42,7 +43,19 @@ export function mediaCopyMessage({sending, done, total}: IMediaCopyProgress): st
     : gt`Receiving pictures and audio: ${current} of ${total}`;
 }
 
-export function mediaFailedMessage(count: number): string {
+export function mediaFailedMessage(count: number, fullDevice?: FullDevice): string {
+  if (fullDevice === FullDevice.ThisDevice) {
+    return gPlural(count, {
+      one: "There isn't enough space on this device for # more picture or audio file. Make room, then sync again.",
+      other: "There isn't enough space on this device for # more pictures and audio files. Make room, then sync again.",
+    });
+  }
+  if (fullDevice === FullDevice.OtherDevice) {
+    return gPlural(count, {
+      one: "There isn't enough space on the other device for # more picture or audio file. Make room there, then sync again.",
+      other: "There isn't enough space on the other device for # more pictures and audio files. Make room there, then sync again.",
+    });
+  }
   return gPlural(count, {
     one: "# picture or audio file couldn't be copied. FieldWorks Lite tries again each time you sync.",
     other: "# pictures or audio files couldn't be copied. FieldWorks Lite tries again each time you sync.",

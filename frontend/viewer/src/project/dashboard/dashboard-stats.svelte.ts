@@ -174,14 +174,14 @@ export class DashboardStats {
 
     // Count part of speech, domains and translations against the entries that can have them.
     // An entry counts as soon as one of its senses lacks it, so only entries where every sense has it are filled.
-    // The part of speech filter skips entries without senses; the semantic domain filter matches them.
+    // The filters for part of speech and example sentences skip entries without senses; the semantic domain filter matches them.
     await Promise.all([
       filledField(taskFilter('partOfSpeechId'), f => { this.entriesWithPartOfSpeech = f; }, withSenses),
       filledField(taskFilter('semanticDomains'), f => { this.entriesWithSemanticDomains = f; }, withSenses, totalEntries - withSenses),
       ...vernacularRows.flatMap(row => [
         filledField(taskFilter('lexemeForm', row.wsId), f => this.#patchVernacularRow(row.wsId, {lexemeForm: f})),
         filledField(taskFilter('citationForm', row.wsId), f => this.#patchVernacularRow(row.wsId, {citationForm: f})),
-        filledField(taskFilter('sentence', row.wsId), f => this.#patchVernacularRow(row.wsId, {exampleSentence: f})),
+        filledField(taskFilter('sentence', row.wsId), f => this.#patchVernacularRow(row.wsId, {exampleSentence: f}), withSenses),
       ]),
       ...analysisRows.flatMap(row => [
         filledField(taskFilter('gloss', row.wsId), f => this.#patchAnalysisRow(row.wsId, {gloss: f})),

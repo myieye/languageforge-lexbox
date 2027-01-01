@@ -61,6 +61,12 @@ export function processErrorIntoDetails(event: UnifiedErrorEvent): {message: str
   else return {message};
 }
 
+/** Many .NET messages are sentences for people. The type goes to the detail, so that the copy button keeps it. */
+function withoutType(message: string, detail: string | undefined): {message: string, detail?: string} {
+  const type = /^(?:Error: )?([\w.+`]+Exception): (?=\S)/.exec(message);
+  return type ? {message: message.slice(type[0].length), detail: `${type[1]}\n${detail}`} : {message, detail};
+}
+
 function stackFrames(error: Error): string | undefined {
   const stack = error.stack;
   if (!stack) return undefined;
@@ -87,7 +93,8 @@ export function onErrorEvent(event: ErrorEvent | PromiseRejectionEvent | Error) 
   if (shouldIgnoreError(errorEvent.message)) return;
   const {message: simpleMessage, detail} = processErrorIntoDetails(errorEvent);
   void tryLogErrorToDotNet(errorEvent, simpleMessage, detail);
-  AppNotification.error(simpleMessage, detail);
+  const shown = dotnetErrorRegex.test(errorEvent.message) ? withoutType(simpleMessage, detail) : {message: simpleMessage, detail};
+  AppNotification.error(shown.message, shown.detail);
 }
 
 /** For an error the user already gets a better message about. */

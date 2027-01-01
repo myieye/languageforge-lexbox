@@ -368,8 +368,17 @@ test.describe('Adding an allomorph', () => {
     await addButton(page).click();
     await formInput(page).fill('im');
     await submit(page);
-    await expect(page.getByText('The allomorph may not have been added').first()).toBeVisible();
+    const problem = dialog(page).getByText('The allomorph may not have been added');
+    await expect(problem).toBeVisible();
     await expect(formInput(page)).toHaveValue('im');
+    // The look for the earlier try can't work either
+    await formInput(page).fill('');
+    await submit(page);
+    await expect(problem).toHaveCount(0);
+    await formInput(page).fill('im');
+    await submit(page);
+    await expect(problem).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
     await submit(page);

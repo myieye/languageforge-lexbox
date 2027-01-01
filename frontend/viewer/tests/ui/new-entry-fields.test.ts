@@ -79,7 +79,7 @@ test.describe('New entry fields', () => {
     await useCustomView(page, {entry: ['lexemeForm'], sense: ['gloss']});
     await openNewEntryDialog(page);
     await expect(dialog.locator('[data-field-id="citationForm"] input').first()).toHaveValue('typed-citation');
-    await dialog.getByRole('button', {name: 'Start new'}).click();
+    await dialog.getByRole('button', {name: 'Discard and start new'}).click();
     await expect.poll(() => shownFields(dialog)).toEqual(['lexemeForm', 'gloss']);
   });
 

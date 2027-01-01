@@ -652,7 +652,7 @@ export class AddedWords {
         this.words = [word, ...this.words];
         if (word.status === 'saved') await this.#forgetSaved(word);
         else this.retry(word); // a part of it isn't saved yet
-        AppNotification.display(gt`The word stays in the dictionary, because something was added to it there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
+        AppNotification.display(gt`The word stays in the dictionary, because it was changed there.`, {type: 'warning', timeout: 'long', description: word.text ?? word.gloss});
         return;
       }
       if (entry && !(await this.#options.saveHandler.handleSave(() => unlessConnectionLost(() => this.#options.api().deleteEntryIfUnchanged(entry))))) {
@@ -683,7 +683,8 @@ export class AddedWords {
   async #tellIfOnlyHere(word: AddedWord): Promise<void> {
     await this.stored;
     if (!word.onlyHere || word.status !== 'failed') return;
-    AppNotification.error(gt`"${word.text ?? word.gloss ?? ''}" is not saved, and this device has no room to keep it. Try again before you close the app.`,
+    const name = word.text ?? word.gloss ?? (word.data.recording ? gt`Recorded word` : gt`Photo without a word`);
+    AppNotification.error(gt`"${name}" is not saved, and this device has no room to keep it. Try again before you close the dictionary or the app.`,
       undefined, undefined, `only-here-${word.id}`);
   }
 
@@ -743,7 +744,7 @@ export class AddedWords {
   #tellDeleted(data: StoredWord): void {
     const texts = [this.#isNew(data, 'word') && (data.marked ?? data.word), this.#isNew(data, 'gloss') && data.gloss].filter(text => !!text).join('\n');
     const headword = data.marked ?? data.word ?? data.gloss ?? '';
-    if (texts) AppNotification.error(gt`"${headword}" was deleted while you were changing it`, texts, texts);
+    if (texts) AppNotification.error(gt`"${headword}" was deleted while you were changing it. Your last changes were not saved.`, texts, texts);
   }
 
   /** False if somebody deleted the word meanwhile. The ids stay the same, so a second try never makes a second word. */

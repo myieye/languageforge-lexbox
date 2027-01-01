@@ -44,7 +44,7 @@
   const date = $derived(formatDate(review?.reviewedAt, {dateStyle: 'medium', timeStyle: undefined}));
   const stateText = $derived.by(() => {
     if (review?.state === ReviewState.Reviewed) return author ? $t`Reviewed by ${author}, ${date}` : $t`Reviewed, ${date}`;
-    if (review?.state === ReviewState.ChangedSince) return author ? $t`Changed since ${author} reviewed it, ${date}` : $t`Changed since it was reviewed, ${date}`;
+    if (review?.state === ReviewState.ChangedSince) return author ? $t`Changed since ${author} reviewed it on ${date}` : $t`Changed since it was reviewed on ${date}`;
     return $t`Not reviewed yet`;
   });
   const justMarked = $derived(!!lastMarked && lastMarked.id === review?.entryId && review.state === ReviewState.Reviewed && lastMarked.reviewedAt === review.reviewedAt);

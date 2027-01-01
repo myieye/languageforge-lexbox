@@ -24,9 +24,9 @@
   <!-- In Paratext the project is chosen in Paratext -->
   {#if !projectContext.inParatext}
     <p class="max-w-md text-muted-foreground">
-      {$t`To work with others, download a project from Lexbox on the home page. What you did in this project won't be copied to it.`}
+      {$t`To work with others through Lexbox, go to the home screen and download a project from Lexbox. What you did in this project won't be copied to it.`}
     </p>
-    <Button variant="outline" onclick={goHome}>{$t`Go to home page`}</Button>
+    <Button variant="outline" onclick={goHome}>{$t`Go to home screen`}</Button>
   {/if}
   <DevContent>
     <Button variant="outline" size="sm" icon="i-mdi-cloud-upload-outline" onclick={onUploadClick}>

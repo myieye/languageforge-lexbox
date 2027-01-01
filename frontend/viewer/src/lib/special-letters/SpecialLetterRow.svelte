@@ -2,6 +2,7 @@
   import {Button} from '$lib/components/ui/button';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {cn} from '$lib/utils';
+  import {altShortcut} from '$lib/utils/platform';
   import {tick, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {on} from 'svelte/events';
@@ -228,7 +229,7 @@
       tabindex="-1"
       aria-label={$t`Special letters`}
       aria-keyshortcuts="Alt+ArrowDown"
-      title={IsMobile.value ? undefined : $t`Alt+↓ to choose with the keyboard`}
+      title={IsMobile.value ? undefined : $t`${altShortcut('↓')} to choose with the keyboard`}
       class={cn(
         'z-10 flex shrink-0 items-center gap-1 border-t bg-background py-1 max-md:px-1',
         !visible && 'invisible',

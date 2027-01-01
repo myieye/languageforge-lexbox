@@ -130,7 +130,7 @@
         void rename();
       }}
     >
-      <p class="text-muted-foreground text-sm">{$t`The new name shows on every word that uses it.`}</p>
+      <p class="text-muted-foreground text-sm">{$t`The new name replaces the old one everywhere in this project.`}</p>
       {#each writingSystems as ws, i (ws.wsId)}
         {@const inputId = `${id}-${ws.wsId}`}
         {@const double = doubles.includes(ws)}

@@ -124,7 +124,7 @@
     {#if showNearby}
       <SyncMethodButton title={titles.nearby} focus={focus === 'nearby'} onclick={() => onChoose('nearby')}>
         {#snippet icon()}<NearbyDevicesIcon class="size-7" />{/snippet}
-        {#snippet description()}Phones and computers on the same Wi-Fi{/snippet}
+        {#snippet description()}{$t`Phones and computers on the same Wi-Fi`}{/snippet}
       </SyncMethodButton>
     {/if}
   </div>

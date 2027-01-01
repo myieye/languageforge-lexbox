@@ -66,6 +66,6 @@
   <p id="{id}-help" class="text-sm text-muted-foreground">{#if defaultId !== undefined}{$t`People see ${seenView.name} until they choose another view on their device.`}{/if}</p>
   <p class="text-sm font-medium" role="status">
     <!-- Not once that view is deleted -->
-    {#if savedId && savedId === viewService.defaultView?.id}{$t`Default view changed. Others get it when they next open the project.`}{/if}
+    {#if savedId && savedId === viewService.defaultView?.id}{$t`Default view changed. Others get it when they open the project after their next sync.`}{/if}
   </p>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import SpecialLetterRow from '$lib/special-letters/SpecialLetterRow.svelte';
   import {onDestroy, tick, type Snippet} from 'svelte';
+  import {ConnectionLostError} from '$lib/services/backend-connection';
   import {t} from 'svelte-i18n-lingui';
   import {Button} from '$lib/components/ui/button';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -68,6 +69,9 @@
       if (errors.length) return;
       await onsubmit();
       open = false;
+    } catch (error) {
+      if (!(error instanceof ConnectionLostError)) throw error;
+      errors = [error.message];
     } finally {
       submitting = false;
       if (open) {

@@ -30,10 +30,13 @@ describe('MediaManagerView', () => {
     document.body.innerHTML = '';
   });
 
-  async function openMediaManager(files: IHarmonyResource[], status = ConnectionStatus.Online) {
+  async function openMediaManager(files: IHarmonyResource[], status = ConnectionStatus.Online, filesAfterUpload = files) {
     const mediaFilesService = {
       allResources: vi.fn(() => Promise.resolve(files)),
-      uploadPendingResources: vi.fn(() => Promise.resolve(status)),
+      uploadPendingResources: vi.fn(() => {
+        files = filesAfterUpload;
+        return Promise.resolve(status);
+      }),
     } as unknown as IMediaFilesServiceJsInvokable;
     const host = (await import('./test/MediaManagerHost.svelte')).default;
     app = mount(host, {target: document.body, props: {mediaFilesService}});
@@ -47,15 +50,22 @@ describe('MediaManagerView', () => {
 
   it.each([
     [ConnectionStatus.Online, 'Uploaded pending files'],
-    [ConnectionStatus.NoServer, 'Nothing was uploaded: this project has no server'],
+    [ConnectionStatus.NoServer, `Nothing was uploaded: this project isn't on Lexbox`],
     [ConnectionStatus.Offline, `Nothing was uploaded: couldn't connect to the server`],
     [ConnectionStatus.NotLoggedIn, 'Nothing was uploaded: you are not logged in'],
     [ConnectionStatus.Unknown, `Nothing was uploaded: couldn't connect to the server`],
   ])('says what happened to the files when the connection is %s', async (status, message) => {
-    await openMediaManager([localFile], status);
+    await openMediaManager([localFile], status, [{...localFile, remote: status === ConnectionStatus.Online}]);
     uploadButton().click();
     await vi.waitFor(() => expect(display).toHaveBeenCalledOnce());
     expect(display.mock.calls[0][0]).toBe(message);
+  }, 60_000);
+
+  it('says that a file was left out, because it is damaged or missing', async () => {
+    await openMediaManager([localFile]);
+    uploadButton().click();
+    await vi.waitFor(() => expect(display).toHaveBeenCalledOnce());
+    expect(display.mock.calls[0][0]).toBe("1 file wasn't uploaded, because it is damaged or missing on this device.");
   }, 60_000);
 
   it('offers the upload only when a file on this device is not on the server', async () => {

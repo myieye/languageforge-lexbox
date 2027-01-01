@@ -43,6 +43,6 @@
             $t`This word was part of the deleted one. The person who deleted that one did not know about the merge, so this word is back.`, viewService.currentView)}
       </p>
     {/if}
-    <ActivityItemChangePreview context={other} {hideEntryActions} />
+    <ActivityItemChangePreview context={other} {change} {hideEntryActions} />
   </div>
 {/each}

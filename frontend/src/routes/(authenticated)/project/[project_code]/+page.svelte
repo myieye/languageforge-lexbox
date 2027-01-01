@@ -466,7 +466,7 @@
             <FormatRetentionPolicy policy={project.retentionPolicy} />
           </Badge>
         {/if}
-        {#if project.resetStatus === ResetStatus.InProgress}
+        {#if project.resetStatus === ResetStatus.InProgress || project.resetStatus === ResetStatus.Starting}
           <button
             class:tooltip={user.isAdmin}
             data-tip={$t('project_page.reset_project_modal.click_to_continue')}

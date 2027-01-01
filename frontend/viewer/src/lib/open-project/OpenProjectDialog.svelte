@@ -171,7 +171,7 @@
       <p>{$t`"${name}" is already being downloaded.`}</p>
     {:else if step === FindProjectState.OnThisDevice}
       {#if unsavedText}
-        <p>{$t`You have something open that may have unsaved text. If you open "${name}" now, that text is lost.`}</p>
+        <p>{$t`You have something open that may have unsaved text. If you open "${name}" now, that text may be lost.`}</p>
       {:else}
         <p>{$t`"${name}" is on this device.`}</p>
       {/if}
@@ -181,18 +181,18 @@
     {:else if step === FindProjectState.NotLoggedIn}
       <p>{$t`Log in to ${server} to see this project.`}</p>
     {:else if step === FindProjectState.NotAvailable}
-      <p>{$t`${account} can't open this project on ${server}. You may need a different account, or a manager may still need to add you.`}</p>
-      <p class="text-muted-foreground text-sm">{$t`If you change the account, the projects on this device will sync with the new one.`}</p>
+      <p>{$t`${account} can't open this project on ${server}. You may need a different account, or a project manager may still need to add you.`}</p>
+      <p class="text-muted-foreground text-sm">{$t`If you change the account, your projects from ${server} on this device will use the new account too. Projects that it can't open won't sync until you log in with the old account again.`}</p>
     {:else if step === FindProjectState.NotAMember}
-      <p>{$t`You aren't a member of this project. You can still download it with its code: choose Download unlisted project on the home page.`}</p>
+      <p>{$t`You aren't a member of this project. You can still download it with its code: choose "Download unlisted project" on the home screen.`}</p>
     {:else if step === FindProjectState.NotSetUpForFwLite}
-      <p>{$t`"${name}" is not yet set up for FieldWorks Lite.`}</p>
+      <p>{$t`"${name}" is not yet set up for FieldWorks Lite. Ask a project manager to set it up on ${server}.`}</p>
     {:else if step === FindProjectState.CodeInUse}
       <p>{$t`Another project on this device uses the same code, so "${name}" can't be downloaded.`}</p>
     {:else if step === FindProjectState.LocalProjectUnreadable}
       <p>{$t`A project with the same code is on this device, but it can't be read. It may be the same project, so don't delete it. Restart the app and try again.`}</p>
     {:else if step === FindProjectState.Offline}
-      <p>{$t`This project isn't on this device. Connect to the internet to download it.`}</p>
+      <p>{$t`This project isn't on this device. To download it, check your internet connection, then try again.`}</p>
     {:else}
       <p>{$t`Something went wrong on ${server}. Please try again later.`}</p>
     {/if}

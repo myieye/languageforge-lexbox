@@ -339,7 +339,7 @@ test.describe('A half-filled new word', () => {
       await expect(dialog.getByRole('status')).toContainText('Continuing your unfinished word');
       await expect(form).toBeFocused();
 
-      await dialog.getByRole('button', {name: 'Start new'}).click();
+      await dialog.getByRole('button', {name: 'Discard and start new'}).click();
       await expect(form).toHaveValue('');
       await expect(form).toBeFocused();
       await expect(gloss).toHaveValue('');

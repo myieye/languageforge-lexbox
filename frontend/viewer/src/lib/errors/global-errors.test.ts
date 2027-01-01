@@ -127,4 +127,11 @@ describe('onErrorEvent', () => {
     onErrorEvent(notConnected);
     expect(shown).toHaveBeenCalledTimes(2);
   });
+  it('shows the sentence of a .NET error without its type, and keeps that for the copy button', () => {
+    const shown = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+
+    onErrorEvent(new Error('LcmCrdt.RemoteSync.CrdtSyncException: The sync failed.\n   at LcmCrdt.Foo.Bar()'));
+
+    expect(shown).toHaveBeenCalledWith('The sync failed.', expect.stringMatching(/^LcmCrdt\.RemoteSync\.CrdtSyncException\nat LcmCrdt\.Foo\.Bar\(\)/));
+  });
 });

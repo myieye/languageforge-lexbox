@@ -2,6 +2,8 @@ import type {IPicture} from '$lib/dotnet-types';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import {AppNotification} from '$lib/notifications/notifications';
 import {saveFile} from '$lib/utils/save-file';
+import {pt} from '$lib/views/view-text';
+import type {View} from '$lib/views/view-data';
 import {gt} from 'svelte-i18n-lingui';
 import {mergeEdit, type Conflict} from '../merge-edit';
 
@@ -31,8 +33,8 @@ export async function downloadPictureFile(api: IMiniLcmJsInvokable, mediaUri: st
 }
 
 /** @param file is only on this device and would be gone with the message */
-export function notifyMeaningDeleted(typedTexts: string[], file?: File): void {
-  const message = gt`The picture was not saved, because its meaning was deleted`;
+export function notifyMeaningDeleted(view: View, typedTexts: string[], file?: File): void {
+  const message = pt(gt`The picture was not saved, because its sense was deleted or moved`, gt`The picture was not saved, because its meaning was deleted or moved`, view);
   const text = typedTexts.join('\n') || undefined;
   if (!file) return void AppNotification.error(message, text, text);
   AppNotification.displayAction(message, {label: gt`Download picture`, callback: () => void saveFile(file, file.name)}, {type: 'warning', description: text});

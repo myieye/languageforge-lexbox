@@ -72,7 +72,9 @@
         : undefined,
       details: project.server
         ? $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`
-        : $t`This project isn't on Lexbox. If this is the only copy, all its words will be lost.`,
+        : !project.id || project.lexbox
+          ? $t`FieldWorks Lite doesn't know if this project is on Lexbox. If this is the only copy, all its words will be lost.`
+          : $t`This project isn't on Lexbox. If this is the only copy, all its words will be lost.`,
     })) return;
     deleting.add(project.code);
     try {

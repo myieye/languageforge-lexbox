@@ -138,7 +138,7 @@ test.describe('a link to a project', () => {
 
     await followLink(page, ON_THIS_DEVICE);
     const dialog = page.getByRole('dialog', {name: 'Open project'});
-    await expect(dialog).toContainText('that text is lost');
+    await expect(dialog).toContainText('that text may be lost');
     await dialog.getByRole('button', {name: 'Keep editing'}).click();
     await expect(dialog).toBeHidden();
     await expect(input).toHaveValue('half a wo');
@@ -218,14 +218,14 @@ test.describe('a link to a project', () => {
   test('can try again when there was no network', async ({page}) => {
     await followLink(page, {state: 'Offline'});
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('Connect to the internet to download it.');
+    await expect(dialog).toContainText('To download it, check your internet connection, then try again.');
     await setFound(page, CAN_DOWNLOAD);
     await dialog.getByRole('button', {name: 'Try again'}).click();
     await expect(page.getByRole('dialog', {name: 'Download project'})).toBeVisible();
   });
 
   for (const [state, text] of [
-    ['NotSetUpForFwLite', '"Test words" is not yet set up for FieldWorks Lite.'],
+    ['NotSetUpForFwLite', '"Test words" is not yet set up for FieldWorks Lite. Ask a project manager to set it up on Lexbox.'],
     ['NotAMember', `You aren't a member of this project.`],
     ['LocalProjectUnreadable', `so don't delete it`],
     ['CodeInUse', `Another project on this device uses the same code, so "Test words" can't be downloaded.`],
@@ -269,7 +269,7 @@ test.describe('a link to a project', () => {
     await input.fill('My new dict');
     await followLink(page, ON_THIS_DEVICE);
     const dialog = page.getByRole('dialog', {name: 'Open project'});
-    await expect(dialog).toContainText('that text is lost');
+    await expect(dialog).toContainText('that text may be lost');
     await dialog.getByRole('button', {name: 'Keep editing'}).click();
     await expect(input).toHaveValue('My new dict');
     await expect(page).toHaveURL(/:\d+\/$/);
@@ -297,7 +297,7 @@ test('knows about unsaved work in the plugin studio', async ({page}) => {
   await page.getByLabel(/Paste (the AI's reply|HTML|a new version)/).fill('<!DOCTYPE html><html><head><title>Mine</title></head><body></body></html>');
   await page.getByRole('button', {name: 'Use this version'}).click();
   await followLink(page, ON_THIS_DEVICE);
-  await expect(dialog).toContainText('that text is lost');
+  await expect(dialog).toContainText('that text may be lost');
 });
 
 test.describe('a link that started the app', () => {
@@ -370,7 +370,7 @@ test.describe('on a phone', () => {
     await input.fill('half a wo');
     await followLink(page, ON_THIS_DEVICE);
     const dialog = page.getByRole('dialog', {name: 'Open project'});
-    await expect(dialog).toContainText('that text is lost');
+    await expect(dialog).toContainText('that text may be lost');
     await dialog.getByRole('button', {name: 'Keep editing'}).click();
     await expect(dialog).toBeHidden();
     await expect(input).toHaveValue('half a wo');

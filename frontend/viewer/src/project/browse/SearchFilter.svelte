@@ -255,7 +255,7 @@
                 <FieldSelect bind:value={() => filters.field, setField} />
                 <!-- Writing System Picker -->
                 {#if !isCustomFieldId(filters.field)}
-                  <WsSelect bind:value={filters.fieldWs} wsType={FILTER_FIELDS[filters.field].ws} />
+                  <WsSelect bind:value={filters.fieldWs} wsType={FILTER_FIELDS[filters.field].ws} op={filters.fieldOp} />
                 {/if}
               </div>
               <div class="flex flex-row gap-2 flex-1">

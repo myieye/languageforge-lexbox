@@ -4,6 +4,7 @@ import type {IChangeEntity} from '$lib/dotnet-types';
 import type {IActivityChangeInfo} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChangeInfo';
 import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityEntryName';
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
+import type {ViewText} from '$lib/views/view-text';
 import {isObjectType, objectDiffRows, type DiffRow, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 import {changeKind, EVERYONE_VIEW_ASSIGNMENT_ID} from './change-header';
 import type {ICommitMetadata} from '$lib/dotnet-types/generated-types/SIL/Harmony/Core/ICommitMetadata';
@@ -220,7 +221,7 @@ function patchOpToFact(entity: SummaryEntity, op: unknown): ChangeFact | undefin
 }
 
 /** The untranslated label of a vocab object's field; none for the internal ones, which the preview hides too. */
-export function objectFieldLabel(object: ObjectKind, field: string): string | undefined {
+export function objectFieldLabel(object: ObjectKind, field: string): ViewText | undefined {
   const rows: Record<string, DiffRow | null> = objectDiffRows[(object.charAt(0).toUpperCase() + object.slice(1)) as ObjectType];
   return Object.hasOwn(rows, field) ? rows[field]?.label : undefined;
 }

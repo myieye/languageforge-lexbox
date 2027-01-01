@@ -64,7 +64,7 @@
     onClosed();
   }}>
     <Dialog.DialogHeader>
-      <Dialog.DialogTitle>{list.open ? $t`Another word list` : $t`Word list`}</Dialog.DialogTitle>
+      <Dialog.DialogTitle>{list.open ? $t`Another list of meanings` : $t`List of meanings`}</Dialog.DialogTitle>
       <Dialog.DialogDescription>{$t`FieldWorks Lite shows the meanings one by one, and you add your words for them.`}</Dialog.DialogDescription>
     </Dialog.DialogHeader>
     <div class="flex min-w-0 flex-col gap-4">
@@ -72,7 +72,7 @@
         <Label for="word-list-text">{$t`One meaning per line`}</Label>
         <Textarea id="word-list-text" bind:value={text} dir="auto" class="field-sizing-fixed h-40" oninput={() => (unreadable = false)} />
       </div>
-      <Button variant="outline" icon="i-mdi-file-document-outline" onclick={() => fileInput?.click()}>{$t`Choose a file`}</Button>
+      <Button variant="outline" icon="i-mdi-file-document-outline" onclick={() => fileInput?.click()}>{$t`Select file`}</Button>
       {#if unreadable}
         <p class="text-destructive text-sm" role="alert">{$t`This file can't be read. Save it as a text or CSV file, or copy the meanings and paste them here.`}</p>
       {/if}
@@ -103,7 +103,7 @@
         </div>
       {/if}
       {#if count > MAX_PROMPTS}
-        <p class="text-destructive text-sm" role="alert">{$t`This list is too long. It can have ${formatNumber(MAX_PROMPTS)} meanings.`}</p>
+        <p class="text-destructive text-sm" role="alert">{$t`This list is too long. It can have at most ${formatNumber(MAX_PROMPTS)} meanings.`}</p>
       {/if}
     </div>
     <Dialog.DialogFooter>

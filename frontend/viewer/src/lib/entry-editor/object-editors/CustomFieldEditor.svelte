@@ -81,7 +81,7 @@
     if (!lost) return;
     // The backend refuses texts of a deleted field, and with them every other change to the word
     onchange?.({});
-    AppNotification.error($t`The field "${lastLabel}" was deleted in FieldWorks. What you typed in it can't be saved.`, lost, lost);
+    AppNotification.error($t`The field "${lastLabel}" was deleted in FieldWorks Classic. What you typed in it can't be saved.`, lost, lost);
   });
 </script>
 
@@ -95,7 +95,7 @@
     {#if unlisted.length}
       <RichMultiWsInput bind:value={() => draft, () => {}} readonly writingSystems={unlisted} />
       <p class="col-span-full text-sm text-muted-foreground">
-        {$t`This text is in a writing system that the project doesn't list. It can be changed in FieldWorks.`}
+        {$t`This text is in a writing system that the project doesn't list. It can be changed in FieldWorks Classic.`}
       </p>
     {/if}
   </Editor.Field.Body>

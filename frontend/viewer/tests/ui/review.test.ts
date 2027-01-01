@@ -165,7 +165,7 @@ test.describe('The open word', () => {
     await receiveMarks([id]);
     await receiveChange(id, 'first');
     await openWord('qrev1');
-    await expect(state()).toContainText(/Changed since .?Ana.? reviewed it, May 4, 2026/);
+    await expect(state()).toContainText(/Changed since .?Ana.? reviewed it on May 4, 2026/);
     await expect(signs()).toHaveText('Changed since it was reviewed');
     const what = bar().getByRole('button', {name: 'What changed'});
     await expect(what).toHaveAttribute('aria-expanded', 'false');

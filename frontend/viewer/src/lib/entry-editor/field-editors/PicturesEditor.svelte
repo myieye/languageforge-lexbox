@@ -16,6 +16,7 @@
   import {downloadPictureFile, mergePicture, notifyCaptionNotSaved, notifyMeaningDeleted, type PictureContent} from './picture-actions';
   import {useDrafts} from '../drafts.svelte';
   import {useImageService} from './image-service.svelte';
+  import {useViewService} from '$lib/views/view-service.svelte';
   import {t} from 'svelte-i18n-lingui';
   import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
   import {useSaveOwnPart} from '../own-part-saves';
@@ -39,6 +40,7 @@
   const readonly = $derived(fieldReadonly.current);
 
   const api = useMiniLcmApi();
+  const viewService = useViewService();
   const dialogsService = useDialogsService();
   const platformFeatures = usePlatformFeaturesService();
   const imageService = useImageService();
@@ -160,7 +162,7 @@
         AppNotification.display($t`Uploading pictures is not supported here`, {type: 'error'});
         return null;
       case UploadFileResult.Error:
-        AppNotification.display(response.errorMessage ?? $t`Unable to upload the picture`, {type: 'error'});
+        AppNotification.error($t`Unable to upload the picture`, response.errorMessage);
         return null;
     }
     if (!response.mediaUri) throw new Error('saveFile succeeded but returned no mediaUri');
@@ -266,7 +268,7 @@
   async function onDialogRemoved(texts: string[]): Promise<void> {
     const entry = await api.getEntry(entryId);
     if (entry?.senses.some((s) => s.id === senseId)) return;
-    notifyMeaningDeleted(texts, draftFile);
+    notifyMeaningDeleted(viewService.currentView, texts, draftFile);
   }
 
   function deleteEditingPicture(): Promise<void> {
@@ -276,7 +278,7 @@
   async function downloadPicture(picture: IPicture): Promise<void> {
     const result = await downloadPictureFile(api, picture.mediaUri);
     if (!result.success) {
-      AppNotification.display(result.errorMessage ?? $t`Unable to download the picture`, {type: 'error'});
+      AppNotification.error($t`Unable to download the picture`, result.errorMessage);
     }
   }
 

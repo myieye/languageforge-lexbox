@@ -64,7 +64,7 @@
         return;
       }
       case OpenFromFolderOutcome.EmptyFolder:
-        AppNotification.display($t`This folder is empty. To put a project in it, open that project on a device that has it and choose Sync with a folder.`, {type: 'warning', timeout: 'long'});
+        AppNotification.display($t`This folder is empty. To put a project in it, open that project on a device that has it and choose "Sync with a folder".`, {type: 'warning', timeout: 'long'});
         return;
       case OpenFromFolderOutcome.NotASyncFolder:
         AppNotification.display($t`This folder doesn't hold a FieldWorks Lite project. Choose the project's own folder, not the drive or folder it's in.`, {type: 'warning', timeout: 'long'});

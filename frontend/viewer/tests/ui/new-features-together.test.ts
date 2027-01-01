@@ -52,7 +52,7 @@ test.describe('A word list', () => {
       };
       return [await make('zzkept', 'zzsea'), await make('zzmerged', 'zzwater')];
     });
-    await page.getByRole('button', {name: 'Word list'}).click();
+    await page.getByRole('button', {name: 'List of meanings'}).click();
     await page.getByLabel('One meaning per line').fill('zzwater\nzzmoon');
     await page.getByRole('button', {name: /^Start with/}).click();
     const prompt = page.getByTestId('prompt');

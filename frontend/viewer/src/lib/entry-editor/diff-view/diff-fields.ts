@@ -1,3 +1,4 @@
+import {vt, type ViewText} from '$lib/views/view-text';
 import {msg} from 'svelte-i18n-lingui';
 import type {
   ICommentThread,
@@ -18,7 +19,7 @@ import type {
 import type {EntityType} from '$lib/views/entity-config';
 
 // 'text' is diffed character by character; the other scalars are replaced whole.
-export type DiffRow = {label: string} & (
+export type DiffRow = {label: ViewText} & (
   | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'view' | 'wsList' | 'stringList' | 'threadStatus'}
   | {kind: 'viewFields'; entity: EntityType}
 );
@@ -103,8 +104,8 @@ export const objectDiffRows: {
   CustomView: {
     name: {label: msg`Name`, kind: 'text'},
     base: {label: msg`Base view`, kind: 'viewBase'},
-    entryFields: {label: msg`Entry fields`, kind: 'viewFields', entity: 'entry'},
-    senseFields: {label: msg`Sense fields`, kind: 'viewFields', entity: 'sense'},
+    entryFields: {label: vt(msg`Entry fields`, msg`Word fields`), kind: 'viewFields', entity: 'entry'},
+    senseFields: {label: vt(msg`Sense fields`, msg`Meaning fields`), kind: 'viewFields', entity: 'sense'},
     exampleFields: {label: msg`Example fields`, kind: 'viewFields', entity: 'example'},
     vernacular: {label: msg`Vernacular writing systems`, kind: 'wsList'},
     analysis: {label: msg`Analysis writing systems`, kind: 'wsList'},

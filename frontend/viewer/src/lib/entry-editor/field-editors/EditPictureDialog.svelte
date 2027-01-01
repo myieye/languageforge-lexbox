@@ -119,7 +119,7 @@
     try {
       const result = await downloadPictureFile(api, mediaUri);
       if (!result.success) {
-        AppNotification.display(result.errorMessage ?? $t`Unable to download the picture`, {type: 'error'});
+        AppNotification.error($t`Unable to download the picture`, result.errorMessage);
       }
     } finally {
       downloading = false;

@@ -14,6 +14,7 @@ import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events
 import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
 import type {ISyncEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ISyncEvent';
 import type {IJoinSessionView} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/IJoinSessionView';
+import {FullDevice} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/FullDevice';
 import {JoinSessionState} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/Hosting/JoinSessionState';
 import {FolderSyncStatus} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/FolderSyncStatus';
 
@@ -544,6 +545,10 @@ describe('SyncDialog', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Sending pictures and audio: 1 of 1'), 5000);
     join = {...joined, mediaFailed: 2};
     await vi.waitFor(() => expect(document.body.textContent).toContain("2 pictures or audio files couldn't be copied"), 5000);
+    join = {...joined, mediaFailed: 2, fullDevice: FullDevice.ThisDevice};
+    await vi.waitFor(() => expect(document.body.textContent).toContain("There isn't enough space on this device for 2 more pictures and audio files"), 5000);
+    join = {...joined, mediaFailed: 1, fullDevice: FullDevice.OtherDevice};
+    await vi.waitFor(() => expect(document.body.textContent).toContain("There isn't enough space on the other device for 1 more picture or audio file"), 5000);
     join = joined;
     await vi.waitFor(() => expect(document.body.textContent).not.toMatch(/pictures|audio/), 5000);
   }, 60_000);
@@ -604,15 +609,15 @@ describe('SyncDialog', () => {
     expect(document.body.textContent).not.toMatch(/unknown|\?|Last sync/);
     expect(document.querySelector('a[href*="/project/"]')).toBeNull();
 
-    getButton(/Go to home page/).click();
+    getButton(/Go to home screen/).click();
     await vi.waitFor(() => expect(location.pathname).toBe('/'));
   }, 60_000);
 
-  it('does not send people to the home page in Paratext, where the project is chosen in Paratext', async () => {
+  it('does not send people to the home screen in Paratext, where the project is chosen in Paratext', async () => {
     const syncService = {...fakeSyncService(), getCurrentServer: () => Promise.resolve(undefined)} as unknown as ISyncServiceJsInvokable;
     await openDialog(syncService, true, {projectData, inParatext: true});
     await vi.waitFor(() => expect(document.body.textContent).toContain(notOnLexbox));
-    expect(document.body.textContent).not.toContain('home page');
+    expect(document.body.textContent).not.toContain('home screen');
   }, 60_000);
 
   it('still offers the other ways to sync when the project is not on Lexbox', async () => {

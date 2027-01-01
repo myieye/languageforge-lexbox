@@ -132,7 +132,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
         local: [sena], remote: {lexbox: [sena], other: [{...sena, server: otherServer}]},
         servers: [loggedIn, {...loggedIn, server: otherServer, displayName: 'Other'}],
       });
-      await expect(lexboxSection(page)).toContainText('All your projects from Lexbox are on this device.');
+      await expect(lexboxSection(page)).toContainText('All your projects from Lexbox that are set up for FieldWorks Lite are on this device.');
       await expect(page.locator('#other').getByRole('button', {name: 'Sena 3'})).toBeVisible();
     });
 
@@ -198,7 +198,7 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
         local: [sena], remote: {lexbox: [sena], other: []},
         servers: [loggedIn, {...loggedIn, server: otherServer, displayName: 'Other'}],
       });
-      await expect(lexboxSection(page)).toContainText('All your projects from Lexbox are on this device.');
+      await expect(lexboxSection(page)).toContainText('All your projects from Lexbox that are set up for FieldWorks Lite are on this device.');
       await expect(lexboxSection(page).getByRole('link', {name: 'I don\'t see my project'})).toBeVisible();
       await expect(page.locator('#other')).toContainText('Your account on Other has no projects for FieldWorks Lite yet.');
       await expect(page.locator('#other').getByRole('link', {name: 'Where are my projects?'})).toBeVisible();
@@ -254,8 +254,10 @@ for (const [size, viewport] of Object.entries({desktop: {width: 1100, height: 80
     });
 
     test('says what is lost when a project is deleted that is only on this device', async ({page}) => {
-      await openHome(page, {local: [sena, fakeProject('Own Dictionary', {server: undefined, lexbox: false})]});
-      for (const [name, says] of [['Sena 3', 'Make sure your changes are synced'], ['Own Dictionary', 'all its words will be lost']]) {
+      await openHome(page, {local: [sena, fakeProject('Own Dictionary', {server: undefined, lexbox: false}),
+        fakeProject('Unreadable', {server: undefined, id: undefined, lexbox: false})]});
+      for (const [name, says] of [['Sena 3', 'Make sure your changes are synced'], ['Own Dictionary', "This project isn't on Lexbox. If this is the only copy, all its words will be lost"],
+        ['Unreadable', "FieldWorks Lite doesn't know if this project is on Lexbox"]]) {
         await localRow(page, name).click({button: 'right'});
         await page.getByRole('menuitem', {name: 'Delete'}).click();
         await expect(page.getByRole('alertdialog')).toContainText(says);

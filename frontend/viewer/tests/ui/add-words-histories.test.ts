@@ -313,7 +313,7 @@ class History {
     'keyboard': [2, async page => (await this.#press(page, button('Type a word'))).possible],
     'next': [4, page => this.#leave(page, button('Next'))],
     'back': [2, page => this.#leave(page, button('Back'))],
-    'close the list': [1, page => this.#leave(page, button('Close the word list'))],
+    'close the list': [1, page => this.#leave(page, button('Close the list of meanings'))],
     'say': [3, async (page) => {
       const sound = this.#new('sound');
       const lacking = await this.#lacking(page, 'button[title=Play], button[title=Pause]');
@@ -345,7 +345,7 @@ class History {
     }],
     'open the list, or another one': [2, async (page) => {
       if (this.dictionary.fault === 'stalled') return false; // the dialog waits until the dictionary is read
-      const opened = await this.#leave(page, button('Another word list')) || (await this.#press(page, button('Word list'))).possible;
+      const opened = await this.#leave(page, button('Another list of meanings')) || (await this.#press(page, button('List of meanings'))).possible;
       if (!opened) return false;
       const field = page.getByLabel('One meaning per line');
       await pause(50);
