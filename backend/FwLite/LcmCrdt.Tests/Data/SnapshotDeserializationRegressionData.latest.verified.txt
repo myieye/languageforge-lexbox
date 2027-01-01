@@ -2767,7 +2767,7 @@
       "Id": "ac8c3b6f-9487-4949-ab7a-1ed078cadffe",
       "Order": 1,
       "$type": "CustomFieldDefinition",
-      "Id": "2d02a1f9-9e06-f258-4b35-1f713591d1de",
+      "Id": "a9d881f3-cbac-de48-b6c9-875710e51223",
       "DeletedAt": null,
       "DeletedAt": null
     }
@@ -3204,17 +3204,15 @@
           ]
         }
       }
-      "$type": "Entry",
         "jaq": {
-      "Type": "Avon",
+      "$type": "Entry",
       "LexemeForm": {
       "CitationForm": {
       "LiteralMeaning": {
         "gzn": {
-      "Senses": [],
+      "Variants": [
               "Text": "International",
               "Ws": "att",
-      "Variants": [
               "Text": "blue",
               "Ws": "gzn",
               "Text": "Granite",
@@ -3230,17 +3228,19 @@
               "FontSize": -925444329,
       "MorphType": "Stem",
       "HomographNumber": -1001019893,
-      "Components": [],
+      "Senses": [],
       "Note": {
             "scu": {
                   "Text": "synergistic",
                   "Ws": "scu",
+      "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [
             "mhu": {
       "VariantOf": [
           "VariantHeadword": "Managed",
           "MainHeadword": "Mountain",
+      "Type": "Fresh",
           "HideMinorEntry": false,
             "mko": {
               "Text": "Pakistan",
@@ -3283,8 +3283,8 @@
                   "FontSize": -1286484533,
               "Ws": "xwd",
               "FontSize": -1922129408,
+      "Help": "recontextualize",
             "jiv": "Lead"
-      "Label": "seamless",
                   "Text": "Unbranded Plastic Pants",
                   "Text": "revolutionary",
               "Ws": "paq",
@@ -3292,7 +3292,7 @@
                   "Ws": "ykn",
                   "FontSize": 314228253,
                   "Ws": "gom",
-      "Help": "transmit",
+                  "Text": "clicks-and-mortar",
                   "Ws": "gqn",
                   "Ws": "cli",
               "FontSize": 1318123561,
@@ -3305,12 +3305,13 @@
         "xvs": "Implementation"
               "FontSize": 559819952,
               "FontSize": 1646245584,
+      "Label": "Rubber",
               "Text": "Rustic Rubber Ball",
                   "FontSize": 384915888,
               "FontSize": -524510547,
-                  "Text": "clicks-and-mortar",
-      "Class": "sticky",
-      "WsSelector": -1619435988,
+      "Class": "Strategist",
+      "WsSelector": -1333950367,
+      "DestinationClass": "Moroccan Dirham",
       "ValuesAreSynced": true
       "Id": "dcbcecee-24ef-ceb5-375f-4f8577554f1c",
         "ssl": "Hryvnia"
@@ -3366,7 +3367,8 @@
             "tfn": "Tokelau",
             "kwa": "Unbranded Steel Sausages",
             "xud": "Minnesota"
-      "Name": "Home \u0026 Health",
+      "Name": "Ergonomic Cotton Fish",
+      "ListId": "bcdef1a8-5128-dd87-317d-34c4e38c2e9d",
     }
   }
 ]

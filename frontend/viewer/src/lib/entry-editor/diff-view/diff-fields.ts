@@ -103,6 +103,8 @@ export const objectDiffRows: {
     class: null,
     type: null,
     wsSelector: null,
+    destinationClass: null,
+    listId: null,
     valuesAreSynced: null,
     id: null,
     deletedAt: null,

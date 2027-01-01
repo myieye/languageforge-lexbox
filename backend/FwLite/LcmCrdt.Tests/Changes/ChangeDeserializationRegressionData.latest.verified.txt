@@ -2740,5 +2740,28 @@
       ]
     },
     "EntityId": "591f6de6-8f95-e8b4-5174-4cbcf862fd5f"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "TCP",
+    "Type": "hacking",
+    "Name": "parse",
+    "Label": "Road",
+    "Help": "auxiliary",
+    "WsSelector": 364575210,
+    "DestinationClass": "Mountain",
+    "ListId": "9e459586-24e2-ff70-1646-aebfd245c8fb",
+    "ValuesAreSynced": false,
+    "EntityId": "623e55bc-b002-e494-053b-c07cc59bb9c9"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "Colorado",
+    "Help": "background",
+    "WsSelector": -1013576228,
+    "DestinationClass": "Switchable",
+    "ListId": "4e825181-b738-481a-7a9f-7f8a81f6d115",
+    "ValuesAreSynced": true,
+    "EntityId": "26d0d3fe-e46f-6a77-ac0e-8915da94b73d"
   }
 ]

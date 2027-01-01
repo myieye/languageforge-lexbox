@@ -32,6 +32,8 @@ public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
             definition.Label,
             definition.Help,
             definition.WsSelector,
+            definition.DestinationClass,
+            definition.ListId,
             definition.ValuesAreSynced));
     }
 
@@ -41,6 +43,8 @@ public class CrdtCustomFieldApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
             definition.Label,
             definition.Help,
             definition.WsSelector,
+            definition.DestinationClass,
+            definition.ListId,
             definition.ValuesAreSynced));
     }
 

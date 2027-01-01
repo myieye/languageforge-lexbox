@@ -60,6 +60,9 @@ public partial class FwDataMiniLcmApi
                 Label = metadata.GetFieldLabel(flid) is { Length: > 0 } label ? label : name,
                 Help = metadata.GetFieldHelp(flid) is { Length: > 0 } help ? help : null,
                 WsSelector = metadata.GetFieldWs(flid),
+                // 0 is the base of all classes, and the file has no destination class then
+                DestinationClass = metadata.GetDstClsId(flid) == 0 ? null : metadata.GetDstClsName(flid),
+                ListId = metadata.GetFieldListRoot(flid) is var list && list == Guid.Empty ? null : list,
             };
             definition.ValuesAreSynced = ReadCustomFieldValues && definition.IsText;
             yield return (definition, flid);

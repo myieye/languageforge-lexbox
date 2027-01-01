@@ -163,8 +163,8 @@ references without a main entry, a variant or component link from an entry to on
 order of references. The merge leaves them as they are.
 
 comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
-**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
-type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label,
+type and, for list fields, which list, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
 (dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
 texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
 have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
