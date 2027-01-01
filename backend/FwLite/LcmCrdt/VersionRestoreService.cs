@@ -400,6 +400,8 @@ public class VersionRestoreService(
                 var between = new BetweenPosition(version.Pictures.Take(index).LastOrDefault(IsThere)?.Id, version.Pictures.Skip(index).FirstOrDefault(IsThere)?.Id);
                 picture = old.Copy();
                 picture.Caption = StringNormalizer.Normalize(old.Caption);
+                // That can come back too, and FieldWorks refuses a picture that is there twice
+                if (await repo.IsPictureInDeletedSense(old.Id)) picture.Id = Guid.NewGuid();
                 pictureChanges.AddRange(CrdtPictureApi.CreateChanges(picture, restored, current.Id, between));
                 picture.Order = OrderPicker.PickFreeOrder(restored.Pictures, between);
                 restored.Pictures.Add(picture);
