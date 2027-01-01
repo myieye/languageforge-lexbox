@@ -7,6 +7,11 @@ namespace FwDataMiniLcmBridge.Media;
 public interface IMediaAdapter
 {
     /// <summary>
+    /// The folder with the project's pictures and recordings. Use this and not LangProject.LinkedFilesRootDir, or liblcm's
+    /// AbsoluteInternalPath: a server has no use for the folder that a user chose on their computer.
+    /// </summary>
+    string LinkedFilesFolder(LcmCache cache) => cache.LangProject.LinkedFilesRootDir;
+    /// <summary>
     /// get the MediaUri representing a file, can be used later to get the path back
     /// </summary>
     /// <param name="path">the absolute file path, which may be outside the project LinkedFiles directory</param>

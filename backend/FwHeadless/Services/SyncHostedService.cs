@@ -357,7 +357,11 @@ public class SyncWorker(
         }
         await using var deferCloseFwData = fwDataFactory.DeferCloseAsync(fwDataProject);
         //always do this as existing projects need to run this even if they didn't S&R due to no pending changes
-        await mediaFileService.SyncMediaFiles(fwdataApi.Cache);
+        var mediaFiles = await mediaFileService.SyncMediaFiles(fwdataApi.Cache);
+        if (mediaFiles.Missing.Count > 0)
+        {
+            logger.LogWarning("{MissingFiles} media files vanished from the repository without being deleted in FieldWorks, keeping their links", mediaFiles.Missing.Count);
+        }
 
         var crdtProject = await SetupCrdtProject(crdtFile,
             projectLookupService,
