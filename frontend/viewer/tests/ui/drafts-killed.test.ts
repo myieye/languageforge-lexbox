@@ -7,6 +7,8 @@ import {fakeProject, openHome} from './home-fakes';
 // An app that is killed tells its page nothing, but Android hides it first.
 
 const DATABASE = 'fw-lite-drafts';
+/** The place of a word whose text finds only itself */
+const OTHER_WORD = 9;
 
 const test = base.extend<{openApp: () => Promise<BrowserContext>}>({
   /** Always the same device. Only Chromium can be crashed by a test. */
@@ -60,7 +62,7 @@ async function typeWord(page: Page, word = 'zzunfinished') {
   await gloss.fill('half');
 }
 
-/** The dialog for a new meaning of one of the first words */
+/** The dialog for a new meaning of the word at that place in the list */
 async function openNewMeaning(page: Page, word = 0) {
   const project = new DemoProjectPage(page);
   await project.selectEntryByFilter((await project.api.getEntryAtIndex(word)).headword);
@@ -142,8 +144,10 @@ test('a comment is there again for its author after a crash in front, and for no
     const page = await openProject(app, user);
     await page.evaluate((id) => window.__PLAYWRIGHT_UTILS__.enableComments(id), user);
     await page.getByRole('row').filter({hasNotText: 'Add to dictionary'}).first().click();
-    await page.locator('header').getByRole('button', {name: 'Comments', exact: true}).click();
-    return {page, box: page.getByPlaceholder('Start a conversation...')};
+    const start = page.getByRole('button', {name: 'Start a conversation', exact: true}).first();
+    if (!await start.isVisible()) await page.getByRole('button', {name: /^Comments/}).click();
+    await expect(start).toBeVisible();
+    return {page, box: page.getByPlaceholder('Start a conversation…')};
   }
   let app = await openApp();
   const {page, box} = await openComments(app, 'one');
@@ -324,11 +328,11 @@ test('a text is dropped after a month although others were typed since', async (
   await typeMeaning(first, 'zzold');
   await first.close();
   const second = await openAfter(20);
-  await typeMeaning(second, 'zzrecent', 1);
+  await typeMeaning(second, 'zzrecent', OTHER_WORD);
   expect(await stored(second)).toContain('zzold');
   await second.close();
   const third = await openAfter(40);
-  await expect((await openNewMeaning(third, 1)).gloss).toHaveValue('zzrecent');
+  await expect((await openNewMeaning(third, OTHER_WORD)).gloss).toHaveValue('zzrecent');
   await third.keyboard.press('Escape');
   await expect((await openNewMeaning(third)).gloss).toHaveValue('');
   expect(await stored(third)).not.toContain('zzold');
@@ -364,7 +368,7 @@ test('what a slow database gives too late is there the next time', async ({conte
       return late;
     };
   });
-  const {dialog, gloss} = await openNewMeaning(slow, 1);
+  const {dialog, gloss} = await openNewMeaning(slow, OTHER_WORD);
   await expect(slow.locator('body')).not.toHaveAttribute('data-database-open');
   await gloss.fill('zztyped');
   await expect(slow.locator('body')).toHaveAttribute('data-database-open', 'true', {timeout: 20_000});
@@ -375,7 +379,7 @@ test('what a slow database gives too late is there the next time', async ({conte
   const third = await openProject(context);
   await expect((await openNewMeaning(third)).gloss).toHaveValue('zzlate');
   await third.keyboard.press('Escape');
-  await expect((await openNewMeaning(third, 1)).gloss).toHaveValue('zztyped');
+  await expect((await openNewMeaning(third, OTHER_WORD)).gloss).toHaveValue('zztyped');
 });
 
 test('on a full device a word still survives a reload, and the next one that fits is kept', async ({context, browserName}) => {
