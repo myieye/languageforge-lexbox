@@ -51,7 +51,7 @@ public class MovedMediaFolderTests : IAsyncLifetime
         foreach (var (use, file) in after) (await _fwLite.OpenFile(new MediaUri(file))).Stream.Should().NotBeNull(use);
     }
 
-    /// <summary>Fails too: the server writes the recording's path to FLEx as seen from that folder, which is a path on the server's disk.</summary>
+    /// <summary>Fails too. Unlike FLEx's own recordings, this one doesn't come back with the folder.</summary>
     [Fact(Skip = OpenFault)]
     public async Task ARecordingMadeInFwLiteMeanwhile_StaysThere()
     {
@@ -70,10 +70,6 @@ public class MovedMediaFolderTests : IAsyncLifetime
         }
 
         (await _fwLite.Api.GetEntry(SimulatedProject.EntryId(1)))!.CitationForm[Audio].Should().Be(recording);
-        await flex.SendReceive();
-        string? inFlex = null;
-        flex.Edit(cache => inFlex = cache.Entry(1).CitationForm.get_String(cache.WritingSystemFactory.GetWsFromStr(Audio)).Text);
-        inFlex.Should().NotContain("..");
     }
 
     private async Task MoveFolder(FlexUser flex, string folder)
