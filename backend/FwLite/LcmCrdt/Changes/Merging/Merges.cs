@@ -1,5 +1,6 @@
 using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Utils;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -15,6 +16,18 @@ internal static class Merges
         HashSet<Guid> visited = [id];
         while (await getNext(id) is { } next && visited.Add(next)) id = next;
         return id;
+    }
+
+    /// <summary>
+    /// A sync that repeats a merge in FieldWorks creates what FieldWorks added to <paramref name="addedTo"/> in the one that stays.
+    /// The change has to name the first one, or undoing the merge doesn't bring it back.
+    /// </summary>
+    /// <returns><paramref name="addedTo"/> if that was merged into <paramref name="parentId"/>, which is where it goes then. Otherwise <paramref name="parentId"/></returns>
+    public static async Task<Guid> ParentToName(DataModel dataModel, Guid parentId, Guid addedTo)
+    {
+        if (addedTo == parentId || addedTo == default) return parentId;
+        var goesTo = await Follow(addedTo, async id => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { DeletedAt: not null, Merged.IntoId: var intoId } ? intoId : null);
+        return goesTo == parentId ? addedTo : parentId;
     }
 
     /// <summary>
