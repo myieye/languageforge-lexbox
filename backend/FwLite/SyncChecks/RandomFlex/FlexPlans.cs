@@ -48,6 +48,14 @@ public static class FlexPlans
         [
             "in untidy", "pos LexSense45 none", "lite pos LexSense45 PartOfSpeech3", "move LexSense45 to LexEntry15.Senses", "sync",
         ],
+        ["Word deleted in FwLite while a meaning of it gets a subsense in FieldWorks"] =
+        [
+            "in untidy", "add LexSense o1 to LexEntry21.Senses", "sync", "add LexSense o2 to o1.Senses", "lite delete LexEntry21", "sync",
+        ],
+        ["Meaning of another word combined in FieldWorks with one that gets a text in FwLite"] =
+        [
+            "in full", "move LexSense12 to LexEntry5.Senses", "merge LexSense12 into LexSense5", "lite text LexSense5.Gloss fr ba", "sync",
+        ],
         ["Meaning moved away in FwLite while it gets a subsense in FieldWorks"] = ["in full", "move LexSense11 to LexSense4.Senses", "lite move LexSense4 to LexEntry12", "sync"],
     };
 }

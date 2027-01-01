@@ -20,6 +20,9 @@ public static class FlexKnownFailures
             + "FieldWorks breaks loops too, but only when it updates a project to a new version.",
             new(FindingKind.Damaged, "LexEntryRef.ComponentLexemes"), new(FindingKind.Damaged, "LexEntryRef.PrimaryLexemes"), new(FindingKind.Damaged, "LexEntryRef.ShowComplexFormsIn"),
             new(FindingKind.Echo, "FLEx files")),
+        .. Proposed("Meaning of another word combined in FieldWorks with one that gets a text in FwLite",
+            "Only examples and pictures show that a meaning of another word was combined with this one (MergedEntries). Without them it is a text that both sides changed, and FieldWorks' stays.",
+            new Finding(FindingKind.LostEdit, "LexSense.Gloss, typed in FwLite")),
         .. Proposed("Links to two words, one without a text", "LinqToDB logs it and goes on, see SimulatorKnownFailures", new Finding(FindingKind.ErrorLogged, ErrorRecorder.SlowMode)),
     ];
 
@@ -40,5 +43,6 @@ public static class FlexKnownFailures
 
     /// <remarks>What differs from FieldWorks also differs from a new import, which a plan only looks at after that.</remarks>
     public static bool IsKnown(Finding finding) =>
-        All.Any(known => known.Subject == finding.Subject && (known.Kind == finding.Kind || (known.Kind, finding.Kind) == (FindingKind.SidesDiffer, FindingKind.DiffersFromImport)));
+        // A lost text can have many causes, so a random plan with one is always reported
+        finding.Kind != FindingKind.LostEdit && All.Any(known => known.Subject == finding.Subject && (known.Kind == finding.Kind || (known.Kind, finding.Kind) == (FindingKind.SidesDiffer, FindingKind.DiffersFromImport)));
 }

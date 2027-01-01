@@ -286,7 +286,8 @@ public static partial class FlexRun
             // LibLCM deletes a relation with one word left, and a link that links nothing is none
             if (obj.Class == "LexReference" && obj.References("Targets").Any(IsGone)) return true;
             if (obj.Class is "LexEntryRef" or RawObject.VariantClass && obj.References("ComponentLexemes") is { Length: > 0 } components && components.All(IsGone)) return true;
-            return obj.OwnerId is { } owner && IsGone(owner) && IsGoneWithADelete(owner) && !(obj.Class == "LexSense" && before.Objects[owner].Class == "LexSense" && inFwLite.Deleted.Contains(Guid.Parse(owner)));
+            // A subsense stays when FwLite deletes only its parent, not when it deletes the word
+            return obj.OwnerId is { } owner && IsGone(owner) && IsGoneWithADelete(owner) && !(obj.Class == "LexSense" && before.Objects[owner].Class == "LexSense" && inFwLite.Deleted.Contains(Guid.Parse(owner)) && !inFwLite.Deleted.Contains(Guid.Parse(RootOf(before, id))));
         }
 
         static string[] UsersOf(RawProject project, string info) => [.. project.Objects.Values.Where(o => o.Class == "LexSense" && o.References("MorphoSyntaxAnalysis").Contains(info)).Select(o => o.Id)];
