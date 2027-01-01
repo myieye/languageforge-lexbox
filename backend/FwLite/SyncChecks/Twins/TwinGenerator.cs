@@ -32,7 +32,7 @@ public class TwinGenerator
         {
             if (only?.Contains(name) ?? (Chance(0.5) || name == "add e")) _kinds.Add((make, weight * (Chance(0.2) ? 10 : 1)));
         }
-        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems(TwinTexts.Nasty, 3)];
+        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems([.. TwinTexts.Nasty.Except(Chance(0.1) ? [] : TwinTexts.NotTrimmedInLinks)], 3)];
         _richTexts = Chance(0.5) ? _texts : [.. _texts, .. _random.GetItems(TwinTexts.NastyRich, 3)];
         string[] fields = ["lexeme", "citation", "literal", "note", "gloss", "definition", "sentence", "translation", "reference"];
         _fields = [.. fields.Where(_ => Chance(0.6)).DefaultIfEmpty("lexeme")];
@@ -65,6 +65,7 @@ public class TwinGenerator
         ("merge", () => PickOf('e') is { } source && PickOf('e') is { } target && source != target ? $"merge {source} into {target}" : null, 1),
         ("lists", ChangeList, 2),
         ("read", Read, 6),
+        ("again", () => TwinRun.Again, 2),
     ];
 
     public string? Next(TwinRun run)
@@ -90,7 +91,7 @@ public class TwinGenerator
         Guid EntryOf(TwinStep step) => _shown.EntryWith(Id(TwinSide.EntryPart(step))).Id;
         bool CanBeTogether(TwinStep step) => step switch
         {
-            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename" or "find" or "list", ..] => false,
+            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename" or "find" or "list" or TwinRun.Again, ..] => false,
             ["add", ['s' or 'x', ..], ..] => true,
             ["add", ..] => false,
             ["delete", [var letter, ..]] => letter is 's' or 'x',
@@ -108,8 +109,8 @@ public class TwinGenerator
         return deleted.Length > 1 || (deleted.Length == 1 && parsed.Any(s => s is not ["delete", ..]));
     }
 
-    // Nothing checks a patch for empty texts, but the app only makes one from what it has checked
-    private static string AsPatch(TwinStep step) => step is ["set", .., not "empty"] ? ", as patch" : "";
+    // Nothing checks a patch for empty texts, but the app only makes one from what it has checked. Translations have a call of their own.
+    private static string AsPatch(TwinStep step) => step is ["set", not "translation", .., not "empty"] ? ", as patch" : "";
 
     private string? MakeOne()
     {
@@ -167,6 +168,7 @@ public class TwinGenerator
         var field = Pick(own);
         var ws = field is "lexeme" or "citation" or "sentence" ? Vernacular() : field == "reference" ? "en" : Analysis();
         var text = Chance(0.2) ? TwinTexts.None : Pick(field is "lexeme" or "citation" or "gloss" ? _texts : _richTexts);
+        if (field == "reference" && text == "empty") text = TwinTexts.None;
         return $"set {field} {ws} of {target} to {text}";
     }
 

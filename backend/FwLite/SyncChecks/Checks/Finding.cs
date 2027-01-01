@@ -87,6 +87,8 @@ public enum FindingKind
     TwinsDiffer,
     /// <summary>A FieldWorks project and an FwLite project don't agree on whether an edit can be made, or why not.</summary>
     RefusedByOne,
+    /// <summary>An edit that changes nothing was stored anyway.</summary>
+    WroteNothingNew,
 }
 
 /// <param name="Subject">What is affected, usually <c>Class.Property</c>. Never project content, because it ends up in public CI logs.</param>

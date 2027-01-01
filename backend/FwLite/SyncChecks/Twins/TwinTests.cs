@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 namespace SyncChecks.Twins;
 
 /// <summary>The same edits in a FieldWorks project and in an FwLite project, without a sync. Both must then hold the same.</summary>
-public class TwinTests(ITestOutputHelper output)
+public class TwinTests(ITestOutputHelper output, TwinTests.Opened opened) : IClassFixture<TwinTests.Opened>
 {
     /// <summary>The seeds of the long run, such as 1000-1999</summary>
     public const string SeedsVariable = "SYNC_CHECKS_TWIN_SEEDS";
@@ -25,9 +25,9 @@ public class TwinTests(ITestOutputHelper output)
     [MemberData(nameof(Plans))]
     public async Task APlan(string name)
     {
-        await using var projects = await TwinProjects.Create();
-        var result = await TwinRun.Play(projects, TwinPlans.All[name]);
-        result.Steps.Should().Equal(TwinPlans.All[name], "a step that can't be done proves nothing");
+        var result = await TwinRun.PlayInNewProjects(opened.Projects, TwinPlans.All[name]);
+        // It ends with the first step that goes wrong
+        result.Steps.Should().Equal(TwinPlans.All[name].Take(result.Findings.Count > 0 ? result.Steps.Count : int.MaxValue), "a step that can't be done proves nothing");
         output.WriteLine(Print(result));
         Verdict.AssertOnlyKnownFailures(name, result.Findings, TwinKnownFailures.All);
     }
@@ -38,12 +38,13 @@ public class TwinTests(ITestOutputHelper output)
     {
         var first = Random.Shared.Next(1_000_000, 100_000_000);
         output.WriteLine($"To do the same again: {SeedsVariable}={first}-{first + SeedsInNormalRun - 1}");
-        await using var projects = await TwinProjects.Create();
+        var projects = opened.Projects;
         for (var seed = first; seed < first + SeedsInNormalRun; seed++)
         {
             var result = await TwinRun.Play(projects, new TwinGenerator(seed).Next);
+            if (result.Findings.Count > 0) result = await TwinRun.PlayInNewProjects(projects, result.Steps);
             if (result.Findings.Count == 0 || TwinKnownFailures.IsKnown(result.Findings)) continue;
-            var shortest = await PlanShrinker.Shrink(result, plan => TwinRun.Play(projects, plan), TwinStep.Simpler);
+            var shortest = await PlanShrinker.Shrink(result, plan => TwinRun.PlayAndConfirm(projects, plan), TwinStep.Simpler);
             Assert.Fail($"Seed {seed}. Add the steps to {nameof(TwinPlans)}.\n{Print(shortest)}");
         }
     }
@@ -61,7 +62,10 @@ public class TwinTests(ITestOutputHelper output)
         var watch = Stopwatch.StartNew();
         var results = new ConcurrentBag<(int Seed, PlanResult Result)>();
         await EachWithProjects(Enumerable.Range(range[0], range[^1] - range[0] + 1), async (projects, seed) =>
-            results.Add((seed, await TwinRun.Play(projects, new TwinGenerator(seed, only).Next))));
+        {
+            var result = await TwinRun.Play(projects, new TwinGenerator(seed, only).Next);
+            results.Add((seed, result.Findings.Count == 0 ? result : await TwinRun.PlayInNewProjects(projects, result.Steps)));
+        });
         Write($"{results.Count} plans took {watch.Elapsed.TotalMinutes:F1} minutes with {workers} at a time, and the FieldWorks project was read again {free.Sum(p => p.Reopened)} times. {TwinTimes.Print()}");
         // A kind of step that is missing or rare here isn't tested
         Write(string.Join(", ", results.SelectMany(r => r.Result.Steps).SelectMany(step => step.Split(" & ")).CountBy(step => TwinStep.Parse(step).Kind)
@@ -71,7 +75,7 @@ public class TwinTests(ITestOutputHelper output)
         foreach (var same in failures) Write($"{same.Count()} times {same.Key}, with seed {string.Join(", ", same.Select(f => f.Seed).Order().Take(5))}");
         await EachWithProjects(failures, async (projects, same) =>
         {
-            var shortest = await PlanShrinker.Shrink(same.MinBy(f => f.Result.Steps.Count).Result, plan => TwinRun.Play(projects, plan), TwinStep.Simpler);
+            var shortest = await PlanShrinker.Shrink(same.MinBy(f => f.Result.Steps.Count).Result, plan => TwinRun.PlayAndConfirm(projects, plan), TwinStep.Simpler);
             Write($"\n## {(TwinKnownFailures.IsKnown(same.First().Result.Findings) ? "Known: " : "")}{same.Key}, {same.Count()} times\n{Print(shortest)}");
         });
         foreach (var projects in free) await projects.DisposeAsync();
@@ -97,6 +101,13 @@ public class TwinTests(ITestOutputHelper output)
     }
 
     private static string Print(PlanResult result) => $"{string.Join('\n', result.Steps)}\n=> {string.Join(", ", result.Findings)}\n{result.When}";
+
+    public sealed class Opened : IAsyncLifetime
+    {
+        public TwinProjects Projects { get; private set; } = null!;
+        public async Task InitializeAsync() => Projects = await TwinProjects.Create();
+        public async Task DisposeAsync() => await Projects.DisposeAsync();
+    }
 
     private sealed class TwinSeedsFactAttribute : FactAttribute
     {

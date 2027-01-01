@@ -93,6 +93,7 @@ A plan is a list of steps. Ids follow from the names in them: `e4` is an entry, 
 | Lists and links | `put d1 on s4`, `take t1 off e4`, `link s4 to e5 before e6`, `unlink s4 from e5`, `variant e4 of s5, type v4` |
 | The lists themselves | `add p4, name en a`, `rename p1 en to b`, `delete p1` |
 | Read | `find ab, everywhere, by relevance`, `list, where no-sense, sorted in ar, backwards, from 1 take 2`, `find a, count`, `list, index of e4` |
+| Repeat the step before | `again`. FwLite may not store anything then. |
 
 Changes in an entry are saved with the whole entry, as the editor does it. `, alone` uses the call for just that one, and `, as patch` a patch. Steps with `&` between them are saved together. Texts have names, see `TwinTexts`.
 

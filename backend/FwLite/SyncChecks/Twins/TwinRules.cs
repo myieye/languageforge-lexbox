@@ -40,18 +40,20 @@ public static partial class TwinRules
             // Proposed: a link to an entry without any text has no headword in FwLite, and "(Unknown)" in FieldWorks. See TwinPlans.LinkToEntryWithoutText.
             foreach (var link in entry.Components.Concat(entry.ComplexForms))
             {
-                link.ComponentHeadword ??= Entry.UnknownHeadword;
-                link.ComplexFormHeadword ??= Entry.UnknownHeadword;
+                link.ComponentHeadword = Headword(link.ComponentHeadword);
+                link.ComplexFormHeadword = Headword(link.ComplexFormHeadword);
             }
             foreach (var link in entry.VariantOf.Concat(entry.Variants))
             {
-                link.VariantHeadword ??= Entry.UnknownHeadword;
-                link.MainHeadword ??= Entry.UnknownHeadword;
+                link.VariantHeadword = Headword(link.VariantHeadword);
+                link.MainHeadword = Headword(link.MainHeadword);
             }
             // Proposed: FieldWorks keeps the semantic domains of a sense as a collection without an order, and lists them differently after one was taken away.
             foreach (var sense in entry.Senses) sense.SemanticDomains = [.. sense.SemanticDomains.OrderBy(d => d.Id)];
             return entry;
         }
+
+        static string Headword(string? text) => text ?? Entry.UnknownHeadword;
     }
 
     /// <summary>What plans made in one part of the project, without what is empty, and with the names that the plan uses</summary>
@@ -66,6 +68,9 @@ public static partial class TwinRules
     {
         switch (node)
         {
+            // Nearly every entry is in it
+            case JsonObject item when item["IsMain"]?.GetValue<bool>() == true:
+                return "main";
             case JsonObject obj:
                 var full = new JsonObject();
                 foreach (var (name, value) in obj) if (WithoutEmpty(value) is { } kept) full[name] = kept;

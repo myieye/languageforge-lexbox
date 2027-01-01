@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using MiniLcm.Models;
+using SIL.LCModel;
 using SyncChecks.Checks;
 
 namespace SyncChecks.Twins;
@@ -8,6 +9,9 @@ namespace SyncChecks.Twins;
 /// <summary>Plays a plan in both projects, and stops at the first step after which they differ.</summary>
 public class TwinRun
 {
+    /// <summary>The step that repeats the one before it</summary>
+    public const string Again = "again";
+
     private static int _ends;
     private readonly TwinProjects _projects;
     private readonly List<string> _steps = [];
@@ -30,6 +34,21 @@ public class TwinRun
         return Play(projects, _ => left.TryDequeue(out var step) ? step : null);
     }
 
+    /// <summary>
+    /// liblcm remembers some things in spite of an undo, such as which words are homographs. So what goes wrong only counts if it also does in a project that was just opened.
+    /// </summary>
+    public static async Task<PlanResult> PlayAndConfirm(TwinProjects projects, IEnumerable<string> steps)
+    {
+        var result = await Play(projects, steps);
+        return result.Findings.Count == 0 ? result : await PlayInNewProjects(projects, result.Steps);
+    }
+
+    public static Task<PlanResult> PlayInNewProjects(TwinProjects projects, IEnumerable<string> steps)
+    {
+        projects.CannotBeUndone = true;
+        return Play(projects, steps);
+    }
+
     public static async Task<PlanResult> Play(TwinProjects projects, Func<TwinRun, string?> next)
     {
         var start = Stopwatch.GetTimestamp();
@@ -49,7 +68,7 @@ public class TwinRun
         {
             if (!run.CanDo(step)) continue;
             run._steps.Add(step);
-            if (await (TwinReads.IsRead(step) ? run.Ask(step) : run.Do(step)) is { Count: > 0 } findings) return new(run._steps, findings, run.Details);
+            if (await (step == Again ? run.DoAgain() : TwinReads.IsRead(step) ? run.Ask(step) : run.Do(step)) is { Count: > 0 } findings) return new(run._steps, findings, run.Details);
         }
         start = Stopwatch.GetTimestamp();
         var atEnd = await run.CheckEnd();
@@ -60,6 +79,8 @@ public class TwinRun
     /// <summary>A step about something that isn't there any more is left out, so that a plan still makes sense when earlier steps are taken away.</summary>
     private bool CanDo(string step)
     {
+        // Not with a place in a list, because only the sync repeats those
+        if (step == Again) return _steps.Count > 0 && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant", ..] and { Before: null };
         foreach (var part in step.Split(" & ").Select(TwinStep.Parse))
         {
             var (used, made) = part.Objects();
@@ -68,6 +89,19 @@ public class TwinRun
         if (!step.Contains(" & ")) return true;
         // Saved together, so in the same entry
         return step.Split(" & ").Select(TwinStep.Parse).Select(part => Flex.EntryWith(TwinObjects.Id(TwinSide.EntryPart(part))).Id).Distinct().Count() == 1;
+    }
+
+    /// <summary>What is there already is written once more, and then nothing may be written.</summary>
+    private async Task<IReadOnlyList<Finding>> DoAgain()
+    {
+        var step = _steps[^2];
+        var changes = await _projects.CountFwLiteChanges();
+        if (!CanDo(step)) return [];
+        if (await Do(step) is { Count: > 0 } findings) return findings;
+        var written = await _projects.CountFwLiteChanges() - changes;
+        if (written == 0) return [];
+        Details = $"FwLite wrote {written} changes";
+        return [new(FindingKind.WroteNothingNew, $"{TwinStep.Parse(step).Kind}: in FwLite")];
     }
 
     private async Task<IReadOnlyList<Finding>> Do(string step)
@@ -105,6 +139,8 @@ public class TwinRun
 
     private async Task<IReadOnlyList<Finding>> Ask(string step)
     {
+        // Proposed: FieldWorks also finds a word by its allomorphs, which FwLite doesn't have. A merge turns the other lexeme form into one.
+        if (step.StartsWith("find ") && _projects.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().Any(e => e.AlternateFormsOS.Count > 0)) return [];
         var kind = TwinStep.Parse(step).Kind;
         var (flex, fwLite) = ("", "");
         var start = Stopwatch.GetTimestamp();
