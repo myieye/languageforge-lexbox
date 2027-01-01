@@ -16,7 +16,7 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223231539_AddVariants";
+    public override string LastMigrationId => "20261228215448_IndexSnapshotLookups";
     public override string LastMigrationId => "20261227142704_ComponentSenseWithoutForeignKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
@@ -903,6 +903,8 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CommitId", "EntityId")
                     .IsUnique();
 
+                b.HasIndex("TypeName", "EntityId", "References");
+
                 b.ToTable("Snapshots");
             });
 
@@ -1093,7 +1095,8 @@ partial class LcmCrdtDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Variants")
                     .HasForeignKey("MainEntryId")
-                    .OnDelete(DeleteBehavior.NoAction);
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()

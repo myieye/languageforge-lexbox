@@ -2056,6 +2056,40 @@ public class FwDataMiniLcmApi(
         if (now.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
     }
 
+    /// <summary>Usually the default vernacular one. FieldWorks asks its user when that changes</summary>
+    public WritingSystemId HomographWritingSystem => Cache.LangProject.HomographWs;
+
+    /// <summary>
+    /// Sets the homograph numbers these entries have, and lets liblcm correct them only when all are set. One at a time, a new order wouldn't
+    /// survive: after the first one, two entries have the same number, and liblcm numbers all of them again.
+    /// Where liblcm has other entries together, its own numbers stay: these don't fit, and correcting them could lose the order somebody chose.
+    /// </summary>
+    /// <returns>how many were different, and the numbers liblcm has where it didn't take these</returns>
+    public (int Changes, IReadOnlyDictionary<Guid, int> Refused) SetHomographNumbers(IReadOnlyCollection<Entry> entries)
+    {
+        var repository = EntriesRepository;
+        var different = FindDifferent();
+        if (different.Length == 0) return (0, new Dictionary<Guid, int>());
+        var numbers = entries.ToDictionary(e => e.Id, e => e.HomographNumber);
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set homograph numbers", "Revert homograph numbers", Cache.ServiceLocator.ActionHandler, () =>
+        {
+            foreach (var (lexEntry, number) in different.Where(d => FitsItsHomographs(d.LexEntry))) lexEntry.HomographNumber = number;
+            foreach (var (lexEntry, _) in different) repository.CorrectHomographNumbers(lexEntry);
+        });
+        return (different.Length, FindDifferent().ToDictionary(e => e.LexEntry.Guid, e => e.LexEntry.HomographNumber));
+
+        (ILexEntry LexEntry, int Number)[] FindDifferent() =>
+            [.. entries.Where(e => repository.TryGetObject(e.Id, out _)).Select(e => (repository.GetObject(e.Id), e.HomographNumber))
+                .Where(e => e.Item1.HomographNumber != e.HomographNumber)];
+
+        // 1, 2, 3 and so on, or 0 for one that is alone
+        bool FitsItsHomographs(ILexEntry lexEntry)
+        {
+            var homographs = repository.CollectHomographs(lexEntry.HomographFormKey, lexEntry.PrimaryMorphType);
+            return homographs.Select(h => numbers.GetValueOrDefault(h.Guid)).Order().SequenceEqual(Enumerable.Range(homographs.Count == 1 ? 0 : 1, homographs.Count));
+        }
+    }
+
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
     {
         if (sense.Id == default) sense.Id = Guid.NewGuid();

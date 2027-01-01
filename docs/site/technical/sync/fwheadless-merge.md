@@ -129,6 +129,14 @@ Merges made in FieldWorks Lite are always repeated in FieldWorks.
   The sync result says how many merges that were, in FieldWorks Lite and on the project page, but not which ones: only the log
   has their ids. They aren't counted among the changes made in FieldWorks.
 
+### Homograph numbers
+
+Both sides number homographs themselves, by the same rules, so the entry diffs leave the numbers out. After each diff the merge compares them for each
+group of homographs, and usually has nothing to write.
+
+- An order that somebody chose in FieldWorks goes to FieldWorks Lite. Entries that FieldWorks doesn't have yet keep their places among them, so a restored entry can be the first one again.
+- FieldWorks has the last word. It can number by another writing system than the default vernacular one, and its numbers then go to FieldWorks Lite in the same merge.
+
 ### Variants
 
 FieldWorks keeps "variant of" on the variant entry, in a reference that can name several main entries or senses at
