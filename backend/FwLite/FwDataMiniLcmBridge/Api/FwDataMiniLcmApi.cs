@@ -2628,7 +2628,8 @@ public partial class FwDataMiniLcmApi(
     internal void WriteTexts(ILexEntry lexEntry, Entry entry)
     {
         var now = FromLexEntry(lexEntry);
-        if (now.MorphType != entry.MorphType && lexEntry.LexemeFormOA is { } form && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
+        // If the lexeme form has none, the morph type is that of an allomorph, which the merge may have added
+        if (lexEntry.LexemeFormOA is { } form && (now.MorphType != entry.MorphType || form.MorphTypeRA is null) && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
             form.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
         EntrySync.EntryDiffToUpdate(now, entry with { MorphType = now.MorphType, HomographNumber = now.HomographNumber })
             ?.Apply(new UpdateEntryProxy(lexEntry, this));

@@ -480,6 +480,18 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         }
     }
 
+    /// <summary>The form of the other word becomes an allomorph, and the word then seems to have the morph type of that</summary>
+    [Fact]
+    public async Task AFormWithoutAMorphType_GetsTheChosenOne()
+    {
+        FwDataApi.Do(() => Lex(Target).LexemeFormOA.MorphTypeRA = null);
+        await Reload();
+
+        await Merge(result => result.MorphType = MorphTypeKind.Stem);
+
+        Lex(Target).LexemeFormOA.MorphTypeRA.Guid.Should().Be(MoMorphTypeTags.kguidMorphStem);
+    }
+
     private ILexEntryRef NewComplexFormRef(Entry complexForm, string comment, ILexEntryType type, params Entry[] components)
     {
         var entryRef = Create<ILexEntryRefFactory>().Create();
