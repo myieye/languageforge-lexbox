@@ -1,3 +1,4 @@
+using System.Text;
 using FluentAssertions;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
@@ -318,6 +319,52 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         await Sync();
         (await MediaOf(_fwLite, word)).Should().Be(media);
         (await Rows()).Where(r => before.Any(b => b.Id == r.Id && !r.Filename.Contains("plugin"))).Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+    }
+
+    /// <summary>FieldWorks stores every link as NFD, and finds the file under either spelling</summary>
+    [Theory]
+    [InlineData(NormalizationForm.FormD, NormalizationForm.FormC, false)]
+    [InlineData(NormalizationForm.FormD, NormalizationForm.FormC, true)]
+    [InlineData(NormalizationForm.FormC, NormalizationForm.FormD, false)]
+    [InlineData(NormalizationForm.FormC, NormalizationForm.FormD, true)]
+    public async Task AFileThatComesBackInAnotherSpelling_IsTheSameFile(NormalizationForm before, NormalizationForm after, bool wasAway)
+    {
+        var word = AddWordInFieldWorks("wörd".Normalize(before));
+        await Sync();
+        var media = await SyncedMediaOf(word);
+
+        var files = Directory.GetFiles(LinkedFiles, "*", SearchOption.AllDirectories);
+        files.Should().HaveCount(2);
+        foreach (var file in files) File.Move(file, file + ".away");
+        if (wasAway) await Sync();
+        foreach (var file in files) File.Move(file + ".away", Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileName(file).Normalize(after)));
+        foreach (var away in (await Rows()).Where(r => r.Filename.EndsWith(".away"))) await Get<LexBoxDbContext>().Files.Where(f => f.Id == away.Id).ExecuteDeleteAsync();
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+        var rows = await Rows();
+        rows.Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+        rows.Should().OnlyContain(r => File.Exists(Get<MediaFileService>().FilePath(r)));
+    }
+
+    /// <summary>Two files whose names differ only in their spelling</summary>
+    [Fact]
+    public async Task WhenOneOfTwoSpellingsIsDeleted_TheLinkTakesTheOther()
+    {
+        var word = AddWordInFieldWorks("wörd".Normalize(NormalizationForm.FormD));
+        foreach (var file in Directory.GetFiles(LinkedFiles, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileName(file).Normalize(NormalizationForm.FormC)));
+        await Sync();
+        (await Rows()).Should().HaveCount(4);
+
+        foreach (var file in Directory.GetFiles(LinkedFiles, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).IsNormalized(NormalizationForm.FormC)))
+            File.Delete(file);
+        await Sync();
+
+        var (recording, picture) = await SyncedMediaOf(word);
+        var rows = await Rows();
+        rows.Select(r => new MediaUri(r.Id, "localhost").ToString()).Should().BeEquivalentTo(recording, picture);
+        rows.Should().OnlyContain(r => File.Exists(Get<MediaFileService>().FilePath(r)));
     }
 
     [Theory, InlineData(false), InlineData(true)]
