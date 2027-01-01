@@ -154,6 +154,7 @@ public class CrdtEntryApi(
         // Deletes, headword changes, non 0's for inserted entries coming from fwdata etc.
         // These will be automatically corrected after 2 fw-headless syncs.
         IChange? homographPromotionChange = null;
+        Guid? renumberedEntryId = null;
         if (entry.HomographNumber == 0)
         {
             var resolution = await HomographResolver.ResolveForNewEntry(entry, repo);
@@ -163,6 +164,7 @@ public class CrdtEntryApi(
                 var patchDoc = new SystemTextJsonPatch.JsonPatchDocument<Entry>();
                 patchDoc.Replace(e => e.HomographNumber, promotion.NewNumber);
                 homographPromotionChange = patchDoc.ToChanges(promotion.EntryId).Single();
+                renumberedEntryId = promotion.EntryId;
             }
         }
 
@@ -195,6 +197,7 @@ public class CrdtEntryApi(
             ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
             ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
+        if (renumberedEntryId is { } id) options.OnHomographRenumbered?.Invoke(id);
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)

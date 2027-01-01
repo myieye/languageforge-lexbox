@@ -19,6 +19,23 @@ public abstract class HomographNumberTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CreateEntry_ReportsTheHomographItRenumbers()
+    {
+        var renumbered = new List<Guid>();
+        var options = CreateEntryOptions.AsIs with { OnHomographRenumbered = renumbered.Add };
+        Task<Entry> Create() => Api.CreateEntry(new() { LexemeForm = { { "en", "hgreport" } } }, options);
+
+        var first = await Create();
+        renumbered.Should().BeEmpty("a lone entry has no homographs");
+
+        await Create();
+        renumbered.Should().Equal(first.Id);
+
+        await Create();
+        renumbered.Should().Equal([first.Id], "a third homograph leaves the others' numbers alone");
+    }
+
+    [Fact]
     public async Task CreateEntry_DifferentSecondaryOrder_DoesNotShareHomographNumbers()
     {
         var rootEntry = await Api.CreateEntry(new() { LexemeForm = { { "en", "morphtest" } }, MorphType = MorphTypeKind.Root });

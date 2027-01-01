@@ -148,6 +148,8 @@ public static class ReinforcedFwLiteTypingConfig
             propExportBuilder.IgnoreComputedGetters();
             if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
                 propExportBuilder.ForceNullable();
+            if (propExportBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
+                propExportBuilder.Ignore();
         }));
     }
 
