@@ -20,7 +20,7 @@ export function useWordList(): WordList {
   const storage = useProjectStorage();
   const eventBus = useEventBus();
   return project.getOrAdd(symbol, () => {
-    const list = new WordList(() => project.api, words, storage.wordListFor(project.projectType));
+    const list = new WordList(() => project.api, () => words.current, storage.wordListFor(project.projectType));
     $effect(() => eventBus.onProjectEntriesChanged(project.projectCode,
       ({changedEntryIds, deletedEntryIds}) => list.entriesChanged([...changedEntryIds, ...deletedEntryIds])));
     return list;
@@ -51,15 +51,20 @@ export class WordList {
   /** All of them were read */
   #complete = false;
   #changedIds = new Set<string>();
-  #visited = false;
+  /** For a moment two, when the page starts again for another user */
+  #visits = 0;
   #reading?: Promise<void>;
   #loading?: Promise<void>;
 
   constructor(
     private readonly api: () => Api,
-    private readonly words: AddedWords,
+    private readonly currentWords: () => AddedWords,
     private readonly storage: StoredWordList,
   ) {}
+
+  get words(): AddedWords {
+    return this.currentWords();
+  }
 
   readonly atEnd = $derived(this.index >= this.prompts.length);
   readonly #exact = $derived(new Set(this.prompts.map(normalizeForExactCompare)));
@@ -112,7 +117,7 @@ export class WordList {
 
   /** Call when the page opens. It shows where the person was, whether that has a word by now or not. */
   async visit(): Promise<void> {
-    this.#visited = true;
+    this.#visits++;
     this.#loading ??= this.#load();
     await this.#loading;
     if (this.open) this.#show();
@@ -133,7 +138,7 @@ export class WordList {
 
   /** Call when the page closes. Changes are then only noted, and read when it opens again. */
   leave(): void {
-    this.#visited = false;
+    this.#visits--;
   }
 
   async replace(content: WordListContent): Promise<void> {
@@ -206,7 +211,7 @@ export class WordList {
 
   /** One at a time. What changes meanwhile is read right after. */
   #read(): Promise<void> {
-    if (!this.open || !this.#visited || !this.language) return Promise.resolve();
+    if (!this.open || !this.#visits || !this.language) return Promise.resolve();
     if (this.#reading) return this.#reading;
     if (this.#complete && !this.#changedIds.size) return Promise.resolve(); // or it would end before it is assigned
     return this.#reading = (async () => {

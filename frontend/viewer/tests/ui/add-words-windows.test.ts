@@ -1,4 +1,5 @@
 import {expect, test, type BrowserContext, type Page} from '@playwright/test';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {find, openPage, say} from './add-words.page';
 
 // Windows share what the device keeps. Each demo has its own dictionary.
@@ -55,6 +56,37 @@ test('half-typed text stays in its window until that is closed', async ({context
   await c.word.fill('');
   await c.page.reload();
   await expect(c.word).toHaveValue(first === 'zzkal' ? 'zzmwe' : 'zzkal');
+});
+
+test('when somebody else signs in, the page starts again for them, and what was being said waits for who said it', async ({context}) => {
+  test.slow(); // the page starts three times
+  const {page, ...ui} = await openWindow(context);
+  const signIn = (user: string) => page.evaluate(([role, user]) => window.__PLAYWRIGHT_UTILS__.setProjectRole(role, user), [UserProjectRole.Editor, user] as const);
+  const recorded = async () => (await find(page, ({lexemeForm}) => lexemeForm.seh === 'zzkali' && !!lexemeForm['seh-Zxxx-x-audio'])).length;
+  await signIn('one');
+  await ui.word.fill('zzkali');
+  await ui.gloss.fill('fierce');
+  await ui.gloss.press('Enter');
+  await expect(ui.card).toHaveAttribute('data-status', 'saved');
+  await ui.word.fill('zzhalf');
+  await ui.record.click();
+  await expect(ui.stop).toBeVisible();
+  await page.waitForTimeout(1200); // what was said gets to the device each second
+
+  await signIn('two');
+  await expect(ui.record).toBeVisible();
+  await expect(ui.word).toHaveValue('');
+  await expect(ui.card).toBeHidden();
+  await expect(ui.list).toHaveCount(0);
+  await ui.word.fill('zzmwezi');
+  await ui.gloss.fill('moon');
+  await ui.gloss.press('Enter');
+  await expect.poll(() => added(page)).toEqual([['zzkali', 'fierce'], ['zzmwezi', 'moon']]);
+  expect(await recorded()).toBe(0);
+
+  await signIn('one');
+  await expect(ui.word).toHaveValue('zzhalf');
+  await expect.poll(recorded).toBe(1);
 });
 
 test('a word survives when the app is killed at the Enter that adds it', async ({context}) => {

@@ -38,7 +38,7 @@ declare global {
       /** Replace the project's custom fields, as a sync would after a change in FieldWorks. */
       setCustomFields: (definitions: ICustomFieldDefinition[]) => void;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
-      setProjectRole: (role: UserProjectRole) => void;
+      setProjectRole: (role: UserProjectRole, lastUserId?: string) => void;
       /** The demo has no history until a test sets one. */
       setHistoryService: (historyService: IHistoryServiceJsInvokable, projectData?: IProjectData) => void;
       /** Connects the demo project to a server and reports this sync state. */

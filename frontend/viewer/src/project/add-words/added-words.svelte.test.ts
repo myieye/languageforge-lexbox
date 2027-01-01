@@ -7,7 +7,7 @@ import {SaveHandler} from '$lib/services/save-event-service.svelte';
 import {ConnectionLostError} from '$lib/services/backend-connection';
 import {flushSync} from 'svelte';
 import {afterEach, beforeEach, describe, expect, it, vi, type MockInstance} from 'vitest';
-import {AddedWords, type AddedWord} from './added-words.svelte';
+import {AddedWords, WordsByUser, type AddedWord} from './added-words.svelte';
 import type {StoredWord, WordStore} from './word-store';
 
 let entries: Map<string, IEntry>;
@@ -1421,9 +1421,111 @@ describe('on a device with several users', () => {
     expect(only().lexemeForm.seh).toBe('kali');
   });
 
+  describe('somebody else signs in on the open page', () => {
+    let user = $state<string>();
+    let page: WordsByUser;
+    const signIn = (name: string) => {
+      user = name;
+      flushSync();
+    };
+    beforeEach(() => {
+      vi.stubGlobal('navigator', {locks: fakeLocks()});
+      user = 'one';
+      $effect.root(() => void (page = new WordsByUser(() => create('crdt:demo', () => user))));
+      flushSync();
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('while a word is recorded: it is kept for the one who said it', async () => {
+      const first = page.current;
+      await first.start();
+      const recording = first.beginRecording('audio/webm');
+      recording.add(new Blob(['sound']));
+      signIn('two');
+      expect(page.current).not.toBe(first);
+      await page.current.start();
+      recording.end(2000); // the page stopped it
+      await settled(first);
+      expect(page.current.words).toEqual([]);
+      expect(entries.size).toBe(0);
+      expect([...stored.values()]).toMatchObject([{user: 'one'}]);
+
+      await new Promise(resolve => setTimeout(resolve, 1200)); // until the first page lets go
+      signIn('one');
+      await page.current.start();
+      await vi.waitFor(() => expect(only().lexemeForm).toHaveProperty('seh-Zxxx-x-audio'));
+      await vi.waitFor(() => expect(stored.size).toBe(0));
+    });
+
+    it('while a request is on its way: nothing more is sent for the word', async () => {
+      let answer!: () => void;
+      searches.set('kali', () => new Promise(resolve => (answer = () => resolve([]))));
+      const first = page.current;
+      await first.start();
+      const word = first.begin(undefined, 'kali');
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      signIn('two');
+      answer();
+      await word.answer;
+      await settled(first);
+      expect(entries.size).toBe(0);
+      first.retryAll(); // a button pressed in the same moment
+      await settled(first);
+      expect(entries.size).toBe(0);
+      expect([...stored.values()]).toMatchObject([{word: 'kali', user: 'one'}]);
+    });
+
+    it('with a word on the way to the bin: it is deleted when its user comes back', async () => {
+      const first = page.current;
+      await first.start();
+      const word = first.addText(undefined, 'kali');
+      await settled(first);
+      first.remove(word);
+      signIn('two');
+      first.commitRemoval(); // as the page does when it closes
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      expect(only().lexemeForm.seh).toBe('kali');
+      signIn('one');
+      await page.current.start();
+      await vi.waitFor(() => expect(entries.size).toBe(0));
+    });
+
+    it('with a word on the way to the bin whose search is not answered yet: it is not added when its user comes back', async () => {
+      let answer!: () => void;
+      searches.set('kali', () => new Promise(resolve => (answer = () => resolve([]))));
+      const first = page.current;
+      await first.start();
+      const word = first.begin(undefined, 'kali');
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      first.remove(word);
+      signIn('two');
+      first.commitRemoval();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      answer();
+      await word.answer;
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      signIn('one');
+      await page.current.start();
+      await vi.waitFor(() => expect(stored.size).toBe(0));
+      expect(entries.size).toBe(0);
+    });
+  });
+
+  it('the first who signs in on the open page goes on with what is there', () => {
+    let user = $state<string>();
+    let page!: WordsByUser;
+    $effect.root(() => void (page = new WordsByUser(() => create('crdt:demo', () => user))));
+    flushSync();
+    const before = page.current;
+    user = 'one';
+    flushSync();
+    expect(page.current).toBe(before);
+    expect(before.user).toBe('one');
+  });
+
   it('a word from before anybody signed in is saved by who signs in on the open page', async () => {
     failNext.createEntry = 'before';
-    let user: string | undefined;
+    let user = $state<string>();
     let words!: AddedWords;
     $effect.root(() => void (words = create('crdt:demo', () => user)));
     words.addText(undefined, 'kali');
