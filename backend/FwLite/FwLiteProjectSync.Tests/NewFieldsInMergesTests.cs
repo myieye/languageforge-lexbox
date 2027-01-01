@@ -39,7 +39,7 @@ public class NewFieldsInMergedEntriesTests
     [Fact]
     public void WithoutOneOfItsTexts_AWordOrMeaning_WasNotMerged()
     {
-        // FieldWorks drops it when the other word has one of its own
+        // Citation forms aren't looked at
         foreach (var text in EntryTexts.Where(t => t.Name != nameof(MiniLcm.Models.Entry.CitationForm)))
         {
             IsMerge(a => Write(a, text, "gone"), _ => { }).Should().BeFalse(text.Name);
@@ -186,13 +186,11 @@ public class NewFieldsInMergesTests(SyncFixture fixture) : MergeSyncTestsBase(fi
 
         await SyncTwice();
 
-        // It can be what the other word is listed under, so the sync only takes it along when the first diff would delete it otherwise: fwheadless-merge.md
-        var citationForm = mergedInLite || repeatInCrdt ? typeof(Entry).GetProperty(nameof(MiniLcm.Models.Entry.CitationForm)) : null;
         using var _ = new AssertionScope();
         foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
         {
             var into = await Entry(api, "B");
-            foreach (var text in EntryTexts.Where(t => t != citationForm)) Read(into, text).Should().Contain("typed " + text.Name);
+            foreach (var text in EntryTexts) Read(into, text).Should().Contain("typed " + text.Name);
             foreach (var text in TextsOf(typeof(Sense))) Read(into.Senses.Single(), text).Should().Contain("typed " + text.Name);
         }
     }

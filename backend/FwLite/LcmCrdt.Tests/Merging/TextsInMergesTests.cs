@@ -60,7 +60,7 @@ public class TextsInMergesTests
         if (type == nameof(Entry))
         {
             MergedTexts.Target<Entry> into = new(new(), new(), new(), new());
-            MergedTexts.CarryOver(new(new Entry(), With(new Entry(), Text<Entry>(name), "late", ws)), into, NoFields, withCitationForms: true).Should().BeTrue();
+            MergedTexts.CarryOver(new(new Entry(), With(new Entry(), Text<Entry>(name), "late", ws)), into, NoFields).Should().BeTrue();
             Read(into.FwData, Text<Entry>(name), ws).Should().Be("late");
         }
         else
@@ -83,7 +83,7 @@ public class TextsInMergesTests
         {
             var text = Text<Entry>(name);
             MergedTexts.Target<Entry> into = new(new(), With(new Entry(), text, "old"), With(new Entry(), text, "old"), With(new Entry(), text, "first"));
-            MergedTexts.KeepFirstTexts([With(new Entry(), text, "old")], [], into, NoFields, withCitationForms: true);
+            MergedTexts.KeepFirstTexts([With(new Entry(), text, "old")], [], into, NoFields);
             kept = Read(into.FwData, text);
         }
         else
