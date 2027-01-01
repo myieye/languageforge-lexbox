@@ -5,12 +5,13 @@ using SIL.LCModel;
 
 namespace FwLiteProjectSync.Tests;
 
-/// <summary>Swapped lexeme forms together with merged words. The word "sing" gets the lexeme form "sang", and "swim" is another word.</summary>
+/// <summary>Swapped lexeme forms together with merged words. The word "sing" gets the lexeme form "sang", and "swim" and "dive" are other words.</summary>
 public class SwapAndMergeTests : IAsyncLifetime
 {
     private readonly SwapSyncFixture _project = new();
     private readonly Guid _entryId = Guid.NewGuid();
     private readonly Guid _otherId = Guid.NewGuid();
+    private readonly Guid _thirdId = Guid.NewGuid();
     private IMoForm _sing = null!, _sang = null!, _swim = null!;
     private SwapSyncFixture.Device _device = null!, _offline = null!;
 
@@ -20,6 +21,7 @@ public class SwapAndMergeTests : IAsyncLifetime
         _sing = await _project.CreateWord(_entryId, "sing");
         _sang = _project.AddAllomorph(_entryId, "sang");
         _swim = await _project.CreateWord(_otherId, "swim");
+        await _project.CreateWord(_thirdId, "dive");
         await _project.FirstSync();
         await _project.SyncWithFieldWorks();
         _device = await _project.AddDevice();
@@ -78,6 +80,40 @@ public class SwapAndMergeTests : IAsyncLifetime
         _project.Text(_sang).Should().Be("sang");
         _project.LexEntry(_entryId).LexemeFormOA.Should().Be(_sang);
         (await _project.InLite(_entryId))!.LexemeForm["en"].Should().Be("sang");
+    }
+
+    /// <summary>The headword of the merged word. FieldWorks takes it along as a form of its own, so the former one keeps its text</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AMergeThatChoseTheOtherHeadword_ByADeviceThatDoesNotKnowTheSwap_KeepsAllForms(bool isChain, bool undo)
+    {
+        _typed = true;
+        string[] others = ["swim"];
+        if (isChain)
+        {
+            others = ["swim", "dive"];
+            var middle = await _offline.Open(_otherId);
+            var chosen = middle.Copy(); chosen.LexemeForm["en"] = "dive";
+            await _offline.Api.MergeEntries(await _offline.Open(_thirdId), middle, chosen);
+        }
+        var target = await _offline.Open(_entryId);
+        var result = target.Copy(); result.LexemeForm["en"] = others[^1];
+        await _offline.Api.MergeEntries(await _offline.Open(_otherId), target, result);
+        await Settle();
+
+        Forms().Should().BeEquivalentTo(["sing", .. others]);
+        _project.Text(_project.LexEntry(_entryId).LexemeFormOA).Should().Be("sang");
+        if (!undo) return;
+
+        await _offline.Api.UndoMergeEntries(_otherId);
+        await Settle();
+        _project.Text(_sing).Should().Be("sing");
+        _project.Text(_project.LexEntry(_entryId).LexemeFormOA).Should().Be("sang");
+
+        IEnumerable<string> Forms() => _project.LexEntry(_entryId).AlternateFormsOS.Select(f => _project.Text(f));
     }
 
     /// <summary>The merge comes after the swap, but its author hadn't seen that. So the state before the merge has the swapped form, and it was the former one that the merge changed</summary>
