@@ -421,6 +421,11 @@ public class CrdtMiniLcmApi(
         return await entryApi.GetEntriesByIds(ids);
     }
 
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        return await entryApi.GetEntriesChangedWith(entryId);
+    }
+
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
         return await entryApi.GetEntryIndex(entryId, query, options);

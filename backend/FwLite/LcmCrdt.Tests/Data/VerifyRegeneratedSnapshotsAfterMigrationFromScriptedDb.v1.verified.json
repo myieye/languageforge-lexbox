@@ -73,20 +73,22 @@
         "PublishIn": []
       }
     },
-    "References": [],
+    "References": [
+      "Guid_8"
+    ],
     "EntityId": "Guid_7",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_8",
+    "CommitId": "Guid_9",
     "IsRoot": true
   },
   {
-    "Id": "Guid_9",
+    "Id": "Guid_10",
     "TypeName": "ExampleSentence",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "ExampleSentence",
-        "Id": "Guid_10",
+        "Id": "Guid_11",
         "Order": 1,
         "Sentence": {
           "en": {
@@ -99,25 +101,25 @@
           }
         },
         "Translations": [],
-        "SenseId": "Guid_11"
+        "SenseId": "Guid_12"
       }
     },
     "References": [
-      "Guid_11"
+      "Guid_12"
     ],
-    "EntityId": "Guid_10",
+    "EntityId": "Guid_11",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_8",
+    "CommitId": "Guid_9",
     "IsRoot": true
   },
   {
-    "Id": "Guid_12",
+    "Id": "Guid_13",
     "TypeName": "PartOfSpeech",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "PartOfSpeech",
-        "Id": "Guid_13",
+        "Id": "Guid_14",
         "Name": {
           "en": "Adverb"
         },
@@ -125,19 +127,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_13",
+    "EntityId": "Guid_14",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_14",
+    "CommitId": "Guid_15",
     "IsRoot": true
   },
   {
-    "Id": "Guid_15",
+    "Id": "Guid_16",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_16",
+        "Id": "Guid_17",
         "Name": {
           "en": "Universe, Creation"
         },
@@ -148,19 +150,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_16",
+    "EntityId": "Guid_17",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_18",
+    "Id": "Guid_19",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_19",
+        "Id": "Guid_20",
         "Name": {
           "en": "Sky"
         },
@@ -171,19 +173,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_19",
+    "EntityId": "Guid_20",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_20",
+    "Id": "Guid_21",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_21",
+        "Id": "Guid_22",
         "Name": {
           "en": "World"
         },
@@ -194,19 +196,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_21",
+    "EntityId": "Guid_22",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_22",
+    "Id": "Guid_23",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_23",
+        "Id": "Guid_24",
         "Name": {
           "en": "Person"
         },
@@ -217,19 +219,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_23",
+    "EntityId": "Guid_24",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_24",
+    "Id": "Guid_25",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_25",
+        "Id": "Guid_26",
         "Name": {
           "en": "Body"
         },
@@ -240,19 +242,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_25",
+    "EntityId": "Guid_26",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_26",
+    "Id": "Guid_27",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_27",
+        "Id": "Guid_28",
         "Name": {
           "en": "Head"
         },
@@ -263,19 +265,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_27",
+    "EntityId": "Guid_28",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_28",
+    "Id": "Guid_29",
     "TypeName": "SemanticDomain",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "SemanticDomain",
-        "Id": "Guid_29",
+        "Id": "Guid_30",
         "Name": {
           "en": "Eye"
         },
@@ -286,19 +288,19 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_29",
+    "EntityId": "Guid_30",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_17",
+    "CommitId": "Guid_18",
     "IsRoot": true
   },
   {
-    "Id": "Guid_30",
+    "Id": "Guid_31",
     "TypeName": "Sense",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "Sense",
-        "Id": "Guid_11",
+        "Id": "Guid_12",
         "Order": 1,
         "EntryId": "Guid_7",
         "Definition": {
@@ -322,20 +324,20 @@
     "References": [
       "Guid_7"
     ],
-    "EntityId": "Guid_11",
+    "EntityId": "Guid_12",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_8",
+    "CommitId": "Guid_9",
     "IsRoot": true
   },
   {
-    "Id": "Guid_31",
+    "Id": "Guid_32",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_32",
-        "MaybeId": "Guid_32",
+        "Id": "Guid_33",
+        "MaybeId": "Guid_33",
         "WsId": "en",
         "IsAudio": false,
         "Name": "English",
@@ -374,20 +376,20 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_32",
+    "EntityId": "Guid_33",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_33",
+    "CommitId": "Guid_34",
     "IsRoot": true
   },
   {
-    "Id": "Guid_34",
+    "Id": "Guid_35",
     "TypeName": "WritingSystem",
     "Entity": {
       "$type": "MiniLcmCrdtAdapter",
       "Obj": {
         "$type": "WritingSystem",
-        "Id": "Guid_35",
-        "MaybeId": "Guid_35",
+        "Id": "Guid_36",
+        "MaybeId": "Guid_36",
         "WsId": "en",
         "IsAudio": false,
         "Name": "English",
@@ -426,9 +428,9 @@
       }
     },
     "References": [],
-    "EntityId": "Guid_35",
+    "EntityId": "Guid_36",
     "EntityIsDeleted": false,
-    "CommitId": "Guid_36",
+    "CommitId": "Guid_37",
     "IsRoot": true
   }
 ]

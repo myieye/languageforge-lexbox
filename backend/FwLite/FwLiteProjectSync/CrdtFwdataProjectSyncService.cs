@@ -107,7 +107,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
-            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger));
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger), fwdata, dryRun);
 
         if (!dryRun)
         {
@@ -137,10 +137,12 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>A correction for something added on both sides reads the CRDT before the first diff, which overwrites the CRDT's values.</item>
     /// <item>Merges of entries and senses are repeated on the other side, not synced as moves and deletes: FieldWorks's before the first diff,
     /// and those of the CRDT between the two diffs, because until then only the CRDT knows where what FieldWorks changed goes.</item>
+    /// <item>Homograph numbers follow after the entries of each diff, when every entry is there.</item>
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
     /// </list>
     /// </remarks>
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, MergeSync mergeSync)
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, MergeSync mergeSync,
+        FwDataMiniLcmApi fwdata, bool dryRun)
     {
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
         var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
@@ -181,16 +183,26 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
-        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes), mergedFwDataEntries, crdtApi);
+        crdtChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
+            HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi);
+        var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
+            fwdata.HomographWritingSystem, crdtApi);
+        crdtChanges += numberChanges;
 
-        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync());
-        merged = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
-        crdtChanges += merged.CrdtChanges;
-        fwdataChanges += merged.FwDataChanges;
+        var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
+        (merged, var movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
+        crdtChanges += movedSubsenses;
+        fwdataChanges += merged.Changes;
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
-        fwdataChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes),
-            WithoutOtherVariantTypes(merged.Crdt, crdtVariantTypes), fwdataApi);
+        fwdataChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes)),
+            HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.Crdt, crdtVariantTypes)), fwdataApi);
+        if (!dryRun)
+        {
+            var numbers = await HomographSync.ToFwData(crdtEntries, crdtApi, fwdata);
+            crdtChanges += numbers.CrdtChanges;
+            fwdataChanges += numbers.FwDataChanges;
+        }
 
         return new SyncResult(crdtChanges, fwdataChanges);
     }

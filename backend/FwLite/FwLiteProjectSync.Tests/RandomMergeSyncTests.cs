@@ -92,7 +92,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
             }
             Log("sync");
             await Sync();
-            // Syncs aren't always done at once: FieldWorks gives a word with a new component a type and corrects homograph numbers
+            // Syncs aren't always done at once: FieldWorks gives a word with a new component a type
             await Sync();
             Log("  " + await ShouldBeInSync());
             if (!withDeletes) await ShouldHaveEverything();

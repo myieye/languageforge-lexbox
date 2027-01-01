@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Dynamic;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -35,10 +36,16 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
 
     public MorphTypeKind? MorphType { get; set; }
 
+    /// <summary>
+    /// 0 leaves it to <see cref="NumberHomographChange"/>, which works it out in the replay. Only an import has other numbers, those of FieldWorks.
+    /// It can't be null or left out: an app from before <see cref="LcmCrdtKernel.HomographsModelVersion"/> stores that as 0, and still has the 0 after its update.
+    /// </summary>
     public int HomographNumber { get; set; }
 
     public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context)
     {
+        if (HomographNumber == 0 && context.AuthoredModelVersion() >= LcmCrdtKernel.HomographsModelVersion)
+            context.Emit(new NumberHomographChange(EntityId));
         return new(new Entry
         {
             Id = EntityId,

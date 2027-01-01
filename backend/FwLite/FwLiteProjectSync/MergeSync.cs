@@ -341,7 +341,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
     }
 
-    public record Result(Entry[] FwData, Entry[] Crdt, int FwDataChanges, int CrdtChanges);
+    public record Result(Entry[] FwData, Entry[] Crdt, int Changes);
 
     /// <summary>
     /// Merges that the CRDT has and FieldWorks doesn't. Only what was in the snapshot counts: an entry that came back in FieldWorks after its merge was synced
@@ -358,7 +358,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var mergedEntries = fwData.Where(e => merged.TryGetValue(e.Id, out var intoId) && target.ContainsKey(intoId)).ToDictionary(e => e.Id, e => merged[e.Id]);
         var mergedSenses = fwData.SelectMany(e => e.Senses).Where(s => merged.TryGetValue(s.Id, out var intoId) && targetSenses.ContainsKey(intoId))
             .ToDictionary(s => s.Id, s => merged[s.Id]);
-        if (mergedEntries.Count == 0 && mergedSenses.Count == 0) return new(fwData, crdtEntries, 0, 0);
+        if (mergedEntries.Count == 0 && mergedSenses.Count == 0) return new(fwData, crdtEntries, 0);
         _subsensesOfMerged = [.. mergedSenses.Keys.SelectMany(fwdata.GetSubsenseIds)];
 
         var changes = 0;
@@ -397,10 +397,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             else await TryMerge(senseId, intoId, () => fwdata.CombineSenses(senseId, intoId, sense));
         }
 
-        if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes, 0);
+        if (_isDryRun) return new(new MergedEntries(mergedEntries, mergedSenses).ApplyTo([.. entries.Values]), crdtEntries, changes);
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
-        var (numbered, numberChanges) = await SyncHomographNumbers(fwData, after, crdtEntries);
-        return new(after, WithRefused(numbered, after), changes, numberChanges);
+        return new(after, WithRefused(crdtEntries, after), changes);
 
         // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
         async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)
@@ -439,23 +438,6 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         }
     }
 
-    /// <summary>FieldWorks numbers the homographs again when it merges. The second diff would put the old numbers back, and the next sync the new ones.</summary>
-    private async Task<(Entry[] Crdt, int Changes)> SyncHomographNumbers(Entry[] before, Entry[] after, Entry[] crdtEntries)
-    {
-        var numbers = before.ToDictionary(e => e.Id, e => e.HomographNumber);
-        var changed = after.Where(e => numbers.TryGetValue(e.Id, out var number) && number != e.HomographNumber).ToDictionary(e => e.Id, e => e.HomographNumber);
-        var changes = 0;
-        for (var i = 0; i < crdtEntries.Length; i++)
-        {
-            var entry = crdtEntries[i];
-            if (!changed.TryGetValue(entry.Id, out var number) || entry.HomographNumber == number) continue;
-            await crdtApi.SubmitUpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.HomographNumber, number));
-            crdtEntries[i] = entry with { HomographNumber = number };
-            changes++;
-        }
-        return (crdtEntries, changes);
-    }
-
     /// <summary>
     /// When a sense becomes part of another one, FieldWorks puts its subsenses below that one. The CRDT is flat and has them behind all other senses of the entry.
     /// The second diff only sees two lists, so it would take them out to the top level, or put a sense below another one that nobody moved or merged.
@@ -464,9 +446,9 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <param name="snapshot">the last sync</param>
     /// <param name="before">FieldWorks' entries before <see cref="RepeatInFwData"/></param>
     /// <returns>the entries of both with the new order</returns>
-    public async Task<Result> PlaceSubsensesOfMerged(Entry[] snapshot, Entry[] before, Result merged)
+    public async Task<(Result Merged, int CrdtChanges)> PlaceSubsensesOfMerged(Entry[] snapshot, Entry[] before, Result merged)
     {
-        if (_subsensesOfMerged.Count == 0 || _isDryRun) return merged;
+        if (_subsensesOfMerged.Count == 0 || _isDryRun) return (merged, 0);
 
         // The first diff has put those in the CRDT, so nobody moved them there
         var newInFwData = Ids(before).Except(Ids(snapshot)).ToHashSet();
@@ -531,7 +513,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
             bool IsBrought(Guid id) => _subsensesOfMerged.Contains(id) && !moved.Contains(id);
         }
-        return new(fwData, crdtEntries, merged.FwDataChanges + fwDataChanges, merged.CrdtChanges + crdtChanges);
+        return (new(fwData, crdtEntries, merged.Changes + fwDataChanges), crdtChanges);
 
         // Compared with each merged entry on its own, because the order in which they were merged isn't known here
         (HashSet<Guid> Moved, HashSet<Guid> ReorderedSubsenses) MovedInCrdt(Guid entryId, Guid[] order)
