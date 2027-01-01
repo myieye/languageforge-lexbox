@@ -29,6 +29,14 @@ public static class FlexPlans
         ["Only the writing system of a text changed"] = ["in untidy", "text LexExampleSentence12.Reference es-419 ab", "sync", "text LexExampleSentence12.Reference en mixed", "sync"],
         ["Part of speech of a derivation step changed"] = ["in full", "pos LexSense12 PartOfSpeech2", "sync"],
         ["Gloss of one space in FwLite"] = ["in full", "lite text LexSense1.Gloss en space", "sync"],
+        ["Words merged in FieldWorks into one that FwLite deletes"] =
+        [
+            "in full", "merge LexEntry4 into LexEntry13", "merge LexEntry13 into LexEntry5", "lite delete LexEntry5", "sync",
+        ],
+        ["Meaning moved away in FwLite, whose grammatical info is in a third word and in a stem name"] = ["in full", "move LexSense2 to LexSense1.Senses", "sync", "lite move LexSense2 to LexEntry6", "sync"],
+        ["Meaning moved away in FwLite, whose grammatical info is in a stem name"] = ["in full", "lite move LexSense2 to LexEntry6", "sync"],
+        ["Meaning moved away in FieldWorks, whose grammatical info is in a stem name"] = ["in full", "move LexSense2 to LexEntry6.Senses", "sync"],
+        ["Links to two words, one without a text"] = ["in untidy", "variant LexEntry25 of LexEntry43 LexEntryType11", "variant LexEntry30 of LexEntry5 LexEntryType11", "sync"],
         ["Meaning moved away in FwLite while it gets a subsense in FieldWorks"] = ["in full", "move LexSense11 to LexSense4.Senses", "lite move LexSense4 to LexEntry12", "sync"],
     };
 }

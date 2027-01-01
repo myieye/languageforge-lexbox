@@ -15,6 +15,8 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
     public List<Typed> Texts { get; } = [];
     /// <summary>The entries that were edited, and those next to them</summary>
     public HashSet<string> Entries { get; } = [];
+    /// <summary>The senses that are in another entry since</summary>
+    public HashSet<Guid> Moved { get; } = [];
     /// <summary>What FwLite deleted takes along what was in it and links to it</summary>
     public HashSet<Guid> Deleted { get; } = [];
 
@@ -40,6 +42,7 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
                 var (moved, target) = (await Sense(name), await Entry(owner));
                 if (moved.EntryId == target.Id) throw new StepNotPossible("is there");
                 await api.MoveSense(target.Id, moved.Id, new BetweenPosition(target.Senses.LastOrDefault()?.Id, null), MoveKind.Reparent);
+                Moved.Add(moved.Id);
                 Done("LexSense", "moved to another owner", moved.EntryId);
                 return Done("LexSense", "moved to another owner", target.Id);
             case ["delete", var name] when await api.GetEntry(objects.Id(name)) is { } gone:

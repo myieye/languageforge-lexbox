@@ -13,7 +13,10 @@ public class RandomFlexTests(ITestOutputHelper output)
     public const string SeedsVariable = "SYNC_CHECKS_FLEX_SEEDS";
     public const string WorkersVariable = "SYNC_CHECKS_FLEX_WORKERS";
     public const string OutputVariable = "SYNC_CHECKS_FLEX_OUTPUT";
-    private const int SeedsInNormalRun = 10;
+    /// <summary>Only these kinds of steps, by their names in <see cref="FlexGenerator"/>, such as "merge LexEntry,word"</summary>
+    public const string KindsVariable = "SYNC_CHECKS_FLEX_KINDS";
+    /// <summary>How many percent of the steps are made in FwLite</summary>
+    public const string FwLiteVariable = "SYNC_CHECKS_FLEX_FWLITE";
 
     public static TheoryData<string> Plans => [.. FlexPlans.All.Keys];
 
@@ -34,25 +37,29 @@ public class RandomFlexTests(ITestOutputHelper output)
         foreach (var plan in Environment.GetEnvironmentVariable("SYNC_CHECKS_FLEX_PLANS")?.Split('|') ?? []) output.WriteLine($"\n{Print(await FlexRun.Play(plan.Split(';')))}");
     }
 
-    /// <summary>Other seeds each time, so that many runs of the CI together try much.</summary>
+    /// <summary>
+    /// Always the same plans, so that nobody's build fails by chance. Long runs look for what is new. If one fails, something has changed: fix that,
+    /// or add the steps to <see cref="FlexPlans"/>. Only after a change to <see cref="FlexGenerator"/>, which makes other plans of them, may another seed be taken.
+    /// </summary>
     [Fact]
     public async Task SomeRandomPlans()
     {
-        var first = Random.Shared.Next(1_000_000, 100_000_000);
-        output.WriteLine($"To do the same again: {SeedsVariable}={first}-{first + SeedsInNormalRun - 1}");
-        for (var seed = first; seed < first + SeedsInNormalRun; seed++)
+        foreach (var seed in SeedsInNormalRun)
         {
             var result = await PlaySeed(seed);
-            if (result.Result.Findings.All(FlexKnownFailures.IsKnown)) continue;
-            Assert.Fail($"Seed {seed}. Add the steps to {nameof(FlexPlans)}.\n{Print(await Shrink(result))}");
+            if (result.Result.Findings.Count > 0) Assert.Fail($"Seed {seed}.\n{Print(await Shrink(result))}");
         }
     }
+
+    private static readonly int[] SeedsInNormalRun = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
     [FlexSeedsFact]
     public async Task ManyRandomPlans()
     {
         var range = Environment.GetEnvironmentVariable(SeedsVariable)!.Split('-').Select(int.Parse).ToArray();
         var workers = int.TryParse(Environment.GetEnvironmentVariable(WorkersVariable), out var number) ? number : 1;
+        var kinds = Environment.GetEnvironmentVariable(KindsVariable) is { Length: > 0 } names ? names.Split(',') : null;
+        int? fwLite = int.TryParse(Environment.GetEnvironmentVariable(FwLiteVariable), out var percent) ? percent : null;
         // Makes the projects first, one after the other
         foreach (var project in FlexRun.Projects.Keys) await FlexRun.Play([$"in {project}"]);
         lock (FlexRun.Times) FlexRun.Times.Clear();
@@ -63,7 +70,7 @@ public class RandomFlexTests(ITestOutputHelper output)
         {
             try
             {
-                var run = await PlaySeed(seed);
+                var run = await PlaySeed(seed, kinds, fwLite);
                 results.Add((seed, run));
                 if (run.Result.Findings.Count > 0) Write($"seed {seed}: {Cause(run.Result)}");
             }
@@ -89,9 +96,9 @@ public class RandomFlexTests(ITestOutputHelper output)
         failures.Select(f => f.Key).Should().BeEmpty("a short plan for each is in the test's output");
     }
 
-    private static async Task<FlexResult> PlaySeed(int seed)
+    private static async Task<FlexResult> PlaySeed(int seed, string[]? kinds = null, int? fwLite = null)
     {
-        var generator = new FlexGenerator(seed);
+        var generator = new FlexGenerator(seed, kinds, fwLite);
         var result = await FlexRun.Play(generator.Project, generator.Next, compareWithImport: seed % 5 == 0, passKnown: true);
         return result with { Result = result.Result with { Steps = [$"in {generator.Project}", .. result.Result.Steps] } };
     }

@@ -6,6 +6,8 @@ namespace SyncChecks.Checks;
 /// <summary>Turns logged errors into findings, because the code under test often logs a problem and carries on.</summary>
 public sealed class ErrorRecorder : ILoggerProvider
 {
+    /// <summary>LinqToDB read a row without a headword first, and has to read the next one in another way. Nothing failed: what it reads is right.</summary>
+    public const string SlowMode = "LinqToDB.Data.DataConnection (mapper switched to slow mode)";
     private readonly ConcurrentQueue<string> _errors = [];
 
     public IReadOnlyList<Finding> TakeErrors()
@@ -30,7 +32,9 @@ public sealed class ErrorRecorder : ILoggerProvider
         // The message can quote project content, so only say who logged it
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(logLevel)) errors.Enqueue(exception is null ? category : $"{category}: {exception.GetType().Name}");
+            if (!IsEnabled(logLevel)) return;
+            var isSlowMode = category == "LinqToDB.Data.DataConnection" && formatter(state, exception).Contains("Mapper has switched to slow mode");
+            errors.Enqueue(isSlowMode ? SlowMode : exception is null ? category : $"{category}: {exception.GetType().Name}");
         }
     }
 }

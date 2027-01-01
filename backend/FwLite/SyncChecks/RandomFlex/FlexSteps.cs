@@ -129,6 +129,7 @@ public class FlexSteps(FlexObjects objects, LcmCache cache)
     {
         var (owner, field) = objects.Field(path);
         if (field.Type == CellarPropertyType.OwningAtomic && Data.get_ObjectProp(owner.Hvo, field.Id) != 0) throw new StepNotPossible("has one");
+        if (owner is ICmPossibilityList list && field.Name == "Possibilities" && list.ItemClsid != objects.Editor.Model.GetClassId(className)) throw new StepNotPossible("another kind of list");
         var obj = objects.Editor.Create(owner, field.Id, objects.Editor.Model.GetClassId(className));
         objects.Name(obj, name);
         if (obj is ICmTranslation translation) translation.TypeRA = cache.ServiceLocator.GetInstance<ICmPossibilityRepository>().GetObject(CmPossibilityTags.kguidTranFreeTranslation);

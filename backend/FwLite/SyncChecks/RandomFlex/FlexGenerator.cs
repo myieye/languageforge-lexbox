@@ -42,8 +42,11 @@ public class FlexGenerator
 
     public string Project { get; }
 
-    public FlexGenerator(int seed)
+    /// <param name="kinds">only these, each such as <c>merge LexEntry</c> or <c>field LexSense.Gloss</c></param>
+    /// <param name="fwLite">how many percent of the steps are made in FwLite</param>
+    public FlexGenerator(int seed, IReadOnlyList<string>? kinds = null, int? fwLite = null)
     {
+        _kinds.AddRange(kinds?.Select(kind => (kind, 1)) ?? []);
         _random = new Random(seed);
         Project = Chance(70) ? "full" : "untidy";
         _edits = _random.Next(8, 40);
@@ -51,6 +54,7 @@ public class FlexGenerator
         _isNasty = Chance(30);
         // None, in other words than FieldWorks, or in the same ones
         _fwLite = _random.Next(4) switch { 0 => 15, 1 => 30, _ => 0 };
+        _fwLite = fwLite ?? _fwLite;
         _inSameWords = Chance(60);
     }
 
@@ -79,6 +83,7 @@ public class FlexGenerator
     private void Prepare(FlexObjects objects)
     {
         _isPrepared = true;
+        if (_kinds.Count > 0) return;
         var fields = objects.Fields.All.Where(f => !NotByHand.Contains($"{f.Class}.{f.Name}")).ToArray();
         var common = fields.Where(f => Common.Contains(f.Class) && FlexFields.RawNames(f).Any(name => FlexFields.MarkOf(name) is Mark.Synced or Mark.KnownGap)).ToArray();
         foreach (var _ in Enumerable.Range(0, _random.Next(3, 9)))
@@ -104,7 +109,8 @@ public class FlexGenerator
             ["complex"] => $"complex {One<ILexEntry>(objects)} of {WordOrSense(objects)}",
             ["variant"] => $"variant {One<ILexEntry>(objects)} of {WordOrSense(objects)} {(Chance(30) ? "none" : One<ILexEntryType>(objects, type => type.OwningList?.OwningFlid == LexDbTags.kflidVariantEntryTypes))}",
             ["relation"] => $"relation {New("r")} {One<ILexRefType>(objects)} {WordOrSense(objects)} {WordOrSense(objects)}",
-            ["pos"] => $"pos {One<ILexSense>(objects)} {(Chance(15) ? "none" : One<IPartOfSpeech>(objects))}",
+            // LibLCM damages the word when it changes that of a derivation step, see FlexKnownFailures
+            ["pos"] => $"pos {One<ILexSense>(objects, sense => sense.MorphoSyntaxAnalysisRA is not IMoDerivStepMsa)} {(Chance(15) ? "none" : One<IPartOfSpeech>(objects))}",
             ["morphtype"] => $"morphtype {One<ILexEntry>(objects)} {One<IMoMorphType>(objects)}",
             ["swap"] => One<IMoForm>(objects, form => form.Owner is ILexEntry entry && entry.LexemeFormOA != form) is { } form ? $"swap {objects.NameOf(objects.Get<IMoForm>(form).Owner)} {form}" : null,
             ["split"] => $"split {One<ILexSense>(objects)} {New("e")}",
@@ -191,7 +197,7 @@ public class FlexGenerator
             return moved is null ? null : $"move {moved} to {path}{place}";
         }
         if (model.GetDstClsId(field.Id) == CmObjectTags.kClassId) return null;
-        int[] classes = owner is ICmPossibility && field.Name == "SubPossibilities" ? [owner.ClassID] : [.. new GeneratedProjects.LexiconModel(model).ConcreteClassesOf(model.GetDstClsId(field.Id)).Where(c => objects.Fields.Of(c).Count > 0)];
+        int[] classes = owner is ICmPossibilityList list && field.Name == "Possibilities" ? [list.ItemClsid] : owner is ICmPossibility && field.Name == "SubPossibilities" ? [owner.ClassID] : [.. new GeneratedProjects.LexiconModel(model).ConcreteClassesOf(model.GetDstClsId(field.Id)).Where(c => objects.Fields.Of(c).Count > 0)];
         return classes.Length == 0 ? null : $"add {model.GetClassName(Pick(classes))} {New("o")} to {path}{place}";
     }
 

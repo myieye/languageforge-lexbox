@@ -27,6 +27,9 @@ public class HomographNumbers
         return earlier.SequenceEqual(earlier.Order());
     }
 
+    /// <summary>Whether the entry and its homographs have the numbers that they should have</summary>
+    public bool IsRight(string entryId) => AreRight(GroupOf(entryId));
+
     private RawObject[] GroupOf(string entryId) =>
         _objects[entryId] is var entry && KeyOf(entry) is { Headword: not "" } key ? [.. _groups[key]] : [entry];
 

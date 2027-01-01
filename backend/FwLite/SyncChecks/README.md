@@ -109,7 +109,7 @@ Each run of `SomeRandomPlans` takes other seeds, and prints them. Use a folder i
 
 ## Random edits in FieldWorks
 
-`RandomFlex` does what a FieldWorks user can do in the lexicon, at random, and never through our bridge. After every few steps it syncs as FwHeadless does. FwLite must then show the same as FieldWorks, and in one plan of five the same as a new import. The FieldWorks files may not change, and a second sync may write nothing. In half of the plans somebody also edits in FwLite. A text that somebody typed may then only be gone if the other side typed in the same place, or if what it was in is gone.
+`RandomFlex` does what a FieldWorks user can do in the lexicon, at random, and never through our bridge. After every few steps it syncs as FwHeadless does. FwLite must then show the same as FieldWorks, and in one plan of five the same as a new import. The FieldWorks files may not change, and a second sync may write nothing. In half of the plans somebody also edits in FwLite. A text that somebody typed may then only be gone if the other side typed in the same place, or if what it was in is gone. After a delete in FwLite only what went with it may be missing, and homograph numbers have to be right.
 
 `FlexFields` lists every field of the lexicon from LibLCM's own model, and `flex-fields.tsv` has what sync does with each: `Synced`, `KnownGap` or `KeptUntouched`. A field that a new LibLCM adds fails `FlexFieldsTests` until it has a line there.
 
@@ -125,8 +125,11 @@ A plan starts with `in full` or `in untidy`, the two generated projects. Objects
 
 ```sh
 SYNC_CHECKS_FLEX_SEEDS=1-400 SYNC_CHECKS_FLEX_WORKERS=3 SYNC_CHECKS_FLEX_OUTPUT=flex.txt dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter FullyQualifiedName~RandomFlexTests.ManyRandomPlans
+SYNC_CHECKS_FLEX_KINDS="merge LexEntry,word,field LexSense.Gloss" SYNC_CHECKS_FLEX_FWLITE=30  # only these kinds of steps, by their names in FlexGenerator, and 30 % of them in FwLite
 SYNC_CHECKS_FLEX_PLANS="in full;word e1 MoMorphType1 qaa-x-alpha a b;sync"   # with the test PlansToLookInto
 ```
+
+CI always runs the same few seeds, so only a change can break them. New seeds belong in long runs.
 
 It also prints how often each field was created, set, changed, cleared, moved and deleted, and how many pairs of edits met in the same word.
 

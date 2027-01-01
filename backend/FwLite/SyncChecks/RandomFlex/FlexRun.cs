@@ -108,11 +108,14 @@ public static partial class FlexRun
             if (done.Count == 0 && atEnd && steps.Count > 0) break;
             parts.Add([.. done]);
             steps.Add(Sync);
-            // What FwLite knows of a word that was merged is now in the other one
-            if (inFwLite.Entries.Count > 0) inFwLite.Entries.UnionWith(done.Where(d => d.How == "merged into").Select(d => d.Root.ToString()));
+            // What FwLite knows of a word that was merged is now in the other one. If FwLite deleted that, the merged one comes back
+            if (inFwLite.Entries.Count > 0) inFwLite.Entries.UnionWith(done.Where(d => d.How is "merged into" or "merged").Select(d => d.Root.ToString()));
             // LibLCM itself can leave these, and then a sync isn't to blame for what follows
             if (References(flex.ReadFiles()).Except(References(start)).ToArray() is { Length: > 0 } broken)
+            {
+                details.AddRange(broken.Select(b => $"{b.Subject} of {b.Id}"));
                 return Failed(Finding.Sum(broken.Select(b => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {b.Subject} refers to something that is gone"))), "before the sync");
+            }
             var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, unsure, inFwLite);
             if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
         }
@@ -201,24 +204,48 @@ public static partial class FlexRun
     private static IEnumerable<Finding> JudgeBothSides(SyncStepResult sync, IReadOnlyList<Typed> typed, HashSet<(Guid, string, string?)> unsure, FwLiteSteps inFwLite, List<string> details)
     {
         foreach (var lost in FwLiteSteps.FindLost(typed, inFwLite.Texts, unsure, sync.FlexAfter)) yield return lost;
-        // What was deleted takes links in any other word along, so there is nothing to compare with
-        if (inFwLite.Deleted.Count > 0) yield break;
+        var (before, after) = (sync.FlexBefore, sync.FlexAfter);
+        var homographs = new HomographNumbers(after.Objects);
         var comparison = new List<string>();
-        RawComparison.FindDamage(sync.FlexBefore, sync.FlexAfter, comparison);
+        RawComparison.FindDamage(before, after, comparison);
         foreach (var change in comparison)
         {
-            // "Kind: Class.Property, id of owner: ..."
+            // "Kind: Class.Property, id of owner: value before | the same | value now"
             if (ChangeDetail().Match(change) is not { Success: true } match) continue;
             var (kind, subject, id) = (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);
-            var isEdited = inFwLite.Entries.Contains(RootOf(sync.FlexAfter, id)) || inFwLite.Entries.Contains(RootOf(sync.FlexBefore, id));
-            // Nothing was deleted in FwLite, so only the grammatical info may go, which the sync makes anew
-            var isDeleted = subject.EndsWith(RawComparison.Deleted) && !subject.Contains("Msa.") && !subject.StartsWith("Fs");
-            if (isEdited && !isDeleted && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."))) continue;
-            // A new word or another form can be a homograph of any other
-            if (subject.StartsWith("LexEntry.HomographNumber")) continue;
+            if (subject.EndsWith(RawComparison.Deleted) ? IsGoneWithADelete(id) : IsExpected(subject, id, Ids(match.Groups[4].Value), Ids(match.Groups[5].Value))) continue;
             details.Add(change);
             yield return new(Enum.Parse<FindingKind>(kind), subject);
         }
+
+        bool IsExpected(string subject, string id, string[] old, string[] now)
+        {
+            // A new word or another form can be a homograph of any other, but the numbers have to be right
+            if (subject.StartsWith("LexEntry.HomographNumber")) return homographs.IsRight(id);
+            // Only what refers to something that is gone went, and that is judged itself
+            if (old.Length > now.Length && old.Where(after.Objects.ContainsKey).SequenceEqual(now)) return true;
+            // FwLite moves and deletes only the meaning itself. Its subsenses stay behind, see SeparateSubsenses
+            if (subject == "LexSense.Senses") return old.Except(now).Concat(now.Except(old)).All(sense => IsMovedOrDeleted(sense) || IsMovedOrDeleted(before.Objects.GetValueOrDefault(sense)?.OwnerId));
+            return IsEdited(id) && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."));
+        }
+
+        bool IsGoneWithADelete(string id)
+        {
+            var obj = before.Objects[id];
+            // The sync makes grammatical info anew. LibLCM leaves that of a subsense in the word that it was moved out of
+            if (obj.Class.EndsWith("Msa")) return IsEdited(id) || before.Objects.Values.Any(o => o.Class == "LexSense" && o.References("MorphoSyntaxAnalysis").Contains(id) && IsEdited(o.Id));
+            if (obj.Class.StartsWith("Fs")) return IsEdited(id) || (obj.OwnerId is { } of && IsGone(of) && IsGoneWithADelete(of));
+            if (inFwLite.Deleted.Contains(Guid.Parse(id))) return true;
+            // LibLCM deletes a relation with one word left, and a link that links nothing is none
+            if (obj.Class == "LexReference" && obj.References("Targets").Any(IsGone)) return true;
+            if (obj.Class is "LexEntryRef" or RawObject.VariantClass && obj.References("ComponentLexemes") is { Length: > 0 } components && components.All(IsGone)) return true;
+            return obj.OwnerId is { } owner && IsGone(owner) && IsGoneWithADelete(owner) && !(obj.Class == "LexSense" && before.Objects[owner].Class == "LexSense" && inFwLite.Deleted.Contains(Guid.Parse(owner)));
+        }
+
+        bool IsGone(string id) => !after.Objects.ContainsKey(id);
+        bool IsMovedOrDeleted(string? id) => id is not null && Guid.Parse(id) is var guid && (inFwLite.Moved.Contains(guid) || inFwLite.Deleted.Contains(guid));
+        bool IsEdited(string id) => inFwLite.Entries.Contains(RootOf(after, id)) || inFwLite.Entries.Contains(RootOf(before, id));
+        static string[] Ids(string references) => [.. Id().Matches(references).Select(m => m.Value)];
 
         static string RootOf(RawProject project, string id)
         {
@@ -230,7 +257,7 @@ public static partial class FlexRun
     /// <summary>What LibLCM changes together with a field that FwLite knows</summary>
     private static readonly string[] MayFollow = ["MorphoSyntaxAnalysis", "MorphoSyntaxAnalyses", "PrimaryLexemes", "ShowComplexFormsIn", "EntryRefs", "DateModified"];
 
-    [GeneratedRegex(@"^(\w+): (.+?), ([0-9a-f-]{36})")]
+    [GeneratedRegex(@"^(\w+): (.+?), ([0-9a-f-]{36})(?: of .*?: (.*) \| .* \| (.*))?$")]
     private static partial Regex ChangeDetail();
 
     private static async Task<T> Timed<T>(string what, Func<Task<T>> action)
