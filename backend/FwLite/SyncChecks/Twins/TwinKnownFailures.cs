@@ -8,8 +8,6 @@ public static class TwinKnownFailures
 {
     public static IReadOnlyList<KnownFailure> All { get; } =
     [
-        .. Bug("Reference with an empty text", "ExampleSentenceValidator doesn't look at the reference, so FwLite stores an empty one. FieldWorks stores none.",
-            [new(TwinsDiffer, "set : Entries.Senses.ExampleSentences.Reference")]),
         .. Bug("Word without a morph type merged", "In FieldWorks a word without a morph type takes that of the word that is merged into it (MergeObject). In FwLite it stays without one until the next sync.",
             [new(TwinsDiffer, "merge e: Entries.MorphType")]),
         .. Bug("Homographs, one without a morph type", "liblcm takes a word without a morph type for a homograph of an affix with the same form too. HomographGroup counts it as a stem, so it gives no numbers.",

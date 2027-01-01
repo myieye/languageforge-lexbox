@@ -441,6 +441,25 @@ public class WriteNormalizationTests
         StringNormalizer.Normalize(new RichString([_noText])).IsEmpty.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AReferenceWithoutText_IsNone(bool withSpan)
+    {
+        var noText = new RichString(withSpan ? [_noText] : []);
+        List<RichString?> written = [];
+        var mock = Mock.Get(_mockApi);
+        mock.Setup(api => api.CreateExampleSentence(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ExampleSentence>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, ExampleSentence, BetweenPosition?>((_, _, example, _) => written.Add(example.Reference));
+        mock.Setup(api => api.UpdateExampleSentence(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UpdateObjectInput<ExampleSentence>>()))
+            .Callback<Guid, Guid, Guid, UpdateObjectInput<ExampleSentence>>((_, _, _, update) => written.Add((RichString?)update.Patch.Operations.Single().Value));
+
+        await _normalizingApi.CreateExampleSentence(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Reference = noText });
+        await _normalizingApi.UpdateExampleSentence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new UpdateObjectInput<ExampleSentence>().Set(e => e.Reference, noText));
+
+        written.Should().HaveCount(2).And.OnlyContain(reference => reference == null);
+    }
+
     [Fact]
     public async Task UpdateEntry_JsonPatch_NormalizesValuesToNfd()
     {
