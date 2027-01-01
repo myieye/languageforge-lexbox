@@ -8,6 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MiniLcm.Project;
 using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge;
@@ -21,7 +22,8 @@ public class FwDataFactory(
     ILogger<FwDataFactory> logger,
     IProjectLoader projectLoader,
     IMediaAdapter mediaAdapter,
-    IOptions<FwDataBridgeConfig> config) : IDisposable, IHostedService
+    IOptions<FwDataBridgeConfig> config,
+    IEnumerable<ISaveFailureListener>? saveFailureListeners = null) : IDisposable, IHostedService
 {
     private bool _shuttingDown = false;
 
@@ -34,7 +36,8 @@ public class FwDataFactory(
         IProjectLoader projectLoader,
         IHostApplicationLifetime lifetime,
         IMediaAdapter mediaAdapter,
-        IOptions<FwDataBridgeConfig> config) : this(fwdataLogger, cache, logger, projectLoader, mediaAdapter, config)
+        IOptions<FwDataBridgeConfig> config,
+        IEnumerable<ISaveFailureListener>? saveFailureListeners = null) : this(fwdataLogger, cache, logger, projectLoader, mediaAdapter, config, saveFailureListeners)
     {
         lifetime.ApplicationStopping.Register(() =>
         {
@@ -90,6 +93,7 @@ public class FwDataFactory(
                     logger.LogInformation("Loading project {ProjectFileName}", project.FileName);
                     var projectService = projectLoader.LoadCache(project);
                     logger.LogInformation("Project {ProjectFileName} loaded", project.FileName);
+                    if (GetLcmUi(projectService) is { } lcmUi) lcmUi.SaveFailed += error => OnSaveFailed(project, error);
                     _projectCacheKeys[key] = projectService;
                     return projectService;
                 });
@@ -198,6 +202,24 @@ public class FwDataFactory(
         });
     }
 
+    /// <summary>liblcm writes the file after the edit was answered, so nobody else would tell the user</summary>
+    private void OnSaveFailed(FwDataProject project, string error)
+    {
+        logger.LogError("Changes to FW Data Project {ProjectFileName} were not saved: {SaveError}", project.FilePath, error);
+        foreach (var listener in saveFailureListeners ?? [])
+        {
+            try
+            {
+                listener.SaveFailed(project);
+            }
+            catch (Exception e)
+            {
+                // liblcm would hang when the project is closed
+                logger.LogError(e, "Failed to report that FW Data Project {ProjectFileName} was not saved", project.FilePath);
+            }
+        }
+    }
+
     private static LfLcmUi? GetLcmUi(LcmCache lcmCache) => lcmCache.ServiceLocator.GetInstance<ILcmUI>() as LfLcmUi;
 
     /// <summary>
@@ -220,8 +242,6 @@ public class FwDataFactory(
             lcmCache.Dispose();
             lcmUi?.WritingSystemsNotSaved(e);
         }
-        if (lcmUi?.SaveError is { } error)
-            logger.LogError("Changes to FW Data Project {ProjectFileName} were not saved: {SaveError}", filePath, error);
     }
 
     /// <summary>
