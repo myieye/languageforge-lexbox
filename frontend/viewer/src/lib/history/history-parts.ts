@@ -1,4 +1,4 @@
-import type {IEntry} from '$lib/dotnet-types';
+import type {IDeletedParts, IEntry} from '$lib/dotnet-types';
 import type {View} from '$lib/views/view-data';
 import {pt} from '$lib/views/view-text';
 import type {WritingSystemService} from '$project/data';
@@ -9,6 +9,7 @@ export interface HistoryPart {
   label: string;
   text: string;
   isExample?: boolean;
+  isDeleted?: boolean;
 }
 
 /** What belongs to a word but has a history of its own */
@@ -23,4 +24,12 @@ export function historyParts(entry: IEntry, writingSystems: WritingSystemService
       }),
     ];
   });
+}
+
+/** What was deleted from a word. It has no number any more */
+export function deletedHistoryParts({senses, exampleSentences}: IDeletedParts, writingSystems: WritingSystemService, view: View): HistoryPart[] {
+  return [
+    ...senses.map(sense => ({id: sense.id, label: pt(gt`Sense`, gt`Meaning`, view), text: writingSystems.firstDefOrGlossVal(sense), isDeleted: true})),
+    ...exampleSentences.map(example => ({id: example.id, label: gt`Example`, text: writingSystems.firstSentenceOrTranslationVal(example), isExample: true, isDeleted: true})),
+  ];
 }

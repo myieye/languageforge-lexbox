@@ -187,7 +187,7 @@ msgid "{0} was deleted"
 msgstr ""
 
 #. Short message after pressing "Restore" in the message "{0} was deleted". {0} = the headword
-#: src/lib/restore/deleted-notice.ts
+#: src/lib/restore/report-left-out.ts
 msgid "{0} was restored"
 msgstr ""
 
@@ -204,6 +204,10 @@ msgstr ""
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "{num, plural, one {# change} other {# changes}}"
 msgstr "{num, plural, other {# thay đổi}}"
+
+#: src/lib/history/HistoryView.svelte
+msgid "{num, plural, one {# deleted} other {# deleted}}"
+msgstr ""
 
 #: src/project/tasks/DoneView.svelte
 #: src/project/tasks/TaskList.svelte
@@ -1492,6 +1496,7 @@ msgstr "Xóa từ"
 
 #. Badge in the activity change preview: the item itself was deleted. Compare "Removed", where only a link was removed and the item still exists
 #: src/lib/activity/ActivityChangeHeader.svelte
+#: src/lib/history/PartHistories.svelte
 msgid "Deleted"
 msgstr "Đã xóa"
 
@@ -1959,6 +1964,7 @@ msgstr ""
 #. Labels example sentence/phrase section in entry editor
 #. Contains: sentence text, translation, source reference
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Example"
@@ -1967,6 +1973,10 @@ msgstr "Ví dụ"
 #. Names an example sentence by its number in the meaning, followed by its text. {0} is a number
 #: src/lib/history/history-parts.ts
 msgid "Example {0}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Example deleted"
 msgstr ""
 
 #. Field label in the activity change-preview diff for a custom view: which example-sentence fields it shows.
@@ -2536,6 +2546,10 @@ msgstr "ID"
 msgid "If there's more than one language, pick one."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "If this project syncs with FieldWorks Classic, information that only exists there may be gone."
+msgstr ""
+
 #. Note beside the Restore button of a deleted entry/word, shown when the deletion may already have reached FieldWorks Classic
 #: src/lib/restore/RestoreNote.svelte
 msgid "If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone."
@@ -2877,6 +2891,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
 msgid "Meaning"
@@ -2891,6 +2906,10 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the meaning the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Meaning {0}: {1}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Meaning deleted"
 msgstr ""
 
 #. Relevant view: Lite
@@ -4177,7 +4196,10 @@ msgstr "Khởi động lại"
 #: src/lib/restore/DeletedEntryAlert.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
 #: src/lib/restore/RestoreEntryButton.svelte
+#: src/lib/restore/RestorePartButton.svelte
+#: src/lib/restore/RestorePartButton.svelte
 #: src/lib/restore/RestoreVersion.svelte
+#: src/lib/restore/deleted-notice.ts
 #: src/lib/restore/deleted-notice.ts
 msgid "Restore"
 msgstr "Khôi phục"
@@ -4204,6 +4226,7 @@ msgstr ""
 
 #. Activity-log line. {0} = "entry" or "word"; its headword follows this text
 #: src/lib/activity/ChangeSummary.svelte
+#: src/lib/activity/ChangeSummary.svelte
 msgid "Restored {0}"
 msgstr ""
 
@@ -4216,7 +4239,7 @@ msgid "Restored without these, because they are in another word now:"
 msgstr ""
 
 #. Title of a warning after restoring a deleted entry/word; a list like "Publication: Main Dictionary" follows
-#: src/lib/restore/use-restore-entry.ts
+#: src/lib/restore/report-left-out.ts
 msgid "Restored without these, because they no longer exist:"
 msgstr ""
 
@@ -4442,6 +4465,7 @@ msgstr ""
 #: src/lib/entry-editor/object-editors/AddSenseFab.svelte
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 #: src/lib/entry-editor/object-editors/ObjectHeader.svelte
+#: src/lib/history/history-parts.ts
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/restore/use-restore-entry.ts
 #: src/lib/views/entity-config.ts
@@ -4457,6 +4481,10 @@ msgstr ""
 #. Subtitle of the Add Example and Add complex form dialogs naming the sense the new item belongs to. {0} is its number, {1} its gloss or definition.
 #: src/lib/entry-editor/sense-ref.ts
 msgid "Sense {0}: {1}"
+msgstr ""
+
+#: src/lib/restore/deleted-notice.ts
+msgid "Sense deleted"
 msgstr ""
 
 #. Field label in the activity change-preview diff for a custom view: which sense-level fields it shows.
@@ -4899,6 +4927,10 @@ msgstr ""
 msgid "The copy of {0} in this folder didn't come from the same original as the copy on this device, so the two can't be combined. Choose another folder."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "The entry was deleted too, so it comes back as well."
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "The word's main form, for words that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -5006,6 +5038,10 @@ msgstr ""
 msgid "The version before it worked offline. Online, a plugin can send this project's data to any website."
 msgstr ""
 
+#: src/lib/restore/RestoreNote.svelte
+msgid "The word was deleted too, so it comes back as well."
+msgstr ""
+
 #. Relevant view: Lite
 #. Classic view equivalent: "The entry's main form, for entries that have none yet"
 #. Short description under the field name in the Tasks list.
@@ -5040,6 +5076,10 @@ msgstr ""
 #: src/lib/restore/DeletedEntryAlert.svelte
 msgid "This {0} was deleted"
 msgstr "Đường dẫn này {0} đã bị xóa."
+
+#: src/lib/entry-editor/deletion-note.ts
+msgid "This can't be undone in this project."
+msgstr ""
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -5438,6 +5478,7 @@ msgstr ""
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
+#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/components/field-editors/badge-list.svelte
 #: src/lib/components/field-editors/multi-select.svelte
@@ -5820,6 +5861,10 @@ msgstr "Có vẻ như bạn đang ở chế độ ngoại tuyến. Bạn có th�
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "You are running the latest version."
 msgstr "Bạn đang sử dụng phiên bản mới nhất."
+
+#: src/lib/restore/deleted-notice.ts
+msgid "You can also restore it later in Activity."
+msgstr ""
 
 #: src/project/browse/ReadonlyChip.svelte
 msgid "You can read and comment on this project, but not change it."

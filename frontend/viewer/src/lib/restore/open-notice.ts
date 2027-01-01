@@ -2,10 +2,10 @@ import {onDestroy} from 'svelte';
 import {useProjectEventBus} from '$lib/services/event-bus';
 import {type ProjectContext, useProjectContext} from '$project/project-context.svelte';
 
-type Notice = {entryId: string, isOnlyWay: boolean, dismiss: () => void};
+type Notice = {id: string, entryId: string, isOnlyWay: boolean, dismiss: () => void};
 
 /**
- * The notices about deleted entries that a project has on the screen. A newer one replaces the one before it,
+ * The notices about something deleted that a project has on the screen. A newer one replaces the one before it,
  * except one that is the only way to get its entry back.
  */
 class OpenNotice {
@@ -14,14 +14,16 @@ class OpenNotice {
 
   constructor(private projectContext: ProjectContext) {}
 
-  show(entryId: string, display: () => () => void, {isOnlyWay = false} = {}) {
+  /** @param options.partId what was deleted from the entry, if not the entry itself */
+  show(entryId: string, display: () => () => void, {partId, isOnlyWay = false}: {partId?: string, isOnlyWay?: boolean} = {}) {
     if (this.#projectClosed) return;
-    this.#dismiss(notice => notice.entryId === entryId || !notice.isOnlyWay);
-    this.#open.push({entryId, isOnlyWay, dismiss: display()});
+    const id = partId ?? entryId;
+    this.#dismiss(notice => notice.id === id || !notice.isOnlyWay);
+    this.#open.push({id, entryId, isOnlyWay, dismiss: display()});
   }
 
-  dismiss(entryId: string) {
-    this.#dismiss(notice => notice.entryId === entryId);
+  dismiss(id: string) {
+    this.#dismiss(notice => notice.id === id);
   }
 
   #dismiss(isOver: (notice: Notice) => boolean) {
@@ -32,9 +34,12 @@ class OpenNotice {
 
   async dismissIfBack() {
     await Promise.all(this.#open.map(async checked => {
-      const entry = await this.projectContext.api.getEntry(checked.entryId);
+      const {id, entryId} = checked;
+      const entry = await this.projectContext.api.getEntry(entryId);
+      const isBack = entry && !entry.deletedAt
+        && (id === entryId || entry.senses.some(s => s.id === id || s.exampleSentences.some(e => e.id === id)));
       // Meanwhile it can have been deleted again, with a new notice
-      if (entry && !entry.deletedAt) this.#dismiss(notice => notice === checked);
+      if (isBack) this.#dismiss(notice => notice === checked);
     }));
   }
 

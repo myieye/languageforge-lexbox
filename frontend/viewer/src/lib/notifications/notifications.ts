@@ -94,12 +94,12 @@ export class AppNotification {
   }
 
   /** Returns a function that takes it away */
-  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> & {spread?: boolean} | NotificationType): () => void {
+  public static displayAction(message: string, action: NotificationAction, options?: ToastOptions & {spread?: boolean} | NotificationType): () => void {
     const optionsObj = typeof options === 'string' ? {type: options} : options ?? {};
-    const { type = 'plain', spread = false, ...rest } = optionsObj;
+    const { type = 'plain', timeout = 'infinite', spread = false, ...rest } = optionsObj;
     const toaster = getToaster(type);
     const id = toaster(message, {
-      duration: INFINITY,
+      duration: pickDuration(timeout),
       onDismiss: ({id}) => spreadOut.delete(id),
       action: {
         label: action.label,

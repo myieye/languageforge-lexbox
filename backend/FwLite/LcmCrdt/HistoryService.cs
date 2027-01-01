@@ -313,6 +313,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
                 snapshot.Entity);
         await foreach (var historyLineItem in query.ToLinqToDB().AsAsyncEnumerable())
         {
+            // A restore moves the object to where it is already, see EntryRestoreService
+            if (historyLineItem.change.Change is MoveSenseToEntryChange or MoveExampleSentenceToSenseChange
+                && historyLineItem.Metadata[CommitHelpers.RestoredEntryProp] is not null) continue;
             yield return historyLineItem;
         }
     }
@@ -444,7 +447,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         return changes switch
         {
             { Count: 0 } => "No changes",
-            _ when metadata[CommitHelpers.RestoredEntryProp] is not null => "Restore entry",
+            _ when metadata[CommitHelpers.RestoredEntryProp] is { } id => changes.FirstOrDefault(c => c.Entity.EntityId.ToString() == id) is { } root
+                ? ChangeNameHelper(root.Entity.Change, isRestore: true)
+                : "Restore entry",
             { Count: 1 } => ChangeNameHelper(changes[0].Entity.Change),
             { Count: > 10 } => $"{changes.Count} changes",
             { Count: var count } => $"{ChangeNameHelper(changes[0].Entity.Change)} (+{count - 1} other change{(count > 2 ? "s" : "")})",

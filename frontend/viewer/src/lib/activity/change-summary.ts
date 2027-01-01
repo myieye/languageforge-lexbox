@@ -38,6 +38,8 @@ export type ChangeFact =
   | {kind: 'delete'; entity: SummaryEntity}
   // A whole commit that brought a deleted entry back
   | {kind: 'restoreEntry'}
+  // The same for one that was deleted from an entry
+  | {kind: 'restorePart'; entity: 'sense' | 'example'}
   // `audio` marks a media value (a recording): the value/ws are dropped and the summary shows an audio marker.
   | {kind: 'setField'; entity: SummaryEntity; fieldId: FieldId; ws?: string; value: string; audio?: boolean}
   // The system-assigned homograph number (a jsonPatch on a non-view field) — surfaced specifically, not as a generic patch.
@@ -459,6 +461,7 @@ export function factCategory(fact: ChangeFact): FactCategory {
   switch (fact.kind) {
     case 'create':
     case 'restoreEntry':
+    case 'restorePart':
     case 'addItem':
     case 'createObject':
     case 'bulkCreate':
@@ -518,6 +521,7 @@ function isStructuralFact(fact: ChangeFact): boolean {
   switch (fact.kind) {
     case 'create':
     case 'delete':
+    case 'restorePart':
       return fact.entity !== 'example';
     case 'createObject':
     case 'deleteObject':
@@ -592,6 +596,12 @@ export function describeActivityCapped(
 // so this budget bounds row height without measuring rendered text.
 export const ROW_FACT_CAP = 6;
 
+function restoreFact(type: string): ChangeFact {
+  if (type === 'jsonPatch:Sense') return {kind: 'restorePart', entity: 'sense'};
+  if (type === 'jsonPatch:ExampleSentence') return {kind: 'restorePart', entity: 'example'};
+  return {kind: 'restoreEntry'};
+}
+
 /**
  * Bounded summary of a commit for one row of the activity list. A bulk create collapses to a single counted
  * line; any other commit lists its leading changes until the fact budget fills, with the rest counted — an
@@ -599,9 +609,9 @@ export const ROW_FACT_CAP = 6;
  * like the same tree inside a bigger commit. A restore is one line: the parts came back with the entry. Never parses more changes than it shows.
  */
 export function summarizeActivity(activityChanges: readonly IActivityChange[], metadata?: ICommitMetadata): {entries: ChangeFactWithInfo[]; remaining: number} {
-  const restoredEntryId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
-  const restored = restoredEntryId && activityChanges.find((c) => c.entity.entityId === restoredEntryId);
-  if (restored) return {entries: [{fact: {kind: 'restoreEntry'}, info: restored.info}], remaining: 0};
+  const restoredId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
+  const restored = restoredId && activityChanges.find((c) => c.entity.entityId === restoredId);
+  if (restored) return {entries: [{fact: restoreFact(changeType(restored.entity.change)), info: restored.info}], remaining: 0};
   const changes = activityChanges.map((c) => c.entity);
   const changeInfo = activityChanges.map((c) => c.info);
   const changeTypes = [...new Set(changes.map((c) => changeType(c.change)))];

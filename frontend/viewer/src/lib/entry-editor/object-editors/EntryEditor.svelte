@@ -37,6 +37,8 @@
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
+  import {deletionNote} from '../deletion-note';
+  import {useFeatures} from '$lib/services/feature-service';
 
   let {
     entry = $bindable(),
@@ -50,6 +52,7 @@
     ondelete,
   }: Props = $props();
 
+  const features = useFeatures();
   const dialogService = useDialogsService();
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
@@ -137,7 +140,7 @@
 
   async function deleteSense(sense: ISense) {
     const label = senseLabelInEntry(writingSystemService, viewService.currentView, entry, sense.id);
-    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label)) return;
+    if (!await dialogService.promptDelete(pt($t`Sense`, $t`Meaning`, viewService.currentView), label, {details: deletionNote(features)})) return;
     entry.senses = entry.senses.filter(s => s.id !== sense.id);
     ondelete?.({entry, sense});
   }
@@ -149,7 +152,7 @@
   }
 
   async function deleteExample(sense: ISense, example: IExampleSentence) {
-    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1))) return;
+    if (!await dialogService.promptDelete($t`Example sentence`, '#' + (sense.exampleSentences.indexOf(example) + 1), {details: deletionNote(features)})) return;
     sense.exampleSentences = sense.exampleSentences.filter(e => e.id !== example.id);
     ondelete?.({entry, sense, example});
     entry = entry; // examples are not updated without this
