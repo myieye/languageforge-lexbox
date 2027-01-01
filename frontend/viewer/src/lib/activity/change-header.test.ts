@@ -27,6 +27,8 @@ describe('isReorder', () => {
   it('reads the serialized type discriminator', () => {
     expect(isReorder(change('SetOrderChange:Sense'))).toBe(true);
     expect(isReorder(change('SetOrderChange:ComplexFormComponent'))).toBe(true);
+    expect(isReorder(change('MoveSenseToEntryChange'))).toBe(true);
+    expect(isReorder(change('MoveExampleSentenceToSenseChange'))).toBe(true);
     expect(isReorder(change('jsonPatch:Entry'))).toBe(false);
     expect(isReorder(change())).toBe(false);
     expect(isReorder(undefined)).toBe(false);
@@ -62,6 +64,7 @@ describe('changeBadge', () => {
 
   it('marks a reorder as moved', () => {
     expect(changeBadge('sense', {before: x, after: x, reorder: true})).toBe('moved');
+    expect(changeBadge('sense', {after: x, reorder: true, wasDeleted: true})).toBe('restored');
   });
 
   it('gives an unknown change no badge', () => {
