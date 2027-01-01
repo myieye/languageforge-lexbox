@@ -23,6 +23,15 @@ public class LoggingConfigTests
         factory.CreateLogger("LcmCrdt.Test").IsEnabled(LogLevel.Information).Should().BeTrue();
     }
 
+    /// <summary>At Debug, SignalR logs each call of the page with its arguments, so the same texts</summary>
+    [Fact]
+    public void TheAppDoesNotLogTheCallsOfThePage()
+    {
+        using var factory = CreateFactory();
+
+        factory.CreateLogger("Microsoft.AspNetCore.SignalR.Internal.DefaultHubDispatcher").IsEnabled(LogLevel.Debug).Should().BeFalse();
+    }
+
     private static ILoggerFactory CreateFactory([CallerFilePath] string thisFile = "")
     {
         var settings = Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "FwLiteWeb", "appsettings.json");
