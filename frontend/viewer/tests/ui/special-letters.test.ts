@@ -333,6 +333,33 @@ test.describe('Special letters', () => {
         .toBeGreaterThanOrEqual(0);
     });
 
+    for (const keyboard of [false, true]) test(`scrolls nothing away in a task that slides in${keyboard ? ' together with the keyboard' : ''}`, async ({page}) => {
+      await page.setViewportSize({width: 1280, height: 780});
+      await page.getByRole('button', {name: 'Tasks'}).first().click();
+      await page.locator('[data-field-key]').filter({hasText: 'Example sentence'}).first().click();
+      await page.locator('[data-task-id="example-sentence-seh"]').click();
+      await page.setViewportSize({width: 390, height: 780});
+      if (keyboard) await page.evaluate(() => document.addEventListener('focusin', () => {
+        const viewport = window.visualViewport!;
+        Object.defineProperty(viewport, 'height', {value: 500, configurable: true});
+        for (const type of ['resize', 'scroll', 'scroll']) viewport.dispatchEvent(new Event(type));
+      }, {once: true}));
+      await projectPage.entriesList.entryRows.first().click();
+      const task = page.getByRole('dialog');
+      const field = task.locator('[data-field-id="sentence"]').getByRole('textbox');
+      const next = task.getByRole('button', {name: 'Next'});
+
+      await expect(field).toBeFocused();
+      await expect(letter(page, 'ŋ')).toBeVisible();
+      await task.evaluate((dialog) => Promise.all(dialog.getAnimations().map(({finished}) => finished)));
+      await expect.poll(async () => (await row(page).boundingBox())!.y).toBeGreaterThan((await field.boundingBox())!.y);
+      const {y, height} = (await row(page).boundingBox())!;
+      if (keyboard) expect(y + height).toBeLessThanOrEqual(500);
+      else expect(y + height).toBeLessThanOrEqual((await next.boundingBox())!.y);
+      await expect(task.locator('strong').first()).toBeInViewport({ratio: 1});
+      await expect(field).toBeInViewport({ratio: 1});
+    });
+
     async function coverPageLikeAnIphoneKeyboard(page: Page) {
       // Only visualViewport tells
       await page.evaluate(() => {
