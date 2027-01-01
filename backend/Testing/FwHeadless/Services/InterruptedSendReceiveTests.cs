@@ -124,6 +124,23 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.Hg("log -r . -T {desc}").Should().Be("theirs", "there was nothing to commit");
     }
 
+    /// <summary>The rollout page tells to create an empty file by hand when the version before this one was stopped, because that leaves no trace</summary>
+    [Fact]
+    public async Task WhatFieldWorksSentIsKept_WhenAnEmptyFileWasPutThereByHand()
+    {
+        using var project = projects.StoppedDuringAnUpdate.Copy();
+        File.Delete(project.UnfinishedSendReceive);
+        (await project.Recover()).Should().BeFalse("nothing shows that it was stopped");
+        project.FwDataShouldHave("ours, old", "theirs, old");
+
+        await File.WriteAllTextAsync(project.UnfinishedSendReceive, "");
+        (await project.Recover()).Should().BeTrue();
+        (await project.SendReceive()).Output.Should().Contain("Sync success");
+
+        project.FwDataShouldHave("ours, old", "theirs, new");
+        project.Hg("log -r . -T {desc}").Should().Be("theirs", "there was nothing to commit");
+    }
+
     [Fact]
     public async Task WhatFieldWorksSentIsKept_WhenThePreviousRevisionIsUnreadable()
     {
