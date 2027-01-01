@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm;
-using SIL.Harmony;
+using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 
 namespace FwHeadless.Routes;
@@ -22,7 +22,7 @@ public static class MergeRoutes
 
         group.MapPost("/execute", ExecuteMergeRequest);
         group.MapPost("/sync-harmony", SyncHarmonyProject);
-        group.MapPost("/regenerate-snapshot", RegenerateProjectSnapshot);
+        group.MapPost("/regenerate-snapshot", RegenerateProjectSnapshot).WithMetadata(new OpensProjectAttribute());
         group.MapGet("/status", GetMergeStatus);
         group.MapGet("/await-finished", AwaitSyncFinished);
         group.MapPost("/block", BlockProject);
@@ -107,8 +107,7 @@ public static class MergeRoutes
             return TypedResults.NotFound("Project not found");
         }
 
-        // Fresh scope so the worker's CurrentProjectService isn't the one the request-pipeline
-        // middleware already set the project context on (which would trip SetupProjectContext).
+        // Fresh scope so the worker's CurrentProjectService isn't one that already has a project context (which would trip SetupProjectContext).
         await using var scope = services.CreateAsyncScope();
         var syncWorker = ActivatorUtilities.CreateInstance<SyncWorker>(scope.ServiceProvider, projectId);
         var result = await syncWorker.ExecuteSync(stoppingToken, onlyHarmony: true);
@@ -162,12 +161,12 @@ public static class MergeRoutes
     }
 
     static async Task<Results<Ok<ProjectSyncStatus>, NotFound>> GetMergeStatus(
-        CurrentProjectService projectContext,
+        ProjectContextFromIdService projectContextFromId,
         IProjectLookupService projectLookupService,
         ISendReceiveService srService,
         IOptions<FwHeadlessConfig> config,
         ISyncJobStatusService syncJobStatusService,
-        IServiceProvider services,
+        IOptions<HarmonyConfig> harmonyConfig,
         LexBoxDbContext lexBoxDb,
         SyncHostedService syncHostedService,
         Guid projectId)
@@ -177,8 +176,10 @@ public static class MergeRoutes
         var jobStatus = syncJobStatusService.SyncStatus(projectId);
         if (jobStatus == SyncJobStatus.Running) return TypedResults.Ok(ProjectSyncStatus.Syncing);
         if (syncHostedService.IsJobQueuedOrRunning(projectId)) return TypedResults.Ok(ProjectSyncStatus.QueuedToSync);
-        var project = projectContext.MaybeProject;
-        if (project is null)
+        var project = await projectContextFromId.FindCrdtProject(projectId);
+        // Before the server's, so that commits that arrive in between count as pending
+        var localCrdtCommits = project is null ? null : await LocalCommits.Read(project, harmonyConfig);
+        if (localCrdtCommits is null)
         {
             // 404 only means "project doesn't exist"; if we don't know the status, then it hasn't synced before and is therefore ready to sync
             if (await projectLookupService.ProjectExists(projectId))
@@ -203,14 +204,11 @@ public static class MergeRoutes
         var pendingHgCommits = srService.PendingCommitCountIncoming(fwDataProject, lexboxProject.Code); // NOT awaited here so that this long-running task can run in parallel with others
 
         var crdtCommitsOnServer = await lexBoxDb.Set<ServerCommit>().CountAsync(c => c.ProjectId == projectId);
-        await using var lcmCrdtDbContext = await services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        var localCrdtCommits = await lcmCrdtDbContext.Set<Commit>().CountAsync();
-        var pendingCrdtCommits = crdtCommitsOnServer - localCrdtCommits;
+        var pendingCrdtCommits = crdtCommitsOnServer - localCrdtCommits.Count;
 
-        var lastCrdtCommitDate = await lcmCrdtDbContext.Set<Commit>().MaxAsync(commit => commit.HybridDateTime.DateTime);
         var lastHgCommitDate = lexboxProject.LastCommit;
 
-        return TypedResults.Ok(ProjectSyncStatus.ReadyToSync(pendingCrdtCommits, await pendingHgCommits, lastCrdtCommitDate, lastHgCommitDate));
+        return TypedResults.Ok(ProjectSyncStatus.ReadyToSync(pendingCrdtCommits, await pendingHgCommits, localCrdtCommits.LastDate, lastHgCommitDate));
     }
 
     static async Task<SyncJobResult> AwaitSyncFinished(
