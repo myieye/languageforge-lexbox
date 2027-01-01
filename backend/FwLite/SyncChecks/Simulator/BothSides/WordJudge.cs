@@ -62,7 +62,7 @@ public class WordJudge(WordState before, Author[] authors, WordState result, Rul
         {
             if (fate is not null || key != obj || now is not null || authors.All(a => a.After[obj] is null)) return;
             _findings.Add($"WENT {obj}, which was in or added to something deleted");
-            // FieldWorks still had it in its old place. The other way round, a move in FieldWorks doesn't save it from a delete in FwLite.
+            // FieldWorks still had it in its old place. The other way round, what FieldWorks moved comes back, and that is a RULE above.
             if (old is not null && !authors.Any(a => Deleted(a, obj)) && authors.Any(a => !a.InFlex && a.After[$"{obj}@"] != before[$"{obj}@"])) _findings.Add($"NOBODY DELETED {obj}, it was only moved");
             return;
         }

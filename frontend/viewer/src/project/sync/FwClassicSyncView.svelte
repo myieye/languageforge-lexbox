@@ -104,7 +104,9 @@
     remoteStatus?.lastCrdtCommitDate ? new Date(remoteStatus.lastCrdtCommitDate) : undefined,
   );
   let crdtToHgCount = $derived(remoteStatus?.pendingCrdtChanges ?? 0);
-  let hgToCrdtCount = $derived(remoteStatus?.pendingMercurialChanges ?? 0);
+  // -1 if Lexbox can't tell: it can't reach the Mercurial repository, or has no copy of it yet
+  let hgToCrdtUnknown = $derived((remoteStatus?.pendingMercurialChanges ?? 0) < 0);
+  let hgToCrdtCount = $derived(Math.max(0, remoteStatus?.pendingMercurialChanges ?? 0));
 
   function countToMessage(count: number | undefined) {
     if (count === 0) return $t`No new data`;
@@ -221,10 +223,10 @@
       <span class="leading-tight" class:loading-text={loading} class:font-semibold={hgToCrdtCount} class:text-primary={hgToCrdtCount}>
         <Popover.Root>
           <Popover.InfoTrigger>
-            {countToMessage(hgToCrdtCount)}
+            {hgToCrdtUnknown ? $t`Unknown` : countToMessage(hgToCrdtCount)}
           </Popover.InfoTrigger>
           <Popover.Content class="max-w-full max-h-[40vh] overflow-y-auto text-sm border-primary space-y-2">
-            <span class="text-primary font-semibold text-base">{$plural(hgToCrdtCount, {
+            <span class="text-primary font-semibold text-base">{hgToCrdtUnknown ? $t`Lexbox couldn't count the new FieldWorks Classic commits` : $plural(hgToCrdtCount, {
               one: '# new FieldWorks Classic commit',
               other: '# new FieldWorks Classic commits',
             })}</span>

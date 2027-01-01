@@ -4547,6 +4547,11 @@ msgstr ""
 msgid "Letters"
 msgstr ""
 
+#. Shown in the FwLite↔Classic sync panel instead of a number of commits, when Lexbox can't reach the project's Mercurial repository or has no copy of it yet.
+#: src/project/sync/FwClassicSyncView.svelte
+msgid "Lexbox couldn't count the new FieldWorks Classic commits"
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
 #. Field label: the main headword/base form
@@ -7137,7 +7142,7 @@ msgstr "Khôi phục"
 #. Note beside the Restore button of a deleted entry/word in a FieldWorks Classic project, which FieldWorks Lite edits directly. "Restore" is the button's label.
 #: src/lib/restore/RestoreNote.svelte
 #: src/lib/restore/deleted-notice.ts
-msgid "Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
+msgid "Restore adds what FieldWorks Lite shows, except allomorphs. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back."
 msgstr ""
 
 #. Kind of change, in the activity filter and as the title of a change. A noun phrase ("Creation of a word") is fine too.
@@ -9344,6 +9349,7 @@ msgstr ""
 #: src/lib/activity/AuthorLabel.svelte
 #: src/lib/activity/utils.ts
 #: src/lib/merge/merge-labels.ts
+#: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Unknown"

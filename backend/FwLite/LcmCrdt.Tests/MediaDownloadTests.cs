@@ -114,6 +114,32 @@ public class MediaDownloadTests : IAsyncLifetime
         (await reader.ReadToEndAsync()).Should().Be("from nearby");
     }
 
+    [Fact]
+    public async Task ADownloadedFileThatIsLost_IsDownloadedAgain()
+    {
+        var fileId = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(fileId, fileId.ToString()));
+        _server.FileName = "photo.jpg";
+        _server.Content = new StringContent("first");
+        (await MediaService.GetFileStream(fileId)).Stream!.Dispose();
+        File.Delete(Path.Combine(MediaFolder, "photo.jpg"));
+
+        (await MediaService.GetFileStream(fileId, downloadIfMissing: false)).Result.Should().Be(ReadFileResult.NotFound);
+        _httpClientProvider.Status = ConnectionStatus.NotLoggedIn;
+        (await MediaService.GetFileStream(fileId)).Result.Should().Be(ReadFileResult.NotLoggedIn);
+        _httpClientProvider.Status = ConnectionStatus.Online;
+        _server.Content = new StringContent("again");
+        // as the page can ask for it more than once
+        var files = await Task.WhenAll(MediaService.GetFileStream(fileId), MediaService.GetFileStream(fileId));
+
+        foreach (var file in files)
+        {
+            using var reader = new StreamReader(file.Stream!);
+            (await reader.ReadToEndAsync()).Should().Be("again");
+        }
+        Directory.GetFiles(MediaFolder).Should().ContainSingle();
+    }
+
     private class FailsAfterFirstRead(string firstRead) : Stream
     {
         private readonly byte[] _firstRead = Encoding.UTF8.GetBytes(firstRead);

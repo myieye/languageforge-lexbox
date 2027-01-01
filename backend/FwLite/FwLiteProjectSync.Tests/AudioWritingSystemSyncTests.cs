@@ -193,6 +193,30 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task HiddenDefaultInFieldWorks_DoesNotBecomeTheDefault_WithSeveralOtherLanguages()
+    {
+        await _fixture.FwDataApi.CreateWritingSystem(new()
+        {
+            Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "fr", Name = "French", Abbreviation = "Fr", Font = "Arial",
+        });
+        await Sync();
+        var cache = _fixture.FwDataApi.Cache;
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Hide", "Show", cache.ActionHandlerAccessor, () =>
+        {
+            var container = cache.ServiceLocator.WritingSystems;
+            container.CurrentVernacularWritingSystems.Remove(container.DefaultVernacularWritingSystem);
+        });
+        var shown = cache.LangProject.CurVernWss.Split(' ');
+        shown.Should().HaveCount(2);
+
+        await Sync();
+
+        (await _fixture.FwDataApi.GetWritingSystems()).Vernacular[0].WsId.Code.Should().Be(shown[0]);
+        (await _fixture.CrdtApi.GetWritingSystems()).Vernacular[0].WsId.Code.Should().Be(shown[0]);
+        (await Sync()).Should().Be((0, 0));
+    }
+
+    [Fact]
     public async Task PrivateLanguage_KeepsItsDetailsInASavedFieldWorksProject()
     {
         var folder = "audio-ws-saved-" + Guid.NewGuid().ToString("N")[..8];

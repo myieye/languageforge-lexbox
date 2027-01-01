@@ -1,10 +1,32 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
 import {forgetDrafts, hasDrafts} from '$lib/utils/try-storage';
 import {Drafts} from './drafts.svelte';
 
 describe('Drafts', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [FwLitePlatform.Android, 'text'],
+    [FwLitePlatform.iOS, 'text'],
+    [FwLitePlatform.Windows, undefined],
+  ])('in the %s app that was closed: %s', (os, expected) => {
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    vi.stubGlobal('lexbox', {ServiceProvider: {tryGetService: () => ({os})}});
+    const open = (user: string) => new Drafts<string>('draft-task:crdt:one', () => user);
+    open('one').set('a', 'text');
+    sessionStorage.clear();
+    expect(open('one').get('a')).toBe(expected);
+    expect(open('two').get('a')).toBeUndefined();
+    expect(hasDrafts('crdt:one')).toBe(!!expected);
+    forgetDrafts('crdt:one');
+    expect(open('one').get('a')).toBeUndefined();
+  });
 
   it('come back after a reload, in the order they were changed', () => {
     const drafts = new Drafts<string>('test');

@@ -22,7 +22,7 @@
     {#if part.wordDeleted}{pt($t`The entry was deleted too, so it comes back as well.`, $t`The word was deleted too, so it comes back as well.`, viewService.currentView)}{/if}
     {#if part.deletionSynced}{$t`If this project syncs with FieldWorks Classic, information that only exists there may be gone.`}{/if}
   {:else if recreates}
-    {$t`Restore adds what FieldWorks Lite shows. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`}
+    {$t`Restore adds what FieldWorks Lite shows, except allomorphs. Information that only exists in FieldWorks Classic, such as pronunciations, the creation date and links from texts, can't come back.`}
   {:else}
     {$t`If this project syncs with FieldWorks Classic, information that only exists there, such as pronunciations and variants, may be gone.`}
   {/if}

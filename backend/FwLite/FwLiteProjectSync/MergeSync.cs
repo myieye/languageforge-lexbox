@@ -134,13 +134,17 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// For merges made in FieldWorks that are synced as moves and a delete: takes along what Lite changed in the merged ones since the last sync, with ordinary edits.
     /// The first diff gets the two sides as if Lite had made its changes before the last sync, so that FieldWorks's merge had them too.
     /// One that Lite merged something into is left as it is: <see cref="WithWhatLiteMergedInto"/> keeps it.
+    /// So is one that was merged into something that Lite deleted: nobody deleted that one, and the second diff takes it out again.
     /// </summary>
     public async Task<(Entry[] Snapshot, Entry[] FwData)> WithWhatLiteChangedInMerged(Entry[] snapshot, Entry[] fwData)
     {
         var merges = await FindMerges(snapshot, fwData);
         if (merges.IsEmpty) return (snapshot, fwData);
         var now = await crdtApi.GetAllEntries().ToArrayAsync();
-        var targetsOfLite = (await crdt.Merges.GetMergedInto(Ids(snapshot))).Values.ToHashSet();
+        var mergedInLite = await crdt.Merges.GetMergedInto(Ids(snapshot));
+        (snapshot, merges) = WithMergesIntoDeleted(snapshot, fwData, merges, now, mergedInLite);
+        if (merges.IsEmpty) return (snapshot, fwData);
+        var targetsOfLite = mergedInLite.Values.ToHashSet();
         var kept = now.Concat(snapshot).Where(e => merges.Entries.ContainsKey(e.Id) && e.Senses.Select(s => s.Id).Prepend(e.Id).Any(targetsOfLite.Contains))
             .SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id)).Concat(targetsOfLite)
             .Where(id => merges.Entries.ContainsKey(id) || merges.Senses.ContainsKey(id)).ToHashSet();
@@ -169,6 +173,27 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
         static Entry[] Copy(Entry[] entries) => [.. entries.Select(e => e with { Senses = [.. e.Senses.Select(s => s.Copy())] })];
         static Sense[] Senses(Entry[] entries) => [.. entries.SelectMany(e => e.Senses)];
+    }
+
+    /// <summary>
+    /// Takes the merges into something that Lite deleted as if they had been there at the last sync already. Then the first diff has nothing to do for them,
+    /// and the CRDT keeps what was merged. Written as moves and a delete, it would be deleted on both sides.
+    /// </summary>
+    /// <returns>the snapshot with those merges, and the others</returns>
+    private static (Entry[] Snapshot, MergedEntries Others) WithMergesIntoDeleted(Entry[] snapshot, Entry[] fwData, MergedEntries merges, Entry[] now, IReadOnlyDictionary<Guid, Guid> mergedInLite)
+    {
+        var (idsBefore, idsNow) = (Ids(snapshot).ToHashSet(), Ids(now).ToHashSet());
+        // The snapshot doesn't know senses that are new in FieldWorks
+        var newInDeleted = fwData.Where(e => IsDeleted(e.Id))
+            .SelectMany(e => e.Senses.Where(s => !idsBefore.Contains(s.Id) && merges.Senses.Values.Contains(s.Id)).Select(s => (EntryId: e.Id, Sense: s))).ToArray();
+        var intoDeleted = new MergedEntries(merges.Entries.Where(m => IsDeleted(m.Value)).ToDictionary(),
+            merges.Senses.Where(m => IsDeleted(m.Value) || newInDeleted.Any(s => s.Sense.Id == m.Value)).ToDictionary());
+        if (intoDeleted.IsEmpty) return (snapshot, merges);
+        snapshot = [.. snapshot.Select(e => e with { Senses = [.. e.Senses, .. newInDeleted.Where(s => s.EntryId == e.Id).Select(s => WithoutContents(s.Sense))] })];
+        return (intoDeleted.ApplyTo(snapshot), new(merges.Entries.Except(intoDeleted.Entries).ToDictionary(), merges.Senses.Except(intoDeleted.Senses).ToDictionary()));
+
+        // Not what Lite merged into something that is still there
+        bool IsDeleted(Guid id) => idsBefore.Contains(id) && !idsNow.Contains(mergedInLite.GetValueOrDefault(id, id));
     }
 
     /// <summary>What Lite put into a merged one goes to where it was merged, and what Lite moved out of it stays where Lite moved it</summary>

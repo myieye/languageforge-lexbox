@@ -244,6 +244,24 @@ describe('SyncDialog', () => {
     expect(success(result)).toMatch(message);
   }, 60_000);
 
+  it('says that the number of FieldWorks Classic commits is unknown when Lexbox reports -1', async () => {
+    const syncService = fakeSyncService();
+    syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
+      status: ProjectSyncStatusEnum.ReadyToSync,
+      pendingCrdtChanges: 0,
+      pendingMercurialChanges: -1,
+      lastCrdtCommitDate: '2026-01-01T00:00:00Z',
+      lastMercurialCommitDate: '2026-01-01T00:00:00Z',
+    }));
+    await openDialog(syncService);
+    await chooseMethod('FieldWorks Classic (in Lexbox)');
+    await vi.waitFor(() => expect(getButton(/^\s*Sync\s*$/).disabled).toBe(false));
+
+    getButton(/^\s*Unknown/).click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain(`Lexbox couldn't count the new FieldWorks Classic commits`));
+    expect(document.body.textContent).not.toContain('-1');
+  }, 60_000);
+
   it('keeps the FieldWorks Classic status when going back and forth', async () => {
     const syncService = fakeSyncService();
     syncService.getSyncStatus.mockImplementation(() => Promise.resolve({
