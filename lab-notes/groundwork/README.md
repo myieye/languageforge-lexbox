@@ -9,6 +9,16 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
+## January 1, 2027: a server that already has projects is updated, goes back, and is updated again
+In a throwaway kind cluster inside GitHub Actions: Lexbox, FwHeadless, Mercurial and Postgres, all real, on one database and one volume. First develop (a4187395b), then this release, then develop, then this release again. Four copies of Sena-3. One client stayed on develop all the time, one was updated to this release on its old folder. The workflow and the tests are on `claude/lab-release1-rehearsal`, which is never merged.
+
+**Result: nothing was lost and nothing differed.** After each step 3,328 objects per project were compared one by one between FieldWorks' file, FwHeadless's database, a fresh download and both clients, and every text that had been written was looked for there and in the Mercurial repository.
+- **At the update:** one project had edits from both sides that weren't synced yet. In another, develop's FwHeadless was killed after its merge and before it sent it; the page's `unfinished-send-receive` file brought both sides' edits back. Both clients had offline edits.
+- **Old and new together:** the old client synced with the new server in both directions, and the updated client with the old server. Live updates work on the new server in about a second, also for the old client. On develop's server there are none (#160), so they stop after going back.
+- **Killed while it migrated:** `locks.py` found the project. Develop's FwHeadless doesn't answer for it any more, because it opens the project before it looks at a request. Other projects went on syncing; the page said before that they would wait too. This release's first sync removed the lock.
+- **A folder from the backup, made before the first update,** was put back under this release at the end. The next sync caught up, nothing was missing. But everything had been synced with FieldWorks before, so this doesn't show what happens to newer edits from FW Lite that FieldWorks doesn't have yet.
+- **Not covered:** the web pages and hgweb stayed develop's, because the release doesn't change them. The cluster makes new login keys with every start of Lexbox, so the clients logged in again after each change, which the real server doesn't need.
+
 ## January 1, 2027: the faults read by a second person, and the page's scripts
 - **Read on its own:** the 14 commits on top of 38505400b. Two things were wrong, both fixed with a test that failed first: saving a word in FW Lite that turns a component link around lost the link, and the Sync dialog said "-1 new FieldWorks Classic commits".
 - **Eight planted mistakes, all caught now.** Three weren't at first and have a test since: a writing system that is deleted in FieldWorks isn't shown there again, the second round of links starts from the old ones, and a Send/Receive of an upgraded project isn't refused when Mercurial can't be reached.
