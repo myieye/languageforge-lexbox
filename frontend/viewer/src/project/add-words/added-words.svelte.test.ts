@@ -1031,12 +1031,12 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     search('moto');
     const word = words.begin('moto');
     record(words, 100);
-    await words.stored;
+    await Promise.resolve();
     const kept = () => [...stored.values()].map(({word, recording, removed}) => [word, !!recording, !!removed]);
     expect(kept()).toEqual([['moto', false, false]]);
     words.remove(word);
     words.putBack();
-    await words.stored;
+    await Promise.resolve();
     expect(kept()).toEqual([['moto', false, false]]);
   });
 
