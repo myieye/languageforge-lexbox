@@ -27,8 +27,7 @@ public static class ProjectRoutes
             });
         group.MapGet("/localProjects",
             (CombinedProjectsService combinedProjectsService) => combinedProjectsService.LocalProjects());
-        // Dev-only: create a blank project from the bundled template. Creating a CRDT project from
-        // scratch isn't a supported user flow yet (see HomeView's DevContent gating). Name is free-form;
+        // Dev-only: create a blank project from the bundled template. Users have the New dictionary dialog. Name is free-form;
         // code identifies the project on disk and must match ProjectCode().
         group.MapPost("/project/create",
             async (CrdtProjectsService projectService, string name, string code, string vernacularWs, string? analysisWs) =>
@@ -45,7 +44,7 @@ public static class ProjectRoutes
                 await projectService.CreateProjectFromTemplate(
                     new(name, code, Role: UserProjectRole.Manager),
                     vernacularWs,
-                    string.IsNullOrWhiteSpace(analysisWs) ? null : (WritingSystemId?)analysisWs);
+                    string.IsNullOrWhiteSpace(analysisWs) ? null : new(analysisWs));
                 return Results.Ok();
             });
         // User-facing "Create Example Project": the template's system data plus a handful of demo entries.

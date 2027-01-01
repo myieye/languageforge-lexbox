@@ -11,6 +11,7 @@
   import NearbyDevicesIcon from './NearbyDevicesIcon.svelte';
   import {shortFolderPath} from './folder-sync-messages';
   import type {SyncMethod} from './sync-target';
+  import {useProjectContext} from '$project/project-context.svelte';
 
   interface Props {
     syncStatus: SyncStatus;
@@ -28,6 +29,7 @@
   const {syncStatus, showClassic, showFolder, showNearby, syncCount, titles, focus, onChoose}: Props = $props();
 
   const service = useSyncStatusService();
+  const projectContext = useProjectContext();
   const lastSync = resource(() => syncCount, () => service.getLatestSyncedCommitDate());
   const lastSyncDate = $derived(lastSync.current ? new Date(lastSync.current) : undefined);
   $effect(() => {
@@ -44,7 +46,8 @@
       <span class="flex items-center gap-1.5">
         <span class="size-2 shrink-0 rounded-full"
           class:bg-green-500={syncStatus === SyncStatus.Success}
-          class:bg-red-500={syncStatus !== SyncStatus.Success}></span>
+          class:bg-red-500={syncStatus !== SyncStatus.Success && syncStatus !== SyncStatus.NoServer}
+          class:bg-muted-foreground={syncStatus === SyncStatus.NoServer}></span>
         {#if syncStatus === SyncStatus.Success}
           <span>
             <T msg="Auto syncing. Last sync: #">
@@ -60,7 +63,7 @@
         {:else if syncStatus === SyncStatus.NotLoggedIn}
           {$t`Not logged in`}
         {:else if syncStatus === SyncStatus.NoServer}
-          {$t`No server configured`}
+          {projectContext.projectData?.serverId ? $t`No server configured` : $t`Only on this device`}
         {:else}
           {$t`Error getting sync status`}
         {/if}

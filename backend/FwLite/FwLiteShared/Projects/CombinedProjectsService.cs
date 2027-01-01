@@ -6,6 +6,7 @@ using FwLiteShared.LocalSync;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using LcmCrdt;
+using LcmCrdt.Project;
 using LexCore.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
@@ -52,8 +53,10 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     IKeepAwake keepAwake,
     ProjectEventBus projectEventBus,
     StartupProjectWarmup startupProjectWarmup,
+    LanguageCatalog languageCatalog,
     IServiceProvider serviceProvider)
 {
+    private readonly SemaphoreSlim _createProjectLock = new(1, 1);
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
     [JSInvokable]
     public bool SupportsFwData() => FwDataProjectProvider is not null;
@@ -200,7 +203,8 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
-                Role: project.Role.ToUserProjectRole()))));
+                Role: project.Role.ToUserProjectRole(),
+                HideUntilFinished: true))));
     }
 
     /// <summary>Downloads the project in a sync folder, unless this device already has it.</summary>
@@ -219,17 +223,43 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         return FolderSyncSummary.From(result);
     }
 
-    /// <param name="authorServer">Credit edits to the account logged in to this server, else to the known Lexbox account</param>
+    /// <summary>Works offline. An empty query finds nothing, but makes the first search fast.</summary>
     [JSInvokable]
-    public Task CreateProject(string name, string code, WritingSystemId vernacularWs, LexboxServer? authorServer, WritingSystemId? analysisWs = null)
+    public Task<LanguageSuggestion[]> SearchLanguages(string query)
+    {
+        return Task.Run(() =>
+        {
+            languageCatalog.Preload();
+            return languageCatalog.Search(query);
+        });
+    }
+
+    /// <param name="words">The language that the dictionary is about</param>
+    /// <param name="meanings">The language that the words are explained in</param>
+    /// <param name="authorServer">Credit edits to the account logged in to this server, else to the known Lexbox account</param>
+    /// <returns>The code of the new project</returns>
+    [JSInvokable]
+    public Task<string> CreateProject(string name, NewProjectLanguage words, NewProjectLanguage meanings, LexboxServer? authorServer)
     {
         return Task.Run(async () =>
         {
             var author = authorServer is null ? (await FindLexboxAccount())?.User
                 : await oAuthClientFactory.GetClient(authorServer).GetCachedUser()
                     ?? throw new InvalidOperationException($"Not logged in to {authorServer.DisplayName}");
-            await crdtProjectsService.CreateProjectFromTemplate(new(name, code, Role: UserProjectRole.Manager,
-                AuthenticatedUser: author?.Name, AuthenticatedUserId: author?.Id), vernacularWs, analysisWs);
+            // Two windows could pick the same unused code
+            await _createProjectLock.WaitAsync();
+            try
+            {
+                var project = await crdtProjectsService.CreateProjectFromTemplate(
+                    new(name, crdtProjectsService.UnusedProjectCode(name, words.Code), Role: UserProjectRole.Manager,
+                        AuthenticatedUser: author?.Name, AuthenticatedUserId: author?.Id),
+                    words, meanings);
+                return project.Name;
+            }
+            finally
+            {
+                _createProjectLock.Release();
+            }
         });
     }
 

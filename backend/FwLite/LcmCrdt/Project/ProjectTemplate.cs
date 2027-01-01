@@ -3,6 +3,13 @@ using SIL.WritingSystems;
 
 namespace LcmCrdt.Project;
 
+/// <param name="Name">Defaults to the code</param>
+public record NewProjectLanguage(WritingSystemId Code, string? Name = null)
+{
+    public static implicit operator NewProjectLanguage(WritingSystemId code) => new(code);
+    public static implicit operator NewProjectLanguage(string code) => new(code);
+}
+
 /// <summary>
 /// Loads the embedded project template — a <see cref="ProjectSnapshot"/> (JSON) of a blank
 /// FieldWorks/liblcm project: generic seed data (analysis WS, morph types, parts of speech, semantic
@@ -21,8 +28,8 @@ public static class ProjectTemplate
     // which may mutate or retain them, so a shared instance couldn't be reused across creations anyway.
     public static ProjectSnapshot CreateNewSnapshot(
         JsonSerializerOptions jsonSerializerOptions,
-        WritingSystemId vernacularWs,
-        WritingSystemId? analysisWs = null,
+        NewProjectLanguage vernacularWs,
+        NewProjectLanguage? analysisWs = null,
         Func<WritingSystem, WritingSystem>? configureVernacular = null)
     {
         var assembly = typeof(ProjectTemplate).Assembly;
@@ -39,18 +46,19 @@ public static class ProjectTemplate
 
     private static WritingSystems WithRequestedWritingSystems(
         WritingSystems template,
-        WritingSystemId vernacularWs,
-        WritingSystemId? analysisWs,
+        NewProjectLanguage vernacularWs,
+        NewProjectLanguage? analysisWs,
         Func<WritingSystem, WritingSystem>? configureVernacular = null)
     {
-        var vernacularWsEntity = DefaultWritingSystem(vernacularWs, WritingSystemType.Vernacular);
+        var vernacularWsEntity = DefaultWritingSystem(vernacularWs.Code, WritingSystemType.Vernacular, vernacularWs.Name);
         if (configureVernacular is not null)
             vernacularWsEntity = configureVernacular(vernacularWsEntity);
         WritingSystem[] vernacular = [.. template.Vernacular, vernacularWsEntity];
         var analysis = template.Analysis;
         // The template already ships English analysis; only add the requested analysis WS if it's a different one.
-        if (analysisWs is { } aws && !analysis.Any(ws => ws.WsId == aws))
-            analysis = [.. analysis, DefaultWritingSystem(aws, WritingSystemType.Analysis)];
+        // It comes first, because the first one is the default. English stays, because the names in the template are in English.
+        if (analysisWs is not null && !analysis.Any(ws => ws.WsId == analysisWs.Code))
+            analysis = [DefaultWritingSystem(analysisWs.Code, WritingSystemType.Analysis, analysisWs.Name), .. analysis];
         return template with { Vernacular = vernacular, Analysis = analysis };
     }
 
@@ -58,11 +66,11 @@ public static class ProjectTemplate
     /// Builds a writing system for one the template doesn't ship (the per-project vernacular, or a
     /// non-English analysis WS), using the FieldWorks-style defaults (Charis SIL font, FW abbreviation).
     /// </summary>
-    public static WritingSystem DefaultWritingSystem(WritingSystemId wsId, WritingSystemType type) => new()
+    public static WritingSystem DefaultWritingSystem(WritingSystemId wsId, WritingSystemType type, string? name = null) => new()
     {
         Id = Guid.NewGuid(),
         WsId = wsId,
-        Name = wsId.Code,
+        Name = string.IsNullOrWhiteSpace(name) ? wsId.Code : name.Trim(),
         Abbreviation = AbbreviationFor(wsId),
         Font = "Charis SIL",
         Type = type,

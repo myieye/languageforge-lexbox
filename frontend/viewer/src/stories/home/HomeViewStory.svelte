@@ -7,6 +7,7 @@
   // Renders the real home screen on top of fake project/auth services, so it can be shown (and
   // screenshotted for the docs) without a .NET host or a Lexbox login.
   import HomeView from '../../home/HomeView.svelte';
+  import {searchDemoLanguages} from '$project/demo/demo-languages';
   import {Router} from 'svelte-routing';
   import {DotnetService, LoginResult} from '$lib/dotnet-types';
   import type {IAuthService, ILexboxServer, IProjectModel, IServerStatus} from '$lib/dotnet-types';
@@ -88,7 +89,8 @@
       downloaded = [...downloaded, project];
     }, 200),
     downloadProjectByCode: () => Promise.resolve(DownloadProjectByCodeResult.Success),
-    createProject: () => Promise.resolve(),
+    searchLanguages: query => Promise.resolve(searchDemoLanguages(query)),
+    createProject: () => Promise.resolve('demo'),
     knownLexboxAccount: () => Promise.resolve(undefined),
     uploadCrdtProject: () => Promise.resolve(),
     createDemoProject: () => Promise.resolve(),

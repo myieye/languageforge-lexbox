@@ -18,6 +18,7 @@
   import {AppNotification} from '$lib/notifications/notifications';
   import {Icon} from '$lib/components/ui/icon';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {useProjectStats} from '$project/data/project-stats';
   import {EntryLoaderService} from '$lib/services/entry-loader-service.svelte';
   import {onDestroy, untrack} from 'svelte';
   import type {Attachment} from 'svelte/attachments';
@@ -94,6 +95,8 @@
   const shownMatchDiacritics = $derived(results?.query.matchDiacritics ?? matchDiacritics);
   const shownSortWs = $derived(results ? results.query.sort?.writingSystem : sort?.writingSystem);
   const canCreateFromSearch = $derived(shownSearch.trim() && !disableNewEntry && features.write);
+  const stats = useProjectStats();
+  const emptyDictionary = $derived(!shownSearch && stats.current?.totalEntryCount === 0 && !disableNewEntry && features.write);
   const showCreateRow = $derived(canCreateFromSearch && !!results?.count);
 
   // Before the first load there is no count, so a few rows stand in as skeletons.
@@ -282,10 +285,13 @@
     <div class={cn('flex-1 min-h-0 transition-opacity', dimResults && 'opacity-60')}>
       {#if results?.count === 0}
         <EntriesListEmptyState
+          {emptyDictionary}
           showDiacriticsHint={shownMatchDiacritics && !!shownSearch}
           onIgnoreDiacritics={() => matchDiacritics = false}>
           {#if canCreateFromSearch}
             {@render newEntryFromSearchRow('max-w-md')}
+          {:else if emptyDictionary}
+            <Button icon="i-mdi-plus" onclick={() => handleNewEntry()}>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Button>
           {/if}
         </EntriesListEmptyState>
       {/if}

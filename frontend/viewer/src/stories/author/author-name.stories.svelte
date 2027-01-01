@@ -8,7 +8,7 @@
 <script lang="ts">
   import StoryState from '../StoryState.svelte';
   import OpenNameDialog from './OpenNameDialog.svelte';
-  import OpenCreateProjectDialog from './OpenCreateProjectDialog.svelte';
+  import OpenNewDictionaryDialog from './OpenNewDictionaryDialog.svelte';
   import {DotnetService} from '$lib/dotnet-types';
   import {fallbackPlatformFeaturesService, refreshPlatformFeatures} from '$lib/services/platform-features-service';
 
@@ -35,28 +35,28 @@
     <OpenNameDialog fromMenu />
   </StoryState>
 </Story>
-<Story name="New project: no name yet">
+<Story name="New dictionary: no name yet">
   <StoryState channel="dev" authorName="">
-    <OpenCreateProjectDialog />
+    <OpenNewDictionaryDialog />
   </StoryState>
 </Story>
-<Story name="New project: logged in to Lexbox">
+<Story name="New dictionary: logged in to Lexbox">
   <StoryState channel="dev" authorName="">
-    <OpenCreateProjectDialog loggedInAs={['pat.example']} />
+    <OpenNewDictionaryDialog loggedInAs={['pat.example']} />
   </StoryState>
 </Story>
-<Story name="New project: logged in to two servers">
+<Story name="New dictionary: logged in to two servers">
   <StoryState channel="dev" authorName="">
-    <OpenCreateProjectDialog loggedInAs={['pat.example', 'pat.staging']} />
+    <OpenNewDictionaryDialog loggedInAs={['pat.example', 'pat.staging']} />
   </StoryState>
 </Story>
-<Story name="New project: Lexbox account from a project">
+<Story name="New dictionary: Lexbox account from a project">
   <StoryState channel="dev" authorName="">
-    <OpenCreateProjectDialog rememberedAs="pat.example" />
+    <OpenNewDictionaryDialog rememberedAs="pat.example" />
   </StoryState>
 </Story>
-<Story name="New project: name already set">
+<Story name="New dictionary: name already set">
   <StoryState channel="dev" authorName="Pat">
-    <OpenCreateProjectDialog />
+    <OpenNewDictionaryDialog />
   </StoryState>
 </Story>
