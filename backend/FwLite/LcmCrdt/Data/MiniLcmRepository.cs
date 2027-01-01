@@ -484,11 +484,18 @@ public class MiniLcmRepository(
         (await EntityFrameworkQueryableExtensions.SingleOrDefaultAsync(((ICrdtDbContext)dbContext).Commits.AsNoTracking(), c => c.Id == commitId))?.SyncDate() is not null;
 
     /// <summary>For <see cref="MergeChange{T}.SeenCommits"/>. Another merge, or an undo, can have edits of them inside it</summary>
-    public async Task<Guid[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds)
+    public async Task<Guid[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds) =>
+        await EntityFrameworkQueryableExtensions.ToArrayAsync(ChangesThatEdited(entryAndSenseIds).Select(c => c.CommitId).Distinct());
+
+    /// <summary>Those of <see cref="GetCommitsThatEdited"/> that a newer app wrote</summary>
+    public async Task<ChangeEntity<IChange>[]> GetEditsByNewerApps(IEnumerable<Guid> entryAndSenseIds, int modelVersion) =>
+        await EntityFrameworkQueryableExtensions.ToArrayAsync(ChangesThatEdited(entryAndSenseIds).Where(c => c.AuthoredModelVersion > modelVersion));
+
+    private IQueryable<ChangeEntity<IChange>> ChangesThatEdited(IEnumerable<Guid> entryAndSenseIds)
     {
         var ids = JsonSerializer.Serialize(entryAndSenseIds);
-        return await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Database.SqlQuery<Guid>($"""
-            SELECT DISTINCT CommitId AS Value FROM ChangeEntities
+        return EntityFrameworkQueryableExtensions.AsNoTracking(dbContext.Set<ChangeEntity<IChange>>().FromSql($"""
+            SELECT * FROM ChangeEntities
             WHERE EntityId IN (SELECT upper(value) FROM json_each({ids}))
             OR (Change LIKE '%Merge:%' AND EXISTS (SELECT 1 FROM json_each({ids}) WHERE instr(Change, value) > 0))
             """));

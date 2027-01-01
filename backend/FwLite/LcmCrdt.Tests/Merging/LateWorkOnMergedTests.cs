@@ -953,6 +953,29 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await _ben.Api.GetEntry(words.Into))!.CustomFields!.Texts[EntryField]["en"].GetPlainText().Should().Be(Late);
     }
 
+    /// <summary>Her app can't read a text when she merges, and is updated before the merge is sent</summary>
+    [Fact]
+    public async Task ATextThatHerAppCouldNotReadYet_IsTakenAlongAfterTheUpdate()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await _ben.Api.SetCustomFieldTexts<Entry>(words.Merged, words.Merged, [new(EntryField, "en", Text(Late))]);
+        await Sync(_ben, _server);
+        await Sync(_ann, _server);
+        await using var db = await _ann.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var type = SetCustomFieldTextChange<Entry>.TypeName;
+        (await db.Database.ExecuteSqlAsync($"UPDATE ChangeEntities SET Change = replace(Change, {type}, 'ChangeFromTheFuture'), AuthoredModelVersion = AuthoredModelVersion + 1 WHERE EntityId = {words.Merged} AND instr(Change, {type}) > 0")).Should().Be(1);
+        await _ann.DataModel.RegenerateSnapshots();
+        (await _ann.Api.GetEntry(words.Merged))!.CustomFields!.Texts.Should().BeEmpty();
+        await Merge(_ann.Api, words);
+
+        await db.Database.ExecuteSqlAsync($"UPDATE ChangeEntities SET Change = replace(Change, 'ChangeFromTheFuture', {type}), AuthoredModelVersion = AuthoredModelVersion - 1 WHERE instr(Change, 'ChangeFromTheFuture') > 0");
+        await _ann.DataModel.RegenerateSnapshots();
+        await SyncAll();
+
+        foreach (var device in _devices) (await device.Api.GetEntry(words.Into))!.CustomFields!.Texts[EntryField]["en"].GetPlainText().Should().Contain(Late);
+    }
+
     /// <summary>A merge of two meanings by itself, as FieldWorks makes them, says what was seen too. What it did with their texts comes with the sync</summary>
     [Fact]
     public async Task WhatWasInAMeaningBeforeItWasCombinedByItself_IsNotTakenAlong()
