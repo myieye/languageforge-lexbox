@@ -93,6 +93,24 @@ public class MergeCustomTextsTests(MergeDevices devices) : IClassFixture<MergeDe
         await Everywhere(_target.Id);
     }
 
+    /// <summary>Two words with the same text are merged into one, and then the first merge is undone. The text is from the other one too</summary>
+    [Theory]
+    [InlineData(CustomFieldType.SingleText)]
+    [InlineData(CustomFieldType.PlainMultiText)]
+    [InlineData(CustomFieldType.RichMultiText)]
+    public async Task ATextOfBothMergedWords_StaysWhenOneMergeIsUndone(string type)
+    {
+        var other = await Ann.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        await Set(Ann, _source, type, "same");
+        await Set(Ann, other, type, "same");
+        foreach (var source in new[] { _source, other }) await Merge(Ann, (await Ann.GetEntry(source.Id))!, (await Ann.GetEntry(_target.Id))!, null);
+
+        await devices.Ann.Fixture.Api.UndoMergeEntries(_source.Id);
+
+        Show((await Ann.GetEntry(_target.Id))!, type).Should().Contain("same");
+        Show((await Ann.GetEntry(_source.Id))!, type).Should().Contain("same");
+    }
+
     [Fact]
     public async Task ManyMeaningsInOne_InTheirOrder()
     {
