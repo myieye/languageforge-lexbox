@@ -56,6 +56,25 @@ public class EntityCopyMethodTests
         AssertDeepCopy(copy, entity);
     }
 
+    /// <summary>AutoFaker leaves these empty, because they aren't part of the API</summary>
+    [Theory]
+    [InlineData(typeof(Entry))]
+    [InlineData(typeof(Sense))]
+    public void ACopyKeepsWhatIsKnownAboutMerges(Type type)
+    {
+        var original = (IMergeable)Activator.CreateInstance(type)!;
+        original.DeletedAt = DateTimeOffset.UnixEpoch;
+        original.Merged = new(Guid.NewGuid(), Guid.NewGuid(), [new(Guid.NewGuid(), 1, true)]);
+        original.FromMerged = new() { [Guid.NewGuid()] = [Guid.NewGuid()] };
+        original.MergedHere = [Guid.NewGuid()];
+
+        var copy = (IMergeable)original.Copy();
+
+        copy.Should().BeEquivalentTo(original, options => options.ComparingRecordsByMembers());
+        copy.Merged.Should().NotBeNull();
+        copy.FromMerged.Should().NotBeSameAs(original.FromMerged);
+    }
+
     [Fact]
     public void CopyOfRichStringIsDeep()
     {

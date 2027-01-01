@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Merging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -44,15 +45,16 @@ public class CreateExampleSentenceChange: CreateChange<ExampleSentence>, ISelfNa
             ? [MiniLcm.Models.Translation.FromMultiString(Translation)]
             : []);
 #pragma warning restore CS0618 // Type or member is obsolete
+        var senseId = await context.FollowMerges(SenseId, new MovedByMerge(EntityId, Order));
         return new ExampleSentence
         {
             Id = EntityId,
-            SenseId = SenseId,
+            SenseId = senseId,
             Order = Order,
             Sentence = Sentence ?? new(),
             Translations = translations,
             Reference = Reference,
-            DeletedAt = await context.IsObjectDeleted(SenseId) ? commit.DateTime : (DateTime?)null
+            DeletedAt = await context.IsObjectDeleted(senseId) ? commit.DateTime : (DateTime?)null
         };
     }
 }

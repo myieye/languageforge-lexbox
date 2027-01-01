@@ -5,6 +5,7 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using LcmCrdt.Changes.Merging;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
 using System.Text.Json.Serialization;
@@ -265,6 +266,8 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             return $"Edit{changeType.GetGenericArguments()[0].Name}".Humanize();
         if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(DeleteChange<>))
             return $"Delete{changeType.GetGenericArguments()[0].Name}".Humanize();
+        if (changeType.IsGenericType && changeType.GetGenericTypeDefinition() == typeof(DeleteWithMergedChange<>))
+            return $"Delete{changeType.GetGenericArguments()[0].Name}WithMerged".Humanize();
         if (changeType.IsGenericType && changeType.Name.StartsWith("SetOrderChange", StringComparison.Ordinal))
             return $"Reorder{changeType.GetGenericArguments()[0].Name}".Humanize();
         var changeName = changeType.Name.Humanize();
@@ -456,7 +459,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         var type = change.GetType();
         //todo call JsonPatchChange.Summarize() instead of this
         if (type.Name.Contains("JsonPatch")) return $"Edit{change.EntityType?.Name}".Humanize();
-        else if (type.Name.StartsWith("DeleteChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
+        else if (type.Name.StartsWith("DeleteChange`") || type.Name.StartsWith("DeleteWithMergedChange`")) return $"Delete{change.EntityType?.Name}".Humanize();
         else if (type.Name.StartsWith("SetOrderChange`")) return $"Reorder{change.EntityType?.Name}".Humanize();
         var changeName = type.Name.Humanize();
         return Regex.Replace(changeName, " Change$", "", RegexOptions.IgnoreCase);

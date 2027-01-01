@@ -27,6 +27,7 @@ public class ReplaceSemanticDomainChange : EditChange<Sense>, ISelfNamedType<Rep
     public override async ValueTask ApplyChange(Sense entity, IChangeContext context)
     {
         entity.SemanticDomains = [..entity.SemanticDomains.Where(s => s.Id != OldSemanticDomainId)];
+        entity.FromMerged?.Remove(SemanticDomain.Id);
         if (entity.SemanticDomains.Any(s => s.Id == SemanticDomain.Id)) return;
         if (await context.GetLiveReference(SemanticDomain.Id) is not { } semanticDomain) return;
         entity.SemanticDomains.Add(semanticDomain);

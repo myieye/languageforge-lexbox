@@ -44,7 +44,8 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     // The order property applies to the component NOT the complex form. Complex forms are sorted alphabetically in FieldWorks.
     [MiniLcmInternal]
     public double Order { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
     public virtual required Guid ComplexFormEntryId { get; set; }
     public string? ComplexFormHeadword { get; set; }
     public virtual required Guid ComponentEntryId { get; set; }
@@ -57,6 +58,14 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
     /// </summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     internal Guid? FollowedSenseFrom { get; set; }
+
+    /// <summary>
+    /// CRDT projects only: a merge deleted this link, because it would have linked an entry to itself or repeated another link.
+    /// It still has the ends it had, so that undoing the merge can bring it back. Also set on a link that repeated another one
+    /// when it was added, because that one may only be there through a merge.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool DroppedByMerge { get; set; }
 
     public Guid[] GetReferences()
     {
@@ -88,6 +97,7 @@ public record ComplexFormComponent : IObjectWithId<ComplexFormComponent>, IOrder
             ComponentSenseId = ComponentSenseId,
             DeletedAt = DeletedAt,
             FollowedSenseFrom = FollowedSenseFrom,
+            DroppedByMerge = DroppedByMerge,
         };
     }
 

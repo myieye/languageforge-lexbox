@@ -16,7 +16,8 @@ public class ExampleSentence : IObjectWithId<ExampleSentence>, IOrderable
     public virtual RichString? Reference { get; set; }
 
     public Guid SenseId { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
 
     public Guid[] GetReferences()
     {

@@ -167,6 +167,10 @@ public static class DiffCollection
         return changes;
     }
 
+    /// <summary>What has to move to get from one order to the other. What was added or removed doesn't count</summary>
+    public static HashSet<Guid> FindMoved(IList<Guid> before, IList<Guid> after) =>
+        DiffPositions(before, after, id => id)?.Values.Where(d => d.Kind == PositionDiffKind.Move).Select(d => after[d.Index]).ToHashSet() ?? [];
+
     private static BetweenPosition<T> GetStableBetween<T, TId>(int i, IList<T> current, HashSet<TId> stable, Func<T, TId> getId) where TId : notnull
     {
         T? previous = default;

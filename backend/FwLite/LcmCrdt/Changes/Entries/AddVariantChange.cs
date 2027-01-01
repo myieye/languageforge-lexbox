@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Merging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -44,18 +45,20 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
 
     public override async ValueTask<Variant> NewEntity(Commit commit, IChangeContext context)
     {
-        var variantEntry = await context.GetCurrent<Entry>(VariantEntryId);
-        var mainSense = MainSenseId is null ? null : await context.GetCurrent<Sense>(MainSenseId.Value);
+        var variantEntryId = await context.FollowMerges(VariantEntryId, new MovedByMerge(EntityId));
+        var variantEntry = await context.GetCurrent<Entry>(variantEntryId);
+        var targetId = await context.FollowMerges(MainSenseId ?? MainEntryId, new MovedByMerge(EntityId, IsTarget: true));
+        var mainSense = MainSenseId is null ? null : await context.GetCurrent<Sense>(targetId);
         // The author may not have known that the sense moved, or that the entry it was in is gone since. A reaction moves the link later on
-        var mainEntryId = mainSense?.EntryId ?? MainEntryId;
+        var mainEntryId = mainSense?.EntryId ?? (MainSenseId is null ? targetId : MainEntryId);
         var mainEntry = await context.GetCurrent<Entry>(mainEntryId);
         var variant = new Variant
         {
             Id = EntityId,
-            VariantEntryId = VariantEntryId,
+            VariantEntryId = variantEntryId,
             VariantHeadword = variantEntry?.Headword(),
             MainEntryId = mainEntryId,
-            MainSenseId = MainSenseId,
+            MainSenseId = MainSenseId is null ? null : targetId,
             MainHeadword = mainEntry?.Headword(),
             Types = await TypesToKeep(context),
             HideMinorEntry = HideMinorEntry,
@@ -64,9 +67,12 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
         var isMissingAnEnd = variantEntry is null or { DeletedAt: not null }
                              || mainEntry is null or { DeletedAt: not null }
                              || (MainSenseId is not null && mainSense is null or { DeletedAt: not null });
-        if (isMissingAnEnd || await IsDuplicate(variant, context) || await context.WouldCreateLoop(variant.ToLink()))
+        var isRepeated = !isMissingAnEnd && await IsDuplicate(variant, context);
+        if (isMissingAnEnd || isRepeated || await context.WouldCreateLoop(variant.ToLink()))
         {
             variant.DeletedAt = commit.DateTime;
+            // One of the two can be here because of a merge, or this one links other words because of it. When that is undone, this one is needed
+            variant.DroppedByMerge = isRepeated || variantEntryId != VariantEntryId || targetId != (MainSenseId ?? MainEntryId);
         }
 
         return variant;

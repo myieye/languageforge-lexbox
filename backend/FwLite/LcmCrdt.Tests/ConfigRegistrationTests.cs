@@ -74,6 +74,7 @@ public class ConfigRegistrationTests
         //generics
         foreach (var genericChangeType in allChangeTypes[true])
         {
+            if (genericChangeType.Namespace == typeof(LcmCrdt.Changes.Dynamic.CopiedDataReactions).Namespace) continue;
             foreach (var objectType in registeredObjectTypes)
             {
                 try

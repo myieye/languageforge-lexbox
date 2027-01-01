@@ -308,9 +308,4 @@ public class CrdtEntryApi(
         var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
         return updatedEntry;
     }
-
-    public async Task DeleteEntry(Guid id)
-    {
-        await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(id));
-    }
 }

@@ -1,10 +1,30 @@
+using System.Text.Json.Serialization;
+using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public record Entry : IObjectWithId<Entry>
+public record Entry : IObjectWithId<Entry>, IMergeable
 {
     public Guid Id { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
+    public DateTimeOffset? DeletedAt
+    {
+        get;
+        set
+        {
+            field = value is null ? null : field ?? value;
+            if (value is null) Merged = null;
+        }
+    }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MergedInto? Merged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? MergedHere { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -86,6 +106,9 @@ public record Entry : IObjectWithId<Entry>
         {
             Id = Id,
             DeletedAt = DeletedAt,
+            Merged = Merged,
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
+            MergedHere = MergedHere,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),

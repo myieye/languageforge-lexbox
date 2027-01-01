@@ -1,7 +1,10 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.MiniLcmImp;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using MiniLcm.Media;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -232,6 +235,134 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         (await AllSnapshots()).Should().BeEquivalentTo(expected);
     }
 
+    /// <summary>
+    /// An app that doesn't know merges keeps both words, and adds things to the one that a newer app merged. After its upgrade
+    /// it has what the newer app has all along.
+    /// </summary>
+    [Fact]
+    public async Task AMergeStoredByAnOlderApp_IsAppliedAfterTheUpgrade()
+    {
+        var (source, target, other, undone) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"), await CreateEntry("undone"));
+        await AddLink(other, source);
+        var (picture, example) = (Guid.NewGuid(), Guid.NewGuid());
+        await Apply(
+            new CreateSensePictureChange(new Picture { Id = picture, MediaUri = new MediaUri(picture, "test") }, source.Senses[0].Id),
+            new CreateExampleSentenceChange(new ExampleSentence { Id = example }, source.Senses[0].Id));
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Entry>(source.Id, target.Id, [new(source.Senses[0].Id, target.Senses[0].Id)])]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new MergeChange<Sense>(undone.Senses[0].Id, target.Senses[0].Id), new MergeChange<Entry>(undone.Id, target.Id)]);
+        await _fixture.DataModel.AddChanges(Guid.NewGuid(), [new UndoMergeChange<Entry>(undone.Id), new UndoMergeChange<Sense>(undone.Senses[0].Id)]);
+        // From somebody who sees both
+        var (lateSense, latePicture, lateLink) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Guid[] late = [lateSense, latePicture, lateLink];
+        await Apply(
+            new CreateSenseChange(new Sense { Id = lateSense }, source.Id),
+            new CreateSensePictureChange(new Picture { Id = latePicture, MediaUri = new MediaUri(latePicture, "test") }, source.Senses[0].Id),
+            new AddEntryComponentChange(lateLink, 1, source.Id, undone.Id));
+        var expected = await LatestSnapshots(_fixture);
+
+        await using var device = await CreateOlderApp();
+        var unknown = await Receive(device, c => late.Contains(c.EntityId) || c.Change is CreateSensePictureChange { PictureId: var id } && id == latePicture);
+        unknown.Should().HaveCount(5);
+        (await device.Api.GetEntry(source.Id))!.Senses.Should().HaveCount(2);
+        await Upgrade(device, unknown);
+
+        (await device.Api.GetEntry(source.Id)).Should().BeNull();
+        var upgraded = (await device.Api.GetEntry(target.Id))!;
+        upgraded.Senses.Select(s => s.Id).Should().BeEquivalentTo([target.Senses[0].Id, lateSense]);
+        upgraded.Senses.Single(s => s.Id != lateSense).Pictures.Select(p => p.Id).Should().BeEquivalentTo([picture, latePicture]);
+        upgraded.ComplexForms.Should().ContainSingle();
+        upgraded.Components.Should().ContainSingle();
+        (await device.Api.GetEntry(undone.Id))!.Senses.Should().ContainSingle();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+    }
+
+    /// <summary>With chosen texts, also formatted ones, as the server returns the changes</summary>
+    [Fact]
+    public async Task EveryKindOfMergeChange_StoredByAnOlderApp_IsAppliedAfterTheUpgrade()
+    {
+        var bold = new RichString([new RichSpan { Text = "plain ", Ws = "en" }, new RichSpan { Text = "bold", Ws = "en", Bold = RichTextToggle.On }]);
+        List<Entry> words = [];
+        foreach (var name in new[] { "undone", "remaining", "deleted", "merged", "combined", "other" }) words.Add(await CreateEntry(name));
+        var api = _fixture.Api;
+        await Merge(words[0], words[1]);
+        await api.UndoMergeEntries(words[0].Id);
+        await Merge(words[3], words[2]);
+        await api.DeleteEntry(words[2].Id);
+        await _fixture.GetService<CrdtMergeApi>().SubmitCombineSenses(words[4].Senses[0].Id, words[5].Senses[0].Id);
+        await api.DeleteSense(words[5].Id, words[5].Senses[0].Id);
+        await Merge(words[4], words[1]);
+        var expected = await LatestSnapshots(_fixture);
+
+        await using var device = await CreateOlderApp();
+        var unknown = await Receive(device, _ => false);
+        unknown.Select(u => u.Change.Change.GetType()).Distinct().Should().BeEquivalentTo([
+            typeof(MergeChange<Entry>), typeof(MergeChange<Sense>), typeof(UndoMergeChange<Entry>), typeof(UndoMergeChange<Sense>),
+            typeof(DeleteWithMergedChange<Entry>), typeof(DeleteWithMergedChange<Sense>)
+        ]);
+        (await device.Api.GetAllEntries().CountAsync()).Should().Be(words.Count);
+        await Upgrade(device, unknown);
+
+        (await device.Api.GetAllEntries().ToArrayAsync()).Select(e => e.Id).Should().BeEquivalentTo([words[0].Id, words[1].Id, words[5].Id]);
+        (await device.Api.GetEntry(words[1].Id))!.Note["en"].Should().Be(bold);
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+        await device.DataModel.RegenerateSnapshots();
+        (await LatestSnapshots(device)).Should().BeEquivalentTo(expected);
+
+        async Task Merge(Entry source, Entry target)
+        {
+            (source, target) = ((await api.GetEntry(source.Id))!, (await api.GetEntry(target.Id))!);
+            var result = target.Copy();
+            result.LexemeForm["en"] += "; " + source.LexemeForm["en"];
+            result.Note["en"] = bold;
+            var combined = source.Senses.ToDictionary(s => s.Id, _ => target.Senses[0].Id);
+            if (combined.Count > 0) result.Senses[0].Definition["en"] = bold;
+            await api.MergeEntries(source, target, result, combined);
+        }
+    }
+
+    private async Task<MiniLcmApiFixture> CreateOlderApp()
+    {
+        var device = MiniLcmApiFixture.Create(seedWs: false, projectId: _fixture.GetService<CurrentProjectService>().ProjectData.Id);
+        await device.InitializeAsync();
+        return device;
+    }
+
+    /// <summary>Applies what an app with the old rules knows</summary>
+    /// <returns>what it doesn't, as it stores that</returns>
+    private async Task<List<(ChangeEntity<IChange> Change, string Stored)>> Receive(MiniLcmApiFixture device, Func<ChangeEntity<IChange>, bool> isByOldApp)
+    {
+        var commits = (await _fixture.DataModel.GetChanges(new SyncState(new Dictionary<Guid, long>()))).MissingFromClient;
+        var readUnknown = OlderApp.UnknownChanges(_fixture.HarmonyConfig, OldRulesVersion);
+        List<(ChangeEntity<IChange> Change, string Stored)> unknown = [];
+        foreach (var commit in commits)
+        {
+            foreach (var change in commit.ChangeEntities.Where(isByOldApp))
+                change.AuthoredModelVersion = OldRulesVersion;
+            // An app that doesn't know a change stores it, but applies nothing
+            foreach (var change in commit.ChangeEntities.ToArray())
+            {
+                if (readUnknown(change.Change) is not { } stored) continue;
+                unknown.Add((change, stored));
+                commit.ChangeEntities.Remove(change);
+            }
+        }
+        await ((ISyncable)device.DataModel).AddRangeFromSync(commits);
+        return unknown;
+    }
+
+    private static async Task Upgrade(MiniLcmApiFixture device, List<(ChangeEntity<IChange> Change, string Stored)> unknown)
+    {
+        device.DbContext.ChangeTracker.Clear();
+        device.DbContext.AddRange(unknown.Select(u => u.Change));
+        await device.DbContext.SaveChangesAsync();
+        foreach (var (change, stored) in unknown) await OlderApp.StoreChange(device, change, stored);
+        await OlderApp.StoreModelVersion(device.DataModel, OldRulesVersion);
+
+        (await device.DataModel.ReconcileModelVersions()).StoredVersion.Should().Be(OldRulesVersion);
+    }
+
     private async Task Apply(params IChange[] changes)
     {
         foreach (var change in changes) await _fixture.DataModel.AddChange(Guid.NewGuid(), change);
@@ -286,9 +417,17 @@ public class ModelVersionUpgradeTests : IAsyncLifetime
         ..await SnapshotRows("Variant"), ..await SnapshotRows("VariantType")
     ];
 
-    private async Task<string[]> SnapshotRows(string typeName)
+    private static async Task<string[]> LatestSnapshots(MiniLcmApiFixture device) =>
+    [
+        ..await SnapshotRows("Entry", device), ..await SnapshotRows("Sense", device), ..await SnapshotRows("ExampleSentence", device),
+        ..await SnapshotRows("ComplexFormComponent", device), ..await SnapshotRows("Variant", device)
+    ];
+
+    private Task<string[]> SnapshotRows(string typeName) => SnapshotRows(typeName, _fixture);
+
+    private static async Task<string[]> SnapshotRows(string typeName, MiniLcmApiFixture device)
     {
-        return await _fixture.DbContext.Database.SqlQuery<string>($"""
+        return await device.DbContext.Database.SqlQuery<string>($"""
             SELECT "EntityId" || ' ' || "CommitId" || ' ' || "EntityIsDeleted" || ' ' || "References" || ' ' || "Entity" AS "Value"
             FROM (
                 SELECT s.*, row_number() OVER (PARTITION BY s."EntityId" ORDER BY c."DateTime" DESC, c."Counter" DESC, c."Id" DESC) AS "Rank"

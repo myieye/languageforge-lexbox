@@ -13,10 +13,12 @@ public class SyncedCommit : Commit
         HybridDateTime = hybridDateTime;
     }
 
-    public static SyncedCommit Create(DateTimeOffset time, params IChange[] changes)
+    public static SyncedCommit Create(DateTimeOffset time, params IChange[] changes) => Create(new HybridDateTime(time, 0), changes);
+
+    public static SyncedCommit Create(HybridDateTime time, params IChange[] changes)
     {
         var id = Guid.NewGuid();
-        return new SyncedCommit(id, new HybridDateTime(time, 0))
+        return new SyncedCommit(id, time)
         {
             ClientId = Guid.NewGuid(),
             ChangeEntities =

@@ -17,5 +17,12 @@ public class ObjectWithIdOverride : AutoFakerGeneratorOverride
         {
             obj.DeletedAt = null;
         }
+        if (context.Instance is IMergeable merged)
+        {
+            // Only in the snapshots of CRDT projects, not part of the API
+            merged.Merged = null;
+            merged.FromMerged = null;
+            merged.MergedHere = null;
+        }
     }
 }

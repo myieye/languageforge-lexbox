@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
@@ -42,7 +43,8 @@ public record Variant : IObjectWithId<Variant>
     [MiniLcmInternal]
     public Guid? MaybeId => _id == Guid.Empty ? null : _id;
 
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Another delete keeps the time of the first one, see <see cref="Entry.DeletedAt"/></summary>
+    public DateTimeOffset? DeletedAt { get; set => field = value is null ? null : field ?? value; }
     public virtual required Guid VariantEntryId { get; set; }
     public string? VariantHeadword { get; set; }
     /// <summary>For a link to a sense, always the entry the sense is in: the link goes with it when it moves</summary>
@@ -54,6 +56,14 @@ public record Variant : IObjectWithId<Variant>
     /// <summary>Same name and meaning as in FieldWorks: true leaves the variant's own entry out of the dictionary</summary>
     public virtual bool HideMinorEntry { get; set; }
     public virtual RichMultiString Comment { get; set; } = new();
+
+    /// <summary>
+    /// CRDT projects only: a merge deleted this link, because it would have linked an entry to itself or repeated another link.
+    /// It still has the ends it had, so that undoing the merge can bring it back. Also set on a link that repeated another one
+    /// when it was added, because that one may only be there through a merge.
+    /// </summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool DroppedByMerge { get; set; }
 
     public (Guid VariantEntryId, Guid TargetId) Ends() => (VariantEntryId, MainSenseId ?? MainEntryId);
 
@@ -92,6 +102,7 @@ public record Variant : IObjectWithId<Variant>
             Types = [..Types.Select(t => t.Copy())],
             HideMinorEntry = HideMinorEntry,
             Comment = Comment.Copy(),
+            DroppedByMerge = DroppedByMerge,
         };
     }
 

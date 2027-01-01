@@ -345,6 +345,19 @@ public class WriteNormalizationTests
     }
 
     [Fact]
+    public async Task MergeEntries_NormalizesAllToNfd()
+    {
+        Entry[] entries = [NfcTestData.CreateNfcEntryWithSenses(), NfcTestData.CreateNfcEntryWithSenses(), NfcTestData.CreateNfcEntryWithSenses()];
+        var combined = new Dictionary<Guid, Guid> { [Guid.NewGuid()] = Guid.NewGuid() };
+
+        await _normalizingApi.MergeEntries(entries[0], entries[1], entries[2], combined);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle(i => i.Method.Name == nameof(IMiniLcmApi.MergeEntries)).Subject;
+        for (var i = 0; i < entries.Length; i++) AssertNormalizedToNfd((Entry)call.Arguments[i]!, entries[i]);
+        call.Arguments[3].Should().Be(combined);
+    }
+
+    [Fact]
     public async Task CreateEntry_WithNestedSenses_NormalizesToNfd()
     {
         var entry = NfcTestData.CreateNfcEntryWithSenses();

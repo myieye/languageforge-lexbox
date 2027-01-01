@@ -27,6 +27,23 @@ public enum MorphTypeKind
     DiscontiguousPhrase,
 }
 
+public static class MorphTypeKindExtensions
+{
+    /// <summary>FieldWorks has two kinds of forms, one for affixes and one for everything else. An entry can't change from one to the other</summary>
+    public static bool IsAffix(this MorphTypeKind morphType)
+    {
+        return morphType is MorphTypeKind.Circumfix
+            or MorphTypeKind.Infix
+            or MorphTypeKind.Prefix
+            or MorphTypeKind.Simulfix
+            or MorphTypeKind.Suffix
+            or MorphTypeKind.Suprafix
+            or MorphTypeKind.InfixingInterfix
+            or MorphTypeKind.PrefixingInterfix
+            or MorphTypeKind.SuffixingInterfix;
+    }
+}
+
 public class MorphType : IPossibility, IObjectWithId<MorphType>
 {
     public virtual Guid Id { get; set; }
