@@ -28,7 +28,9 @@ public static class StringNormalizer
     public static RichString? Normalize(RichString? richString)
     {
         if (richString is null) return null;
-        return new RichString([.. richString.Spans.Select(span => span with
+        // FieldWorks doesn't keep pieces without text. A text that has no other ones stays, so that it can still be refused or cleared
+        var spans = richString.IsEmpty ? richString.Spans : richString.Spans.Where(span => span.Text.Length > 0);
+        return new RichString([.. spans.Select(span => span with
         {
             Text = span.Text.Normalize(Form)
         })]);

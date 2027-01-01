@@ -413,6 +413,20 @@ public class WriteNormalizationTests
 
     #region JsonPatch Tests
 
+    private static readonly RichSpan _text = new() { Text = "ab", Ws = "en" };
+    private static readonly RichSpan _noText = new() { Text = "", Ws = "en", Bold = RichTextToggle.On };
+
+    /// <summary>FieldWorks doesn't keep them, so the next sync would see a difference</summary>
+    [Fact]
+    public void PiecesWithoutText_AreLeftOutOfAText()
+    {
+        StringNormalizer.Normalize(new RichString([_text, _noText])).Spans.Should().Equal(_text);
+        StringNormalizer.Normalize(new RichString([_noText, _text])).Spans.Should().Equal(_text);
+        StringNormalizer.Normalize(new RichString([_text, _noText, _text])).Spans.Should().Equal(_text with { Text = "abab" });
+        // The validators refuse it, so it has to stay recognizable
+        StringNormalizer.Normalize(new RichString([_noText])).IsEmpty.Should().BeTrue();
+    }
+
     [Fact]
     public async Task UpdateEntry_JsonPatch_NormalizesValuesToNfd()
     {
