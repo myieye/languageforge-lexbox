@@ -219,12 +219,17 @@ public class MiniLcmRepository(
         (queryable, options) = await FilterAndSortEntries(query, options ?? QueryOptions.Default);
 
         queryable = options.ApplyPaging(queryable);
+        // The sort carries what it selects past every row before the page, and complete words are big
+        var sortOnlyIds = options is { Offset: > 0, Count: not QueryOptions.QueryAll };
         var complexFormComparer = TextComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
         await EnsureConnectionOpen();//sometimes there can be a race condition where the collations arent setup
         //separate statements for the entries and their children, so one snapshot keeps the graph consistent for sync.
         //Held while the caller consumes the stream: in WAL mode that only delays checkpoints
         await using var readTransaction = await dbContext.Database.BeginReadTransaction();
-        await foreach (var chunk in AsyncExtensions.AsAsyncEnumerable(queryable).Chunk(EntryChunkSize))
+        var chunks = sortOnlyIds
+            ? LoadInOrder(await AsyncExtensions.ToListAsync(queryable.Select(e => e.Id)))
+            : AsyncExtensions.AsAsyncEnumerable(queryable).Chunk(EntryChunkSize);
+        await foreach (var chunk in chunks)
         {
             await LoadEntryChildren(chunk);
             foreach (var entry in chunk)
@@ -232,6 +237,15 @@ public class MiniLcmRepository(
                 entry.Finalize(complexFormComparer);
                 yield return entry;
             }
+        }
+    }
+
+    private async IAsyncEnumerable<Entry[]> LoadInOrder(List<Guid> sortedIds)
+    {
+        foreach (var ids in sortedIds.Chunk(EntryChunkSize))
+        {
+            var entries = (await AsyncExtensions.ToListAsync(Entries.Where(e => ids.Contains(e.Id)))).ToDictionary(e => e.Id);
+            yield return [.. ids.Select(id => entries[id])];
         }
     }
 
