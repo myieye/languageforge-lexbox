@@ -13,14 +13,10 @@
   import type {IconClass} from '$lib/icon-class';
   import {
     ALL_AUTHORS,
-    applyMultiSelectValue,
     authorFilterKey,
     createDefaultActivityFilters,
-    isAllFilterSelection,
-    resolveFilterKeys,
     wellKnownAuthorKeyToLabel,
     type ActivityFilters,
-    type MultiFilterSelection,
   } from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
   import {useAuthorColors} from './author-color-service.svelte';
@@ -54,10 +50,6 @@
     {initialValue: []},
   );
 
-  const authorKeys = $derived(authors.map(authorFilterKey));
-
-  const authorSelectValue = $derived(resolveFilterKeys(filters.authorFilterKeys, authorKeys));
-
   const sortLabels = $derived<Record<ActivitySort, string>>({
     [ActivitySort.NewestFirst]: $t`Newest first`,
     [ActivitySort.OldestFirst]: $t`Oldest first`,
@@ -79,13 +71,8 @@
     return author?.authorName ?? key;
   }
 
-  function allCheckState(selected: MultiFilterSelection, allKeys: string[]): boolean | 'some' {
-    if (selected === 'all' || isAllFilterSelection(selected, allKeys)) return true;
-    return selected.length > 0 && 'some';
-  }
-
   function onAuthorValueChange(value: string[]) {
-    filters.authorFilterKeys = applyMultiSelectValue(value, authorKeys, ALL_AUTHORS, filters.authorFilterKeys);
+    filters.authorFilterKeys = value.includes(ALL_AUTHORS) ? [] : value;
   }
 </script>
 
@@ -93,12 +80,10 @@
   <div class="flex flex-wrap gap-2">
     <SidebarTrigger icon="i-mdi-menu" class="aspect-square p-0 shrink-0" />
 
-    <Select.Root type="multiple" value={authorSelectValue} onValueChange={onAuthorValueChange}>
+    <Select.Root type="multiple" value={filters.authorFilterKeys} onValueChange={onAuthorValueChange}>
       <Select.Trigger multiple class="w-32 max-w-full grow">
-        {#if isAllFilterSelection(filters.authorFilterKeys, authorKeys)}
+        {#if !filters.authorFilterKeys.length}
           {$t`All authors`}
-        {:else if filters.authorFilterKeys.length === 0}
-          {$t`No authors`}
         {:else if filters.authorFilterKeys.length === 1}
           {@const selectedAuthor = authors.find(a => authorFilterKey(a) === filters.authorFilterKeys[0])}
           <AuthorLabel authorId={selectedAuthor?.authorId} authorName={selectedAuthor?.authorName} />
@@ -108,7 +93,7 @@
       </Select.Trigger>
       <Select.Content>
         <Select.Item value={ALL_AUTHORS} label={$t`All authors`}
-          checkState={allCheckState(filters.authorFilterKeys, authorKeys)}>
+          checkState={!filters.authorFilterKeys.length}>
           <span class="font-semibold">{$t`All authors`}</span>
         </Select.Item>
         <Select.Separator />

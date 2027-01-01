@@ -16,7 +16,7 @@ was before and after. If a word, meaning or example sentence was deleted, you ca
 [restore it](/fw-lite/faq#i-deleted-a-word-by-mistake-can-i-get-it-back) there.
 
 - **All authors** shows only the changes of the people you tick. Changes without a name are listed as
-  **Unknown**.
+  **Unknown**. With nobody ticked you see everyone's changes.
 - **Activity type** shows only some kinds of change. They are in groups, such as **Words**,
   **Meanings** and **Examples**. Tick a whole group, or open it and tick single kinds, such as
   **Delete word**. With nothing ticked you see everything.

@@ -5605,10 +5605,6 @@ msgstr "Belum ada sistem penulisan analisis yang dikonfigurasi."
 msgid "No audio"
 msgstr "Tidak ada audio"
 
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr ""
-
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
 msgid "No changes"

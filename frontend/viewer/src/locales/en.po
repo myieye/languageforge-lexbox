@@ -5600,10 +5600,6 @@ msgstr "No analysis writing systems configured."
 msgid "No audio"
 msgstr "No audio"
 
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "No authors"
-
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
 msgid "No changes"
