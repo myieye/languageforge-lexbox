@@ -239,7 +239,8 @@ public class VersionRestoreService(
         }
 
         var pictureChanges = new List<IChange>();
-        foreach (var (old, index) in version.Pictures.Select((p, i) => (p, i)))
+        var newIds = new Dictionary<Guid, Guid>();
+        foreach (var old in version.Pictures)
         {
             if (restored.Pictures.Find(p => p.Id == old.Id) is { } picture)
             {
@@ -251,13 +252,14 @@ public class VersionRestoreService(
             // one that was moved to another sense stays there
             else if (await repo.GetPictureOwner(old.Id) is null)
             {
-                bool IsThere(Picture p) => restored.Pictures.Exists(r => r.Id == p.Id);
-                var between = new BetweenPosition(version.Pictures.Take(index).LastOrDefault(IsThere)?.Id, version.Pictures.Skip(index).FirstOrDefault(IsThere)?.Id);
+                Guid[] there = [.. version.Pictures.Select(p => newIds.GetValueOrDefault(p.Id, p.Id)).Where(id => id == old.Id || restored.Pictures.Exists(r => r.Id == id))];
+                var place = Array.IndexOf(there, old.Id);
+                var between = new BetweenPosition(place > 0 ? there[place - 1] : null, place + 1 < there.Length ? there[place + 1] : null);
                 picture = old.Copy();
                 picture.Caption = StringNormalizer.Normalize(old.Caption);
                 picture.Order = OrderPicker.PickOrder(restored.Pictures, between);
                 // That can come back too, and FieldWorks refuses a picture that is there twice
-                if (await repo.IsPictureInDeletedSense(old.Id)) picture.Id = Guid.NewGuid();
+                if (await repo.IsPictureInDeletedSense(old.Id)) picture.Id = newIds[old.Id] = Guid.NewGuid();
                 restored.Pictures.Add(picture);
                 restored.Pictures.Sort(Picture.ComparePictures);
                 pictureChanges.Add(new CreateSensePictureChange(picture, current.Id, between));

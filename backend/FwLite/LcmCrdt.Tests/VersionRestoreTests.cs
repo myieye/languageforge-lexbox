@@ -255,6 +255,27 @@ public class VersionRestoreTests : IAsyncLifetime
         restored.Should().BeEquivalentTo(before, o => o.For(e => e.Senses).For(s => s.Pictures).Exclude(p => p.Order));
     }
 
+    /// <summary>They come back with new ids then, because the other sense can come back with them too</summary>
+    [Theory]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 0 })]
+    [InlineData(new[] { 1 })]
+    [InlineData(new[] { 2 })]
+    [InlineData(new[] { 0, 2 })]
+    public async Task PicturesMovedToASenseThatWasDeleted_ComeBackInTheirPlace(int[] stay)
+    {
+        var entry = await CreateFullEntry("first");
+        var before = await Edit(entry.Id, e => e.Senses[0].Pictures.AddRange([NewPicture("second"), NewPicture("third")]));
+        var version = (await Commits(before.Senses[0].Id))[^1];
+        var other = await Api.CreateSense(entry.Id, new Sense());
+        foreach (var i in new[] { 0, 1, 2 }.Except(stay)) await Api.MovePicture(entry.Id, other.Id, before.Senses[0].Pictures[i].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteSense(entry.Id, other.Id);
+
+        await Restore(version, before.Senses[0].Id);
+
+        (await Get(entry.Id)).Senses[0].Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("first", "second", "third");
+    }
+
     [Fact]
     public async Task PictureThatIsInAnotherSenseNow_StaysThere()
     {
