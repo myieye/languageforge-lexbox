@@ -12,14 +12,21 @@ namespace LcmCrdt.Tests.Changes;
 /// so replaying them must keep every link that was live there.
 /// </summary>
 /// <remarks>
-/// Set <c>OLD_LINK_HISTORY_SEEDS</c> to <c>first-last</c> for a long run. Three of the first 420 histories differ. 188 and 395 keep a link that the old
-/// app lost: it was added under an entry that its sense had already left, and that entry was deleted. That is better, the sense is still there.
-/// 328 loses a link: somebody added a second link to a sense that had moved, the sense moved back, and meanwhile a link was refused for closing
-/// a loop with the first one only. A replay has one link there, so it accepts that one, and then refuses the link that the sync adds.
+/// Set <c>OLD_LINK_HISTORY_SEEDS</c> to <c>first-last</c> for a long run. Six of the first 600 histories differ, each for one of two reasons.
+/// A link is kept that the old app lost: it was added under an entry that its sense had already left, and that entry was deleted. That is better,
+/// the sense is still there. Or another link is refused for closing a loop: somebody added a second link to a sense that had moved, the sense moved back,
+/// and meanwhile a link was refused for closing a loop with the first one only. A replay has one link there, so it accepts that one, and then refuses the
+/// link that the sync adds.
 /// </remarks>
 public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmApiFixture>
 {
     private const int OldVersion = LcmCrdtKernel.LinksModelVersion - 1;
+    private static readonly Dictionary<int, string> KnownDifferences = new()
+    {
+        [188] = KeepsOne, [328] = RefusesAnother, [395] = KeepsOne, [430] = KeepsOne, [525] = RefusesAnother, [549] = KeepsOne,
+    };
+    private const string KeepsOne = "keeps a link whose sense had left the deleted entry", RefusesAnother = "refuses another link for a loop";
+    private DateTimeOffset _nextHistory = DateTimeOffset.UtcNow.AddYears(-1);
 
     [Fact]
     public async Task NoLiveLinkIsLostAndNoDeadOneComesBack()
@@ -38,12 +45,17 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             var links = (await fixture.Api.GetEntriesByIds(oldApp.Entries)).SelectMany(e => e.Components)
                 .Select(c => (c.ComplexFormEntryId, c.ComponentSenseId ?? c.ComponentEntryId)).ToArray();
             links.Should().OnlyHaveUniqueItems();
-            if (oldApp.LiveLinks.Except(links).Any()) differences.Add($"{seed} loses a link");
-            // It would be added to FieldWorks
-            if (links.Except(oldApp.LiveLinks).Any()) differences.Add($"{seed} brings back a link");
+            var (lost, broughtBack) = (oldApp.LiveLinks.Except(links).ToArray(), links.Except(oldApp.LiveLinks).ToArray());
+            if (lost.Length + broughtBack.Length > 0)
+            {
+                var keeps = lost.Length == 0 && broughtBack.All(oldApp.LostWithAnEntryThatTheSenseHadLeft.Contains);
+                var refuses = lost.Length > 0 && broughtBack.Length > 0 && broughtBack.All(oldApp.RefusedForALoop.Contains)
+                    && await lost.ToAsyncEnumerable().AllAsync(async (link, _) => await oldApp.WouldCloseALoop(link, links));
+                differences.Add($"{seed} {(keeps ? KeepsOne : refuses ? RefusesAnother : $"loses {lost.Length} links and brings back {broughtBack.Length}, which would be added to FieldWorks")}");
+            }
             live += oldApp.LiveLinks.Length;
         }
-        differences.Should().BeEmpty();
+        differences.Should().Equal(KnownDifferences.Where(known => known.Key >= seeds[0] && known.Key <= seeds[^1]).Select(known => $"{known.Key} {known.Value}"));
         live.Should().BeGreaterThan(seeds[^1] - seeds[0], "otherwise nothing was tested");
     }
 
@@ -85,13 +97,15 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
 
     private async Task Receive(IEnumerable<IChange> history)
     {
-        var time = DateTimeOffset.UtcNow.AddDays(-1);
+        // After the history before it, which would be replayed otherwise
+        var time = _nextHistory;
         var commits = history.Select((change, i) =>
         {
             var commit = SyncedCommit.Create(time.AddMinutes(i), change);
             commit.ChangeEntities.Single().AuthoredModelVersion = OldVersion;
             return commit;
         }).ToArray();
+        _nextHistory = time.AddMinutes(commits.Length);
         await ((ISyncable)fixture.DataModel).AddRangeFromSync(commits);
     }
 
@@ -104,6 +118,8 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
         private readonly HashSet<Guid> _entries;
         private readonly List<Link> _links = [];
 
+        public HashSet<(Guid, Guid)> LostWithAnEntryThatTheSenseHadLeft { get; } = [];
+        public HashSet<(Guid, Guid)> RefusedForALoop { get; } = [];
         public List<IChange> History { get; }
         public Guid[] Entries { get; }
         /// <summary>Not those to a sense of the complex form itself: FieldWorks refuses them, and the next sync deletes them</summary>
@@ -184,8 +200,19 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             if (_links.Any(l => (l.ComplexForm, l.Entry, l.Sense) == (complexForm, entry, sense))) return;
             if (LinkGraph.WouldCreateLoop(new(complexForm, entry, sense is not null),
                     from => _links.Where(l => l.ComplexForm == from).Select(l => new LinkGraph.Link(from, l.Entry, l.Sense is not null)).ToAsyncEnumerable(),
-                    throughSenses: true).AsTask().Result) return;
+                    throughSenses: true).AsTask().Result)
+            {
+                RefusedForALoop.Add((complexForm, sense ?? entry));
+                return;
+            }
             _links.Add(new Link(id, complexForm, entry, sense));
+        }
+
+        public ValueTask<bool> WouldCloseALoop((Guid ComplexForm, Guid Component) link, (Guid ComplexForm, Guid Component)[] others)
+        {
+            return LinkGraph.WouldCreateLoop(Of(link), from => others.Where(l => l.ComplexForm == from).Select(Of).ToAsyncEnumerable(), throughSenses: true);
+
+            LinkGraph.Link Of((Guid ComplexForm, Guid Component) l) => new(l.ComplexForm, _senses.GetValueOrDefault(l.Component, l.Component), _senses.ContainsKey(l.Component));
         }
 
         private void Delete(Link link)
@@ -199,6 +226,7 @@ public class OldLinkHistoryTests(MiniLcmApiFixture fixture) : IClassFixture<Mini
             History.Add(new DeleteChange<Entry>(entry));
             _entries.Remove(entry);
             foreach (var sense in _senses.Where(s => s.Value == entry).Select(s => s.Key).ToArray()) _senses.Remove(sense);
+            LostWithAnEntryThatTheSenseHadLeft.UnionWith(_links.Where(l => l.Entry == entry && l.Sense is { } s && _senses.ContainsKey(s)).Select(l => (l.ComplexForm, l.Sense!.Value)));
             _links.RemoveAll(l => l.ComplexForm == entry || l.Entry == entry || (l.Sense is { } s && !_senses.ContainsKey(s)));
         }
     }
