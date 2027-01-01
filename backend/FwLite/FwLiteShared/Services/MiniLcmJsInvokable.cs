@@ -98,6 +98,7 @@ public class MiniLcmJsInvokable(
         return _wrappedApi.GetCustomFieldDefinitions().ToArrayAsync();
     }
 
+    [JSInvokable]
     public ValueTask<CustomView[]> GetCustomViews()
     {
         return _wrappedApi.GetCustomViews().ToArrayAsync();

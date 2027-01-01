@@ -651,7 +651,7 @@ public class CustomFieldSyncTests : IAsyncLifetime
         FwData.Save();
         await ExecuteInCrdtDatabase("CREATE TRIGGER lose BEFORE INSERT ON CustomFieldDefinition WHEN new.Name = 'String' BEGIN SELECT RAISE(IGNORE); END");
 
-        await this.Invoking(t => t.Sync()).Should().ThrowAsync<InvalidOperationException>().WithMessage("FW Lite has the custom fields*, but FieldWorks has *");
+        await this.Invoking(t => t.Sync()).Should().ThrowAsync<CustomFieldsDifferException>().WithMessage("Nothing was synced, because FieldWorks Lite has the custom fields*, but FieldWorks has *");
 
         FwDataHasUnsavedChanges.Should().BeFalse("the sync stops before it writes anything");
         (await Texts(FwData)).Should().Equal(Nine("en: text"));
