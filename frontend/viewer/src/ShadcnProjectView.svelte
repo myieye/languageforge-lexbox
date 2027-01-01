@@ -43,7 +43,8 @@
   const projectContext = useProjectContext();
   const addedWords = useAddedWords();
   $effect(() => {
-    if (projectContext.maybeApi) untrack(() => void addedWords.start());
+    const {current} = addedWords;
+    if (projectContext.maybeApi) untrack(() => void current.start());
   });
   // Entries take the names of their parts of speech from this list, and others may have renamed some
   const partsOfSpeech = usePartsOfSpeech();
@@ -100,7 +101,7 @@
       </Route>
       <Route path="/add-words">
         {#if features.write}
-          <AddWordsView/>
+          {#key addedWords.current}<AddWordsView/>{/key}
         {:else if projectContext.featuresLoaded}
           {setTimeout(() => navigate(`${$base.uri}/browse`, {replace: true}))}
         {/if}

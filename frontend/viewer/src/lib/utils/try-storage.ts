@@ -6,9 +6,16 @@ export function tryStorage<R>(action: (storage: Storage) => R): R | undefined {
   }
 }
 
-/** For a deleted project: what was typed there must not turn up when it is downloaded again. */
-export function forgetProject(type: 'crdt' | 'fwdata', code: string): void {
-  tryStorage((storage) => Object.keys(storage)
-    .filter((key) => /^(draft|unsaved)-/.test(key) && key.split(':', 3).slice(1).join(':') === `${type}:${code}`)
-    .forEach((key) => storage.removeItem(key)));
+function draftKeys(storage: Storage, project: string): string[] {
+  return Object.keys(storage).filter((key) => /^(draft|unsaved)-/.test(key) && key.split(':', 3).slice(1).join(':') === project);
+}
+
+/** `project` is its type and code, as in the keys. A picture that was sent is no text, and an empty list is what remains of others. */
+export function hasDrafts(project: string): boolean {
+  return !!tryStorage((storage) => draftKeys(storage, project)
+    .some((key) => !key.startsWith('draft-sent-picture:') && storage.getItem(key) !== '[]'));
+}
+
+export function forgetDrafts(project: string): void {
+  tryStorage((storage) => draftKeys(storage, project).forEach((key) => storage.removeItem(key)));
 }
