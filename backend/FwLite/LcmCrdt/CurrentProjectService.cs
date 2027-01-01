@@ -173,17 +173,18 @@ public class CurrentProjectService(
         await RefreshProjectData();
     }
 
-    public async Task UpdateLastUser(string? userName, string? userId)
+    /// <returns>true if it is another user</returns>
+    public async Task<bool> UpdateLastUser(string? userName, string? userId)
     {
-        if (userName is null && userId is null) return;
-        if (userName != ProjectData.LastUserName || userId != ProjectData.LastUserId)
-        {
-            await using var dbContext = await DbContextFactory.CreateDbContextAsync();
-            await dbContext.ProjectData.ExecuteUpdateAsync(calls => calls
-                .SetProperty(p => p.LastUserName, userName)
-                .SetProperty(p => p.LastUserId, userId));
-            await RefreshProjectData();
-        }
+        if (userName is null && userId is null) return false;
+        var isOther = userId != ProjectData.LastUserId;
+        if (!isOther && userName == ProjectData.LastUserName) return false;
+        await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+        await dbContext.ProjectData.ExecuteUpdateAsync(calls => calls
+            .SetProperty(p => p.LastUserName, userName)
+            .SetProperty(p => p.LastUserId, userId));
+        await RefreshProjectData();
+        return isOther;
     }
 
     /// <returns>true if the role changed</returns>

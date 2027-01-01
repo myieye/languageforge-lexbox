@@ -1,3 +1,4 @@
+import type {IProjectModel} from '$lib/dotnet-types';
 import type {ICombinedProjectsService} from '$lib/dotnet-types/generated-types/FwLiteShared/Projects/ICombinedProjectsService';
 import {forgetDrafts, hasDrafts} from '$lib/utils/try-storage';
 
@@ -23,13 +24,52 @@ export async function forgetUnsavedOnDevice(type: ProjectType, code: string): Pr
   await Promise.all(places.map(async ({forget}) => await forget(`${type}:${code}`)));
 }
 
+type ProjectsService = Pick<ICombinedProjectsService, 'deleteProject' | 'localProjects'>;
+
 /** What isn't saved goes with the project, also if only the rest of its files can't be deleted. If the project stays, that stays too. */
-export async function deleteProjectAndUnsaved(service: Pick<ICombinedProjectsService, 'deleteProject' | 'localProjects'>, code: string): Promise<void> {
+export async function deleteProjectAndUnsaved(service: ProjectsService, code: string): Promise<void> {
+  noteDeletion(code);
   try {
     await service.deleteProject(code);
   } catch (error) {
-    if (!(await service.localProjects()).some((project) => project.crdt && project.code === code)) await forgetUnsavedOnDevice('crdt', code);
+    if ((await localProjects(service)).some((project) => project.crdt && project.code === code)) forgetDeletion(code);
     throw error;
   }
+  await finishDeletion(code);
+}
+
+/** The window can be closed before a deletion is done. So whoever lists the projects does the rest, before one can be downloaded again. */
+export async function localProjects(service: Pick<ProjectsService, 'localProjects'>): Promise<IProjectModel[]> {
+  const projects = await service.localProjects();
+  const deleted = notedDeletions().filter((code) => !projects.some((project) => project.crdt && project.code === code));
+  await Promise.all(deleted.map(finishDeletion));
+  return projects;
+}
+
+async function finishDeletion(code: string): Promise<void> {
   await forgetUnsavedOnDevice('crdt', code);
+  forgetDeletion(code);
+}
+
+const NOTE = 'deleting-project:';
+
+function notedDeletions(): string[] {
+  return inLocalStorage((storage) => Array.from({length: storage.length}, (_, i) => storage.key(i)!).filter((key) => key.startsWith(NOTE)).map((key) => key.slice(NOTE.length))) ?? [];
+}
+
+function noteDeletion(code: string): void {
+  inLocalStorage((storage) => storage.setItem(NOTE + code, ''));
+}
+
+/** Also for a project that is opened: it wasn't deleted after all */
+export function forgetDeletion(code: string): void {
+  inLocalStorage((storage) => storage.removeItem(NOTE + code));
+}
+
+function inLocalStorage<R>(action: (storage: Storage) => R): R | undefined {
+  try {
+    return action(localStorage);
+  } catch (error) {
+    console.warn('Local storage is full or blocked', error);
+  }
 }

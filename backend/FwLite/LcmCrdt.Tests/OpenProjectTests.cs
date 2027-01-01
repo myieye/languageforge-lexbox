@@ -12,6 +12,26 @@ namespace LcmCrdt.Tests;
 public class OpenProjectTests
 {
     [Fact]
+    public async Task SaysWhenAnotherUserSignedIn()
+    {
+        const string file = "another-user.sqlite";
+        if (File.Exists(file)) File.Delete(file);
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddTestLcmCrdtClient();
+        using var host = builder.Build();
+        await using var scope = host.Services.CreateAsyncScope();
+        var projects = scope.ServiceProvider.GetRequiredService<CrdtProjectsService>();
+        var project = await projects.CreateExampleProject("another-user");
+
+        (await projects.UpdateProjectServerInfo(project, "First", "first", UserProjectRole.Editor)).Should().BeTrue();
+        (await projects.UpdateProjectServerInfo(project, "First, renamed", "first", UserProjectRole.Editor)).Should().BeFalse();
+        (await projects.UpdateProjectServerInfo(project, "Second", "second", UserProjectRole.Editor)).Should().BeTrue();
+        project.Data!.LastUserId.Should().Be("second");
+        (await projects.UpdateProjectServerInfo(project, null, null, UserProjectRole.Editor)).Should().BeFalse("nobody is signed in, so it stays theirs");
+        project.Data!.LastUserId.Should().Be("second");
+    }
+
+    [Fact]
     public async Task CanCreateExampleProject()
     {
         var sqliteConnectionString = "exampleproject.sqlite";

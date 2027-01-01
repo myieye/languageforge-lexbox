@@ -122,7 +122,10 @@
         <br />
       {/if}
     {/if}
-    <span class={cn(highlightSenseId === sense.id && 'rounded bg-secondary')}>
+    <span
+      class={cn(highlightSenseId === sense.id && 'rounded bg-secondary')}
+      data-highlighted={highlightSenseId === sense.id || undefined}
+    >
       {#if senses.length > 1}
         {@render senseNumber(i)}
       {/if}
@@ -144,7 +147,10 @@
       </span>
       {#if !hideExamples}
         {#each sense.exampleSentences as example (example.id)}
-          <span class={cn(highlightExampleId === example.id && 'rounded bg-primary/20')}>
+          <span
+            class={cn(highlightExampleId === example.id && 'rounded bg-primary/20')}
+            data-highlighted={highlightExampleId === example.id || undefined}
+          >
             {#each example.sentences as sentence, j (sentence)}
               {@const first = j === 0}
               {@const last = j === example.sentences.length - 1}
