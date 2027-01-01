@@ -14,7 +14,7 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
     /// </summary>
     public string? SaveError { get; private set; }
 
-    /// <summary>For every error, on the thread that saves</summary>
+    /// <summary>For every save that lost changes, on the thread that saves</summary>
     public event Action<string>? SaveFailed;
 
     private void OnSaveFailed(string error)
@@ -23,9 +23,9 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
         SaveFailed?.Invoke(error);
     }
 
-    /// <summary>The error's own message can contain the project's path, so it's left out</summary>
+    /// <summary>Not a <see cref="SaveFailed"/>: the words are in another file. The error's own message can contain the project's path, so it's left out</summary>
     public void WritingSystemsNotSaved(Exception error) =>
-        OnSaveFailed($"The writing systems couldn't be saved ({error.GetType().Name})");
+        SaveError ??= $"The writing systems couldn't be saved ({error.GetType().Name})";
 
     /// <summary>
     /// Set once liblcm couldn't load all of an object that FW Lite reads or changes. It keeps such an object half empty, so from then on nothing may be read or saved.

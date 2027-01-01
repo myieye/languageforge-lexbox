@@ -36,6 +36,8 @@ type ToastOptions = {
   type?: NotificationType;
   timeout?: NotificationDuration;
   description?: string;
+  /** Replaces an open notification that has the same one */
+  id?: string;
 }
 
 /** Those that must all be readable at once, so they aren't piled up */
