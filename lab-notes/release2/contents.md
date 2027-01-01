@@ -20,8 +20,9 @@ State of January 1, 2027. One branch, `claude/lab-release2-together`, on top of 
 | 12 | #298, with #388, #392, #417 | The screens, and three ways in which they lost text |
 | 13 | #362 | Without it links make renaming slow in large projects |
 | 14 | #407 | Late edits in merged words. Version 4 says that apps do this, so it can't come later |
-| 15 | #202, #203, #222, #314, #303 | Custom fields: stored, synced, shown |
-| 16 | #219, #233, #310 | Reversal entries: read, synced, shown |
+| 15 | #385 | What one side moved out of a deleted word is kept on both. FieldWorks merges a word and FW Lite deletes it: its meanings were gone on both sides. It needs nothing that is out; with #143 out, only a new create counts as bringing something back |
+| 16 | #202, #203, #222, #314, #303 | Custom fields: stored, synced, shown |
+| 17 | #219, #233, #310 | Reversal entries: read, synced, shown |
 
 Older states of #134, #135, #139, #157, #174, #191, #206, #242, #277, #303, #316 and #334 came along, because the branches above hold them. Nothing was added to them.
 
@@ -36,30 +37,49 @@ Older states of #134, #135, #139, #157, #174, #191, #206, #242, #277, #303, #316
 | #167, #399, #427 | Drafts, and a save that is refused when somebody else changed the same text |
 | #259, #272 | The note about the lexeme form is stored for good. It needs its own decision |
 | #356 | Saving whole or not at all. Here a merge and its late edits are still one commit each, but reading before them isn't locked |
-| #385 | A meaning moved into a deleted word. A fault of today's version too, independent of this release |
-| #304, #308, #334, #340 and all of model versions 7 to 10 | Release 3 |
+| #308 | Subsenses follow FieldWorks' tree. See below |
+| #304, #334, #340 and all of model versions 7 to 10 | Release 3 |
 | #366, #328 | Direction of texts, allomorphs. Cut out of the merge screen |
 
 ## Numbers that stay forever
 - **Model versions 4, 5 and 6 are the same as on the combined branch**, number by number and type by type (`DataModelSnapshotTests.VerifyModelVersions`).
 - **Stored formats:** the lists of changes and objects are those of the combined branch without release 3's.
-- **Migrations:** the same names and contents as there. No pending model change. Two of later releases are dated before the last ones of this release: `20261223221828_AddExamplesToEntrySearchTable` and `20261229205248_AddReviewMark`. Entity Framework applies what is missing whatever its date, but **give them new dates before they are released**, and run `dotnet ef migrations has-pending-model-changes` then.
+- **Migrations:** the same names and contents as there. No pending model change.
+
+### Migrations that are dated too early
+Entity Framework applies whatever is missing, in the order of the dates, also when something later is there already. So an early date only hurts if a migration needs the schema as it was on that date, or rebuilds a table.
+
+- **Between release 1 and 2 it is the same, and it is safe.** `AddVariants`, `AddCustomFields` and `AddReversalEntries` are dated before `ComponentSenseWithoutForeignKey`, the last one of release 1. They only add tables and columns. `MigrationTests.AProjectOfRelease1_GetsTheSameSchemaAsOneOfDevelop` compares both orders, table by table.
+- **Release 3 has to change nothing for it to work, by reading.** `20261223221828_AddExamplesToEntrySearchTable` only replaces the search table, which release 2 doesn't change, and `20261229205248_AddReviewMark` only adds a table and indexes.
+- **Do this in release 3:** (1) add a test like the one above, with the six migrations of release 2 as what is there already; (2) keep the order of the four migrations of the search table, because each one creates it anew; (3) if one of its migrations ever rebuilds a table, date it after `20261229211016_AddCustomFieldTargets`, because its saved model wouldn't have what release 2 added. New dates for the two aren't needed, and would break the test project that has them recorded.
 
 ## The joining pieces
 `git log --grep '^\[joins'` lists them. Each says which pull requests it joins. Conflicts that are only text are solved in the merges.
 
-**Different from the combined branch on purpose:** without #308 the sync keeps `MergeSync.PlaceSubsensesOfMerged`, which that branch has replaced. Nobody has tested it together with custom fields and reversal entries before.
+**Different from the combined branch on purpose:** without #308 the sync keeps `MergeSync.PlaceSubsensesOfMerged`. It only runs for merges made in FW Lite, and those are switched off in this release, so nobody gets there yet. Random histories (`RandomSubsenseMergeTests`) found that it stopped the sync for good when a merged subsense was moved on to a third word; that is cured. **Turn on merging in Lite projects only together with #308:** with it the tree is never changed by a move, and both sides agree after one sync instead of two. Taking it in now would give it model version 7, which the reviewed mark has on the combined branch, and a new column.
 
 ## Checking by content
 `python3 lab-notes/release2/compare.py origin/claude/lab-groundwork-together HEAD origin/claude/lab-batch38 lab-notes/release2/pull-requests.tsv`
 It follows every line that only the combined branch has to the pull request it is from. `#n` is out. Read `LOST` and `JOIN`: a line that should be here, and one that no pull request has. It found four losses, now cured. Files that only the combined branch has aren't listed, and neither are saved test data, translations and generated types.
 
-## Tested here
-The tests, FwLiteWeb, FwHeadless and `backend/Testing` build; the MAUI app was not built here. svelte-check has no errors, and the 1,105 unit tests of the viewer pass. 610 tests of the sync (merging, custom fields, reversal entries, variants, homographs) and the tests of stored formats and migrations pass. Every test of the pull requests above is here, except 19 that a later one of them renamed or replaced. The rest is left to CI.
+## The independent reading (January 1, 12:00 to 13:00 UTC)
+The differences in the product code of the backend were gone through (not those in tests): lines that only the combined branch has and that no pull request has, lines that only this branch has, and lines that were lost or doubled. The same lists for the viewer were read by title and for what can lose text.
+
+**Faults of this branch, cured:**
+- **Each new word was stored twice**, the second time after its custom texts. A merge had left both versions of the same line.
+- The sync stopped for good after a merge in FW Lite whose subsense was moved on (not reachable yet, see above).
+- A stored patch of a reversal entry's parent threw instead of being left out.
+- Three texts of the guide were mixed up, and the page about merging described an undo that nobody has in this release.
+- Tests: CI was red in 27 tests. Apart from the first fault above all were tests or saved data of the combined branch or of an older pull request.
+
+**The names of tests that are missing:** each is missing on the combined branch too, because a later commit renamed or replaced it.
+
+**Old and new apps:** develop and release 1 store all 99 kinds of changes that this release can send them in the same way, and reading them back gives the same (`OldBuildTests`). The saved sena-3 project of release 1's branch upgrades to model version 6 and syncs.
 
 ## Still to do
-1. Read CI of the branch, and the browser tests of the viewer, which weren't run here.
-2. Read the rest of `JOIN` in the viewer. About 1,340 lines there are on no pull request; those about merging with custom fields were taken over, the others were sorted by the titles of their commits only. First: 4daa03d9 (names of link buttons), 08c66734 (layout of the reversal page), cc41b719 (waiting for the custom fields), 80bc41fb (the Edit word dialog after a merge).
-3. In the sync results, 20746451 and 1aead441 say which words changed after late edits and with new custom fields. Here it is done as on #407 and #303.
-4. The random histories, killed syncs and mixed versions that release 1 went through, above all with the subsenses of merged meanings.
-5. The user guide was merged, not read again. It may mention something that is out.
+1. A run of the real app in a browser with a FieldWorks project: a custom field, a reversal entry, a variant and a merge, at both sizes. Only the browser tests with the demo project ran.
+2. The rest of the sync simulator. `SyncChecks` isn't on this branch. With small changes, in a worktree that isn't pushed, its 36 tests of merged words, killed merges and late work of two FieldWorks users passed with the real Send/Receive, before the last commits about citation forms were merged.
+3. Random merge histories over many seeds (`MERGE_SYNC_HISTORIES`). 120 histories with subsenses, merges on both sides, undo and deletes passed.
+4. The app beside one of release 1 over a real sync. Only their stored changes were compared.
+5. In the sync results, 20746451 and 1aead441 say which words changed after late edits and with new custom fields. Here it is done as on #407 and #303.
+6. When another device merges a word while it is open in the "Edit word" dialog, what was typed stays on the screen but can't be saved or copied with a button (80bc41fb on the combined branch).
