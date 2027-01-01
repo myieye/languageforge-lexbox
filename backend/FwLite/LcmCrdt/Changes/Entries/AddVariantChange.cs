@@ -72,8 +72,8 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
         if (isMissingAnEnd || isRepeated || await context.WouldCreateLoop(variant.ToLink()))
         {
             variant.DeletedAt = commit.DateTime;
-            // One of the two can be here because of a merge. When that is undone, this one is needed
-            variant.DroppedByMerge = isRepeated;
+            // One of the two can be here because of a merge, or this one links other words because of it. When that is undone, this one is needed
+            variant.DroppedByMerge = isRepeated || variantEntryId != VariantEntryId || targetId != (MainSenseId ?? MainEntryId);
         }
 
         return variant;

@@ -75,7 +75,7 @@ internal static class Merges
     {
         while ((await context.GetSnapshot(id))?.Entity.DbObject is IMergeable { DeletedAt: not null, Merged: { } merged } o)
         {
-            if (merged.Moved.All(m => m.Id != moved.Id)) context.Emit(o is Entry ? new RememberMovedChange<Entry>(id, moved) : new RememberMovedChange<Sense>(id, moved));
+            if (!merged.Moved.Any(m => m.IsSameAs(moved))) context.Emit(o is Entry ? new RememberMovedChange<Entry>(id, moved) : new RememberMovedChange<Sense>(id, moved));
             id = merged.IntoId;
         }
         return id;
