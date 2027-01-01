@@ -1,10 +1,14 @@
 import {msg} from 'svelte-i18n-lingui';
-import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
+import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, ISense} from '$lib/dotnet-types';
 import {vt, type ViewText} from './view-text';
 
-interface FieldData {
+export interface FieldData {
   helpId: string;
   label: ViewText;
+  /** One of the few fields the new word dialog offers */
+  newEntry?: true;
+  /** Text with a value per writing system: which ones, and whether it's rich text */
+  text?: {ws: 'vernacular' | 'analysis'; rich: boolean};
 }
 
 interface EntityData {
@@ -22,8 +26,8 @@ type EntityModels = {entry: IEntry; sense: ISense; example: IExampleSentence};
 
 // Model fields with no editor field. A new model field has to be added here or to entityConfig, so it can't be forgotten.
 type NotEditorFields = {
-  // homographNumber and variants aren't shown anywhere yet
-  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber' | 'variantOf' | 'variants';
+  // homographNumber is shown with the headword
+  entry: 'id' | 'deletedAt' | 'senses' | 'homographNumber';
   sense: 'id' | 'deletedAt' | 'entryId' | 'partOfSpeech' | 'exampleSentences';
   example: 'id' | 'deletedAt' | 'senseId';
 };
@@ -37,8 +41,13 @@ type BorrowedFields = {
   example: never;
 };
 
+type FieldDataFor<T> = T extends IRichMultiString ? FieldData & {text: {rich: true}}
+  : T extends IMultiString ? FieldData & {text: {rich: false}}
+  : FieldData & {text?: never};
+
 type EditorFields<E extends keyof EntityModels> = {$label: ViewText} &
-  Record<Exclude<keyof EntityModels[E], NotEditorFields[E]> | BorrowedFields[E], FieldData>;
+  {[F in Exclude<keyof EntityModels[E], NotEditorFields[E]>]: FieldDataFor<EntityModels[E][F]>} &
+  Record<BorrowedFields[E], FieldData>;
 
 export const entityConfig = {
   entry: {
@@ -46,6 +55,8 @@ export const entityConfig = {
     lexemeForm: {
       label: vt(msg`Lexeme form`, msg`Word`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Lexeme_Form_field.htm',
+      text: {ws: 'vernacular', rich: false},
+      newEntry: true,
     },
     morphType: {
       label: msg`Morph type`,
@@ -54,6 +65,8 @@ export const entityConfig = {
     citationForm: {
       label: vt(msg`Citation form`, msg`Display as`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Citation_Form_field.htm',
+      text: {ws: 'vernacular', rich: false},
+      newEntry: true,
     },
     complexForms: {
       label: vt(msg`Complex forms`, msg`Part of`),
@@ -67,13 +80,23 @@ export const entityConfig = {
       label: msg`Components`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Components_field.htm',
     },
+    variantOf: {
+      label: msg`Variant of`,
+      helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Variant_of_field.htm',
+    },
+    variants: {
+      label: msg`Variants`,
+      helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Variants_level_fields/Variants_field.htm',
+    },
     literalMeaning: {
       label: msg`Literal meaning`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Literal_Meaning_field.htm',
+      text: {ws: 'analysis', rich: true},
     },
     note: {
       label: msg`Note`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Entry_level_fields/Note_field.htm',
+      text: {ws: 'analysis', rich: true},
     },
     publishIn: {
       label: vt(msg`Publish Entry in`, msg`Publish Word in`),
@@ -85,14 +108,19 @@ export const entityConfig = {
     gloss: {
       label: msg`Gloss`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/Gloss_field_Sense.htm',
+      text: {ws: 'analysis', rich: false},
+      newEntry: true,
     },
     definition: {
       label: msg`Definition`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/definition_field.htm',
+      text: {ws: 'analysis', rich: true},
+      newEntry: true,
     },
     partOfSpeechId: {
       label: vt(msg`Grammatical info.`, msg`Part of speech`),
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/Grammatical_Info_field.htm',
+      newEntry: true,
     },
     semanticDomains: {
       label: msg`Semantic domains`,
@@ -112,6 +140,7 @@ export const entityConfig = {
     sentence: {
       label: msg`Sentence`,
       helpId: 'User_Interface/Field_Descriptions/Lexicon/Lexicon_Edit_fields/Sense_level_fields/example_field.htm',
+      text: {ws: 'vernacular', rich: true},
     },
     translations: {
       label: msg`Translation`,
@@ -125,12 +154,14 @@ export const entityConfig = {
 } as const satisfies {[E in keyof EntityModels]: EditorFields<E>};
 
 export type EntityType = keyof typeof entityConfig;
+export const entityTypes = Object.keys(entityConfig) as EntityType[];
 export type EntityFields<T extends EntityType> = Exclude<keyof (typeof entityConfig[T]), '$label'> & string;
 export type EntityConfig<T extends EntityType> = {$label: ViewText} & Record<EntityFields<T>, FieldData> & EntityData;
 export type ViewFieldId<T extends EntityType> = Exclude<EntityFields<T>, BorrowedFields[T]>;
 export type EntryFieldId = ViewFieldId<'entry'>;
 export type SenseFieldId = ViewFieldId<'sense'>;
 export type ExampleFieldId = ViewFieldId<'example'>;
+/** Unique across the three entities, so code can pass one without its entity. Ids made at run time must be too. */
 export type FieldId = EntryFieldId | SenseFieldId | ExampleFieldId;
 
 export function getEntityConfig<T extends EntityType>(entityType: T): EntityConfig<T> {
@@ -143,4 +174,14 @@ export function isBorrowedField(entityType: EntityType, fieldId: string): fieldI
 
 export function entityFieldIds<T extends EntityType>(entityType: T): EntityFields<T>[] {
   return Object.keys(entityConfig[entityType]).filter((k): k is EntityFields<T> => k !== '$label');
+}
+
+/** A field by an id that may come from stored data, e.g. a view or change saved by another version. */
+export function findField(entityType: EntityType, fieldId: string): FieldData | undefined {
+  if (!(entityFieldIds(entityType) as string[]).includes(fieldId)) return undefined;
+  return (entityConfig[entityType] as unknown as Record<string, FieldData>)[fieldId];
+}
+
+export function newEntryFieldIds(): FieldId[] {
+  return entityTypes.flatMap(type => (entityFieldIds(type) as FieldId[]).filter(id => findField(type, id)?.newEntry));
 }

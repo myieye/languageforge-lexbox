@@ -413,6 +413,7 @@ for (const entry of entries) {
 }
 
 /** The ids FieldWorks uses */
+// As in CanonicalVariantTypes.cs
 export const variantTypes: IVariantType[] = [
   {id: '3942addb-99fd-43e9-ab7d-99025ceb0d4e', name: {en: 'Unspecified Variant'}},
   {id: '024b62c9-93b3-41a0-ab19-587a0030219a', name: {en: 'Dialectal Variant'}},

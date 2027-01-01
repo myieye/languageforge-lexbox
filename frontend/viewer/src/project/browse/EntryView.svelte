@@ -36,6 +36,7 @@
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import {ResizableHandle, ResizablePane, ResizablePaneGroup} from '$lib/components/ui/resizable';
   import {IsExtraLarge} from '$lib/hooks/is-extra-large.svelte';
+  import VariantOfLine from '$lib/entry-editor/VariantOfLine.svelte';
   import ReadonlyChip from './ReadonlyChip.svelte';
 
   type DictionaryPreviewMode = 'show' | 'hide' | 'sticky';
@@ -272,7 +273,7 @@
 <div class="h-full flex flex-col relative">
   {#if entry}
     <header>
-      <div class="max-md:p-2 md:mb-4 flex justify-between">
+      <div class={cn('max-md:p-2 flex justify-between', !entry.variantOf.length && 'md:mb-4')}>
         {#if showClose && onClose}
           <XButton onclick={onClose} size="icon" />
         {/if}
@@ -308,6 +309,7 @@
           <EntryMenu {entry} />
         </div>
       </div>
+      <VariantOfLine {entry} class="px-4 pb-2 max-md:text-center md:mb-2" />
       {#if deleted}
         {@const entity = pt($t`entry`, $t`word`, viewService.currentView)}
         <div class="mb-2 px-2">

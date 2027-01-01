@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import {ViewBase, type IEntry, type ISense, type MorphTypeKind} from '$lib/dotnet-types';
+  import type {IEntry, ISense, MorphTypeKind} from '$lib/dotnet-types';
   import {createEntryOptions} from '$lib/create-entry-options';
   import {tick, untrack} from 'svelte';
   import {locale, t} from 'svelte-i18n-lingui';
@@ -20,7 +20,7 @@
   import {useDialogsService} from '$lib/services/dialogs-service.js';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import {isSubmitEnter} from '$lib/utils/submit-on-enter';
-  import {pt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import * as Editor from '$lib/components/editor';
   import Icon from '$lib/components/ui/icon/icon.svelte';
   import DuplicateCheckSection from './duplicate-check/DuplicateCheckSection.svelte';
@@ -29,9 +29,11 @@
   import SenseEditorPrimitive from './object-editors/SenseEditorPrimitive.svelte';
   import AddSenseButton from './object-editors/AddSenseButton.svelte';
   import type {WsInputNote} from '$lib/components/field-editors';
-  import type {EntryFieldId} from '$lib/views/entity-config';
+  import {entityConfig, findField, type EntryFieldId} from '$lib/views/entity-config';
+  import {showsField} from '$lib/views/view-data';
   import {morphTypeLabel, useMorphTypesService} from '$project/data/morph-types.svelte';
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
+  import {newEntryFields} from './new-entry-fields';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
 
   let open = $state(false);
@@ -42,6 +44,8 @@
   let sense = $state<ISense | undefined>(untrack(() => defaultSense(entry.id)));
 
   const viewService = useViewService();
+  // The view when the dialog opened: a synced change to it must not hide what the user typed
+  let view = $state.raw(viewService.currentView);
   const writingSystemService = useWritingSystemService();
   const publicationService = usePublications();
   const dialogsService = useDialogsService();
@@ -67,7 +71,8 @@
   const morphType = new NewEntryMorphType({
     entry: () => entry,
     vernacularWsIds: () => writingSystemService.vernacularNoAudio.map(ws => ws.wsId),
-    alwaysShowPicker: () => viewService.currentView.base === ViewBase.FieldWorks,
+    alwaysShowPicker: () => showsField(view, 'morphType'),
+    citationFormOnly: () => !fields.includes('lexemeForm'),
     morphTypes,
   });
 
@@ -148,13 +153,22 @@
     if (morphType.blocked) return false; // shown under the lexeme form
     // Allow entries with only an audio lexeme-form or citation-form to be created
     if (!(writingSystemService.first(storedEntry.lexemeForm) ?? writingSystemService.first(entry.citationForm))) {
-      errors.push(pt($t`Lexeme form or Citation form is required`, $t`Word or Display as is required`, viewService.currentView));
+      const [headwordField, ...others] = (['lexemeForm', 'citationForm'] as const).filter(id => fields.includes(id));
+      const label = pt($tvt(entityConfig.entry[headwordField].label), viewService.currentView);
+      errors.push(others.length
+        ? pt($t`Lexeme form or Citation form is required`, $t`Word or Display as is required`, viewService.currentView)
+        : $t`${label} is required`);
     }
     return errors.length === 0;
   }
 
   let entryTemplate = $state<Partial<IEntry>>();
   let senseTemplate = $state<Partial<Omit<ISense, 'partOfSpeechId'>>>();
+  const fields = $derived(newEntryFields(view, entryTemplate, senseTemplate));
+  const showSense = $derived(fields.some(id => findField('sense', id)));
+  // The searched text's writing system shows too, even if the view hides it
+  const lexemeFormWs = $derived(writingSystemService.filterWs(writingSystemService.vernacular, view.vernacular
+    && [...view.vernacular, ...Object.keys(entryTemplate?.lexemeForm ?? {}).map(wsId => ({wsId}))]));
   let publishInIsFromTemplate = $state<boolean>();
   $effect(() => {
     if (publishInIsFromTemplate !== false) { // never overwrite once set to false
@@ -181,6 +195,7 @@
       if (requester) requester.resolve(undefined);
       requester = { resolve };
 
+      view = viewService.currentView;
       entryTemplate = newEntry;
       senseTemplate = newSense;
 
@@ -189,7 +204,8 @@
       entry = {...tmpEntry, ...newEntry, senses: [], id: tmpEntry.id};
       morphType.reset();
       addMainPublicationPromise = addMainPublication(entry.id);
-      addSense();
+      if (showSense) addSense();
+      else sense = undefined;
 
       errors = [];
       open = true;
@@ -247,25 +263,20 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown}
-    class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
+    class="grid-rows-[auto_1fr] sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
     </Dialog.DialogHeader>
     <!-- min-w-0: as a grid item this div defaults to min-width:auto, letting long duplicate
-      headword lists widen the dialog instead of truncating -->
-    <div class="min-w-0">
+      headword lists widen the dialog instead of truncating.
+      Only this div scrolls, so the buttons stay in reach; -m-1 p-1 keeps it from clipping focus rings -->
+    <div class="min-w-0 min-h-0 overflow-y-auto -m-1 p-1">
       <span class="sr-only" aria-live="polite">{morphTypeAnnouncement}</span>
-      <OverrideFields shownFields={[
-        'lexemeForm', 'citationForm',
-        ...(morphType.showPicker ? ['morphType'] as const : []),
-        'gloss', 'definition', 'partOfSpeechId',
-        /* only show semantic domains and publications if the "template" set it */
-        ...(entryTemplate?.publishIn?.length ? ['publishIn'] as const : []),
-        ...(senseTemplate?.semanticDomains?.length ? ['semanticDomains'] as const : [])
-        ]}>
+      <OverrideFields shownFields={[...fields, ...(morphType.showPicker ? ['morphType'] as const : [])]}
+        overrides={{vernacular: view.vernacular, analysis: view.analysis}}>
         <Editor.Root bind:this={editor}>
           <Editor.Grid>
-            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes}
+            <EntryEditorPrimitive bind:entry autofocus modalMode newEntry {lexemeFormNotes} {lexemeFormWs}
               onchange={onEntryFieldChanged}
               publishInDescription={entryTemplate?.publishIn?.length ? publishInNote : undefined} />
             {#if sense}
@@ -277,7 +288,7 @@
                   partOfSpeechDescription={partOfSpeechIsFromTemplate ? fromActiveFilter : undefined}
                   semanticDomainsDescription={semanticDomainIsFromTemplate ? fromActiveFilter : undefined} />
               </Editor.SubGrid>
-            {:else}
+            {:else if showSense}
               <div class="col-span-full flex justify-end">
                 <AddSenseButton onclick={addSense} />
               </div>

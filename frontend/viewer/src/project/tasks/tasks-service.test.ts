@@ -215,6 +215,14 @@ describe('tasks service', () => {
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['gloss', ['fr']]]);
       });
 
+      it('knows which context fields hold rich text', () => {
+        const entry = newEntry({senses: [newSense({gloss: {fr: 'mot'}, definition: {fr: {spans: [{text: 'un mot', ws: 'fr'}]}}})]});
+        const [subject] = TasksService.subjects(senseTask, entry);
+        const fr = {...analysisWs, id: 'fr', wsId: 'fr'};
+        const fields = TasksService.contextFields(senseTask, subject, {vernacular: [], analysis: [fr]});
+        expect(fields.map(f => [f.fieldId, f.entity, f.rich])).toStrictEqual([['gloss', 'sense', false], ['definition', 'sense', true]]);
+      });
+
       it('should return a sense', () => {
         let sense: ISense;
         const entry = newEntry({

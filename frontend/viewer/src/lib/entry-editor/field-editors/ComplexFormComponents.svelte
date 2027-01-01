@@ -10,6 +10,7 @@
   import {useViewService} from '$lib/views/view-service.svelte';
   import type {ReadonlyDeep} from 'type-fest';
   import {useLinkedEntries} from '../linked-entries.svelte';
+  import {useRefuseLink} from '../link-loops';
   import {linkLabel, senseLabelInEntry} from '../sense-ref';
 
   type Props = {
@@ -28,6 +29,7 @@
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const refuseLink = useRefuseLink();
   const linkedEntries = useLinkedEntries(() => value.map(c => c.componentEntryId));
 
   function componentLabel(component: IComplexFormComponent): string | undefined {
@@ -37,6 +39,10 @@
       writingSystemService.viewBestHeadwordWithHomograph(componentEntry, viewService.currentView),
       senseLabelInEntry(writingSystemService, viewService.currentView, componentEntry, component.componentSenseId),
     );
+  }
+
+  function refuse({entry: picked, sense}: EntrySenseSelection) {
+    return refuseLink({fromId: entry.id, toId: picked.id, picked, sense});
   }
 
   function addComponent(selection: EntrySenseSelection) {
@@ -67,7 +73,7 @@
 
 <EntryOrSenseItemList bind:items={value} {readonly} orderable {onchange} getEntryId={(e) => e.componentEntryId} getHeadword={componentLabel}>
   {#snippet actions()}
-    <EntryOrSensePicker title={$t`Add component`} pick={(e) => addComponent(e)}
+    <EntryOrSensePicker title={$t`Add component`} {refuse} pick={(e) => addComponent(e)}
       {disableEntry} {disableSense}>
       {#snippet trigger({ props })}
         <Button {...props} icon="i-mdi-plus" size="xs">

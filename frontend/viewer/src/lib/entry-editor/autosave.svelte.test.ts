@@ -104,8 +104,10 @@ describe('Autosave', () => {
       autosave.save(original, typed);
       autosave.save(typed, {...typed, gloss: 'typed and more'}); // before the first is answered
       await settled();
-      expect(onNotSaved).toHaveBeenCalledTimes(1);
       expect(saved.gloss).toBe('typed and more');
+      autosave.save(original, first);
+      expect(onNotSaved).toHaveBeenCalledTimes(1);
+      autosave.save(other, {...other, gloss: 'typed too'});
       expect(takeBack).toHaveBeenCalledTimes(1);
     });
 
@@ -157,4 +159,34 @@ describe('Autosave', () => {
       expect(takeBack).not.toHaveBeenCalled();
     });
   });
+  describe('while a save is still running', () => {
+    type Save = {before: Word; after: Word; resolve: (result?: unknown) => void; reject: (error: Error) => void};
+    let saves: Save[];
+
+      saves = [];
+          save: (before, after) => new Promise((resolve, reject) => saves.push({before, after, resolve, reject})),
+      flushSync();
+    });
+
+    it('sends each edit with only its own change, and is done when all are answered', async () => {
+      const versions = ['v1', 'v2', 'v3'].map(gloss => ({...original, gloss}));
+      versions.forEach((after, i) => autosave.save(versions[i - 1] ?? original, after));
+      expect(saves.map(({before, after}) => [before.gloss, after.gloss])).toEqual([['gloss', 'v1'], ['v1', 'v2'], ['v2', 'v3']]);
+      saves[0].resolve();
+      saves[1].resolve();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(autosave.hasUnsaved('word')).toBe(true);
+      saves[2].resolve();
+    it('reports a refused edit, and still saves the next one', async () => {
+      const first = {...original, gloss: 'refused'};
+      const second = {...first, lexeme: 'accepted'};
+      autosave.save(first, second);
+      saves[0].reject(new Error('refused'));
+      await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(first, ['refused']));
+    it('keeps the edits of another object apart', async () => {
+      const other = {...original, id: 'other'};
+      autosave.save(original, {...original, gloss: 'typed'});
+      expect(autosave.hasUnsaved('other')).toBe(true);
+      expect(saves[1].before).toEqual(other);
+      await vi.waitFor(() => expect(autosave.hasUnsaved('other')).toBe(false));
 });
