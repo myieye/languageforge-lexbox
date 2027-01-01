@@ -1,4 +1,6 @@
 using LcmCrdt.MiniLcmImp;
+using LcmCrdt.Merging;
+using Microsoft.EntityFrameworkCore;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Media;
 using SIL.Harmony;
@@ -27,12 +29,14 @@ public partial class CrdtMiniLcmApi(
     CrdtPluginApi pluginApi,
     CrdtCustomFieldApi customFieldApi,
     CrdtReversalEntryApi reversalEntryApi,
-    DataModel dataModel) : IMiniLcmApi
+    DataModel dataModel,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;
     public CrdtProject Project => projectService.Project;
     /// <summary>What the sync with FieldWorks needs to know and write about merges</summary>
     public CrdtMergeApi Merges => mergeApi;
+    public FieldWorksMergeStore MergesOfFieldWorks => new(dataModel, dbContextFactory);
     /// <inheritdoc cref="DataModel.FindSkippedChange"/>
     public Task<SkippedChange?> FindSkippedChange() => dataModel.FindSkippedChange();
 

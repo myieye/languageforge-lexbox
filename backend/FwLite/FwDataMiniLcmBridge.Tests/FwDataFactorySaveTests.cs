@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using SIL.LCModel;
@@ -242,5 +243,12 @@ public class FwDataFactorySaveTests : IDisposable
         api.Cache.ServiceLocator.GetInstance<ILcmUI>().DisplayMessage(MessageType.Error, "Bad data", "Error", null!);
 
         await _factory.CloseSavedProjectAsync(_project);
+    }
+
+    private sealed record Stopping(CancellationToken ApplicationStopping) : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+        public void StopApplication() { }
     }
 }
