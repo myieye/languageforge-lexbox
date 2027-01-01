@@ -17,8 +17,6 @@ public static class OrderPicker
         }
 
         var items = await siblings.ToListAsync();
-        var previousId = between?.Previous;
-        var nextId = between?.Next;
         return PickFreeOrder(items, item => item.Id, between, movedId);
     }
 
@@ -45,6 +43,8 @@ public static class OrderPicker
         // So, overthinking it is probably not valuable.
         var order = (previous, next) switch
         {
+            // It was put first, and what it was put before was moved to another parent or deleted
+            (null, null) when previousId is null => items.Where(item => getId(item) != movedId).Select(s => s.Order).DefaultIfEmpty(2).Min() - 1,
             // another user deleted items in the meantime?
             (null, null) => items.Select(s => s.Order).DefaultIfEmpty().Max() + 1,
             (_, null) => previous.Order + 1,
@@ -54,7 +54,12 @@ public static class OrderPicker
             _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
         };
         var taken = items.Where(item => getId(item) != movedId).Select(item => item.Order).ToList();
-        if (!taken.Contains(order)) return order;
+        // With only one of its neighbours to go by, because the other one is gone or was moved to its other side,
+        // it still goes directly beside that one, not past others that are nearer than 1
+        var jumpsOver = previous is not null
+            ? nextId is not null && (next is null || next.Order <= previous.Order) && taken.Exists(o => o > previous.Order && o < order)
+            : next is not null && previousId is not null && taken.Exists(o => o < next.Order && o > order);
+        if (!jumpsOver && !taken.Contains(order)) return order;
 
         // Nothing could be placed between two siblings with the same order, so go halfway to the nearest sibling instead.
         // An item without a next id was put last, and one without a previous id first. They go to that end of the list,

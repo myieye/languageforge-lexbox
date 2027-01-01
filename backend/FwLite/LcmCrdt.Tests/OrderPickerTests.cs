@@ -104,6 +104,7 @@ public class OrderPickerTests : IAsyncLifetime
         { "next is gone, previous + 1 is taken", [1, 2, 3], 0, Missing, 1.5 },
         { "next is gone, previous + 1 is taken, another sibling is nearer", [1, 2, 1.5], 0, Missing, 1.25 },
         { "previous is gone, next - 1 is taken", [3, 2, 1], Missing, 0, 2.5 },
+        { "next is gone, another sibling is nearer than previous + 1", [1, 1.5, 3], 0, Missing, 1.25 },
         { "put last, previous + 1 is taken", [1, 2, 3], 0, null, 4 },
         { "put last, previous + 1 is taken by the last sibling", [1, 2], 0, null, 3 },
         { "next was moved above previous, previous + 1 is taken", [3, 1, 4], 0, 1, 3.5 },
@@ -123,6 +124,24 @@ public class OrderPickerTests : IAsyncLifetime
 
         orders.Should().NotContain(result, name);
         result.Should().Be(expected, name);
+    }
+
+    /// <summary>Lists aren't here, because what is picked there while changes are replayed has to stay the same in every version</summary>
+    [Theory]
+    [InlineData(new double[] { 2, 3 }, 1)]
+    [InlineData(new double[] { 1, 1 }, 0)]
+    [InlineData(new double[] { 3, -1.5, 0 }, -2.5)]
+    [InlineData(new double[] { }, 1)]
+    public async Task PickOrder_StaysFirst_WhenTheNextOneIsGone(double[] orders, double expected)
+    {
+        (await OrderPicker.PickOrder(await SeedAndQuery(orders), Between(next: Missing))).Should().Be(expected);
+    }
+
+    /// <summary>Its own order doesn't count, so the same move again changes nothing</summary>
+    [Fact]
+    public async Task PickOrder_KeepsTheFirstOneWhereItIs_WhenTheNextOneIsGone()
+    {
+        (await OrderPicker.PickOrder(await SeedAndQuery([2, 1, 3]), Between(next: Missing), ItemId(1))).Should().Be(1);
     }
 
     [Theory]
