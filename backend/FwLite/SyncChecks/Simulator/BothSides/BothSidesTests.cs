@@ -97,12 +97,32 @@ public class BothSidesTests(ITestOutputHelper output)
         || (word.InFlex is not { Takes: true } && word.InFwLite is not { Takes: true } && word.ByAnother is not { Takes: true } && word.InFlex != word.InFwLite && !BothSetPartsOfSpeech(word) && !CorrectsAnEarlierForm(word, finding)
             && !IsLostBetweenFlexUsersToo(timing, word, finding));
 
-    // When Chorus merges the two, two FieldWorks users get the same: OnlyFlexXFirst and OnlyFlexXSecond of the survey. It puts the old lexeme form back in its place
-    // for an edit of it, and a picture that was added with a file gets the other file when somebody replaces that in the picture that had it.
+    // When Chorus merges the two, see TwoFlexUsers_LoseTheSame. Without it, both edits arrive in the sync and nothing may be lost.
     private static bool IsLostBetweenFlexUsersToo(Timing timing, WordCase word, string finding) =>
-        timing is Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.AfterARolledBackMerge or Timing.AfterTheSync
-        && ((word.CorrectsAnEarlierForm && finding.StartsWith("LOST M.lexeme."))
-            || (word is { InFlex.Name: "picture-file-used-again", InFwLite.Name: "picture-replaced" } && finding.StartsWith("LOST NewPictureX.file")));
+        timing is Timing.DuringTheSync or Timing.WhileAMergeWaits or Timing.AfterARolledBackMerge or Timing.AfterTheSync && finding == LostBetweenFlexUsers(word);
+
+    /// <summary>
+    /// Chorus puts the old lexeme form back in its place for an edit of it, so the form that took its place loses what the edit left alone.
+    /// And a picture that was added with a file gets the other file when somebody replaces that in the picture that had it.
+    /// </summary>
+    private static string? LostBetweenFlexUsers(WordCase word) => (word.InFlex?.Name, word.InFwLite?.Name) switch
+    {
+        ("lexeme-form-swapped", "lexeme-form") => "LOST M.lexeme.seh-Zxxx-x-audio by x: nothing is as before",
+        ("lexeme-form-swapped", "recording-replaced") => $"LOST M.lexeme.seh by x: '{word.Word.Case} allomorph' is as before",
+        ("picture-file-used-again", "picture-replaced") => "LOST NewPictureX.file by x: 'picture P0' is 'picture by l'",
+        _ => null,
+    };
+
+    [Theory]
+    [InlineData(Timing.OnlyFlexXFirst)]
+    [InlineData(Timing.OnlyFlexXSecond)]
+    public async Task TwoFlexUsers_LoseTheSame(Timing timing)
+    {
+        var cases = AllCases(timing).Where(word => LostBetweenFlexUsers(word) is not null).ToArray();
+        cases.Should().HaveCount(3);
+        var findings = await Run(timing, cases);
+        findings.Where(finding => finding.Text.StartsWith("LOST")).Should().BeEquivalentTo(cases.Select(word => ((WordCase?)word, LostBetweenFlexUsers(word)!)));
+    }
 
     // Whoever corrects a lexeme form that FieldWorks has made an allomorph by then corrects that allomorph. The run looks whether it has the correction.
     private static bool CorrectsAnEarlierForm(WordCase word, string finding) => word.CorrectsAnEarlierForm && finding.StartsWith("RULE M.lexeme.");
