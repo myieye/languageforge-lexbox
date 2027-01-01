@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace LcmCrdt.Migrations;
 
 [DbContext(typeof(LcmCrdtDbContext))]
-[Migration("20270101020633_AddIndexOfIdToEntrySearchTable")]
-partial class _20270101020633_AddIndexOfIdToEntrySearchTable
+[Migration("20270101050000_AddRowsOfEntrySearchTable")]
+partial class _20270101050000_AddRowsOfEntrySearchTable
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

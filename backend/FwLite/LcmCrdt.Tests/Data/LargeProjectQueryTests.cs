@@ -165,10 +165,9 @@ public class LargeProjectQueryTests : IAsyncLifetime
         var statement = _recorder.Stop().Should().ContainSingle(sql => sql.StartsWith("DELETE FROM EntrySearchRecord ")).Subject;
 
         var plan = await QueryPlan(statement);
-        plan.Should().Contain(step => step.Contains("IX_EntrySearchRecord_Id"))
-            .And.NotContain(step => step.StartsWith("SCAN EntrySearchRecord_content"));
+        plan.Should().Contain(step => step.StartsWith("SEARCH EntrySearchRow USING PRIMARY KEY"));
         // FTS5 calls everything a scan. With "=" it looks up one row
-        plan.Where(step => step.StartsWith("SCAN EntrySearchRecord ")).Should().OnlyContain(step => step.EndsWith("="));
+        plan.Where(step => step.StartsWith("SCAN EntrySearchRecord ")).Should().ContainSingle().Which.Should().EndWith("=");
         (await _fixture.DbContext.Set<EntrySearchRecord>().CountAsync()).Should().Be(2);
         (await Api.SearchEntries("house").Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
         (await Api.SearchEntries("gloss of nyumba").ToArrayAsync()).Should().BeEmpty();
