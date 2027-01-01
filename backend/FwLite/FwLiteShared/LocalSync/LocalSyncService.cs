@@ -47,11 +47,8 @@ public class LocalSyncService(
         if ((await projectIdentityService.GetIdentity()).RootCommitId is not null)
             throw new InvalidOperationException("Can only download into a project that has no commits yet");
         var syncResults = await dataModel.SyncWith(remote);
-        if (syncResults.IsSynced)
-        {
-            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
-            await syncResultsProcessor.SendNotifications(syncResults);
-        }
+        // No notifications: nobody has the project open yet, and finding out which entry every sense and example belongs to takes longer than the download
+        if (syncResults.IsSynced) await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
         return syncResults;
     }
 }

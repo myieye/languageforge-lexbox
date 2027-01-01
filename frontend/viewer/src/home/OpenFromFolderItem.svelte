@@ -82,7 +82,7 @@
 {#if platformFeatures.features.supportsFolderSync && hasFlag('folder-sync')}
   <ListItem icon="i-mdi-folder-open-outline" class="mb-2" onclick={() => void openFromFolder()} {loading}>
     <span>{$t`Get project from folder...`}</span>
-    <span class="text-sm text-muted-foreground">{$t`From a USB drive or shared folder`}</span>
+    <span class="text-sm text-muted-foreground">{loading ? $t`This can take a few minutes. Please keep the app open.` : $t`From a USB drive or shared folder`}</span>
   </ListItem>
 {/if}
 <NameDialog bind:this={nameDialog} />

@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.MediaServer;
 using Microsoft.Extensions.DependencyInjection;
@@ -79,6 +80,20 @@ public class OpenFromFolderTests : IAsyncLifetime
         project.Data!.Id.Should().Be(ProjectId);
         project.Data.OriginDomain.Should().Be("https://lexbox.org", "so the copy can later sync with Lexbox");
         (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
+    }
+
+    // Working out which entry each of a whole dictionary's senses and examples belongs to took longer than the download
+    [Fact]
+    public async Task ADownloadDoesNotAnnounceEveryEntryAsChanged()
+    {
+        await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        var events = new List<IFwEvent>();
+        using var _ = _otherDevice.GetService<GlobalEventBus>().OnGlobalEvent.Subscribe(e => events.Add(e is ProjectEvent projectEvent ? projectEvent.Event : e));
+
+        await OpenOnOtherDevice();
+
+        events.OfType<EntriesChangedEvent>().Should().BeEmpty();
     }
 
     [Fact]
