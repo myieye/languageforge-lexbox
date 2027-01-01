@@ -1,3 +1,4 @@
+import type {CustomFieldId} from './custom-fields';
 import type {EntityType, EntryFieldId, ExampleFieldId, FieldId, SenseFieldId, ViewFieldId} from './entity-config';
 
 import {ViewBase, type ICustomView, type IViewField} from '$lib/dotnet-types';
@@ -6,12 +7,15 @@ import type {Merge} from 'type-fest';
 export interface TypedViewField<T extends FieldId> extends IViewField {
   fieldId: T;
   show: boolean;
+  /** Only on an entry, sense or example that has text in it */
+  onlyWithText?: boolean;
 }
 
 export type View = Merge<Omit<ICustomView, 'deletedAt'>, {
-  entryFields: TypedViewField<EntryFieldId>[];
-  senseFields: TypedViewField<SenseFieldId>[];
-  exampleFields: TypedViewField<ExampleFieldId>[];
+  // The project's custom fields come after the built-in ones
+  entryFields: TypedViewField<EntryFieldId | CustomFieldId>[];
+  senseFields: TypedViewField<SenseFieldId | CustomFieldId>[];
+  exampleFields: TypedViewField<ExampleFieldId | CustomFieldId>[];
 }>;
 
 export interface RootView extends View {

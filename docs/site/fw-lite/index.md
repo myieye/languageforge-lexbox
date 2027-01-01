@@ -30,6 +30,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 - [Link variants of a word](/fw-lite/variants): other spellings, dialect forms and irregular
   forms.
 - [Merge two words](/fw-lite/merge-words): what to do when a word is in the
+- [Use custom fields](/fw-lite/custom-fields): see and change the fields your team added in
+  FieldWorks Classic.
   dictionary twice, and how to find such words.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 

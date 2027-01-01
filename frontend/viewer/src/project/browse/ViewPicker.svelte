@@ -9,9 +9,18 @@
   import {t} from 'svelte-i18n-lingui';
   import {isCustomView} from '$lib/views/view-data';
   import {ViewBase} from '$lib/dotnet-types';
+  import {isCustomFieldId} from '$lib/views/custom-fields';
+  import {useCustomFieldService} from '$project/data';
 
   let {onClose}: {onClose?: () => void} = $props();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
+
+  const leavesOutCustomFields = $derived.by(() => {
+    const view = viewService.currentView;
+    return isCustomView(view) && customFieldService.current.some((field) => field.valuesAreSynced)
+      && ![...view.entryFields, ...view.senseFields, ...view.exampleFields].some((field) => field.show && isCustomFieldId(field.fieldId));
+  });
 
   function getCurrentView() {
     return viewService.currentView.id;
@@ -59,6 +68,12 @@
     </RadioGroup.Option>
   {/each}
 </RadioGroup.Root>
+
+{#if leavesOutCustomFields}
+  <p class="max-w-80 text-xs text-muted-foreground">
+    {$t`This view doesn't show your project's custom fields. A manager can add them to the view.`}
+  </p>
+{/if}
 
 <div class="not-empty:mt-1">
   <ManageCustomViewsButton {onClose} />

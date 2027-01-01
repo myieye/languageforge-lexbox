@@ -231,8 +231,9 @@ public class Sena3SyncTests : IAsyncLifetime
     [Trait("Category", "Integration")]
     public async Task FirstSyncOfCustomFields_BringsAllTextsAndLeavesFieldWorksAlone()
     {
+        _fwDataApi.ReadCustomFieldValues = false;
         var oldImport = await _fwDataApi.TakeProjectSnapshot() with { CustomFieldDefinitions = null };
-        oldImport.Entries.Should().OnlyContain(e => e.CustomFields == null, "nobody reads them by default");
+        oldImport.Entries.Should().OnlyContain(e => e.CustomFields == null, "an old server didn't know them");
         await _project.Services.GetRequiredService<ProjectImporter>().ImportProject(_crdtApi, oldImport);
         var oldSnapshot = await _crdtApi.TakeProjectSnapshot() with { CustomFieldDefinitions = null };
         foreach (var obj in oldSnapshot.Entries.SelectMany(WithCustomFields)) obj.CustomFields = null;

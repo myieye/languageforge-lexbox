@@ -1,6 +1,7 @@
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {ICustomFieldDefinition} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomFieldDefinition';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
 
 export { }; // for some reason this is required in order to make global changes
@@ -18,6 +19,8 @@ declare global {
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Change a custom view, as another device syncing an edit of it would. */
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
+      /** Replace the project's custom fields, as a sync would after a change in FieldWorks. */
+      setCustomFields: (definitions: ICustomFieldDefinition[]) => void;
       /** The demo has no history until a test sets one. */
       setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
