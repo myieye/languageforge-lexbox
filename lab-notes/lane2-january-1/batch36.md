@@ -15,3 +15,5 @@
 - 04:59 large 02d52dd1c merged, lab/large-38 left out. final CI runs in runs.txt; 1,759 small histories: 0 gone because of it
 - coordinator: after CI of 00c40e239 is read, ff/merge claude/lab-texts-36 c99882f93 into b36, push, no CI
 288 e1dcaac8d52c688770242b1a1b50e23ef7d7d70f base a512d3bf6a5531d91180b5ccbe73dbe51a452c4d 298 186b691d8b86592821ecb94b6e2dba8a81ea7735 407 f56b10aef9995b3c375c5fccfaabf6bf50e9d4a9 (test c09d7a987b09d39a41b1d548e7d26845b3d3156c)
+- timing test fixed in b36 (SyncSpeedTests), texts-36 ff'd, e1dcaac8d picked; push when CI of 00c40e239 read
+- FINAL: b36 89d14e9fb pushed, CI of 00c40e239 read, worktrees s288 s298 s407 removed. Open: 46e485141 on #288 (reader40) has to come up
