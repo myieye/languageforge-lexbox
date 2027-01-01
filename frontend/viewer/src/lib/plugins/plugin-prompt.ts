@@ -126,6 +126,8 @@ fwlite.applyChanges(operations): Promise<Entry[]>
 // you have a batch — e.g. a contribution game submitting multiple entries at once.
 // operations: Array<{type:'createEntry', entry} | {type:'updateEntry', before, after}>
 // Resolves to the resulting entries, in order.
+// They are applied one by one: after an error, those before the failing one are saved, and error.message says how many.
+// So before a retry, re-fetch the entries and leave out what is saved already, or entries are created twice.
 \`\`\`
 
 Copy this helper verbatim and use it in every write's \`catch\`, so all plugins classify failures and word them the same way:
