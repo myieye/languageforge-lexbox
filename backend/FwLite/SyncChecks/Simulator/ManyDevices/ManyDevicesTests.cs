@@ -113,6 +113,13 @@ public class ManyDevicesTests(ITestOutputHelper output)
         ["a edits component X Y", "b gets edits of a", "b stores", "a edits remove-component X Y", "a edits component X Y", "b gets edits of a", "b stores"],
     ];
 
+    /// <summary>
+    /// A late move saves a meaning from the later delete of its old word, and the example in it, though no commit after the move names that. It has to come last: a commit from before
+    /// the example would make its row again, whatever was wrong with it.
+    /// </summary>
+    private static readonly string[] LastMeeting =
+        ["a edits new-sense X Y", "a edits example X Y", "a edits gloss Y X", "a edits note Y X", "b gets edits of a", "b stores", "a edits delete-entry X Y, at the future", "b edits move X Y", "a gets edits of b", "a stores"];
+
     private static IReadOnlyList<string> Plan(IReadOnlyList<ChainCommit> all, IReadOnlyList<ChainCommit> chosen, int seed)
     {
         var random = new Random(seed);
@@ -152,6 +159,13 @@ public class ManyDevicesTests(ITestOutputHelper output)
             if (targets.Length < 2 || random.Next(2) == 0) continue;
             random.Shuffle(targets);
             steps.InsertRange(random.Next(chosen.Count + 1, steps.Count + 1), meeting.Select(step => step.Replace("X", targets[0]).Replace("Y", targets[1])));
+        }
+        if (targets.Length >= 2 && random.Next(2) == 0)
+        {
+            var words = all.SelectMany(c => c.Changes).Where(c => c.Row.ToJsonString().Contains("CreateEntryChange")).Select(c => c.Object.ToString("N")[..8]).Distinct().ToArray();
+            random.Shuffle(words);
+            foreach (var name in DevicesRun.Names) steps.AddRange([.. chosen.Select(c => $"{name} gets {c.Number}"), .. DevicesRun.Names.Where(other => other != name).Select(other => $"{name} gets edits of {other}"), $"{name} stores"]);
+            if (words.Length >= 2) steps.AddRange(LastMeeting.Select(step => step.Replace("X", words[0]).Replace("Y", words[1])));
         }
         return steps;
     }
