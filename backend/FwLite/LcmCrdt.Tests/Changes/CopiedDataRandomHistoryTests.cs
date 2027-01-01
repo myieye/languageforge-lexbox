@@ -4,6 +4,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.FullTextSearch;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -45,11 +46,20 @@ public class CopiedDataRandomHistoryTests
         }
     }
 
-    private static async Task RunHistory(int seed, int steps)
+    /// <summary>The lookups that name the types find what going through everything does, whatever is stored by then</summary>
+    [Fact]
+    public async Task LookingAmongAFewTypesFindsWhatLookingAmongAllDoes()
+    {
+        var control = new LookupControl();
+        await RunHistory(4, 20, control.Register);
+        control.ShouldHaveComparedLinks();
+    }
+
+    private static async Task RunHistory(int seed, int steps, Action<IServiceCollection>? configureServices = null)
     {
         var random = new Random(seed);
         var projectId = Guid.NewGuid();
-        Device[] devices = [.. Enumerable.Range(0, 6).Select(_ => new Device(Guid.NewGuid(), MiniLcmApiFixture.Create(seedWs: false, projectId: projectId)))];
+        Device[] devices = [.. Enumerable.Range(0, 6).Select(_ => new Device(Guid.NewGuid(), MiniLcmApiFixture.Create(seedWs: false, projectId: projectId, configureServices: configureServices)))];
         foreach (var device in devices) await device.Fixture.InitializeAsync();
         try
         {

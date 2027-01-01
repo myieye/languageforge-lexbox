@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using LcmCrdt.Changes.Entries;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
@@ -82,7 +83,7 @@ public static class CopiedDataReactions
         if (before is null || before.DeletedAt is not null || after.DeletedAt is not null) return;
         var headword = after.Headword();
         if (before.Headword() == headword) return;
-        await foreach (var referrer in context.GetObjectsReferencing(after.Id))
+        await foreach (var referrer in context.GetLinksReferencing(after.Id))
         {
             if (referrer is ComplexFormComponent component
                 && ((component.ComponentEntryId == after.Id && component.ComponentHeadword != headword)
@@ -100,7 +101,7 @@ public static class CopiedDataReactions
     {
         if (IsRestored(before, after)) context.Emit(new RefreshSenseCopiesChange(after.Id));
         if (before is null || before.EntryId == after.EntryId || after.DeletedAt is not null) return;
-        await foreach (var referrer in context.GetObjectsReferencing(after.Id))
+        await foreach (var referrer in context.GetLinksReferencing(after.Id))
         {
             if (referrer is ComplexFormComponent component && component.ComponentSenseId == after.Id && component.ComponentEntryId != after.EntryId)
                 context.Emit(new RefreshComplexFormComponentChange(component.Id));

@@ -1,5 +1,7 @@
 using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Objects;
+using LcmCrdt.Utils;
 using MiniLcm.Validators;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -14,6 +16,13 @@ internal static class EntryLinks
 
     public static LinkGraph.Link ToLink(this Variant v) =>
         new(v.VariantEntryId, v.MainEntryId, v.MainSenseId is not null);
+
+    /// <summary>Every type that links an entry or sense and copies something of it. One that is missing here keeps old copies</summary>
+    internal static readonly string[] LinkTypes =
+        [MiniLcmCrdtAdapter.GetObjectTypeName(typeof(ComplexFormComponent)), MiniLcmCrdtAdapter.GetObjectTypeName(typeof(Variant))];
+
+    /// <summary>The components and variants that link the entry or sense, from either end</summary>
+    public static IAsyncEnumerable<object> GetLinksReferencing(this IChangeContext context, Guid id) => context.GetObjectsReferencing(id, LinkTypes);
 
     /// <summary>The linking entry, and the sense or else entry it links</summary>
     public static (Guid From, Guid Target) LinkedIds(this object link) => link switch
@@ -39,7 +48,7 @@ internal static class EntryLinks
 
     private static async IAsyncEnumerable<LinkGraph.Link> LinksFrom(this IChangeContext context, Guid entryId)
     {
-        await foreach (var o in context.GetObjectsReferencing(entryId))
+        await foreach (var o in context.GetLinksReferencing(entryId))
         {
             if (o is ComplexFormComponent { DeletedAt: null } c && c.ComplexFormEntryId == entryId) yield return c.ToLink();
             if (o is Variant { DeletedAt: null } v && v.VariantEntryId == entryId) yield return v.ToLink();
@@ -56,7 +65,7 @@ internal static class EntryLinks
         var from = await context.FollowMerges(link.ComplexFormEntryId, new MovedByMerge(link.Id, link.Order));
         var target = await context.FollowMerges(link.ComponentSenseId ?? link.ComponentEntryId, new MovedByMerge(link.Id, IsTarget: true));
         if (await context.EntryOf(target) is not { } to || await context.IsObjectDeleted(from)) return;
-        var sameLink = await context.GetObjectsReferencing(from).OfType<ComplexFormComponent>()
+        var sameLink = await context.GetObjectsReferencing<ComplexFormComponent>(from)
             .FirstOrDefaultAsync(c => c.Id != link.Id && c.LinkedIds() == (from, target));
         if (sameLink is not null || !await context.IsAllowed(new(from, to, link.ComponentSenseId is not null), isNew: link.DeletedAt is not null))
         {
@@ -84,7 +93,7 @@ internal static class EntryLinks
         var from = await context.FollowMerges(link.VariantEntryId, new MovedByMerge(link.Id));
         var target = await context.FollowMerges(link.Ends().TargetId, new MovedByMerge(link.Id, IsTarget: true));
         if (await context.EntryOf(target) is not { } to || await context.IsObjectDeleted(from)) return;
-        var sameLink = await context.GetObjectsReferencing(from).OfType<Variant>()
+        var sameLink = await context.GetObjectsReferencing<Variant>(from)
             .FirstOrDefaultAsync(v => v.Id != link.Id && v.Ends() == (from, target));
         if (sameLink is not null || !await context.IsAllowed(new(from, to, link.MainSenseId is not null), isNew: link.DeletedAt is not null))
         {
