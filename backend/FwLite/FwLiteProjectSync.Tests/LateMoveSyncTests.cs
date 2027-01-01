@@ -611,6 +611,25 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         }
     }
 
+    /// <summary>
+    /// FieldWorks had moved it there before, and somebody in FW Lite moved it back. Who deletes the word then doesn't know that FieldWorks has moved it there again.
+    /// A sync that was killed before it saved its snapshot would look the same, but FwHeadless finishes such a one first, see MergeInForkTests.
+    /// </summary>
+    [Fact]
+    public async Task WhatFieldWorksTookOutASecondTime_StaysToo()
+    {
+        await Import("From(moved:example last)", "Into(own)");
+        await FwData.MoveSense(Id("Into"), Id("moved"), new(Id("own"), null), MoveKind.Reparent);
+        await Sync();
+        await Crdt.MoveSense(Id("From"), Id("moved"), new(null, Id("last")), MoveKind.Reparent);
+        await SyncShouldGive("From(moved:example last) Into(own)");
+
+        await FwData.MoveSense(Id("Into"), Id("moved"), new(Id("own"), null), MoveKind.Reparent);
+        await Crdt.DeleteEntry(Id("From"));
+
+        await SyncShouldGive("Into(own moved:example)");
+    }
+
     /// <summary>FieldWorks moved it too, but not out of the word that FW Lite deleted</summary>
     /// <param name="movedOn">by somebody in FW Lite who hadn't heard of the delete</param>
     [Theory]

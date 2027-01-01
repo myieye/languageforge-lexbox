@@ -81,6 +81,42 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(expected);
     }
 
+    /// <summary>
+    /// FieldWorks moves a meaning into another word, and the sync of that is interrupted. Who sees the move in FW Lite, moves it back and deletes the old word with it, wants it gone.
+    /// Who doesn't have the move yet and deletes the word doesn't know that the meaning is wanted elsewhere.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Interruptions))]
+    public async Task AMeaningThatFwLiteMovesBackAndDeletesAfterSeeingTheMove_StaysDeleted(SendReceiveFault? fault, CrashPoint? crash, bool alsoEditInLite)
+    {
+        await using var simulation = await template.StartSimulation();
+        var (moved, into) = (simulation.FieldWorksWord, simulation.LiteWord);
+        if (alsoEditInLite) await simulation.EditInLite("lite");
+        var fieldWorks = simulation.OpenInFieldWorks();
+        await fieldWorks.MoveSense(into.EntryId, moved.SenseId, new(null, null), MoveKind.Reparent);
+        await simulation.SendFromFieldWorks(fieldWorks);
+        simulation.Hub.NextFault = fault;
+        simulation.NextCrash = crash;
+        (await simulation.SyncUnlessKilled())?.Status.Should().NotBe(SyncJobStatusEnum.Success);
+        simulation.Hub.NextFault.Should().BeNull("the fault should have happened");
+        simulation.NextCrash.Should().BeNull("the crash should have happened");
+        await simulation.Sync(onlyHarmony: true);
+
+        var hasSeenTheMove = (await simulation.InLite(api => api.GetEntry(into.EntryId)))!.Senses.Any(s => s.Id == moved.SenseId);
+        await simulation.InLite(async api =>
+        {
+            if (hasSeenTheMove) await api.MoveSense(moved.EntryId, moved.SenseId, new(null, null), MoveKind.Reparent);
+            await api.DeleteEntry(moved.EntryId);
+        });
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        Guid[] expected = hasSeenTheMove ? [into.SenseId] : [into.SenseId, moved.SenseId];
+        (await simulation.InLite(api => api.GetAllEntries().ToArrayAsync().AsTask())).SelectMany(e => e.Senses).Select(s => s.Id).Should().BeEquivalentTo(expected, "seen: {0}", hasSeenTheMove);
+        var after = simulation.OpenInFieldWorks();
+        (await after.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).Select(s => s.Id).Should().BeEquivalentTo(expected, "seen: {0}", hasSeenTheMove);
+        await simulation.CloseInFieldWorks();
+    }
+
     /// <summary>The snapshot has to say that FieldWorks doesn't have it, also if it waits in a pending merge</summary>
     [Theory]
     [InlineData(null)]
