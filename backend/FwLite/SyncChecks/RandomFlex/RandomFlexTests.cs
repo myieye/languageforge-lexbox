@@ -74,7 +74,7 @@ public class RandomFlexTests(ITestOutputHelper output)
                 results.Add((seed, run));
                 if (run.Result.Findings.Count > 0) Write($"seed {seed}: {Cause(run.Result)}");
                 // A crash can depend on random ids, and then the short plan may not have it
-                if (run.Result.Findings.Any(f => f.Kind == FindingKind.Crash)) Write($"{string.Join('\n', run.Result.Steps)}\n{run.Details.LastOrDefault()}");
+                if (run.Result.Findings.Any(f => f.Kind == FindingKind.Crash || f.Subject.StartsWith("Save: "))) Write($"{string.Join('\n', run.Result.Steps)}\n{run.Details.LastOrDefault()}");
             }
             catch (StepGeneratorFailed e)
             {

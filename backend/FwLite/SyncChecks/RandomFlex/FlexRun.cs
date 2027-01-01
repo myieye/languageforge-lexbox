@@ -119,6 +119,8 @@ public static partial class FlexRun
                     return 0;
                 });
             }
+            // LibLCM can't take back the refused step here either, and that is the end of this plan anyway
+            catch (Exception) when (isRefused) { }
             catch (Exception e) when (e is not StepGeneratorFailed)
             {
                 details.Add(e.GetBaseException().ToString());
@@ -205,7 +207,9 @@ public static partial class FlexRun
                 var fresh = await Timed("import", () => workspace.Import(flex, $"fresh-{Guid.NewGuid():N}"));
                 var imported = await fresh.Read();
                 NameUnknownLinks(imported);
-                findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, imported, first.FwLiteRead));
+                // A new import doesn't get a writing system that is hidden in FieldWorks, and FwLite keeps it (#3204), so their headwords can be in different ones
+                var sameWritingSystems = imported.WritingSystems.Vernacular.Select(ws => ws.WsId).SequenceEqual(first.FwLiteRead.WritingSystems.Vernacular.Select(ws => ws.WsId));
+                findings.AddRange(SnapshotComparison.Compare(FindingKind.DiffersFromImport, imported, first.FwLiteRead).Where(f => sameWritingSystems || !f.Subject.EndsWith("Headword")));
                 // The import is the last that saved the synced state
                 await fwLite.SaveSyncedState(flex);
             }
