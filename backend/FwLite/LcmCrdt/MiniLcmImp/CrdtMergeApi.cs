@@ -38,10 +38,10 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     }
 
     /// <summary>Ordinary edits in one commit, for <see cref="LateEditsOfMerged"/></summary>
-    internal async Task AddEdits(IChange[] edits)
+    internal async Task AddEdits(IChange[] edits, Guid takenAlongFrom)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await AddUsersCommit(repo, edits, edits, stamp: CommitHelpers.StampAsTakenAlong);
+        await AddUsersCommit(repo, edits, edits, stamp: metadata => CommitHelpers.StampAsTakenAlong(metadata, takenAlongFrom));
     }
 
     /// <summary>With a <see cref="LexemeFormEdit"/> if it changes one. The sync writes its merges without it</summary>
