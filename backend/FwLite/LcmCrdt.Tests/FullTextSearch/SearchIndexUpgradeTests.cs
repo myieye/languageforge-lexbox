@@ -153,13 +153,15 @@ public class SearchIndexUpgradeTests : IAsyncLifetime
         (await db.Database.SqlQueryRaw<string>("SELECT LexemeForm AS Value FROM EntrySearchRecord").ToArrayAsync()).Should().BeEquivalentTo("changed", "other");
     }
 
-    private async Task<(Guid Id, long Row)[]> Records() =>
-        [.. (await _fixture.DbContext.Database.SqlQueryRaw<Row>("SELECT Id AS EntryId, rowid AS RowId FROM EntrySearchRecord").ToArrayAsync()).Select(r => (r.EntryId, r.RowId))];
+    private Task<(Guid Id, long Row)[]> Records() =>
+        ReadRows("SELECT Id || ' ' || rowid AS Value FROM EntrySearchRecord");
 
-    private async Task<(Guid Id, long Row)[]> RememberedRows() =>
-        [.. (await _fixture.DbContext.Database.SqlQueryRaw<Row>("SELECT EntryId, RowId FROM EntrySearchRow").ToArrayAsync()).Select(r => (r.EntryId, r.RowId))];
+    private Task<(Guid Id, long Row)[]> RememberedRows() =>
+        ReadRows("SELECT EntryId || ' ' || RowId AS Value FROM EntrySearchRow");
 
-    private record Row(Guid EntryId, long RowId);
+    // not SqlQueryRaw with a type of our own, that would add it to the db model
+    private async Task<(Guid Id, long Row)[]> ReadRows(string sql) =>
+        [.. (await _fixture.DbContext.Database.SqlQueryRaw<string>(sql).ToArrayAsync()).Select(r => r.Split(' ')).Select(r => (Guid.Parse(r[0]), long.Parse(r[1])))];
 
     private async Task Rename(Entry entry, string headword)
     {
