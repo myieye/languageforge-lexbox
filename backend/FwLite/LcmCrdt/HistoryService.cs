@@ -5,6 +5,8 @@ using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
+using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
@@ -46,8 +48,8 @@ public static class ActivityFilterKeys
 /// <paramref name="Entry"/> is the entry the change ultimately belongs to (the entry itself, or the owner of a sense/example), for grouping a commit's changes;
 /// <paramref name="Sense"/> is set only when the subject is a sense or an example (its parent sense);
 /// <paramref name="ObjectName"/> names a subject that isn't an entry (part of speech, semantic domain, publication, etc.);
-/// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech), or what this was merged into;
-/// <paramref name="HadNoEffect"/> is true for a merge or its undo that left everything as it was, because of what somebody else did meanwhile.
+/// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech), what this was merged into, or the entry that a sense was moved out of;
+/// <paramref name="HadNoEffect"/> is true for a merge, its undo or a new link that left everything as it was, because of what somebody else did meanwhile.
 /// </summary>
 public record ActivityChangeInfo(
     ActivityEntryName? Entry,
@@ -192,11 +194,36 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         var activities = await queryable.ToLinqToDB().ToArrayAsyncLinqToDB();
         var writingSystems = await miniLcmApi.GetWritingSystems();
-        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems);
+        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems, await MovedFrom(activities));
+        // An import adds thousands of links in a few commits. Those that are still there need no look at the history
+        var linkIds = resolved.SelectMany(a => a.Changes).Where(c => IsNewLink(c.Entity)).Select(c => c.Entity.EntityId).ToHashSet();
+        HashSet<Guid> liveLinks = linkIds.Count == 0 ? [] :
+        [
+            .. await dbContext.Set<Variant>().Where(v => linkIds.Contains(v.Id)).Select(v => v.Id).ToArrayAsyncLinqToDB(),
+            .. await dbContext.Set<ComplexFormComponent>().Where(c => linkIds.Contains(c.Id)).Select(c => c.Id).ToArrayAsyncLinqToDB(),
+        ];
         return await Task.WhenAll(resolved.Select(async activity => activity with { Changes = await Task.WhenAll(activity.Changes.Select(WithOutcome)) }));
 
         async Task<ActivityChange> WithOutcome(ActivityChange change) =>
-            await MergeOutcomes.HadNoEffect(dataModel, change.Entity) ? change with { Info = change.Info with { HadNoEffect = true } } : change;
+            !(IsNewLink(change.Entity) && liveLinks.Contains(change.Entity.EntityId))
+            && await MergeOutcomes.HadNoEffect(dataModel, change.Entity) ? change with { Info = change.Info with { HadNoEffect = true } } : change;
+
+        static bool IsNewLink(ChangeEntity<IChange> change) => change.Change is AddVariantChange or AddEntryComponentChange;
+    }
+
+    private const int MaxMovesToName = 100;
+
+    /// <summary>The entry that each moved sense was in before. Each takes a look at the history, so a sync that moved very many only names the first.</summary>
+    private async Task<Dictionary<(Guid CommitId, Guid EntityId), Guid>> MovedFrom(IEnumerable<UnresolvedActivity> activities)
+    {
+        Dictionary<(Guid, Guid), Guid> movedFrom = [];
+        foreach (var (commitId, move) in activities.SelectMany(a => a.Changes, (a, c) => (a.CommitId, Move: c.Change as MoveSenseToEntryChange))
+            .Where(m => m.Move is not null).Take(MaxMovesToName))
+        {
+            if (await dataModel.GetBeforeCommit<Sense>(commitId, move!.EntityId) is { EntryId: var entryId } && entryId != move.EntryId)
+                movedFrom[(commitId, move.EntityId)] = entryId;
+        }
+        return movedFrom;
     }
 
     private static IQueryable<Commit> ApplyActivityFilters(IQueryable<Commit> commits, ActivityQuery query)

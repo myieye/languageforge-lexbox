@@ -222,16 +222,19 @@
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
-  {$t`Moved from another entry`}
+  {#if target}<T msg="Moved from #" cmt="A line in Activity that begins with the name of a meaning. # is the word that it was in before">{@render labelChip(target.text, target.homographNumber)}</T>
+  {:else}{$t`Moved from another entry`}{/if}
 {:else if fact.kind === 'moveExample'}
   {$t`Moved from another sense`}
 {:else if fact.kind === 'componentLink'}
-  {#if fact.action === 'add'}
+  {#if fact.action === 'add' && info?.hadNoEffect}<T msg="Component not added: #" cmt="Somebody added # as a component of a word. That did nothing, because somebody else linked or deleted one of them first">{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}–{/if}</T>
+  {:else if fact.action === 'add'}
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
 {:else if fact.kind === 'variantLink'}
-  {#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}
+  {#if fact.action === 'add' && info?.hadNoEffect}<T msg="Not linked as a variant of #" cmt="A line in Activity that begins with the name of a word. The link did nothing, because somebody else linked or deleted one of the two first">{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}–{/if}</T>
+  {:else}{#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}{/if}
 {:else if fact.kind === 'variantType'}
   {#if fact.action === 'add'}{$t`Added variant type`}{:else}{$t`Removed variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}

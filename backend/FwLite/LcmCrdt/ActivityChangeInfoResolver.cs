@@ -33,9 +33,10 @@ namespace LcmCrdt;
 /// </summary>
 internal static class ActivityChangeInfoResolver
 {
-    public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems)
+    public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems,
+        IReadOnlyDictionary<(Guid CommitId, Guid EntityId), Guid>? movedFrom = null)
     {
-        var entryIds = new HashSet<Guid>();
+        var entryIds = movedFrom?.Values.ToHashSet() ?? [];
         var senseIds = new HashSet<Guid>();
         var exampleIds = new HashSet<Guid>();
         var componentIds = new HashSet<Guid>();
@@ -255,6 +256,7 @@ internal static class ActivityChangeInfoResolver
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
                    && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),
             MergeChange<Entry> m => EntryTarget(m.IntoId),
+            MoveSenseToEntryChange => movedFrom?.TryGetValue((change.CommitId, change.EntityId), out var fromId) is true ? EntryTarget(fromId) : null,
             UndoMergeChange<Entry> { IntoId: { } intoId } => EntryTarget(intoId),
             AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
             // The subject is the variant, so name what it's a variant of

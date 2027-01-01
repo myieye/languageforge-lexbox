@@ -42,7 +42,8 @@ You can start from either word:
 If the other word isn't in the dictionary yet, you can add it from the same window.
 
 A word can't be a variant of itself, also not through other words. FieldWorks Lite tells you if a
-link would make such a circle.
+link would make such a circle. If two people make such links while they are offline, the earlier one stays, and
+**Activity** shows the other one as not linked.
 
 ## Say what type of variant it is
 
