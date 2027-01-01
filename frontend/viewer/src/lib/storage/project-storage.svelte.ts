@@ -47,6 +47,7 @@ export class ProjectStorage {
   readonly audioOfferHidden: ProjectStorageProp;
   readonly reversalWritingSystem: ProjectStorageProp;
   readonly specialLetters: ProjectStorageProp;
+  readonly addWordsTopic: ProjectStorageProp;
 
   constructor(private readonly projectCode: string, private readonly backend: IPreferencesService) {
     this.currentView = new ProjectStorageProp(projectCode, 'currentView', backend);
@@ -59,6 +60,7 @@ export class ProjectStorage {
     this.audioOfferHidden = new ProjectStorageProp(projectCode, 'audioOfferHidden', backend);
     this.reversalWritingSystem = new ProjectStorageProp(projectCode, 'reversalWritingSystem', backend);
     this.specialLetters = new ProjectStorageProp(projectCode, 'specialLetters', backend);
+    this.addWordsTopic = new ProjectStorageProp(projectCode, 'addWordsTopic', backend);
   }
 
   /** Only read when somebody looks for duplicates */

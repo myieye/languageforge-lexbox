@@ -8923,6 +8923,7 @@ msgid "This can't be changed any more, so the audio can't be saved here. Downloa
 msgstr ""
 
 #. Merge page (two dictionary words become one). Beside the button, in FieldWorks projects
+#: src/lib/entry-editor/deletion-note.ts
 #: src/lib/merge/MergeView.svelte
 msgid "This can't be undone in this project."
 msgstr ""

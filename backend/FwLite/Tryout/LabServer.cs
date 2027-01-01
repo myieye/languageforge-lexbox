@@ -33,7 +33,6 @@ public static class LabServer
         app.MapPost("/api/crdt/{id}/changes", async (Guid id, SyncState theirs) => { var st = await State(); return new { MissingFromClient = (await All()).GetCommitsMissingFromRemote<ServerCommit, ServerJsonChange>(st, theirs).ToArray(), ServerSyncState = st }; });
         app.MapPost("/api/crdt/{id}/add", async (Guid id, ServerCommit[] added) =>
         {
-            known = null;
             foreach (var x in added)
             {
                 await using var c = db.CreateCommand("INSERT INTO crdt VALUES ($1,$2,$3,$4,$5,$6::jsonb) ON CONFLICT DO NOTHING");

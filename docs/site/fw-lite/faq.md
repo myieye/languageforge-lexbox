@@ -118,7 +118,7 @@ no longer exist, and information that only FieldWorks Classic knows. If someone 
 you deleted it, it comes back there.
 
 If you opened a **FieldWorks project directly** on this computer, there is no history, so a deleted meaning or example
-sentence can't be restored.
+sentence can't be restored. FieldWorks Lite says so before you delete it.
 
 ## Some text is gone or was changed. Can I get the old text back?
 

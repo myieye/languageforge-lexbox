@@ -57,9 +57,9 @@ function changeTypeKey(change: IChangeEntity | undefined): string | undefined {
   return typeof type === 'string' ? type : undefined;
 }
 
-/** A reorder only changes the entity's place in its parent's list, which none of its fields show. */
+/** It only changes the entity's place in its parent's list, or its parent. None of its fields show that. */
 export function isReorder(change: IChangeEntity | undefined): boolean {
-  return changeTypeKey(change)?.startsWith('SetOrderChange:') ?? false;
+  return /^(SetOrderChange:|MoveSenseToEntryChange$|MoveExampleSentenceToSenseChange$)/.test(changeTypeKey(change) ?? '');
 }
 
 /** With `DeleteWithMerged:`, which also takes along what was merged into it. */
@@ -77,10 +77,9 @@ export type ChangeBadge = 'added' | 'restored' | 'deleted' | 'merged' | 'removed
  */
 export function changeBadge(kind: ChangeKind, {before, after, reorder, wasDeleted = false}: {before?: object; after?: object; reorder: boolean; wasDeleted?: boolean}): ChangeBadge | undefined {
   if (kind === 'unknown' || kind === 'reviewMark') return undefined;
-  if (reorder) return 'moved';
   if (!before && after) return wasDeleted ? 'restored' : 'added';
   if (before && !after) return isLink(kind) ? 'removed' : 'deleted';
-  return undefined;
+  return reorder ? 'moved' : undefined;
 }
 
 /** Whether the entry is no longer called what the change left it as, or what it was called when the change deleted it. */
