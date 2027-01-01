@@ -119,9 +119,13 @@ export class FieldWorksRepo {
     return (await this.textFiles()).filter(f => f.file.endsWith('.reversal')).map(f => f.content).join('\n');
   }
 
-  /** What identifies the state that FieldWorks users get */
-  async tip(): Promise<string> {
-    return (await run('hg', ['log', '-r', 'tip', '-T', '{node|short}'], {cwd: this.dir})).stdout;
+  /** How often each text and each object or link is there, whatever the order and the spaces. To see whether anything was removed or doubled */
+  async everything(): Promise<Map<string, number>> {
+    const times = new Map<string, number>();
+    for (const {content} of await this.textFiles()) {
+      for (const [part] of content.matchAll(/guid="[^"]+"|name="[^"]+"|>[^<>]*[^<>\s][^<>]*</g)) times.set(part, (times.get(part) ?? 0) + 1);
+    }
+    return times;
   }
 
   /** How often an object is owned in the dictionary and the reversal indexes. More than once would break the project. */

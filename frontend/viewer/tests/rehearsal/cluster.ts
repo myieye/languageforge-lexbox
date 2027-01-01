@@ -48,8 +48,8 @@ export async function shell(command: string): Promise<string> {
   return stdout.trim();
 }
 
-export async function checksSql(): Promise<string> {
-  return await shell(`kubectl ${k8s.join(' ')} exec -i deploy/db -- sh -c 'psql -U postgres -d "$POSTGRES_DB"' < '${join(notes, 'checks.sql')}'`);
+export async function checksSql(release: 'groundwork' | 'release2'): Promise<string> {
+  return await shell(`kubectl ${k8s.join(' ')} exec -i deploy/db -- sh -c 'psql -U postgres -d "$POSTGRES_DB"' < '${join(root, 'lab-notes', release, 'checks.sql')}'`);
 }
 
 export async function sql(query: string): Promise<string> {
