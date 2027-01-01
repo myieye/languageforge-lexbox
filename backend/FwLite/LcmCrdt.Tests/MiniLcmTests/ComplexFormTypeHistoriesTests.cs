@@ -97,15 +97,17 @@ public class ComplexFormTypeHistoriesTests : IAsyncLifetime
 
     /// <summary>
     /// Each sees a word that needs no "Unspecified": one removes one of two types and the other the other one,
-    /// or one removes the type of a word that isn't a complex form and the other makes it one. It ends up like an old complex form.
+    /// or one removes the type of a word that isn't a complex form and the other makes it one,
+    /// or one makes a complex form a simple word and the other adds a component. It ends up like an old complex form.
     /// </summary>
     private static bool IsKnownLimit((Start Start, Edit First, Edit Second) history)
     {
         Edit[] edits = [history.First, history.Second];
+        if (edits.Contains(Edit.AddComponent) && edits.Contains(Edit.RemoveTypesAndComponents)) return true;
         return history.Start switch
         {
             Start.CompoundAndIdiom => edits.Contains(Edit.RemoveIdiom) && edits.Any(e => e is Edit.RemoveCompound or Edit.OnlyIdiom),
-            Start.NoComponent => edits.Contains(Edit.AddComponent) && edits.Any(e => e is Edit.RemoveTypes or Edit.RemoveCompound or Edit.RemoveTypesAndComponents),
+            Start.NoComponent => edits.Contains(Edit.AddComponent) && edits.Any(e => e is Edit.RemoveTypes or Edit.RemoveCompound),
             _ => false,
         };
     }
@@ -168,8 +170,8 @@ public class ComplexFormTypeHistoriesTests : IAsyncLifetime
     {
         var (old, chosen) = (Types(before), Types(after));
         if (before.Components.Count == 0 && after.Components.Count > 0 && chosen.Length == 0) return [Unspecified];
-        // An old word without a type stays so until somebody edits its types
-        if (before.Components.Count > 0 && chosen.Length == 0 && old.Length > 0) return [Unspecified];
+        // An old word without a type stays so until somebody edits its types. One that loses its components too is no complex form any more
+        if (before.Components.Count > 0 && after.Components.Count > 0 && chosen.Length == 0 && old.Length > 0) return [Unspecified];
         return old is [var only] && only == Unspecified && chosen.Length > 1 ? [.. chosen.Except([Unspecified])] : chosen;
     }
 
