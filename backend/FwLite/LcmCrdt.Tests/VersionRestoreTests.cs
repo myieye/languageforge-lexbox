@@ -619,4 +619,26 @@ public class VersionRestoreTests : IAsyncLifetime
 
         await restore.Should().ThrowAsync<ReadOnlyException>();
     }
+
+    /// <summary>FieldWorks moved the picture, and then its new word was deleted here. That can be restored too, and FieldWorks refuses a picture that is there twice</summary>
+    [Fact]
+    public async Task APictureOfADeletedSense_ComesBackWithANewId()
+    {
+        var (first, second) = (await CreateWord("first"), await CreateWord("second"));
+        var picture = await Api.CreatePicture(first.Id, first.Senses[0].Id, new Picture { Id = Guid.NewGuid(), MediaUri = new(Guid.NewGuid(), "test"), Caption = Rich("caption") });
+        var withPicture = (await Commits(first.Senses[0].Id))[^1];
+        await Api.MovePicture(second.Id, second.Senses[0].Id, picture.Id, new(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(second.Id);
+
+        await Restore(withPicture, first.Senses[0].Id);
+        await _fixture.GetService<EntryRestoreService>().RestoreEntry(second.Id);
+
+        var restored = (await Get(first.Id)).Senses[0].Pictures.Should().ContainSingle().Subject;
+        restored.Id.Should().NotBe(picture.Id);
+        restored.MediaUri.Should().Be(picture.MediaUri);
+        restored.Caption.Should().BeEquivalentTo(picture.Caption);
+        (await Get(second.Id)).Senses[0].Pictures.Should().ContainSingle().Which.Id.Should().Be(picture.Id);
+
+        Task<Entry> CreateWord(string text) => Api.CreateEntry(new Entry { LexemeForm = { ["en"] = text }, Senses = [new Sense { Gloss = { ["en"] = text } }] });
+    }
 }

@@ -256,6 +256,8 @@ public class VersionRestoreService(
                 picture = old.Copy();
                 picture.Caption = StringNormalizer.Normalize(old.Caption);
                 picture.Order = OrderPicker.PickOrder(restored.Pictures, between);
+                // That can come back too, and FieldWorks refuses a picture that is there twice
+                if (await repo.IsPictureInDeletedSense(old.Id)) picture.Id = Guid.NewGuid();
                 restored.Pictures.Add(picture);
                 restored.Pictures.Sort(Picture.ComparePictures);
                 pictureChanges.Add(new CreateSensePictureChange(picture, current.Id, between));
