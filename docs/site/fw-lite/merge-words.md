@@ -96,7 +96,8 @@ so before you merge.
 ## Someone else merged the word I was working on
 
 The page then says which word it was merged into, and has a button that takes you there. If something you had
-typed wasn't saved yet, the page shows it too, with a button to copy it.
+typed wasn't saved yet, the page shows it too, with a button to copy it. After the page is
+loaded again, a message still shows it.
 
 In a FieldWorks project that you open directly on your computer, FieldWorks Lite only remembers this
 until the project is closed.

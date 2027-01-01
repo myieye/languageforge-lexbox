@@ -48,6 +48,35 @@ describe('Autosave', () => {
     stop();
   });
 
+  it('says again on the next page what was refused just before this one closed', async () => {
+    connection('lost');
+    autosave.save(original, {...original, lexeme: 'mine', gloss: 'mine too'});
+    saved = {...original, gloss: 'theirs'};
+    connection('restored');
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    stop();
+    start();
+    autosave.start();
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledTimes(2);
+    expect(onNotSaved).toHaveBeenLastCalledWith(expect.anything(), ['mine too']);
+    expect(saved).toEqual({id: 'word', lexeme: 'mine', gloss: 'theirs'});
+  });
+
+  it('leaves nothing behind when the browser brings the page back', async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    autosave.leaveToNextPage({before: original, after: {...original, gloss: 'typed'}});
+    window.dispatchEvent(new Event('pageshow'));
+    stop();
+    start();
+    autosave.start();
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('keeps an offline edit when the next one was not made on top of it', async () => {
     connection('lost');
     autosave.save(original, {...original, gloss: 'offline'});
