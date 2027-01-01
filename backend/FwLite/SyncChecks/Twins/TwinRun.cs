@@ -107,8 +107,8 @@ public class TwinRun
     /// <summary>A step about something that isn't there any more is left out, so that a plan still makes sense when earlier steps are taken away.</summary>
     private bool CanDo(string step)
     {
-        // Not with a place in a list, because only the sync repeats those
-        if (step == Again) return _steps.Count > 0 && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant", ..] and { Before: null };
+        // Not with a place in a list, because only the sync repeats those. A patch says what to write, so it is written.
+        if (step == Again) return _steps.Count > 0 && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant", ..] and { Before: null } last && !last.Has("as patch");
         // What can be taken back by saving the entry as it was. Only FwLite can undo a merge.
         if (step == Undo) return _steps.Count > 0 && !_wasRefused && TwinStep.Parse(_steps[^1].Split(" & ")[0]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant" or "merge", ..];
         foreach (var part in step.Split(" & ").Select(TwinStep.Parse))

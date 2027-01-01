@@ -48,6 +48,12 @@ public static class TwinKnownFailures
             [new(WroteNothingNew, "take t alone: FwLite stores RemoveComplexFormTypeChange")], s => s.Last is [TwinRun.Again]),
         new("Word with an allomorph merged", "liblcm gives a word number 1 if an allomorph of the merged word has its form, without a number 2 anywhere. FwLite gives no number.",
             [new(TwinsDiffer, "merge e: Entries.HomographNumber")], s => s.Last is ["merge", ..] && s.Had("allomorph ")),
+        new("Homographs after another default writing system", "When another vernacular writing system comes first, the words are numbered by other forms. The two sides don't do that at the same time.",
+            [new(TwinsDiffer, "set morph: Entries.HomographNumber")], s => s.Had("ws ") && s.Had(" Vernacular")),
+        new("Complex form type taken off and undone", "Types have no place to go back to, so it comes back as the last one. The word has all its types.",
+            [new(NotUndone, "undo take t in FwLite: Entries.ComplexFormTypes (order)")], s => s.Last is [TwinRun.Undo]),
+        new("Order of complex forms", "The complex forms of a sense, when one save links it to two. FwLite and FieldWorks show the same ones, in another order.",
+            [new(TwinsDiffer, "together: Entries.ComplexForms.ComplexFormEntryId")], HaveSameComplexForms),
         new("Link and its type undone", "Saving a word as it was before it became a complex form takes the type off first. RemoveComplexFormType puts \"unspecified\" in its place while there is a component, and that stays. The same happens when an earlier version is restored.",
             [new(NotUndone, "undo link e in FwLite: Entries.ComplexFormTypes (extra)")], s => s.Last is [TwinRun.Undo]),
         new("Homograph undone", "Saving a word as it was also sends its old homograph number. The other word with the form then gets none, so there is a 2 without a 1.",
@@ -89,6 +95,14 @@ public static class TwinKnownFailures
     {
         var (before, after) = (TwinFacts.Of(s.Before.Entries, plain: true), TwinFacts.Of(s.Flex.Entries, plain: true));
         return s.Last is ["reopen"] && before.All(f => string.IsNullOrWhiteSpace(f.Value) || after.GetValueOrDefault(f.Key) == f.Value);
+    }
+
+    private static bool HaveSameComplexForms(TwinSituation s)
+    {
+        return Links(s.Flex).SetEquals(Links(s.FwLite));
+
+        static HashSet<(Guid, Guid, Guid?, Guid)> Links(ProjectSnapshot shown) =>
+            [.. shown.Entries.SelectMany(e => e.ComplexForms.Select(c => (e.Id, c.ComponentEntryId, c.ComponentSenseId, c.ComplexFormEntryId)))];
     }
 
     private static Entry? Word(ProjectSnapshot shown, string name) => shown.Entries.SingleOrDefault(e => e.Id == Id(name));

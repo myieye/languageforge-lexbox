@@ -9,7 +9,7 @@ namespace SyncChecks.Twins;
 /// </summary>
 public class TwinGenerator
 {
-    private static readonly string[] MorphTypes = ["Stem", "Root", "BoundStem", "Suffix", "Prefix", "Phrase", "Clitic", "Infix", "Particle", "Circumfix", "Unknown"];
+    private static readonly string[] MorphTypes = ["Stem", "Root", "BoundStem", "BoundRoot", "Suffix", "Prefix", "Phrase", "Clitic", "Infix", "Particle", "Circumfix", "Unknown"];
 
     private readonly Random _random;
     private readonly Dictionary<char, int> _newest = [];
@@ -87,7 +87,7 @@ public class TwinGenerator
         {
             if (MakeOne() is not { } step) continue;
             if (TwinStep.Parse(step) is var parsed && !CanBeTogether(parsed)) return step;
-            if (!Chance(_together)) return step + Pick("", CanBeAlone(parsed) ? ", alone" : "", AsPatch(parsed));
+            if (!Chance(_together)) return step + Pick("", CanBeAlone(parsed) ? parsed is ["link", ..] && Chance(0.5) ? ", alone, with its place" : ", alone" : "", AsPatch(parsed));
             var entry = EntryOf(parsed);
             List<string> steps = [step];
             for (var i = 0; i < 12 && steps.Count < 5; i++)
@@ -233,7 +233,7 @@ public class TwinGenerator
     {
         if (Chance(0.1)) return $"letters{(Chance(0.3) ? $", sorted in {Vernacular()}" : "")}{(Chance(0.3) ? ", backwards" : "")}";
         if (Chance(0.2)) return $"glosses {Analysis()}{(Chance(0.5) ? $" {Pick(TwinTexts.Common)}" : "")}{(Chance(0.3) ? $", where {TwinReads.RandomFilter(_random)}" : "")}";
-        var step = Chance(0.5) ? "list" : $"find {Pick(_richTexts.Except(["empty"]).ToArray())}";
+        var step = Chance(0.5) ? "list" : $"find {Pick(_richTexts.Except(["empty", "space"]).ToArray())}";
         if (Chance(step == "list" ? 0.7 : 0.2)) step += $", where {(Chance(0.3) ? Pick(TwinReads.Filters.Keys.ToArray()) : TwinReads.RandomFilter(_random))}";
         if (step.StartsWith("find") && Chance(0.3)) step += ", everywhere";
         if (step.StartsWith("find") && Chance(0.3)) step += ", accents";

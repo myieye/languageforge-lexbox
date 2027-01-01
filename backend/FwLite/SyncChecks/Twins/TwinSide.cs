@@ -261,7 +261,7 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
             case ["link", var part, "to", var whole, ..]:
             {
                 var components = EntryWith(Id(whole)).Components;
-                await api.CreateComplexFormComponent(Link(part, whole), step.Before is null ? null : Place(components, components.FindIndex(c => IsLinkTo(c, step.Before))));
+                await api.CreateComplexFormComponent(Link(part, whole), step.Before is null && !step.Has("with its place") ? null : Place([.. components.Where(c => !IsLinkTo(c, part))], step.Before is null ? -1 : components.Where(c => !IsLinkTo(c, part)).ToList().FindIndex(c => IsLinkTo(c, step.Before))));
                 return true;
             }
             case ["unlink", var part, "from", var whole]:

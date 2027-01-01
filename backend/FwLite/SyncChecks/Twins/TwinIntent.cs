@@ -150,12 +150,12 @@ public partial class TwinSide
         // As FLEx: a word becomes an unspecified complex form with its first component if it has no type, and a root becomes a stem. A real type takes the place of "unspecified".
         foreach (var entry in entries.Where(_ => !parts[0].Has("as given") && (parts.Length > 1 || parts[0] is not ["merge" or "move", ..])))
         {
-            if (entry.Components.Count > 0 && !withParts.Contains(entry.Id))
+            if (entry.Components.Count > 0 && (!withParts.Contains(entry.Id) || !Shown.Entries.Single(e => e.Id == entry.Id).Components.Any(old => entry.Components.Any(c => (c.ComponentEntryId, c.ComponentSenseId) == (old.ComponentEntryId, old.ComponentSenseId)))))
             {
                 entry.MorphType = entry.MorphType switch { MorphTypeKind.Root => MorphTypeKind.Stem, MorphTypeKind.BoundRoot => MorphTypeKind.BoundStem, var other => other };
                 if (entry.ComplexFormTypes.Count == 0) entry.ComplexFormTypes.Add(new() { Id = UnspecifiedComplexForm, Name = [] });
             }
-            if (entry.Components.Count > 0 && entry.ComplexFormTypes.Count == 0 && Shown.Entries.Any(e => e.Id == entry.Id && e.ComplexFormTypes.Count > 0)) entry.ComplexFormTypes.Add(new() { Id = UnspecifiedComplexForm, Name = [] });
+            if (parts[0] is not ["delete", ..] && entry.Components.Count > 0 && entry.ComplexFormTypes.Count == 0 && Shown.Entries.Any(e => e.Id == entry.Id && e.ComplexFormTypes.Count > 0)) entry.ComplexFormTypes.Add(new() { Id = UnspecifiedComplexForm, Name = [] });
             if (entry.ComplexFormTypes.Count > 1 && Shown.Entries.Any(e => e.Id == entry.Id && e.ComplexFormTypes is [var only] && only.Id == UnspecifiedComplexForm)) entry.ComplexFormTypes.RemoveAll(t => t.Id == UnspecifiedComplexForm);
         }
         // A variant without a type is an unspecified one
