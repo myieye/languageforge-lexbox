@@ -73,6 +73,29 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.ShouldHaveDroppedTheMerge();
     }
 
+    /// <summary>
+    /// Whether an error on the way counts is decided by what Chorus and LfMergeBridge write, so this asks them.
+    /// The sync must not go on as if FieldWorks had the merge when the hub refused it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALoggedErrorIsOnlyIgnored_WhenTheHubTookWhatWasSent(bool hubAcceptsPushes)
+    {
+        using var project = projects.AfterSendReceive.Copy();
+        await project.ChangeOurGloss("ours, new");
+
+        var (result, progress) = await project.SendReceiveWithServedHub(hubAcceptsPushes);
+
+        result.Success.Should().Be(hubAcceptsPushes, progress);
+        progress.Should().Contain("Sending changes to ");
+        project.HubHasOurCommit().Should().Be(hubAcceptsPushes);
+        var withError = new SIL.Progress.StringBuilderProgress();
+        withError.WriteException(new Exception("Name or service not known"));
+        withError.WriteMessage(progress);
+        new SendReceiveHelpers.LfMergeBridgeResult(result.Output, withError).Success.Should().Be(hubAcceptsPushes, result.Output);
+    }
+
     [Fact]
     public async Task WhatFieldWorksSentIsKept_WhenStoppedDuringAnUpdate()
     {
@@ -484,6 +507,25 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>
             SendReceiveHelpers.SendReceive(FwData, HubName, $"{_folder.FullName}/", progress: progress ?? new NullProgress());
+
+        /// <summary>Chorus takes a folder for a USB drive. A hub with an address works as Lexbox does.</summary>
+        public async Task<(SendReceiveHelpers.LfMergeBridgeResult Result, string Progress)> SendReceiveWithServedHub(bool acceptsPushes)
+        {
+            using var hub = ContainsCommitTests.ServeHg(_folder.FullName, out var url, acceptsPushes);
+            try
+            {
+                var progress = new StringBuilderProgress();
+                var result = await SendReceiveHelpers.SendReceive(FwData, HubName, $"{url}hg/", progress: progress);
+                return (result, progress.Text);
+            }
+            finally
+            {
+                hub.Kill(entireProcessTree: true);
+                await hub.WaitForExitAsync();
+            }
+        }
+
+        public bool HubHasOurCommit() => Hg("log -r tip -T {node}", HubFolder) == Hg("log -r . -T {node}");
 
         public Task<bool> Recover(string modelVersion = "7000072", IProgress? progress = null) =>
             SendReceiveHelpers.RecoverInterruptedSendReceive(FwData, modelVersion, progress);
