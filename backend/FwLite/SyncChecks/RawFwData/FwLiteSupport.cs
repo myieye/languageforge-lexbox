@@ -96,6 +96,7 @@ public static class FwLiteSupport
     private const string GrammaticalInfo = "Grammatical info. FwLite syncs only its part of speech, compared as LexSense.(part of speech).";
     private const string ReversalIndexes = "Reversal indexes. FwLite only reads them, so nothing of it writes them.";
 
+    private const string Grammar = "The grammar area";
     private const string PossibilityField = "A field that all list items have";
 
     /// <summary>Properties of classes that FwLite does sync something of, each with what it is or the issue about it.</summary>
@@ -143,6 +144,11 @@ public static class FwLiteSupport
         ["LexSense.Status"] = "Sense field",
         ["LexSense.UsageTypes"] = "Sense field",
 
+        ["LexSense.Appendixes"] = "Sense field",
+        ["LexSense.Exemplar"] = "Sense field",
+        ["LexSense.ThesaurusItems"] = "Sense field",
+        ["LexSense.UsageNote"] = "Sense field",
+        ["CmTranslation.Status"] = "Translation field",
         ["CmTranslation.Type"] = "FwLite reads all types, but creates every translation as a free translation",
         ["LexExampleSentence.(custom field)"] = "Custom fields",
         ["LexExampleSentence.DoNotPublishIn"] = "Publications of an example sentence",
@@ -190,12 +196,44 @@ public static class FwLiteSupport
         ["MoAffixAllomorph.LiftResidue"] = "Left over from a LIFT import",
         ["MoAffixAllomorph.PhoneEnv"] = "Allomorph field",
 
+        ["MoStemAllomorph.(custom field)"] = "Custom fields",
+        ["MoStemAllomorph.StemName"] = "Allomorph field",
+        ["MoAffixAllomorph.(custom field)"] = "Custom fields",
+        ["MoAffixAllomorph.InflectionClasses"] = "Allomorph field",
+        ["MoAffixAllomorph.MsEnvFeatures"] = "Allomorph field",
+        ["MoAffixAllomorph.MsEnvPartOfSpeech"] = "Allomorph field",
+        ["MoAffixAllomorph.Position"] = "Allomorph field",
         ["LexEntryRef.HideMinorEntry"] = "Complex form field",
+        ["LexEntryRef.LiftResidue"] = "Left over from a LIFT import",
         ["LexEntryRef.PrimaryLexemes"] = "Complex form field",
         ["LexEntryRef.RefType"] = "Says that it is a complex form",
+        ["LexEntryRef.VariantEntryTypes"] = "Variant field, which a complex form can have too",
         ["LexEntryRef.ShowComplexFormsIn"] = "Complex form field",
         ["LexEntryRef.Summary"] = "Complex form field",
     };
+
+    private static readonly string[] PossibilityFields =
+    [
+        "BackColor", "Confidence", "DateCreated", "Description", "Discussion", "ForeColor", "HelpId", "Hidden", "IsProtected",
+        "Researchers", "Restrictions", "SortSpec", "Status", "SubPossibilities", "UnderColor", "UnderStyle",
+    ];
+
+    /// <summary>More of such properties, for classes that have many</summary>
+    private static readonly HashSet<string> MoreBacklog =
+    [
+        .. PossibilityFields.Select(name => $"PartOfSpeech.{name}"),
+        .. PossibilityFields.Select(name => $"{RawObject.PublicationClass}.{name}"),
+        .. PossibilityFields.Select(name => $"MoMorphType.{name}"),
+        .. new[] { "Postfix", "Prefix", "SecondaryOrder" }.Select(name => $"MoMorphType.{name}"),
+        // The grammar area
+        .. new[]
+        {
+            "AffixSlots", "AffixTemplates", "BearableFeatures", "DefaultFeatures", "DefaultInflectionClass", "EmptyParadigmCells", "InflectableFeats",
+            "InflectionClasses", "InherFeatVal", "ReferenceForms", "RulesOfReferral", "StemNames",
+        }.Select(name => $"PartOfSpeech.{name}"),
+        // FieldWorks shows none of these for the picture of a sense
+        .. new[] { "Description", "DoNotPublishIn", "LayoutPos", "LocationMax", "LocationMin", "LocationRangeType", "ScaleFactor" }.Select(name => $"CmPicture.{name}"),
+    ];
 
     /// <summary>Classes that FwLite syncs nothing of, or that other data uses too.</summary>
     private static readonly Dictionary<string, string> BacklogClasses = new()
@@ -225,6 +263,37 @@ public static class FwLiteSupport
         ["ReversalIndexEntry"] = ReversalIndexes,
         ["CmPossibility"] = "Items of many lists. Publications have a class of their own here.",
         ["CmPossibilityList"] = "The lists themselves",
+        // FwLite syncs the texts of these two. Only the comparison of both sides checks that, because no old property tells it from the rest.
+        ["CmSemanticDomain"] = "Semantic domains",
+        ["CmDomainQ"] = "Questions about a semantic domain",
+        ["LexEntryType"] = "Types of complex forms and variants",
+        ["LexEntryInflType"] = "Types of variants",
+        ["CmAnthroItem"] = "The list of anthropology categories",
+        ["CmPerson"] = "The list of people",
+        ["PhPhonRuleFeat"] = Grammar,
+        ["FsClosedValue"] = Grammar,
+        ["FsComplexValue"] = Grammar,
+        ["FsDisjunctiveValue"] = Grammar,
+        ["FsFeatStruc"] = Grammar,
+        ["FsFeatStrucDisj"] = Grammar,
+        ["FsNegatedValue"] = Grammar,
+        ["FsOpenValue"] = Grammar,
+        ["FsSharedValue"] = Grammar,
+        ["MoAffixProcess"] = Grammar,
+        ["MoCopyFromInput"] = Grammar,
+        ["MoInflAffixSlot"] = Grammar,
+        ["MoInflAffixTemplate"] = Grammar,
+        ["MoInflClass"] = Grammar,
+        ["MoInsertNC"] = Grammar,
+        ["MoInsertPhones"] = Grammar,
+        ["MoModifyFromInput"] = Grammar,
+        ["MoReferralRule"] = Grammar,
+        ["MoStemName"] = Grammar,
+        ["PhIterationContext"] = Grammar,
+        ["PhSequenceContext"] = Grammar,
+        ["PhSimpleContextBdry"] = Grammar,
+        ["PhSimpleContextNC"] = Grammar,
+        ["PhSimpleContextSeg"] = Grammar,
         ["CmCustomItem"] = "Items of custom lists",
         ["CmLocation"] = "The list of locations",
         ["CmResource"] = "Settings",
@@ -273,7 +342,7 @@ public static class FwLiteSupport
         // Something that sync did, not a kind of edit, so it isn't in the list
         if (subject == $"LexEntryRef.{RawComparison.Emptied}") subject = $"LexEntryRef.{RawComparison.Deleted}";
         if (Supported.Contains(subject)) return Support.Supported;
-        if (Backlog.ContainsKey(subject) || BacklogClasses.ContainsKey(ClassOf(subject))) return Support.Backlog;
+        if (Backlog.ContainsKey(subject) || MoreBacklog.Contains(subject) || BacklogClasses.ContainsKey(ClassOf(subject))) return Support.Backlog;
         return Support.Unlisted;
     }
 

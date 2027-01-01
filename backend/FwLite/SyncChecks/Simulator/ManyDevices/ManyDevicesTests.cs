@@ -91,7 +91,7 @@ public class ManyDevicesTests(ITestOutputHelper output)
     /// linq2db logs an error when it expected bytes in a column and finds text, and then reads the rows more slowly. That probably comes from a null in the first row, which has no type in SQLite.
     /// The data is right. The stored columns always have one type, so it comes from a query. Plans that run into it are counted in the output.
     /// </summary>
-    private static bool IsSlowMapper(Finding finding) => finding is { Kind: FindingKind.ErrorLogged, Subject: "LinqToDB.Data.DataConnection" };
+    private static bool IsSlowMapper(Finding finding) => finding is { Kind: FindingKind.ErrorLogged, Subject: ErrorRecorder.SlowMode };
 
     /// <summary>Making a project takes longer than a plan, so ten seeds share one.</summary>
     private static int ProjectOf(int seed) => seed / 10;

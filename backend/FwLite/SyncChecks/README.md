@@ -13,6 +13,7 @@ Tests that syncing FW Lite with FieldWorks loses and damages nothing. They judge
 | `FlexJudge` | Lets FieldWorks' own code decide whether a project is all right after a sync |
 | `GeneratedProjects` | Makes two FLEx projects: one that uses every lexicon property, and one with the oddities of old projects |
 | `Twins` | Makes the same random edits in a FieldWorks project and in an FwLite project, without a sync, and compares both after each |
+| `RandomFlex` | Makes random edits in FieldWorks, with LibLCM alone, and syncs them |
 | `Simulator` | Several people sharing a project through FwHeadless. A test project of its own, with [its own README](Simulator/README.md). |
 | `Exam` | Past and planted bugs as patches, to prove that the checks still catch them |
 
@@ -149,6 +150,32 @@ SYNC_CHECKS_TWIN_KINDS="add e,add s,set"  # only these kinds of steps, by their 
 ```
 
 `SomeRandomPlans`, which the CI runs, always takes the same 25 seeds, so that nobody's run fails by chance. New seeds are for the long run above: about one plan in 250 still finds a small difference. If a change of the generator makes one of the 25 fail, treat it like any plan that fails. Use a folder in memory as `TMPDIR`. Both projects are made once and reset for each plan, and a merge costs a second, because liblcm can't undo it.
+
+## Random edits in FieldWorks
+
+`RandomFlex` does what a FieldWorks user can do in the lexicon, at random, and never through our bridge. After every few steps it syncs as FwHeadless does. FwLite must then show the same as FieldWorks, and in one plan of five the same as a new import. The FieldWorks files may not change, and a second sync may write nothing. In half of the plans somebody also edits in FwLite. A text that somebody typed may then only be gone if the other side typed in the same place, or if what it was in is gone. After a delete in FwLite only what went with it may be missing, and homograph numbers have to be right.
+
+`FlexFields` lists every field of the lexicon from LibLCM's own model, and `flex-fields.tsv` has what sync does with each: `Synced`, `KnownGap` or `KeptUntouched`. A field that a new LibLCM adds fails `FlexFieldsTests` until it has a line there.
+
+A plan starts with `in full` or `in untidy`, the two generated projects. Objects are named by class and number, such as `LexSense3`, or by the step that made them. Texts are those of `TwinTexts`.
+
+| Step | Examples |
+|---|---|
+| Any field | `text LexSense3.Gloss en ab`, `value LexEntry1.DoNotUseForParsing 1`, `put X in Y.Field before Z`, `take X from Y.Field`, `point Y.Field to X`, `add LexSense o1 to LexEntry1.Senses` |
+| Any object | `move LexSense3 to LexEntry2.Senses before LexSense1`, `delete X`, `merge X into Y` |
+| As a screen does it | `word e1 MoMorphType1 qaa-x-alpha a b`, `complex e1 of e2`, `variant e1 of e2 none`, `relation r1 LexRefType1 e1 e2`, `pos X none`, `morphtype X Y`, `swap X Y`, `split LexSense3 e4`, `picture i1 to LexSense3 picture1`, `ws hide fr analysis ab` |
+| Others | `undo`, `redo`, `sync` |
+| In FwLite | `lite text X.Gloss en a`, `lite pos X Y`, `lite word w1 a`, `lite sense m1 to X a`, `lite move X to Y`, `lite delete X` |
+
+```sh
+SYNC_CHECKS_FLEX_SEEDS=1-400 SYNC_CHECKS_FLEX_WORKERS=3 SYNC_CHECKS_FLEX_OUTPUT=flex.txt dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter FullyQualifiedName~RandomFlexTests.ManyRandomPlans
+SYNC_CHECKS_FLEX_KINDS="merge LexEntry,word,field LexSense.Gloss" SYNC_CHECKS_FLEX_FWLITE=30  # only these kinds of steps, by their names in FlexGenerator, and 30 % of them in FwLite
+SYNC_CHECKS_FLEX_PLANS="in full;word e1 MoMorphType1 qaa-x-alpha a b;sync"   # with the test PlansToLookInto
+```
+
+CI always runs the same few seeds, so only a change can break them. New seeds belong in long runs.
+
+It also prints how often each field was created, set, changed, cleared, moved and deleted, and how many pairs of edits met in the same word.
 
 ## Run it
 

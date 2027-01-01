@@ -193,10 +193,28 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             merges.Senses.Where(m => IsDeleted(m.Value) || newInDeleted.Any(s => s.Sense.Id == m.Value)).ToDictionary());
         if (intoDeleted.IsEmpty) return (snapshot, merges);
         snapshot = [.. snapshot.Select(e => e with { Senses = [.. e.Senses, .. newInDeleted.Where(s => s.EntryId == e.Id).Select(s => WithoutContents(s.Sense))] })];
-        return (intoDeleted.ApplyTo(snapshot), new(merges.Entries.Except(intoDeleted.Entries).ToDictionary(), merges.Senses.Except(intoDeleted.Senses).ToDictionary()));
+        var inFieldWorks = fwData.ToDictionary(e => e.Id);
+        return ([.. intoDeleted.ApplyTo(snapshot).Select(e => inFieldWorks.TryGetValue(e.Id, out var merged) ? AsInFieldWorks(e, merged) : e)], new(merges.Entries.Except(intoDeleted.Entries).ToDictionary(), merges.Senses.Except(intoDeleted.Senses).ToDictionary()));
 
         // Not what Lite merged into something that is still there
         bool IsDeleted(Guid id) => idsBefore.Contains(id) && !idsNow.Contains(mergedInLite.GetValueOrDefault(id, id));
+
+        // With the texts and the order of FieldWorks, or the diff would count changes of something that is gone. What is in it can still be there
+        Entry AsInFieldWorks(Entry entry, Entry merged)
+        {
+            var senses = entry.Senses.Select(s =>
+            {
+                if (!intoDeleted.Senses.Values.Contains(s.Id) || merged.Senses.Find(other => other.Id == s.Id) is not { } mergedSense) return s;
+                var copy = WithoutContents(mergedSense);
+                copy.ExampleSentences = [.. Sorted(s.ExampleSentences, mergedSense.ExampleSentences)];
+                copy.Pictures = s.Pictures;
+                return copy;
+            }).ToList();
+            if (!intoDeleted.Entries.Values.Contains(entry.Id)) return entry with { Senses = senses };
+            return merged with { Senses = [.. Sorted(senses, merged.Senses)], Components = entry.Components, ComplexForms = entry.ComplexForms, VariantOf = entry.VariantOf, Variants = entry.Variants };
+        }
+        static IEnumerable<T> Sorted<T>(IEnumerable<T> items, List<T> like) where T : IObjectWithId =>
+            items.OrderBy(item => like.FindIndex(other => other.Id == item.Id) is >= 0 and var index ? index : int.MaxValue);
     }
 
     /// <summary>What Lite put into a merged one goes to where it was merged, and what Lite moved out of it stays where Lite moved it</summary>

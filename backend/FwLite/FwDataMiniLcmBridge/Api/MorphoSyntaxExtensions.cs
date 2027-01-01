@@ -142,9 +142,10 @@ public static class MorphoSyntaxExtensions
         var usersElsewhere = msa.ReferringObjects.OfType<ILexSense>().Where(sense => sense.Entry != msa.Owner);
         foreach (var users in usersElsewhere.GroupBy(sense => sense.Entry).ToArray())
         {
-            // not CanDelete: whether liblcm counts senses of other entries there depends on its version
+            // not CanDelete: whether liblcm counts senses of other entries there depends on its version.
+            // Only what liblcm counts: it deletes the MSA although anything else uses it, such as a stem name
             var isNeededByItsEntry = msa.ReferringObjects
-                .Any(user => user is ILexSense sense ? sense.Entry == msa.Owner : user is not IWfiMorphBundle);
+                .Any(user => user is ILexSense sense ? sense.Entry == msa.Owner : user is IMoMorphAdhocProhib or IMoMorphSynAnalysis);
             if (isNeededByItsEntry)
             {
                 var copy = CopyMsa(msa, users.Key);

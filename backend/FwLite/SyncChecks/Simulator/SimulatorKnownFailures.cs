@@ -70,7 +70,7 @@ public static class SimulatorKnownFailures
         {
             Scenarios = new Dictionary<string, int> { [nameof(PlanScenarios.AnItemIsPutBetweenTwoThatWereAddedAtTheSameTime)] = 1 },
         },
-        new(FindingKind.ErrorLogged, "LinqToDB.Data.DataConnection", KnownFailure.NoIssueFound,
+        new(FindingKind.ErrorLogged, ErrorRecorder.SlowMode, KnownFailure.NoIssueFound,
             """
             An entry is a component of another, and one of the links has no headword, because its entry has no lexeme form. LinqToDB logs "Mapper has switched to slow mode",
             because it can't read a text as bytes. Probably it chose how to read the column by a row where it was null. What it then reads is right.

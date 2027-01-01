@@ -6,7 +6,6 @@ namespace SyncChecks.Simulator;
 public class MovedMediaFolderTests : IAsyncLifetime
 {
     private const string Audio = "seh-Zxxx-x-audio";
-    private const string OpenFault = "Open fault, PR #436 of the fork has the cure. It costs every recording and picture in FwLite.";
     private Simulation _simulation = null!;
     private FwLiteUser _fwLite = null!;
 
@@ -22,11 +21,11 @@ public class MovedMediaFolderTests : IAsyncLifetime
     public async Task DisposeAsync() => await _simulation.DisposeAsync();
 
     /// <summary>
-    /// Fails, which is why it is skipped. The server finds no folder, so it takes all files for deleted in FLEx: it deletes them from its table and for every device,
-    /// and the merge replaces each recording in FwLite by one that isn't there. FLEx still has the texts and the repository the files.
-    /// This is with a path that is absolute on the server too. With a Windows path the merge fails instead.
+    /// Before #436 the server found no folder, so it took all files for deleted in FLEx: it deleted them from its table and for every device,
+    /// and the merge replaced each recording in FwLite by one that isn't there. FLEx still had the texts and the repository the files.
+    /// This is with a path that is absolute on the server too. With a Windows path the merge failed instead.
     /// </summary>
-    [Fact(Skip = OpenFault)]
+    [Fact]
     public async Task RecordingsAndPictures_StayInFwLite()
     {
         var before = await MediaOf(_fwLite);
@@ -55,8 +54,8 @@ public class MovedMediaFolderTests : IAsyncLifetime
         foreach (var (use, file) in after) (await _fwLite.OpenFile(new MediaUri(file))).Stream.Should().NotBeNull(use);
     }
 
-    /// <summary>Fails too: the word loses the recording. Whether it comes back with the folder isn't tested.</summary>
-    [Fact(Skip = OpenFault)]
+    /// <summary>Before #436 the word lost the recording. Whether it comes back with the folder isn't tested.</summary>
+    [Fact]
     public async Task ARecordingMadeInFwLiteMeanwhile_StaysThere()
     {
         var flex = await _simulation.AddFlexUser("x");
