@@ -177,6 +177,27 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         link.ComponentHeadword.Should().Be(suffix);
     }
 
+    [Theory]
+    [InlineData('\t')]
+    [InlineData('\u00A0')]
+    [InlineData('\u200B')]
+    [InlineData('\u200E')]
+    [InlineData('\u200F')]
+    [InlineData('\u3000')]
+    [InlineData('\uFEFF')]
+    public async Task ComplexFormComponentHeadwords_HaveNoInvisibleEnds(char invisible)
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "es", Name = "es", Abbreviation = "es", Font = "Arial" });
+        var word = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{invisible}a{invisible}b {invisible}" } } });
+        var onlyInvisible = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{invisible}" }, { "es", "es" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, onlyInvisible));
+
+        var link = (await Api.GetEntry(word.Id))!.Components.Should().ContainSingle().Subject;
+
+        link.ComplexFormHeadword.Should().Be($"a{invisible}b");
+        link.ComponentHeadword.Should().Be("es");
+    }
+
     [Fact]
     public async Task ComplexFormComponentHeadwords_FollowTextsAndTheOrderOfLanguages()
     {
