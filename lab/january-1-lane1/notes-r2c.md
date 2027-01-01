@@ -7,3 +7,6 @@
 - Planted: no copy of the record in SyncWorker (9 tests fail), none in MergeRoutes (not noticed by 144 tests, has a test now), a merged word that is merged again isn't followed (1 test fails).
 - Rehearsal step: editMergedIn in edits.ts; three times (release 1, develop, new app), the last one writes after the merge was synced. Tried locally against one app, without a cluster.
 - b41-*.md are ready: desc.py 41 40 fceddef9a b26e609ba b41-ci.md, tried on the live text of #149. Fill CI_RESULT_KIND in b41-ci.md first.
+- CI at cdfeab378: Fork FwLite 53182593992 and Fork API 53182596364 green. Batch 41 at 5223bf022: both green, filled into b41-ci.md.
+- Rehearsal 53182606779: 9 of its checks red, all from one cause: the script's FieldWorks merge left out the headword, so MergedEntries.Find didn't see a merge, and the late meaning and link stayed deleted. By reading, not proven. Script corrected (faf1df83d), run 53194809956 started 20:25 UTC.
+- To read there: artifact "rehearsal", results.md: the three lines "FieldWorks merges a word that ... edits offline" and "after that merge: r-history is the same everywhere". If the meaning is still missing, it is a real fault of NewInMerged on the server: look at differences-19.txt and FwHeadless's log. Then finish the last item in "The rehearsal" of rollout.md.
