@@ -21,9 +21,14 @@ using SystemTextJsonPatch;
 
 namespace FwLiteProjectSync.Tests;
 
+public class EditsOfTakenOutPartsBeforeTheSyncTests(SyncFixture fixture) : EditsOfTakenOutPartsTests(fixture, isMoveSyncedFirst: false), IClassFixture<SyncFixture>;
+
+public class EditsOfTakenOutPartsAfterTheSyncTests(SyncFixture fixture) : EditsOfTakenOutPartsTests(fixture, isMoveSyncedFirst: true), IClassFixture<SyncFixture>;
+
 /// <summary>FieldWorks takes a sense or example out of a word that FW Lite deletes, see <see cref="LateMoves"/></summary>
+/// <param name="isMoveSyncedFirst">What FW Lite did before that arrives only then</param>
 [Trait("Category", "Integration")]
-public class EditsOfTakenOutPartsTests(SyncFixture fixture) : IClassFixture<SyncFixture>
+public abstract class EditsOfTakenOutPartsTests(SyncFixture fixture, bool isMoveSyncedFirst)
 {
     private readonly Dictionary<string, Guid> _ids = [];
 
@@ -80,11 +85,16 @@ public class EditsOfTakenOutPartsTests(SyncFixture fixture) : IClassFixture<Sync
         var time = DateTimeOffset.UtcNow;
         await Task.Delay(10);
 
-        List<(Guid, IChange)> changes = [];
-        foreach (var (word, test) in pairs.Zip(cases, (pair, test) => pair.Select(word => (word, test))).SelectMany(p => p))
+        var words = pairs.Zip(cases, (pair, test) => pair.Select(word => (Word: word, Test: test))).SelectMany(p => p).ToArray();
+        foreach (var (word, test) in words)
         {
             if (test.Taken != Taken.Example) await FwData.MoveSense(word.Place, word.Id("moved"), new(null, null), MoveKind.Reparent);
             if (test.Taken != Taken.Sense) await FwData.MoveExampleSentence(word.Id("Other"), word.Id("otherSense"), word.Id("example"), new(null, null), MoveKind.Reparent);
+        }
+        if (isMoveSyncedFirst) await Sync();
+        List<(Guid, IChange)> changes = [];
+        foreach (var (word, test) in words)
+        {
             if (test.Flex is { } flex) await flex.Edit(word);
             (Guid, IChange)[] delete = word.IsDeleted ? [(word.Id("From"), new DeleteChange<Entry>(word.Id("From")))] : [];
             var edits = test.Lite.Changes(word);
