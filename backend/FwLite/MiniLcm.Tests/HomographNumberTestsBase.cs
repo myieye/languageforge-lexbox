@@ -91,6 +91,22 @@ public abstract class HomographNumberTestsBase : MiniLcmTestBase
         (await GetNumbers([.. left, .. joined])).Should().Equal(2, 3, 1);
     }
 
+    /// <summary>The old entry has its old number. Written as it is, that would leave a 2 without a 1</summary>
+    [Fact]
+    public async Task AHomographSavedAsItWas_IsNumberedWithTheOthers()
+    {
+        var entries = await CreateHomographs("hgundo", 2);
+        var before = (await Api.GetEntry(entries[1].Id))!;
+        var changed = before.Copy();
+        changed.LexemeForm["en"] = "hgother";
+        changed = await Api.UpdateEntry(before, changed);
+        (await GetNumbers(entries)).Should().Equal(0, 0);
+
+        await Api.UpdateEntry(changed, before);
+
+        (await GetNumbers(entries)).Should().Equal(1, 2);
+    }
+
     private async Task<Entry[]> CreateHomographs(string form, int count)
     {
         var entries = new Entry[count];
