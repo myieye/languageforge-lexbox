@@ -1385,8 +1385,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
-          "MaybeId": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
+          "Id": "f3103786-e38b-45cd-8474-b0459b664c92",
+          "MaybeId": "f3103786-e38b-45cd-8474-b0459b664c92",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
@@ -28733,8 +28733,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "15480a85-0716-495c-bd06-da8575cdc5f6",
-          "MaybeId": "15480a85-0716-495c-bd06-da8575cdc5f6",
+          "Id": "28a6f52a-fda4-4652-80af-39cfd2b0c686",
+          "MaybeId": "28a6f52a-fda4-4652-80af-39cfd2b0c686",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
@@ -36344,8 +36344,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
-          "MaybeId": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
+          "Id": "f3103786-e38b-45cd-8474-b0459b664c92",
+          "MaybeId": "f3103786-e38b-45cd-8474-b0459b664c92",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
@@ -117759,8 +117759,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
-          "MaybeId": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
+          "Id": "fe16a385-ba73-4f3d-ae9c-ad2b2eb2e2f3",
+          "MaybeId": "fe16a385-ba73-4f3d-ae9c-ad2b2eb2e2f3",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
@@ -118591,8 +118591,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
-          "MaybeId": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
+          "Id": "fe16a385-ba73-4f3d-ae9c-ad2b2eb2e2f3",
+          "MaybeId": "fe16a385-ba73-4f3d-ae9c-ad2b2eb2e2f3",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
@@ -136450,8 +136450,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "15480a85-0716-495c-bd06-da8575cdc5f6",
-          "MaybeId": "15480a85-0716-495c-bd06-da8575cdc5f6",
+          "Id": "28a6f52a-fda4-4652-80af-39cfd2b0c686",
+          "MaybeId": "28a6f52a-fda4-4652-80af-39cfd2b0c686",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
@@ -181018,25 +181018,10 @@
   ],
   "ComplexFormTypes": [
     {
-      "Id": "6fcdabd6-a74f-47b1-b36d-bd40eaebed36",
-      "Name": {
-        "en": "Benefactive",
-        "pt": "Aplicativa"
-      },
-      "DeletedAt": null
-    },
-    {
       "Id": "1f6ae209-141a-40db-983c-bee93af0ca3c",
       "Name": {
         "en": "Compound",
         "pt": "Composto"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "73266a3a-48e8-4bd7-8c84-91c730340b7d",
-      "Name": {
-        "en": "Contraction"
       },
       "DeletedAt": null
     },
@@ -181049,30 +181034,6 @@
       "DeletedAt": null
     },
     {
-      "Id": "aa8efd98-0f8d-4276-89f5-65e012d6b9d8",
-      "Name": {
-        "en": "Phrasal Adjective",
-        "pt": "Frase Adjetival"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "cce519d8-a9c5-4f28-9c7d-5370788bfbd5",
-      "Name": {
-        "en": "Keyterm Phrase",
-        "pt": "Frase de Palavra Chave"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "35cee792-74c8-444e-a9b7-ed0461d4d3b7",
-      "Name": {
-        "en": "Phrasal Verb",
-        "pt": "Frase Verbal"
-      },
-      "DeletedAt": null
-    },
-    {
       "Id": "964f8ac3-3e3b-4628-b766-030b5c009b1d",
       "Name": {
         "en": "Nominalized",
@@ -181081,10 +181042,10 @@
       "DeletedAt": null
     },
     {
-      "Id": "b2276dec-b1a6-4d82-b121-fd114c009c59",
+      "Id": "7d3b1116-4489-4cc1-bc17-1734198e044f",
       "Name": {
-        "en": "Idiom",
-        "pt": "Palavra idioma\u0301tica"
+        "en": "Abstract",
+        "pt": "Substantivo Abstrato"
       },
       "DeletedAt": null
     },
@@ -181097,6 +181058,46 @@
       "DeletedAt": null
     },
     {
+      "Id": "6fcdabd6-a74f-47b1-b36d-bd40eaebed36",
+      "Name": {
+        "en": "Benefactive",
+        "pt": "Aplicativa"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "b2276dec-b1a6-4d82-b121-fd114c009c59",
+      "Name": {
+        "en": "Idiom",
+        "pt": "Palavra idioma\u0301tica"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "cce519d8-a9c5-4f28-9c7d-5370788bfbd5",
+      "Name": {
+        "en": "Keyterm Phrase",
+        "pt": "Frase de Palavra Chave"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "aa8efd98-0f8d-4276-89f5-65e012d6b9d8",
+      "Name": {
+        "en": "Phrasal Adjective",
+        "pt": "Frase Adjetival"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "35cee792-74c8-444e-a9b7-ed0461d4d3b7",
+      "Name": {
+        "en": "Phrasal Verb",
+        "pt": "Frase Verbal"
+      },
+      "DeletedAt": null
+    },
+    {
       "Id": "9466d126-246e-400b-8bba-0703e09bc567",
       "Name": {
         "en": "Saying",
@@ -181105,10 +181106,9 @@
       "DeletedAt": null
     },
     {
-      "Id": "7d3b1116-4489-4cc1-bc17-1734198e044f",
+      "Id": "73266a3a-48e8-4bd7-8c84-91c730340b7d",
       "Name": {
-        "en": "Abstract",
-        "pt": "Substantivo Abstrato"
+        "en": "Contraction"
       },
       "DeletedAt": null
     },
