@@ -67,7 +67,7 @@ test('every field can be made read-only, and says why', async ({page}) => {
     if (fieldId !== 'morphType') await expect(field.locator('button:has(.i-mdi-lock-outline)').first(), fieldId).toBeVisible();
   }
   // Nothing of a meaning or an example can be changed, so they can't be added, moved or deleted either
-  await expect(page.getByRole('button', {name: /Add (Meaning|Example)/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /Add (meaning|example)/i})).toHaveCount(0);
 
   await page.locator('[data-field-id="gloss"] button:has(.i-mdi-lock-outline)').click();
   await expect(page.getByText('The view "Test view" shows this field')).toBeVisible();
@@ -79,6 +79,7 @@ test('the same fields can be edited when the view says nothing', async ({page}) 
     await expect(page.locator(`[data-field-id="${fieldId}"]`).locator(EDITABLE).first(), fieldId).toBeVisible();
   }
   await expect(page.locator('button:has(.i-mdi-lock-outline)')).toHaveCount(0);
+  for (const name of ['Add meaning', 'Add example']) await expect(page.getByRole('button', {name}).first()).toBeVisible();
 });
 
 test('another field can still be edited, and a new meaning can have a read-only field', async ({page}) => {
@@ -279,7 +280,7 @@ test('a meaning stays when its examples are all that the view shows, and they ar
   await selectView(page, 'Only examples');
   await expect(page.locator('[data-field-id="sentence"]:visible')).toHaveCount(1);
   await expect(page.locator('[data-field-id="gloss"]:visible')).toHaveCount(0);
-  await expect(page.getByRole('button', {name: /Add (Meaning|Example)/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /Add (meaning|example)/i})).toHaveCount(0);
   await expect(page.locator('button:has(.i-mdi-trash-can):visible')).toHaveCount(0);
 });
 
