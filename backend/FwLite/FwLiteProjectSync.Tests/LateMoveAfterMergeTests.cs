@@ -5,6 +5,7 @@ using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
 using MiniLcm.Models;
 using SIL.Harmony.Changes;
 
@@ -90,12 +91,12 @@ public class LateMoveAfterMergeTests(SyncFixture fixture) : MergeSyncTestsBase(f
         if (isSynced) await Sync();
         if (part[0] == 'e')
         {
-            var sense = (await FwData.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).Single(s => s.ExampleSentences.Any(e => e.Id == Id(part)));
+            var sense = (await FwData.GetEntries().ToArrayAsync()).SelectMany(e => e.Senses).Single(s => s.ExampleSentences.Any(e => e.Id == Id(part)));
             await FwData.MoveExampleSentence(Id("W"), Id("w1"), Id(part), new(null, null), MoveKind.Reparent);
             sense.Id.Should().NotBe(Id("w1"));
         }
         else await FwData.MoveSense(Id("X"), Id(part), new(null, null), MoveKind.Reparent);
-        var entries = await Crdt.GetAllEntries().ToArrayAsync();
+        var entries = await Crdt.GetEntries().ToArrayAsync();
         var word = entries.Single(e => e.Senses.Any(s => s.Id == Id(part) || s.ExampleSentences.Any(x => x.Id == Id(part))));
         await Crdt.DeleteEntry(word.Id);
 
