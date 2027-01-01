@@ -55,7 +55,7 @@ Older states of #134, #135, #139, #157, #174, #191, #206, #242, #277, #303, #316
 It follows every line that only the combined branch has to the pull request it is from. `#n` is out. Read `LOST` and `JOIN`: a line that should be here, and one that no pull request has. It found four losses, now cured. Files that only the combined branch has aren't listed, and neither are saved test data, translations and generated types.
 
 ## Tested here
-All projects build. svelte-check has no errors, and the 1,105 unit tests of the viewer pass. 610 tests of the sync (merging, custom fields, reversal entries, variants, homographs) and the tests of stored formats and migrations pass. Every test of the pull requests above is here, except 19 that a later one of them renamed or replaced. The rest is left to CI.
+The tests, FwLiteWeb, FwHeadless and `backend/Testing` build; the MAUI app was not built here. svelte-check has no errors, and the 1,105 unit tests of the viewer pass. 610 tests of the sync (merging, custom fields, reversal entries, variants, homographs) and the tests of stored formats and migrations pass. Every test of the pull requests above is here, except 19 that a later one of them renamed or replaced. The rest is left to CI.
 
 ## Still to do
 1. Read CI of the branch, and the browser tests of the viewer, which weren't run here.
