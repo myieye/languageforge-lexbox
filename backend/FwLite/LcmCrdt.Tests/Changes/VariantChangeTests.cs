@@ -1,5 +1,6 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Tests.Utils;
 using LinqToDB.Async;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.SyncHelpers;
@@ -50,6 +51,24 @@ public class VariantChangeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
 
     private static Func<MiniLcmApiFixture, Task<string[]>> TypesOf(Guid linkId) => async device =>
         [string.Join(',', (await Find(device, linkId))?.Types.Select(t => t.Id) ?? [])];
+
+    [Fact]
+    public async Task TypesThatTwoDevicesAddedOffline_HaveTheSameOrder()
+    {
+        await using var devices = await TwoDevices.Create();
+        var added = new List<Guid>();
+        for (var i = 0; i < 4; i++)
+        {
+            added.Add(await CreateType(devices.First, "same"));
+            added.Add(await CreateType(devices.Second, "same"));
+        }
+
+        await devices.Sync();
+
+        var ids = await devices.First.Api.GetVariantTypes().Select(t => t.Id).ToArrayAsync();
+        ids.Should().Contain(added);
+        (await devices.Second.Api.GetVariantTypes().Select(t => t.Id).ToArrayAsync()).Should().Equal(ids);
+    }
 
     [Fact]
     public async Task AddVariant_StoresTheWholeLink()
