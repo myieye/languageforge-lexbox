@@ -293,7 +293,13 @@ const TYPED_HANDLERS: Record<string, (change: unknown) => ChangeFact[]> = {
 
   AddTranslationChange: () => [{kind: 'addItem', entity: 'example', fieldId: 'translations'}],
   RemoveTranslationChange: () => [{kind: 'removeItem', entity: 'example', fieldId: 'translations'}],
-  UpdateTranslationChange: () => [{kind: 'changeField', entity: 'example', fieldId: 'translations'}],
+  UpdateTranslationChange: (c) => {
+    // the text of a translation is the field of the example, so "/Text/en" is "/translations/en"
+    const operations = prop(c, 'patch');
+    const facts = (Array.isArray(operations) ? operations : []).map((op: object) =>
+      patchOpToFact('example', {...op, path: String(prop(op, 'path')).replace(/^\/text(?=\/|$)/i, '/translations')})).filter((f) => f !== undefined);
+    return facts.length ? facts : [{kind: 'changeField', entity: 'example', fieldId: 'translations'}];
+  },
   SetFirstTranslationIdChange: () => [{kind: 'setDefaultTranslation'}],
 
   CreateSensePictureChange: () => [{kind: 'sensePicture', action: 'add'}],
