@@ -29,4 +29,8 @@ public record MergedInto(Guid IntoId, Guid CommitId, MovedByMerge[] Moved, [prop
 
 /// <param name="Order">where it was in the merged object, for what has an order there</param>
 /// <param name="IsTarget">of a link: the merged object was the component or main entry, not the complex form or variant</param>
-public record MovedByMerge(Guid Id, double? Order = null, bool IsTarget = false);
+public record MovedByMerge(Guid Id, double? Order = null, bool IsTarget = false)
+{
+    /// <summary>A link can have both of its ends in one merged object, after another merge</summary>
+    public bool IsSameAs(MovedByMerge other) => (Id, IsTarget) == (other.Id, other.IsTarget);
+}

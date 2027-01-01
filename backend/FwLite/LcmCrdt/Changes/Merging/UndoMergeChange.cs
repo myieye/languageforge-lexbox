@@ -21,7 +21,7 @@ namespace LcmCrdt.Changes.Merging;
 /// what takes the texts back that were chosen for the merge. Not applied when somebody else undid the merge before: that may have been edited since.
 /// Nor to something that got another merge since, because its text has that one's too
 /// </param>
-/// <param name="included">what else was merged into what the edits change, as far as the author knew</param>
+/// <param name="included">what else was merged directly into what the edits change, as far as the author knew</param>
 public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? edits = null, Guid[]? included = null) : EditChange<T>(entityId), IPolyType
     where T : class, IMergeable
 {
@@ -68,6 +68,6 @@ public class UndoMergeChange<T>(Guid entityId, Guid? intoId = null, IChange[]? e
         {
             if (await context.GetSnapshot(moved.Id) is { } snapshot) context.Emit(ReturnFromMergeChange.For((IObjectWithId)snapshot.Entity.DbObject, moved, wentTo, EntityId));
         }
-        await context.EmitEdits(Edits, Included, EntityId);
+        await context.EmitEdits(Edits, Included, EntityId, onlyDirect: true);
     }
 }
