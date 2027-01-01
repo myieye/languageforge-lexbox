@@ -636,6 +636,62 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Be(isWord ? "A#t(a1#ta:ea+pa) D() D~a1" : "A#t(a1#ta:ea+pa) B() C() D() C>A D~a1");
     }
 
+    /// <summary>Ann joins the texts of all three. Ben merges the last two without knowing that the first one is in them, so his text lacks that one's</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheLastTwoOfAChainAreMergedAgain_BySomebodyWhoDoesntKnowTheFirst_KeepsTheTextOfAll(bool isWord)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        var ofBen = isWord ? Merge("B", "C", [], Headword("C", "c; b")) : [MergeWriter.Combine(_words, Id("b1"), Id("c1"), Gloss("c1", "c; b"))];
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("A", "B", [], Headword("B", "b; a")) : [MergeWriter.Combine(_words, Id("a1"), Id("b1"), Gloss("b1", "b; a"))]);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("B", "C", [], Headword("C", "c; b; a")) : [MergeWriter.Combine(_words, Id("b1"), Id("c1"), Gloss("c1", "c; b; a"))]);
+        await devices.Ben.Commit(devices.Now(), ofBen);
+        (await ResultingTexts()).Should().Contain(isWord ? "C'c; b; a'(" : "c1'c; b; a'");
+    }
+
+    /// <summary>Ben merged the last two of a chain himself, and never saw the first one go. Who knows all three deletes them all</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task TheLastOfAChainIsDeleted_BySomebodyWhoDoesntKnowTheFirst(bool isWord, bool knowsAll)
+    {
+        await devices.Server.Commit(devices.Now(), Sense("c1", "C"));
+        await devices.SyncAll();
+        var ofBen = isWord ? Merge("B", "C") : [MergeWriter.Combine(_words, Id("b1"), Id("c1"))];
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("A", "B") : [MergeWriter.Combine(_words, Id("a1"), Id("b1"))]);
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), isWord ? Merge("B", "C") : [MergeWriter.Combine(_words, Id("b1"), Id("c1"))]);
+        await devices.Ben.Commit(devices.Now(), ofBen);
+        if (knowsAll) await devices.SyncAll();
+        var device = knowsAll ? devices.Ann : devices.Ben;
+        await device.Commit(devices.Now(), isWord ? await MergeWriter.Delete<Entry>(device, Id("C")) : await MergeWriter.Delete<Sense>(device, Id("c1")));
+        (await Result()).Should().Be((isWord, knowsAll) switch
+        {
+            (true, true) => "D()",
+            (true, false) => "A#t(a1#ta:ea+pa) D() D~a1",
+            (false, true) => "A#t() B() C() D() C>A",
+            (false, false) => "A#t(a1#ta:ea+pa) B() C() D() C>A D~a1"
+        });
+    }
+
+    /// <summary>The undo names only what went into it directly, and that stays so</summary>
+    [Fact]
+    public async Task TheLastMergeOfAChainIsUndone_TakesItsTextBack()
+    {
+        await devices.Ann.Commit(devices.Now(), Merge("A", "B", [], Headword("B", "b; a")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("B", "C", [], Headword("C", "c; b; a")));
+        _words = await devices.Ann.Words();
+        await devices.Ann.Commit(devices.Now(), Merge("C", "D", [], Headword("D", "d; c; b; a")));
+        await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id("C")));
+        (await ResultingTexts()).Should().Contain("C'c; b; a'").And.Contain("D'D'");
+    }
+
     /// <summary>Meanings were combined, and Ben deletes the words they went to. Nobody deleted A or a1</summary>
     [Theory]
     [InlineData("a1 into b1, b1 into c1", "B", "C")]
@@ -655,7 +711,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             _words = await devices.Ann.Words();
             await devices.Ann.Commit(devices.Now(), merge.Split(' ') switch
             {
-                [var a, "into", var b] when char.IsLower(a[0]) => [new MergeChange<Sense>(Id(a), Id(b), included: [.. _words.MergedHere(Id(a)), .. _words.MergedHere(Id(b))])],
+                [var a, "into", var b] when char.IsLower(a[0]) => [MergeWriter.Combine(_words, Id(a), Id(b))],
                 [var a, "into", var b] => Merge(a, b),
                 [var a, "into", var b, ..] => Merge(a, b, (a.ToLower() + "1", b.ToLower() + "1")),
                 _ => throw new ArgumentException(merge)

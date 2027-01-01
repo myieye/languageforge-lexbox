@@ -20,7 +20,10 @@ namespace LcmCrdt.Changes.Merging;
 /// In all these cases the two stay as they are and can be merged again.
 /// </remarks>
 /// <param name="combinedSenses">only for entries: senses of the two that become part of another sense of the two, when the entries are merged</param>
-/// <param name="included">what was merged into the two, and into the senses of <paramref name="combinedSenses"/> and <paramref name="edits"/>, as far as the author knew</param>
+/// <param name="included">
+/// what was merged into the two, and into the senses of <paramref name="combinedSenses"/> and <paramref name="edits"/>, directly or through others,
+/// as far as the author knew
+/// </param>
 /// <param name="edits">
 /// what gives the one that stays the texts chosen for the result. Applied when the two are merged, also when somebody else did that before.
 /// Those of a sense that others become part of depend on that instead. Those of any other sense aren't applied if something was merged into it that the author didn't know
@@ -52,13 +55,13 @@ public class MergeChange<T>(Guid entityId, Guid intoId, CombinedSense[]? combine
         // Somebody else merged the two already, either way round, and may not have combined these senses
         if (await context.FollowMerges(EntityId) == await context.FollowMerges(IntoId)) await CombineSenses(context);
         if (await context.GetSnapshot(IntoId) is not { Entity.DbObject: T into }) return;
-        var lacksTexts = into.HasOtherMergesThan(Included, EntityId) && Edits?.Any(e => e.EntityId == IntoId) is true;
+        var lacksTexts = Edits?.Any(e => e.EntityId == IntoId) is true && await context.HasOtherMergesThan(into, Included, EntityId);
         if (entity.DeletedAt is not null)
         {
             if (entity.Merged?.IntoId == IntoId) await ApplyEdits(context);
             return;
         }
-        if (into.DeletedAt is not null || lacksTexts || entity.HasOtherMergesThan(Included, EntityId)) return;
+        if (into.DeletedAt is not null || lacksTexts || await context.HasOtherMergesThan(entity, Included, EntityId)) return;
         if (await context.AreLinkedThroughOthers(EntityId, IntoId)) return;
 
         // First, so that they are part of others already when the rest moves

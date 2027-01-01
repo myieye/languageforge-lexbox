@@ -33,7 +33,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var customTexts = (await CustomTexts(repo)).MergeEntries(current, senses, source, target, result, combinedSenses, customTextsChosen);
         IChange[] edits = [.. EntryMerge.ChosenValues(source, target, result, combinedSenses), .. customTexts];
         Guid[] ids = [source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)];
-        await AddUsersCommit(repo, [EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), await MergedInto(ids), edits, await GetSeenCommits(repo, ids, [source, target], current))], edits, target);
+        await AddUsersCommit(repo, [EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), await EntryMerge.AllMergedInto(dataModel, ids), edits, await GetSeenCommits(repo, ids, [source, target], current))], edits, target);
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
@@ -85,7 +85,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
         Guid[] ids = [sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)];
-        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto(ids), seenCommits: await repo.GetCommitsThatEdited(ids));
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await EntryMerge.AllMergedInto(dataModel, ids), seenCommits: await repo.GetCommitsThatEdited(ids));
         await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
@@ -101,7 +101,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         if (senseId == intoId || await repo.GetSense(senseId) is null || await repo.GetSense(intoId) is null) return false;
-        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await MergedInto([senseId, intoId]), seenCommits: await repo.GetCommitsThatEdited([senseId, intoId])));
+        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await EntryMerge.AllMergedInto(dataModel, [senseId, intoId]), seenCommits: await repo.GetCommitsThatEdited([senseId, intoId])));
         return true;
     }
 
@@ -132,17 +132,6 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
                 if (changed.Overlaps(EntryMerge.FieldsOf(diff(before, after)))) unseen.Add(commitId);
             }
         }
-    }
-
-    /// <summary>What is merged into these entries and senses now, for <see cref="MergeChange{T}.Included"/></summary>
-    private async Task<Guid[]> MergedInto(IEnumerable<Guid> ids)
-    {
-        List<Guid> merged = [];
-        foreach (var id in ids.Distinct())
-        {
-            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } here }) merged.AddRange(here);
-        }
-        return [.. merged];
     }
 
     /// <summary>Where each of these entries and senses that was merged is now. That can be deleted too.</summary>
