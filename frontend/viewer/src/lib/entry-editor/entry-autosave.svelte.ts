@@ -35,18 +35,18 @@ export function initEntryAutosave(): void {
   });
 }
 
-export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => () => void {
-
 let notSaved: {id: string, texts: string[], dismiss: () => void}[] = [];
+
+export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => () => void {
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   return (edited, typedTexts) => {
     const headword = writingSystemService.viewBestHeadword(edited, viewService.currentView);
     const text = typedTexts.join('\n');
-    return AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
-    notSaved.push({id: edited.id, texts: typedTexts, dismiss});
     const dismiss = AppNotification.error(gt`Some of your last changes to "${headword}" were not saved`, text, text);
+    notSaved.push({id: edited.id, texts: typedTexts, dismiss});
+    return dismiss;
   };
 }
 

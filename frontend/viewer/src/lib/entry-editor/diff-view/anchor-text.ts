@@ -50,10 +50,9 @@ type Named = {name?: IMultiString | string; form?: IMultiString; label?: string;
 export function objectAnchor(ws: WsService, type: ObjectType, before?: object, after?: object): AnchorText {
   function label(object: object | undefined): string | undefined {
     if (!object) return undefined;
-    const {name, label: fieldLabel, code} = object as Named;
+    const {name: ownName, form, label: fieldLabel, code} = object as Named;
     if (type === 'CustomFieldDefinition') return fieldLabel || undefined;
     const name = type === 'ReversalEntry' ? form : ownName;
-    const {name: ownName, form, code} = object as Named;
     const text = typeof name === 'string' ? name : name && ws.pickBestAlternative(name, 'analysis');
     if (type === 'SemanticDomain') return [code, text].filter(Boolean).join(' ') || undefined;
     return text || undefined;

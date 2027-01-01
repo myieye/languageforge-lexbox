@@ -39,9 +39,11 @@
   import type {LexemeFormProblem} from '$project/data/morph-type-markers';
   import {newEntryFields} from './new-entry-fields';
   import {NewEntryMorphType} from './new-entry-morph-type.svelte';
-  import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
   import {useEntryAutosave} from './entry-autosave.svelte';
-  import {mergeEdit, same} from './merge-edit';
+  import {changedTexts, mergeEdit, same} from './merge-edit';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
+  import {ConnectionLostError, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {useAddedMeanings, type SentMeaning} from './added-meanings.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {useMergeLabels} from '$lib/merge/merge-labels';
   import {useFeatures} from '$lib/services/feature-service';

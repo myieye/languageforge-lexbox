@@ -152,7 +152,6 @@ export class WritingSystemService {
   }
 
   headword(entry: HeadwordSource, ws: string): string {
-  headword(entry: ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'morphType'>>, ws: string): string {
     return this.#decorated(entry, ws) || '';
   }
 
@@ -186,7 +185,6 @@ export class WritingSystemService {
   }
 
   #decorated(entry: HeadwordSource, ws: string): string | undefined {
-  #decorated(entry: Parameters<WritingSystemService['headword']>[0], ws: string): string | undefined {
     // Citation forms should not be decorated with prefix/postfix tokens, only lexeme forms get decorated
     return entry.citationForm[ws] || this.#morphTypesService.decorate(entry.lexemeForm[ws], entry.morphType);
   }

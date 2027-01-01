@@ -15,7 +15,9 @@ describe('Autosave', () => {
   let saved: Word;
   let autosave: Autosave<Word>;
   let stop: () => void;
-  const onNotSaved = vi.fn();
+  const takeBack = vi.fn();
+  const onNotSaved = vi.fn(() => takeBack);
+  let refuse: (after: Word) => boolean;
   const onSave = vi.fn();
 
   function start() {
@@ -26,9 +28,10 @@ describe('Autosave', () => {
         // like the backend, only what differs
         save: (before, after) => {
           onSave();
+          if (refuse(after)) return Promise.reject(new Error('refused'));
           const changed = Object.entries(after).filter(([key, value]) => before[key as keyof Word] !== value);
           saved = {...saved, ...Object.fromEntries(changed)};
-          return Promise.resolve();
+          return Promise.resolve({...saved});
         },
         onNotSaved,
       });
@@ -39,42 +42,15 @@ describe('Autosave', () => {
   beforeEach(() => {
     saved = {...original};
     sessionStorage.clear();
-    onNotSaved.mockReset();
+    onNotSaved.mockClear();
+    takeBack.mockClear();
+    refuse = () => false;
     onSave.mockReset();
     start();
   });
   afterEach(() => {
     connection('restored');
     stop();
-  });
-
-  it('says again on the next page what was refused just before this one closed', async () => {
-    connection('lost');
-    autosave.save(original, {...original, lexeme: 'mine', gloss: 'mine too'});
-    saved = {...original, gloss: 'theirs'};
-    connection('restored');
-    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
-    expect(onNotSaved).toHaveBeenCalledTimes(1);
-
-    window.dispatchEvent(new Event('pagehide'));
-    stop();
-    start();
-    autosave.start();
-    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
-    expect(onNotSaved).toHaveBeenCalledTimes(2);
-    expect(onNotSaved).toHaveBeenLastCalledWith(expect.anything(), ['mine too']);
-    expect(saved).toEqual({id: 'word', lexeme: 'mine', gloss: 'theirs'});
-  });
-
-  it('leaves nothing behind when the browser brings the page back', async () => {
-    window.dispatchEvent(new Event('pagehide'));
-    autosave.leaveToNextPage({before: original, after: {...original, gloss: 'typed'}});
-    window.dispatchEvent(new Event('pageshow'));
-    stop();
-    start();
-    autosave.start();
-    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
-    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('keeps an offline edit when the next one was not made on top of it', async () => {
@@ -109,8 +85,81 @@ describe('Autosave', () => {
     expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed before the reload']);
   });
 
+  describe('takes back that a text was not saved', () => {
+    const typed = {...original, gloss: 'typed'};
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      refuse = (after) => after.gloss === 'typed';
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    async function settled() {
+      await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    }
+
+    it('once a newer version of it is saved', async () => {
+      autosave.save(original, typed);
+      autosave.save(typed, {...typed, gloss: 'typed and more'}); // before the first is answered
+      await settled();
+      expect(onNotSaved).toHaveBeenCalledTimes(1);
+      expect(saved.gloss).toBe('typed and more');
+      expect(takeBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('once it is saved at the next attempt', async () => {
+      autosave.save(original, typed);
+      await settled();
+      expect(takeBack).not.toHaveBeenCalled();
+      refuse = () => false;
+      autosave.save(original, typed);
+      await settled();
+      expect(takeBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('but not when the newer version is refused too', async () => {
+      refuse = (after) => after.gloss.startsWith('typed');
+      autosave.save(original, typed);
+      autosave.save(typed, {...typed, gloss: 'typed and more'});
+      await settled();
+      autosave.save(original, {...original, lexeme: 'saved'});
+      await settled();
+      expect(onNotSaved).toHaveBeenCalledTimes(2);
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+
+    it('but not when another field is saved', async () => {
+      autosave.save(original, typed);
+      autosave.save(original, {...original, lexeme: 'saved'});
+      await settled();
+      expect(saved).toEqual({...original, lexeme: 'saved'});
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+
+    it('but not when the newer text was typed where it was not shown', async () => {
+      autosave.save(original, typed);
+      await settled();
+      autosave.save(original, {...original, gloss: 'something else'});
+      await settled();
+      expect(saved.gloss).toBe('something else');
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+
+    it('but not when only one of two texts is saved', async () => {
+      refuse = (after) => after.gloss === 'typed' && after.lexeme === 'too';
+      autosave.save(original, {...typed, lexeme: 'too'});
+      await settled();
+      autosave.save(original, {...original, lexeme: 'too'});
+      await settled();
+      expect(saved).toEqual({...original, lexeme: 'too'});
+      expect(takeBack).not.toHaveBeenCalled();
+    });
+  });
+
   describe('while a save is still running', () => {
-    type Save = {before: Word; after: Word; resolve: (result?: unknown) => void; reject: (error: Error) => void};
+    type Save = {before: Word; after: Word; resolve: () => void; reject: (error: Error) => void};
     let saves: Save[];
 
     beforeEach(() => {
@@ -120,7 +169,7 @@ describe('Autosave', () => {
         autosave = new Autosave<Word>({
           storageKey: () => 'word:test',
           load: () => Promise.resolve({...saved}),
-          save: (before, after) => new Promise((resolve, reject) => saves.push({before, after, resolve, reject})),
+          save: (before, after) => new Promise((resolve, reject) => saves.push({before, after, resolve: () => resolve(after), reject})),
           onNotSaved,
         });
       });
@@ -163,5 +212,34 @@ describe('Autosave', () => {
       saves[1].resolve();
       await vi.waitFor(() => expect(autosave.hasUnsaved('other')).toBe(false));
     });
+  });
+
+  it('leaves nothing behind when the browser brings the page back', async () => {
+    window.dispatchEvent(new Event('pagehide'));
+    autosave.leaveToNextPage({before: original, after: {...original, gloss: 'typed'}});
+    window.dispatchEvent(new Event('pageshow'));
+    stop();
+    start();
+    autosave.start();
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('says again on the next page what was refused just before this one closed', async () => {
+    connection('lost');
+    autosave.save(original, {...original, lexeme: 'mine', gloss: 'mine too'});
+    saved = {...original, gloss: 'theirs'};
+    connection('restored');
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    stop();
+    start();
+    autosave.start();
+    await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    expect(onNotSaved).toHaveBeenCalledTimes(2);
+    expect(onNotSaved).toHaveBeenLastCalledWith(expect.anything(), ['mine too']);
+    expect(saved).toEqual({id: 'word', lexeme: 'mine', gloss: 'theirs'});
   });
 });
