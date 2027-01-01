@@ -720,6 +720,88 @@ partial class _20261224174825_AddCustomFields
                 b.ToTable("UserComment");
             });
 
+        modelBuilder.Entity("MiniLcm.Models.Variant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Comment")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("HideMinorEntry")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("MainEntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("MainHeadword")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("MainSenseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Types")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid>("VariantEntryId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("VariantHeadword")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MainEntryId");
+
+                b.HasIndex("MainSenseId");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.HasIndex("VariantEntryId", "MainEntryId")
+                    .IsUnique()
+                    .HasFilter("MainSenseId IS NULL");
+
+                b.HasIndex("VariantEntryId", "MainEntryId", "MainSenseId")
+                    .IsUnique()
+                    .HasFilter("MainSenseId IS NOT NULL");
+
+                b.ToTable("Variants");
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.VariantType", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("SnapshotId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SnapshotId")
+                    .IsUnique();
+
+                b.ToTable("VariantType");
+            });
+
         modelBuilder.Entity("MiniLcm.Models.WritingSystem", b =>
             {
                 b.Property<Guid>("Id")
@@ -884,8 +966,6 @@ partial class _20261224174825_AddCustomFields
 
                 b.HasKey("Id");
 
-                b.HasIndex("EntityId");
-
                 b.HasIndex("CommitId", "EntityId")
                     .IsUnique();
 
@@ -946,19 +1026,19 @@ partial class _20261224174825_AddCustomFields
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Components")
                     .HasForeignKey("ComplexFormEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("ComplexForms")
                     .HasForeignKey("ComponentEntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany()
                     .HasForeignKey("ComponentSenseId")
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -1003,7 +1083,7 @@ partial class _20261224174825_AddCustomFields
                 b.HasOne("MiniLcm.Models.Sense", null)
                     .WithMany("ExampleSentences")
                     .HasForeignKey("SenseId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
@@ -1057,13 +1137,13 @@ partial class _20261224174825_AddCustomFields
                 b.HasOne("MiniLcm.Models.Entry", null)
                     .WithMany("Senses")
                     .HasForeignKey("EntryId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("MiniLcm.Models.PartOfSpeech", "PartOfSpeech")
                     .WithMany()
                     .HasForeignKey("PartOfSpeechId")
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
@@ -1078,12 +1158,45 @@ partial class _20261224174825_AddCustomFields
                 b.HasOne("MiniLcm.Models.CommentThread", null)
                     .WithMany("Comments")
                     .HasForeignKey("CommentThreadId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
 
                 b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
                     .WithOne()
                     .HasForeignKey("MiniLcm.Models.UserComment", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.Variant", b =>
+            {
+                b.HasOne("MiniLcm.Models.Entry", null)
+                    .WithMany("Variants")
+                    .HasForeignKey("MainEntryId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("MiniLcm.Models.Sense", null)
+                    .WithMany()
+                    .HasForeignKey("MainSenseId")
+                    .OnDelete(DeleteBehavior.NoAction);
+
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.Variant", "SnapshotId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("MiniLcm.Models.Entry", null)
+                    .WithMany("VariantOf")
+                    .HasForeignKey("VariantEntryId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("MiniLcm.Models.VariantType", b =>
+            {
+                b.HasOne("SIL.Harmony.Db.ObjectSnapshot", null)
+                    .WithOne()
+                    .HasForeignKey("MiniLcm.Models.VariantType", "SnapshotId")
                     .OnDelete(DeleteBehavior.SetNull);
             });
 
@@ -1135,6 +1248,10 @@ partial class _20261224174825_AddCustomFields
                 b.Navigation("Components");
 
                 b.Navigation("Senses");
+
+                b.Navigation("VariantOf");
+
+                b.Navigation("Variants");
             });
 
         modelBuilder.Entity("MiniLcm.Models.Sense", b =>

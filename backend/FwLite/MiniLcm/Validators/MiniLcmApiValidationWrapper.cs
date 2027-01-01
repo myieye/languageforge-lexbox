@@ -17,7 +17,7 @@ public class MiniLcmApiValidationWrapperFactory(MiniLcmValidators validators) : 
     }
 
     /// <summary>For the sync with FieldWorks and the import, which also write what only FieldWorks may change</summary>
-    public IMiniLcmApi CreateForSync(IMiniLcmApi api)
+    public virtual IMiniLcmApi CreateForSync(IMiniLcmApi api)
     {
         return new MiniLcmApiValidationWrapper(api, validators, isSync: true);
     }

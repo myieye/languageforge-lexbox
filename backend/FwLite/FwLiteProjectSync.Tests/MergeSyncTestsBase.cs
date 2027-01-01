@@ -134,7 +134,7 @@ public abstract class MergeSyncTestsBase(SyncFixture fixture) : IClassFixture<Sy
         foreach (var classId in new[] { LexEntryTags.kClassId, LexSenseTags.kClassId })
         foreach (var type in types)
         {
-            if (api.HasCustomField(classId, type.ToString())) continue;
+            if (((IFwMetaDataCacheManaged)api.Cache.MetaDataCacheAccessor).FieldExists(classId, type.ToString(), false)) continue;
             var field = new FieldDescription(api.Cache) { Class = classId, Name = type.ToString(), Userlabel = type.ToString(), HelpString = "", Type = type, WsSelector = -1 };
             api.Do(field.UpdateCustomField);
         }

@@ -25,7 +25,7 @@ public class MergedTextsTests
         };
         var fwData = Of(merged);
 
-        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(before)));
+        MergedTexts.CarryOver(new(Of(editBefore), Of(edited)), new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(before)), new HashSet<Guid>());
 
         fwData.Gloss[Audio].Should().Be(expected);
         fwData.Definition[Audio].GetPlainText().Should().Be(expected);
@@ -67,7 +67,7 @@ public class MergedTextsTests
         };
         var fwData = Of(null);
 
-        MergedTexts.CarryOver(new(Of(null), Of("cat")), new MergedTexts.Target<Sense>(Of(before), Of(null), fwData, Of(edited)));
+        MergedTexts.CarryOver(new(Of(null), Of("cat")), new MergedTexts.Target<Sense>(Of(before), Of(null), fwData, Of(edited)), new HashSet<Guid>());
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
@@ -130,7 +130,7 @@ public class MergedTextsTests
         var merged = Of(("two; on", "Strong"), ("e", "Emphasized Text"), ("; three", "Strong"));
         var (before, fwData) = (Of(("two", "Strong")), merged.Copy());
 
-        MergedTexts.CarryOver(new(Of(("one", "Strong")), Of(("uno", "Hyperlink"))), new MergedTexts.Target<Sense>(before, merged, fwData, before));
+        MergedTexts.CarryOver(new(Of(("one", "Strong")), Of(("uno", "Hyperlink"))), new MergedTexts.Target<Sense>(before, merged, fwData, before), new HashSet<Guid>());
 
         fwData.Definition["en"].Spans.Select(s => (s.Text, s.NamedStyle)).Should().Equal(("two; ", "Strong"), ("uno", "Hyperlink"), ("; three", "Strong"));
     }
@@ -141,7 +141,7 @@ public class MergedTextsTests
         static Sense Of(string text, string style) => new() { Id = Guid.NewGuid(), Definition = new() { ["en"] = new RichString([new RichSpan { Text = text, Ws = "en", NamedStyle = style }]) } };
         var (none, fwData) = (new Sense { Id = Guid.NewGuid() }, new Sense { Id = Guid.NewGuid() });
 
-        MergedTexts.CarryOver(new(new Sense(), Of("cat", "Strong")), new MergedTexts.Target<Sense>(none, none, fwData, Of("dog", "Emphasized Text")));
+        MergedTexts.CarryOver(new(new Sense(), Of("cat", "Strong")), new MergedTexts.Target<Sense>(none, none, fwData, Of("dog", "Emphasized Text")), new HashSet<Guid>());
 
         fwData.Definition["en"].GetPlainText().Should().Be("dog; cat");
         fwData.Definition["en"].Spans[0].NamedStyle.Should().Be("Emphasized Text");
@@ -259,7 +259,7 @@ public class MergedTextsTests
         var (into, fwData) = (Of(before), Of(current));
 
         // Null: the edit is of the one that stays
-        MergedTexts.CarryOver(new(editBefore is null ? into : Of(editBefore), Of(editNow)), new MergedTexts.Target<Sense>(into, Of(merged), fwData, Of(edited)));
+        MergedTexts.CarryOver(new(editBefore is null ? into : Of(editBefore), Of(editNow)), new MergedTexts.Target<Sense>(into, Of(merged), fwData, Of(edited)), new HashSet<Guid>());
 
         (fwData.Gloss.Values.TryGetValue("en", out var gloss) ? gloss : null).Should().Be(expected);
         (fwData.Definition.TryGetValue("en", out var definition) ? definition.GetPlainText() : null).Should().Be(expected);

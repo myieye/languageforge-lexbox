@@ -34,7 +34,7 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         ((Entry)context.Others![0].Snapshot!).Note["en"].GetPlainText().Should().Be("chosen");
         context.Others.Should().AllSatisfy(o => o.AffectedEntries.Should().ContainSingle().Which.Id.Should().Be(targetId));
         // A person looks for it in the word that is still there
-        (await Service.GetHistory(targetId))[^1].ChangeName.Should().Be("Merge entry");
+        (await Service.GetHistory(targetId).ToArrayAsync())[^1].ChangeName.Should().Be("Merge entry");
 
         await Fixture.Api.UndoMergeEntries(sourceId);
 
@@ -42,7 +42,7 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
         activity.Changes.Select(c => c.Info.Target?.Text).Should().Equal("nyumba", "house");
         context = await Service.LoadChangeContext(activity.CommitId, 0);
         ((Entry)context.Others.Should().ContainSingle().Subject.Snapshot!).Note.Should().BeEmpty();
-        (await Service.GetHistory(targetId))[^1].ChangeName.Should().Be("Undo merge of entry");
+        (await Service.GetHistory(targetId).ToArrayAsync())[^1].ChangeName.Should().Be("Undo merge of entry");
     }
 
     [Fact]

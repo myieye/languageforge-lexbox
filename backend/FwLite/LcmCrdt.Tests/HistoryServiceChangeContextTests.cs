@@ -124,7 +124,7 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         ((Variant)(await Service.LoadChangeContext(edit.Id, 0)).PreviousSnapshot!).MainEntryId.Should().Be(laterId);
         ((Variant)await Service.GetObject(add.Id, linkId)).MainEntryId.Should().Be(mainId);
         ((Variant)await Service.GetObject(edit.Id, linkId)).MainEntryId.Should().Be(laterId);
-        var history = await Service.GetHistory(linkId);
+        var history = await Service.GetHistory(linkId).ToArrayAsync();
         history.Select(h => ((Variant?)h.Entity)?.MainEntryId).OfType<Guid>().Should().Equal(mainId, laterId);
         foreach (var item in history.Where(h => h.SnapshotId is not null))
             ((Variant)(await Service.GetSnapshot(item.SnapshotId!.Value))!.Entity.DbObject).MainEntryId.Should().Be(((Variant)item.Entity!).MainEntryId);
@@ -142,7 +142,7 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
         var delete = await DataModel.AddChange(ClientId, new DeleteChange<ComplexFormComponent>(linkId), Meta());
 
-        var history = await Service.GetHistory(linkId);
+        var history = await Service.GetHistory(linkId).ToArrayAsync();
 
         history.Select(h => h.CommitId).Should().Equal(add.Id, delete.Id);
         ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
@@ -163,7 +163,7 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         ((Sense)(await Service.LoadChangeContext(merge.Id, 1)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
         ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
         ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
-        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id)).Should().NotBeEmpty();
+        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id).ToArrayAsync()).Should().NotBeEmpty();
     }
 
     /// <summary>Somebody moved the meaning into the word that links to it</summary>

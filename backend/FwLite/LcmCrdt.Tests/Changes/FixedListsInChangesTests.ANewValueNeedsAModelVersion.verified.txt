@@ -37,6 +37,9 @@
     jsonPatch:WritingSystem: WritingSystemType,
     ReplaceSemanticDomainChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     SetCommentThreadStatusChange: ThreadStatus,
+    SetCustomFieldText:Entry: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    SetCustomFieldText:ExampleSentence: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
+    SetCustomFieldText:Sense: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     UpdateSensePictureChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline,
     UpdateTranslationChange: RichTextAlign, RichTextEditable, RichTextObjectDataType, RichTextSizeUnit, RichTextSpellingMode, RichTextSuperscript, RichTextToggle, RichTextUnderline
   }

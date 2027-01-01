@@ -245,7 +245,7 @@ public partial class MigrationTests : IAsyncLifetime
     /// <summary>The copy, taken before the commit, is what an app killed during the migration leaves on disk.</summary>
     [Theory]
     [InlineData(BeforeNoActionMigration, NoActionMigration, "ExampleSentence.SenseId CASCADE")]
-    [InlineData(NoActionMigration, ComponentSenseMigration, "ComplexFormComponents.ComponentSenseId NO ACTION")]
+    [InlineData("20261225063426_AddReversalEntries", ComponentSenseMigration, "ComplexFormComponents.ComponentSenseId NO ACTION")]
     public async Task ForeignKeyMigrationsLeaveTheOldSchemaWhenInterrupted(string from, string to, string oldKey)
     {
         await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2);
@@ -253,7 +253,6 @@ public partial class MigrationTests : IAsyncLifetime
         await dbContext.GetService<IMigrator>().MigrateAsync(from);
         const string commit = "COMMIT;";
         var script = dbContext.GetService<IMigrator>().GenerateScript(from, to);
-        var script = dbContext.GetService<IMigrator>().GenerateScript(BeforeNoActionMigration, "ProjectedForeignKeysNoAction");
         script.Split(commit).Should().HaveCount(2, "the edit and its history row must be in one transaction");
         var dbPath = dbContext.Database.GetDbConnection().DataSource;
         var copyPath = Path.ChangeExtension(dbPath, ".interrupted.sqlite");
@@ -385,11 +384,6 @@ public partial class MigrationTests : IAsyncLifetime
         updated.CitationForm["en"].Should().Be("edited");
         updated.CustomFields!.Texts.Should().BeEmpty();
         updated.Senses.Single(s => s.Id == sense.Id).CustomFields!.Texts.Keys.Should().Equal(field.Id);
-    }
-
-    private Task<LcmCrdtDbContext> CreateDbContext()
-    {
-        return _helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
     }
 
     [Theory]

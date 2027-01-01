@@ -2646,180 +2646,169 @@
       "6e0f8a52-b9d4-4173-9c3e-f7a2d1b05c68"
     ],
     "EntityId": "f41d2c7a-3e96-4b08-a7f5-85c0b9e6d213"
+  },
+  {
     "$type": "delete:CustomFieldDefinition",
+    "EntityId": "44b12f92-2465-2f64-9cfb-b1fc2addff2a"
+  },
+  {
     "$type": "SetCustomFieldText:Entry",
-    "Ws": "xsi",
+    "FieldId": "018191a3-e29e-4bf6-6785-71fe26cb9ee0",
+    "Ws": "toi",
     "Text": {
       "Spans": [
         {
-    "Ws": "pbs",
+          "Text": "California",
+          "Ws": "jpa",
           "Bold": "On",
-          "FontSize": 572836594,
+          "FontSize": 704516782,
           "ForeColor": "#00FFFF",
           "Tags": [
+            "d0b1e337-1b33-8f86-1fe7-5669b52dd3dc"
           ]
         },
         {
-          "Text": "logistical",
-          "Ws": "gmz",
+          "Text": "innovate",
+          "Ws": "mty",
           "Bold": "Invert",
-          "FontSize": -295253521,
-          "ForeColor": "#0000FF",
+          "FontSize": 1927497553,
+          "ForeColor": "#ADFF2F",
           "Tags": [
+            "4f22478b-244c-2a9b-f6a0-eb2e965a4464"
           ]
         }
       ]
     },
+    "EntityId": "00412436-dd34-97fd-2e47-f5e27848141a"
+  },
+  {
     "$type": "SetCustomFieldText:Sense",
-          "Ws": "bvf",
-          "Text": "SMTP",
-          "Text": "JSON",
-          "Ws": "nud",
-          "Bold": "Off",
-          "FontSize": 1423528432,
-          "ForeColor": "#A52A2A",
+    "FieldId": "af14ed17-84af-4703-cc82-840accc39665",
+    "Ws": "iyx",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "SDD",
+          "Ws": "ngi",
+          "Bold": "Invert",
+          "FontSize": 641293852,
+          "ForeColor": "#00000000",
+          "Tags": [
+            "363cea0b-1f27-c7f7-e17b-b4f0b4a97aba"
           ]
         },
         {
-          "Ws": "zsa",
-          "FontSize": -176966429,
+          "Text": "bricks-and-clicks",
+          "Ws": "nca",
+          "Bold": "Invert",
+          "FontSize": 1124189259,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "44d747e5-5017-c40e-f364-57d88306419c"
           ]
         }
       ]
     },
+    "EntityId": "e65060f9-97a8-2fb8-2e40-39f342eb3b6a"
   },
   {
     "$type": "SetCustomFieldText:ExampleSentence",
-          "Ws": "weu",
-    "Ws": "ddd",
-          "FontSize": -1972816319,
-          "Ws": "kbz",
+    "FieldId": "e02ab67a-41c8-05da-3f98-931d1669b1aa",
+    "Ws": "urn",
+    "Text": {
+      "Spans": [
+        {
+          "Text": "global",
+          "Ws": "ime",
+          "Bold": "Off",
+          "FontSize": -1826201191,
+          "ForeColor": "#A52A2A",
+          "Tags": [
+            "e117e49b-fcf7-1fdc-bd7f-e07751eee6f7"
+          ]
+        },
+        {
+          "Text": "Synergized",
+          "Ws": "woi",
+          "Bold": "On",
+          "FontSize": -2072074885,
+          "ForeColor": "#FF0000",
+          "Tags": [
+            "e772c847-8fcc-411d-2a4b-eca18f7509c0"
           ]
         }
       ]
     },
+    "EntityId": "8b65a139-a25b-dc03-1075-a221d563ea73"
   },
   {
     "$type": "CreateReversalEntryChange",
-    "WritingSystem": "bnp",
+    "WritingSystem": "lby",
     "Form": {
-    "Label": "Road",
+      "spb": "Road",
+      "goc": "deposit",
+      "jer": "Optimization"
     },
+    "ParentId": "60ced39c-2595-c3f4-7cd9-148130ba7fcf",
+    "Order": 0.14345471027048562,
+    "PartOfSpeechId": "303e3324-8356-fd8a-63ba-f6dec35de327",
     "SenseIds": [
+      "424d044d-53a6-fe7c-b9f2-7d50ee141faa",
+      "b357e35a-69bb-aebe-9009-a9a6f14272cc"
     ],
+    "EntityId": "f82ca944-52ee-242b-75d7-9f94c8cae66d"
   },
   {
     "$type": "jsonPatch:ReversalEntry",
     "PatchDocument": [],
+    "EntityId": "0f0497c8-f58e-4e7e-423c-c51fe0f70d0a"
   },
   {
     "$type": "delete:ReversalEntry",
+    "EntityId": "c5247aaa-e5d4-46e8-7eaf-39f0739a9b30"
   },
   {
     "$type": "SetParentChange:ReversalEntry",
+    "ParentId": "695b2034-e7f6-3b99-d70b-470aec3b5d8d",
+    "EntityId": "83858314-3749-5d1d-25f5-48151a85f759"
   },
   {
     "$type": "SetOrderChange:ReversalEntry",
+    "Order": 0.2905395742570557,
+    "EntityId": "6795af62-1614-d75a-342e-7a7330bbdfe9"
   },
   {
     "$type": "AddReversalSenseChange",
+    "SenseId": "6543520b-6bec-d5a4-5aed-8704a8aa71ee",
+    "AfterSenseId": "c93650f9-8590-9053-61a3-ec33da468186",
+    "EntityId": "a4fbeb23-c795-4048-8439-2e5062cf8524"
   },
   {
     "$type": "RemoveReversalSenseChange",
-    ],
+    "SenseId": "aa0f0283-4dd0-a23c-e51d-0e9f208f3891",
+    "EntityId": "3e746fc7-99ac-2c52-c67c-b874f3c3213b"
   },
   {
     "$type": "CreateCustomFieldDefinitionChange",
-    "Class": "networks",
-    "Type": "hacking",
-    "Name": "parse",
-    "Label": "Usability",
-    "Help": "auxiliary",
-    "WsSelector": -1013576228,
-    "DestinationClass": "Switchable",
+    "Class": "e-enable",
+    "Type": "Branding",
+    "Name": "mobile",
+    "Label": "initiatives",
+    "Help": "array",
+    "WsSelector": -1674182995,
+    "DestinationClass": "Ameliorated",
+    "ListId": "1b273b1b-6933-8787-f070-3e201ce9887e",
     "ValuesAreSynced": false,
+    "EntityId": "04cd26c2-e172-329c-c890-beb7da0fe4c6"
   },
   {
     "$type": "EditCustomFieldDefinitionChange",
-    "Help": "Spring",
-    "WsSelector": 1801105310,
-    "DestinationClass": "Mountain",
+    "Label": "mindshare",
+    "Help": "Avon",
+    "WsSelector": 1433776383,
+    "DestinationClass": "Quality-focused",
+    "ListId": "f105c9ab-02f2-6445-c7b6-1e2aed90e33e",
     "ValuesAreSynced": true,
-    "Type": "purple",
-    "Name": "leverage",
-    "Help": "3rd generation",
-    "WsSelector": -589603055,
-    "Label": "Hollow",
-    "EntityId": "bcbb0f50-809b-043a-6f86-669c734148d2"
-    "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
-    "EntityId": "fe13bb0e-b2c8-fd99-4dce-deee552b9797"
-    "FieldId": "38e379d6-4e2e-c5c1-e700-edc8586573d0",
-            "8411020a-cd45-681f-d478-79ba04337754"
-          ]
-        },
-        {
-          "Text": "Generic Cotton Car",
-            "b1cbb976-2117-d41c-deff-1bc751a66425"
-          ]
-        }
-      ]
-    },
-    "EntityId": "847fa9b6-884a-3d8f-3fda-e426294d04dd"
-  },
-  {
-    "FieldId": "784f5e29-ba92-1e47-8e8c-6f060c0d42f7",
-          "Text": "Generic Cotton Chair",
-            "74f08677-4bdd-be00-d73a-f3543bd882a7"
-            "7dcbf07c-aba8-de63-1f28-cc4e07eb7afc"
-          ]
-        }
-      ]
-    },
-    "EntityId": "0f090f7b-e964-71d6-d191-795006777d56"
-  },
-  {
-    "FieldId": "6170d5e8-797d-8877-1420-231c2dfe8b66",
-          "FontSize": -1650164098,
-            "8a05deee-a9de-97f2-cf0c-bc051054f928"
-          ]
-        },
-        {
-          "Text": "Small Soft Chicken",
-            "87e84d02-779f-b0d4-363e-37ab680d2369"
-          ]
-        }
-      ]
-    },
-    "EntityId": "591f6de6-8f95-e8b4-5174-4cbcf862fd5f"
-  },
-  {
-    "Class": "TCP",
-    "WsSelector": 364575210,
-    "ListId": "9e459586-24e2-ff70-1646-aebfd245c8fb",
-    "EntityId": "623e55bc-b002-e494-053b-c07cc59bb9c9"
-    "Label": "Colorado",
-    "Help": "background",
-    "ListId": "4e825181-b738-481a-7a9f-7f8a81f6d115",
-    "EntityId": "26d0d3fe-e46f-6a77-ac0e-8915da94b73d"
-      "gwf": "Executive"
-    },
-    "ParentId": "8b7edfc3-0b2d-d717-df68-fcd4285d133f",
-    "Order": 0.8451008800835473,
-    "PartOfSpeechId": "409b0845-db50-2262-0454-e2a3c43a1e36",
-      "83af3f3d-81da-5097-e9bd-3e714c9adb48",
-      "b5a9df06-7a39-01ab-8b26-e7e2c6b94650"
-    ],
-    "EntityId": "e9b3b885-6253-9174-2e68-9dbca4f31890"
-    "EntityId": "9535a7a8-0360-fa28-1451-ba804c8ed8df"
-    "EntityId": "9087fc7c-c1d6-5f72-dcf5-a3f443a53c65"
-    "ParentId": "bb0919f2-1c6a-9303-f7f9-6320d871acc7",
-    "EntityId": "79f2c512-f993-a8f6-0163-f4a0d2f42dd1"
-    "Order": 0.9322160769204063,
-    "EntityId": "877c2d86-9971-aba2-0238-9b47c1755c1f"
-    "SenseId": "93de9408-32a6-fc89-2a9d-7ba54f8d3719",
-    "AfterSenseId": "7b833630-5412-13ab-d631-164920a4a09d",
-    "EntityId": "5384fa32-10ad-5ee6-175f-651fe8307b92"
-    "SenseId": "75a18dab-505b-e3de-a8e5-0205e1aac692",
-    "EntityId": "889a6a6d-49b5-d241-4a4d-850f8ba9c830"
+    "EntityId": "15207ed1-0bf9-9913-0634-4088079ec95d"
   }
 ]

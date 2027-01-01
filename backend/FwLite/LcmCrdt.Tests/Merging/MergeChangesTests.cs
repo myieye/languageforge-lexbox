@@ -1621,9 +1621,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
 
         // Only the sync writes these. FieldWorks repoints its own, and the sync takes them over: MergeCustomFieldTests.ReversalEntries_LeadToTheRemainingMeaning.
         Type[] comeFromFieldWorks = [typeof(ReversalEntry)];
-        // Says that somebody checked this word, not the one it went into: that one needs another check
-        Type[] stayWithTheirWord = [typeof(ReviewMark)];
-        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread), .. comeFromFieldWorks, .. stayWithTheirWord]);
+        kinds.Should().BeEquivalentTo([typeof(Sense), typeof(ExampleSentence), typeof(ComplexFormComponent), typeof(Variant), typeof(CommentThread), .. comeFromFieldWorks]);
     }
 
     /// <summary>

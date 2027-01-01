@@ -15,9 +15,7 @@ describe('Autosave', () => {
   let saved: Word;
   let autosave: Autosave<Word>;
   let stop: () => void;
-  const takeBack = vi.fn();
-  const onNotSaved = vi.fn(() => takeBack);
-  let refuse: (after: Word) => boolean;
+  const onNotSaved = vi.fn();
   const onSave = vi.fn();
 
   function start() {
@@ -28,10 +26,9 @@ describe('Autosave', () => {
         // like the backend, only what differs
         save: (before, after) => {
           onSave();
-          if (refuse(after)) return Promise.reject(new Error('refused'));
           const changed = Object.entries(after).filter(([key, value]) => before[key as keyof Word] !== value);
           saved = {...saved, ...Object.fromEntries(changed)};
-          return Promise.resolve({...saved});
+          return Promise.resolve();
         },
         onNotSaved,
       });
@@ -42,9 +39,7 @@ describe('Autosave', () => {
   beforeEach(() => {
     saved = {...original};
     sessionStorage.clear();
-    onNotSaved.mockClear();
-    takeBack.mockClear();
-    refuse = () => false;
+    onNotSaved.mockReset();
     onSave.mockReset();
     start();
   });
@@ -114,86 +109,21 @@ describe('Autosave', () => {
     expect(onNotSaved).toHaveBeenCalledWith(expect.anything(), ['typed before the reload']);
   });
 
-  describe('takes back that a text was not saved', () => {
-    const typed = {...original, gloss: 'typed'};
-
-    beforeEach(() => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      refuse = (after) => after.gloss === 'typed';
-    });
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
-    async function settled() {
-      await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
-    }
-
-    it('once a newer version of it is saved', async () => {
-      autosave.save(original, typed);
-      autosave.save(typed, {...typed, gloss: 'typed and more'}); // before the first is answered
-      await settled();
-      expect(saved.gloss).toBe('typed and more');
-      autosave.save(original, first);
-      expect(onNotSaved).toHaveBeenCalledTimes(1);
-      autosave.save(other, {...other, gloss: 'typed too'});
-      expect(takeBack).toHaveBeenCalledTimes(1);
-    });
-
-    it('once it is saved at the next attempt', async () => {
-      autosave.save(original, typed);
-      await settled();
-      expect(takeBack).not.toHaveBeenCalled();
-      refuse = () => false;
-      autosave.save(original, typed);
-      await settled();
-      expect(takeBack).toHaveBeenCalledTimes(1);
-    });
-
-    it('but not when the newer version is refused too', async () => {
-      refuse = (after) => after.gloss.startsWith('typed');
-      autosave.save(original, typed);
-      autosave.save(typed, {...typed, gloss: 'typed and more'});
-      await settled();
-      autosave.save(original, {...original, lexeme: 'saved'});
-      await settled();
-      expect(onNotSaved).toHaveBeenCalledTimes(2);
-      expect(takeBack).not.toHaveBeenCalled();
-    });
-
-    it('but not when another field is saved', async () => {
-      autosave.save(original, typed);
-      autosave.save(original, {...original, lexeme: 'saved'});
-      await settled();
-      expect(saved).toEqual({...original, lexeme: 'saved'});
-      expect(takeBack).not.toHaveBeenCalled();
-    });
-
-    it('but not when the newer text was typed where it was not shown', async () => {
-      autosave.save(original, typed);
-      await settled();
-      autosave.save(original, {...original, gloss: 'something else'});
-      await settled();
-      expect(saved.gloss).toBe('something else');
-      expect(takeBack).not.toHaveBeenCalled();
-    });
-
-    it('but not when only one of two texts is saved', async () => {
-      refuse = (after) => after.gloss === 'typed' && after.lexeme === 'too';
-      autosave.save(original, {...typed, lexeme: 'too'});
-      await settled();
-      autosave.save(original, {...original, lexeme: 'too'});
-      await settled();
-      expect(saved).toEqual({...original, lexeme: 'too'});
-      expect(takeBack).not.toHaveBeenCalled();
-    });
-  });
   describe('while a save is still running', () => {
     type Save = {before: Word; after: Word; resolve: (result?: unknown) => void; reject: (error: Error) => void};
     let saves: Save[];
 
+    beforeEach(() => {
       saves = [];
+      stop();
+      stop = $effect.root(() => {
+        autosave = new Autosave<Word>({
+          storageKey: () => 'word:test',
+          load: () => Promise.resolve({...saved}),
           save: (before, after) => new Promise((resolve, reject) => saves.push({before, after, resolve, reject})),
+          onNotSaved,
+        });
+      });
       flushSync();
     });
 
@@ -206,16 +136,32 @@ describe('Autosave', () => {
       await new Promise(resolve => setTimeout(resolve));
       expect(autosave.hasUnsaved('word')).toBe(true);
       saves[2].resolve();
+      await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+    });
+
     it('reports a refused edit, and still saves the next one', async () => {
       const first = {...original, gloss: 'refused'};
       const second = {...first, lexeme: 'accepted'};
+      autosave.save(original, first);
       autosave.save(first, second);
       saves[0].reject(new Error('refused'));
       await vi.waitFor(() => expect(onNotSaved).toHaveBeenCalledWith(first, ['refused']));
+      expect(autosave.hasUnsaved('word')).toBe(true);
+      saves[1].resolve();
+      await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
+      expect(onNotSaved).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the edits of another object apart', async () => {
       const other = {...original, id: 'other'};
       autosave.save(original, {...original, gloss: 'typed'});
+      autosave.save(other, {...other, gloss: 'typed too'});
+      saves[0].resolve();
+      await vi.waitFor(() => expect(autosave.hasUnsaved('word')).toBe(false));
       expect(autosave.hasUnsaved('other')).toBe(true);
       expect(saves[1].before).toEqual(other);
+      saves[1].resolve();
       await vi.waitFor(() => expect(autosave.hasUnsaved('other')).toBe(false));
+    });
+  });
 });
