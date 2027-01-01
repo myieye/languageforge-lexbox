@@ -90,6 +90,8 @@ public static class ReinforcedFwLiteTypingConfig
                 ..config.ObjectTypes,
                 typeof(WritingSystems),
                 typeof(MorphTypeWithEntryCount),
+                typeof(EntryOutline),
+                typeof(SenseOutline),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
                 typeof(IObjectWithId),
                 typeof(RichString),

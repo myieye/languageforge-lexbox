@@ -26,6 +26,41 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
     private static string[] Allomorphs(ILexEntry entry) => [.. entry.AlternateFormsOS.Select(f => f.Form.VernacularDefaultWritingSystem.Text)];
     private T Create<T>() where T : class => Cache.ServiceLocator.GetInstance<T>();
 
+    /// <summary>FieldWorks doesn't store it, but another window can still have the merged entry open</summary>
+    [Fact]
+    public async Task WhereAnEntryWent_IsKnownWhileTheProjectIsOpen()
+    {
+        var last = await CreateEntry("last");
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull();
+
+        await Merge();
+        FwDataApi.GetMergedInto(Source.Id).Should().Be(Target.Id);
+        FwDataApi.GetMergedInto(Target.Id).Should().BeNull();
+
+        var target = (await Api.GetEntry(Target.Id))!;
+        await Api.MergeEntries(target, last, last.Copy());
+        FwDataApi.GetMergedInto(Source.Id).Should().Be(last.Id);
+        FwDataApi.GetMergedInto(Target.Id).Should().Be(last.Id);
+
+        await Api.DeleteEntry(last.Id);
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull("nothing of it is left anywhere, so it can be added again");
+    }
+
+    [Fact]
+    public async Task MergedBothWays_AfterAddingTheFirstOneAgain()
+    {
+        await Merge();
+        await Api.CreateEntry(new() { Id = Source.Id, LexemeForm = { { "en", "source" } } });
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull();
+        await Reload();
+        await Api.MergeEntries(Target, Source, Source.Copy());
+
+        FwDataApi.GetMergedInto(Target.Id).Should().Be(Source.Id);
+        await Api.DeleteEntry(Source.Id);
+        FwDataApi.GetMergedInto(Target.Id).Should().BeNull();
+        FwDataApi.GetMergedInto(Source.Id).Should().BeNull();
+    }
+
     /// <summary>What MiniLcm doesn't know is why this isn't a delete</summary>
     [Fact]
     public async Task WhatOnlyFieldWorksKnows_GoesAlong()
@@ -562,6 +597,44 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         analysis.MorphBundlesOS.Add(bundle);
         bundle.MsaRA = grammaticalInfo;
         return bundle;
+    }
+
+    /// <summary>A known limit, as in FieldWorks itself. The merge page says so</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CombiningMeanings_KeepsOneStatusAndTypeAndInflectionClass(bool bothHaveOne)
+    {
+        var into = await Api.CreateSense(Target.Id, Sense("into", bothHaveOne ? Noun : null));
+        var from = await Api.CreateSense(Source.Id, Sense("from", Noun));
+        ICmObject[] before = [];
+        FwDataApi.Do(() =>
+        {
+            foreach (var sense in bothHaveOne ? new[] { from, into } : [from])
+            {
+                var info = (IMoStemMsa)Lex(sense).MorphoSyntaxAnalysisRA;
+                var inflectionClass = Create<IMoInflClassFactory>().Create();
+                info.PartOfSpeechRA.InflectionClassesOC.Add(inflectionClass);
+                info.InflectionClassRA = inflectionClass;
+                Lex(sense).StatusRA = NewItem(Cache.LangProject.StatusOA ??= Create<ICmPossibilityListFactory>().Create());
+                Lex(sense).SenseTypeRA = NewItem(Cache.LangProject.LexDbOA.SenseTypesOA ??= Create<ICmPossibilityListFactory>().Create());
+                before = NotShown(sense);
+            }
+        });
+        await Reload();
+
+        // As the merge page fills a gap
+        await Merge(result => result.Senses.Single(s => s.Id == into.Id).PartOfSpeechId = Noun.Id, (from, into));
+
+        NotShown(into).Should().Equal(before);
+
+        ICmObject[] NotShown(Sense sense) => [Lex(sense).StatusRA, Lex(sense).SenseTypeRA, ((IMoStemMsa)Lex(sense).MorphoSyntaxAnalysisRA).InflectionClassRA];
+        ICmPossibility NewItem(ICmPossibilityList list)
+        {
+            var item = Create<ICmPossibilityFactory>().Create();
+            list.PossibilitiesOS.Add(item);
+            return item;
+        }
     }
 
     [Fact]

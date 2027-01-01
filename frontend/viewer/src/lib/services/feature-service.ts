@@ -38,6 +38,12 @@ export function useFeatures(): LexboxFeatures {
     get fieldWorksSync() {
       return !!context.features.fieldWorksSync;
     },
+    get mergeEntries() {
+      return !!context.features.mergeEntries;
+    },
+    get undoMergeEntries() {
+      return !!context.features.undoMergeEntries;
+    },
     get plugins() {
       return !!context.features.plugins && hasFlag('plugins');
     },

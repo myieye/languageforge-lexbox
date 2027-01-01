@@ -27,6 +27,7 @@
   // there the subject is the *parent* entry, so we want it as a leading chip — "gwa₁ · Added sense apple".
   const selfNaming = $derived(
     (fact.kind === 'create' && fact.entity === 'entry')
+    || (fact.kind === 'merge' && fact.entity === 'entry')
     || fact.kind === 'createObject' || fact.kind === 'editObject'
     || fact.kind === 'editObjectField' || fact.kind === 'deleteObject' || fact.kind === 'delete',
   );
@@ -206,20 +207,34 @@
   {#if fact.entity === 'entry' && entry}{$t`Deleted ${entityNoun('entry')}`}{@render entryToken(entry, true)}
   {:else if fact.entity === 'sense' && (entry || target)}{$t`Deleted ${entityNoun('sense')}`}{@render qualifiedToken(target && {label: target.text})}
   {:else if fact.entity === 'example' && (entry || sense?.label || sense?.number)}{$t`Deleted ${entityNoun('example')} from`}{@render qualifiedToken(sense)}
-  {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}
+  {:else}{$t`Deleted ${entityNoun(fact.entity)}`}{/if}{#if fact.withMerged}<span class="ms-1 text-foreground/60">{$t`(with what was merged into it)`}</span>{/if}
+{:else if fact.kind === 'merge'}
+  {#if fact.entity === 'entry'}
+    {#snippet source()}{#if entry}<span class="font-semibold text-foreground">{@render entryName(entry)}</span>{:else}{@render noHeadword()}{/if}{/snippet}
+    {#snippet into()}{#if target}<span class="font-semibold text-foreground">{target.text}<HomographNumber homographNumber={target.homographNumber} /></span>{:else}{@render noHeadword()}{/if}{/snippet}
+    {#if info?.hadNoEffect && fact.undo}<T msg="Merge not undone: # into #" cmt="Both # are words of the dictionary. Undoing their merge did nothing, because somebody else changed one of them first">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {:else if info?.hadNoEffect}<T msg="Not merged: # into #" cmt="Both # are words of the dictionary. Their merge did nothing, because somebody else changed one of them first">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {:else if fact.undo}<T msg="Undid the merge of # into #" cmt="Both # are words of the dictionary: the first one was part of the second, and is a word of its own again">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>
+    {:else}<T msg="Merged # into #" cmt="Both # are words of the dictionary: the first one is now part of the second">{@render source()}{#snippet second()}{@render into()}{/snippet}</T>{/if}
+  {:else}
+    {#if info?.hadNoEffect && fact.undo}{$t`Still merged into`}{:else if info?.hadNoEffect}{$t`Not merged into`}{:else if fact.undo}{$t`Undid the merge into`}{:else}{$t`Merged into`}{/if}{#if target}{@render labelChip(target.text)}{:else}&nbsp;–{/if}
+  {/if}
 {:else if fact.kind === 'reorder'}
   {#if target}{$t`Reordered ${collectionItemNoun(fact.collection)}`}{@render nameToken(target.text, target.homographNumber, true)}{:else}{$t`Reordered ${collectionNoun(fact.collection)}`}{/if}
 {:else if fact.kind === 'moveSense'}
-  {$t`Moved from another entry`}
+  {#if target}<T msg="Moved from #" cmt="A line in Activity that begins with the name of a meaning. # is the word that it was in before">{@render labelChip(target.text, target.homographNumber)}</T>
+  {:else}{$t`Moved from another entry`}{/if}
 {:else if fact.kind === 'moveExample'}
   {$t`Moved from another sense`}
 {:else if fact.kind === 'componentLink'}
-  {#if fact.action === 'add'}
+  {#if fact.action === 'add' && info?.hadNoEffect}<T msg="Component not added: #" cmt="Somebody added # as a component of a word. That did nothing, because somebody else linked or deleted one of them first">{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}–{/if}</T>
+  {:else if fact.action === 'add'}
     {$t`Added component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {:else}{$t`Removed component`}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
   {/if}
 {:else if fact.kind === 'variantLink'}
-  {#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}
+  {#if fact.action === 'add' && info?.hadNoEffect}<T msg="Not linked as a variant of #" cmt="A line in Activity that begins with the name of a word. The link did nothing, because somebody else linked or deleted one of the two first">{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}–{/if}</T>
+  {:else}{#if fact.action === 'add'}{$t`Linked as a variant of`}{:else if fact.action === 'remove'}{$t`Unlinked as a variant of`}{:else}{$t`Edited the link as a variant of`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{:else}&nbsp;–{/if}{/if}
 {:else if fact.kind === 'variantType'}
   {#if fact.action === 'add'}{$t`Added variant type`}{:else}{$t`Removed variant type`}{/if}{#if target}{@render labelChip(target.text, target.homographNumber)}{/if}
 {:else if fact.kind === 'setDefaultTranslation'}

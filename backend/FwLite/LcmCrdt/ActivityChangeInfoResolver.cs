@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LinqToDB;
 using LinqToDB.EntityFrameworkCore;
@@ -32,9 +33,10 @@ namespace LcmCrdt;
 /// </summary>
 internal static class ActivityChangeInfoResolver
 {
-    public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems)
+    public static async Task<ProjectActivity[]> ResolveAsync(ICrdtDbContext db, IReadOnlyList<UnresolvedActivity> activities, WritingSystems writingSystems,
+        IReadOnlyDictionary<(Guid CommitId, Guid EntityId), Guid>? movedFrom = null)
     {
-        var entryIds = new HashSet<Guid>();
+        var entryIds = movedFrom?.Values.ToHashSet() ?? [];
         var senseIds = new HashSet<Guid>();
         var exampleIds = new HashSet<Guid>();
         var componentIds = new HashSet<Guid>();
@@ -85,6 +87,10 @@ internal static class ActivityChangeInfoResolver
                 case RemoveComplexFormTypeChange r: complexFormTypeIds.Add(r.ComplexFormTypeId); break;
                 case AddVariantTypeChange a: variantTypeIds.Add(a.VariantTypeId); break;
                 case RemoveVariantTypeChange r: variantTypeIds.Add(r.VariantTypeId); break;
+                case MergeChange<Entry> m: entryIds.Add(m.IntoId); break;
+                case MergeChange<Sense> m: senseIds.Add(m.IntoId); break;
+                case UndoMergeChange<Entry> { IntoId: { } intoId }: entryIds.Add(intoId); break;
+                case UndoMergeChange<Sense> { IntoId: { } intoId }: senseIds.Add(intoId); break;
                 case AddEntryComponentChange a:
                     entryIds.Add(a.ComponentEntryId);
                     entryIds.Add(a.ComplexFormEntryId);
@@ -249,6 +255,9 @@ internal static class ActivityChangeInfoResolver
             // A deleted component link (e.g. "Removed component"): name the component from the recovered link.
             _ when change.Change.EntityType == typeof(ComplexFormComponent)
                    && components.TryGetValue(change.EntityId, out var link) => EntryTarget(link.ComponentEntryId),
+            MergeChange<Entry> m => EntryTarget(m.IntoId),
+            MoveSenseToEntryChange => movedFrom?.TryGetValue((change.CommitId, change.EntityId), out var fromId) is true ? EntryTarget(fromId) : null,
+            UndoMergeChange<Entry> { IntoId: { } intoId } => EntryTarget(intoId),
             AddVariantTypeChange or RemoveVariantTypeChange => TextTarget(TargetLabel(change)),
             // The subject is the variant, so name what it's a variant of
             _ when change.Change.EntityType == typeof(Variant)
@@ -278,6 +287,8 @@ internal static class ActivityChangeInfoResolver
             // Sense create/delete pair with the ResolveSubject override above: subject is the parent entry
             // headword, target names the sense ("gwa₁ · Added sense senseN").
             CreateSenseChange or DeleteChange<Sense> when senses.TryGetValue(change.EntityId, out var sense) => SenseLabel(sense),
+            MergeChange<Sense> m when senses.TryGetValue(m.IntoId, out var into) => SenseLabel(into),
+            UndoMergeChange<Sense> { IntoId: { } intoId } when senses.TryGetValue(intoId, out var into) => SenseLabel(into),
             // Comment quotes: create and edit both carry the complete new text, so every row can quote what was
             // written at that moment (the subject already names what it's a comment on). Must precede the
             // entity-type fallback below, which would show the current text.

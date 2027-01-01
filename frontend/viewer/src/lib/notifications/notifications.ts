@@ -55,9 +55,10 @@ export class AppNotification {
     });
   }
 
-  public static error(message: string, detail?: string, clipboardText?: string): void {
+  /** Returns a function that takes it away */
+  public static error(message: string, detail?: string, clipboardText?: string): () => void {
     clipboardText ??= `${message}${detail ? `\n\n${detail}` : ''}`;
-    toast.error(message, {
+    const id = toast.error(message, {
       duration: INFINITY,
       description: detail,
       action: {
@@ -73,6 +74,7 @@ export class AppNotification {
         },
       },
     });
+    return () => toast.dismiss(id);
   }
 
   /** A spinner toast the user can't close: the caller updates it in place and ends it with `dismiss` */
@@ -89,12 +91,13 @@ export class AppNotification {
     return toast.promise(promise, { duration: pickDuration(timeout), ...rest });
   }
 
-  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): void {
+  /** @returns a function that takes the notification away */
+  public static displayAction(message: string, action: NotificationAction, options?: ToastOptions | NotificationType): () => void {
     const optionsObj = typeof options === 'string' ? {type: options} : options ?? {};
-    const { type = 'plain', ...rest } = optionsObj;
+    const { type = 'plain', timeout = 'infinite', ...rest } = optionsObj;
     const toaster = getToaster(type);
-    toaster(message, {
-      duration: INFINITY,
+    const id = toaster(message, {
+      duration: pickDuration(timeout),
       action: {
         label: action.label,
         onClick: (event) => {
@@ -107,6 +110,7 @@ export class AppNotification {
       },
       ...rest,
     });
+    return () => void toast.dismiss(id);
   }
 
   public static clear(): void {

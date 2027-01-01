@@ -91,6 +91,16 @@ public class RepeatedMergeTests(MiniLcmApiFixture fixture) : IClassFixture<MiniL
         else wentTo.Should().Equal(new Dictionary<Guid, Guid> { [ids[0]] = ids[1] });
     }
 
+    [Fact]
+    public async Task TheChangeThatMergedSuchAWord_CanBeShown()
+    {
+        var (one, two) = (await Api.CreateEntry(new Entry()), await Api.CreateEntry(new Entry()));
+        var commit = await fixture.DataModel.AddChange(_client, new MergeChange<Entry>(one.Id, two.Id));
+        await MergeInACircle(one.Id, two.Id);
+
+        (await Ends(() => fixture.GetService<HistoryService>().LoadChangeContext(commit.Id, 0))).Should().NotBeNull();
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

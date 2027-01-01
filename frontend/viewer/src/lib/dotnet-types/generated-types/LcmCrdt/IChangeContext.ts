@@ -15,6 +15,8 @@ export interface IChangeContext
 	previousSnapshot?: IObjectWithId;
 	affectedEntries: IEntry[];
 	currentSnapshot?: IObjectWithId;
+	others?: IChangeContext[];
+	hadNoEffect?: boolean;
 	entityType: string;
 }
 /* eslint-enable */

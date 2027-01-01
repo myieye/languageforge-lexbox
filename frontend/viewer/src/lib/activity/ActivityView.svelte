@@ -11,7 +11,7 @@
   import {Icon} from '$lib/components/ui/icon';
   import {XButton} from '$lib/components/ui/button';
   import {AppNotification} from '$lib/notifications/notifications';
-  import type {IProjectActivity} from '$lib/dotnet-types';
+  import {ActivitySort, type IProjectActivity} from '$lib/dotnet-types';
   import ActivityViewPicker from './ActivityViewPicker.svelte';
   import ChangeSummary from './ChangeSummary.svelte';
   import {summarizeActivity, groupByOwningEntry, factCategory, commitBadge, type CommitBadge} from './change-summary';
@@ -99,13 +99,33 @@
           ? current.data.items
           : [];
       return {
-        items: [...prev, ...data],
+        items: [...prev, ...unknown(data, prev)],
         hasMorePages: data.length >= BATCH_SIZE,
         queryKey: key,
       };
     },
     {initialValue: emptyActivityLoad},
   );
+
+  /** Not a refetch: that has only the first page, and the open commit can be further down */
+  async function addNewest() {
+    const key = queryKey;
+    const newestIsLast = filters.sort === ActivitySort.OldestFirst || filters.sort === ActivitySort.SyncedOldestFirst;
+    if (newestIsLast && hasMorePages) return; // it comes with the last page
+    const data = await historyService.activity(newestIsLast ? (pageCount - 1) * BATCH_SIZE : 0, BATCH_SIZE, serverQuery);
+    const shown = activity.current;
+    if (!Array.isArray(data) || key !== queryKey || shown?.queryKey !== key) return;
+    const added = unknown(data, shown.items);
+    activity.mutate(newestIsLast
+      ? {...shown, items: [...shown.items, ...added], hasMorePages: data.length >= BATCH_SIZE}
+      : {...shown, items: [...added, ...shown.items]});
+  }
+
+  /** Commits that arrived since the last page push known ones into the next, and a repeated key breaks the list */
+  function unknown(data: IProjectActivity[], shown: IProjectActivity[]): IProjectActivity[] {
+    const known = new Set(shown.map((a) => a.commitId));
+    return data.filter((a) => !known.has(a.commitId));
+  }
 
   const loading = new Debounced(() => activity.loading, 0);
   const loadedQueryKey = $derived(activity.current?.queryKey ?? '');
@@ -318,7 +338,7 @@
 {#snippet activityDetail(close?: () => void, showClose = false)}
   {#if selectedRow}
     <div class="h-full p-2 md:p-4">
-      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} />
+      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} onundone={() => void addNewest()} />
     </div>
   {:else}
     <div class="h-full flex flex-col p-2">
