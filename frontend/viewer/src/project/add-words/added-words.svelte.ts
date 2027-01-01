@@ -636,6 +636,7 @@ export class AddedWords {
       word.release();
     } catch (error) {
       logError(error);
+      if (!this.isSignedIn) return; // it is done when its user is back
       word.data.removed = undefined; // the store still says it, so the next start tries again
       word.removalFailed = true;
       word.status = 'failed';
