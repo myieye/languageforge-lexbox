@@ -153,6 +153,10 @@ public async Task<int> PendingCommitCount(FwDataProject project, string? project
    - Check `HttpClientAuthHandler.cs` for token issues
    - Logs may not clearly indicate auth problems
 
+4. **Media folder**
+   - Never use `LangProject.LinkedFilesRootDir` or `AbsoluteInternalPath` here: the folder may be on a user's computer
+   - Use `MediaFilePath.LinkedFilesFolder`, or `IMediaAdapter.LinkedFilesFolder` in code shared with FW Lite
+
 ---
 
 ## 🔴 The Real Complexity is in FwLite

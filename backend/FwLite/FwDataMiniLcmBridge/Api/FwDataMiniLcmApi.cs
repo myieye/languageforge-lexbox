@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using FwDataMiniLcmBridge.Api.UpdateProxy;
 using FwDataMiniLcmBridge.Collation;
@@ -53,6 +54,7 @@ public class FwDataMiniLcmApi(
     }
     public FwDataProject Project { get; } = project;
     public Guid ProjectId => Cache.LangProject.Guid;
+    private string LinkedFilesFolder => mediaAdapter.LinkedFilesFolder(Cache);
 
     private IWritingSystemContainer WritingSystemContainer => Cache.ServiceLocator.WritingSystems;
     internal ILexEntryRepository EntriesRepository => Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
@@ -883,9 +885,11 @@ public class FwDataMiniLcmApi(
 
     internal MediaUri MediaUriFromLcmPicture(ICmPicture picture)
     {
-        var mediaFilePath = picture.PictureFileRA?.AbsoluteInternalPath;
-        if (!string.IsNullOrEmpty(mediaFilePath))
+        var internalPath = picture.PictureFileRA?.InternalPath;
+        if (!string.IsNullOrEmpty(internalPath))
         {
+            // the same as AbsoluteInternalPath, but for our folder
+            var mediaFilePath = LinkedFilesRelativePathHelper.GetFullPathFromRelativeLFPath(internalPath, LinkedFilesFolder);
             return mediaAdapter.MediaUriFromPath(mediaFilePath, Cache);
         }
         return MediaUri.NotFound;
@@ -950,7 +954,7 @@ public class FwDataMiniLcmApi(
 
     private string ToMediaUri(string tsString)
     {
-        var audioVisualRoot = Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder);
+        var audioVisualRoot = Path.Join(LinkedFilesFolder, AudioVisualFolder);
         string fullFilePath;
         if (Path.IsPathRooted(tsString))
         {
@@ -987,7 +991,7 @@ public class FwDataMiniLcmApi(
         // An unresolvable reference (no Files row / not on disk) is skipped on write, not a crash
         // the entry otherwise syncs and the field heals on a later sync once the binary is resolvable.
         if (path is null) return null;
-        return Path.GetRelativePath(Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder), path);
+        return Path.GetRelativePath(Path.Join(LinkedFilesFolder, AudioVisualFolder), path);
     }
 
     internal RichString? ToRichString(ITsString? tsString)
@@ -2023,8 +2027,31 @@ public class FwDataMiniLcmApi(
         if (mediaUri == MediaUri.NotFound) return;
         var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
         if (fullPath is null) return;
+        if (LinkedFilesFolder != Cache.LangProject.LinkedFilesRootDir)
+        {
+            SetPictureFileInOurFolder(lcmPicture, Path.GetRelativePath(LinkedFilesFolder, fullPath).Normalize(NormalizationForm.FormD));
+            return;
+        }
         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
         lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);
+    }
+
+    /// <summary>
+    /// liblcm's UpdatePicture, but for a file that isn't in the folder that the user chose. There it would store the full path, not find
+    /// the object of a file that has one already, and on Linux fail if the user's folder is on another drive than C:.
+    /// </summary>
+    private void SetPictureFileInOurFolder(ICmPicture lcmPicture, string relativePath)
+    {
+        var folder = DomainObjectServices.FindOrCreateFolder(Cache, LangProjectTags.kflidPictures, CmFolderTags.LocalPictures);
+        var file = Cache.LangProject.PicturesOC.SelectMany(f => f.FilesOC).FirstOrDefault(f => f.InternalPath == relativePath);
+        if (file is null)
+        {
+            file = Cache.ServiceLocator.GetInstance<ICmFileFactory>().Create();
+            folder.FilesOC.Add(file);
+            // InternalPath's own setter is what fails
+            file.GetType().GetProperty("InternalPath_Generated", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(file, relativePath);
+        }
+        lcmPicture.PictureFileRA = file;
     }
 
     public Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? between = null)
@@ -2113,7 +2140,7 @@ public class FwDataMiniLcmApi(
         if (mediaUri == MediaUri.NotFound) return Task.FromResult(new ReadFileResponse(ReadFileResult.NotFound));
         var pathFromMediaUri = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
         if (pathFromMediaUri is not {Length: > 0}) return Task.FromResult(new ReadFileResponse(ReadFileResult.NotFound));
-        var fullPath = Path.Combine(Cache.LangProject.LinkedFilesRootDir, pathFromMediaUri);
+        var fullPath = Path.Combine(LinkedFilesFolder, pathFromMediaUri);
         if (!File.Exists(fullPath)) return Task.FromResult(new ReadFileResponse(ReadFileResult.NotFound));
         return Task.FromResult(new ReadFileResponse(File.OpenRead(fullPath), Path.GetFileName(fullPath)));
     }
@@ -2124,7 +2151,7 @@ public class FwDataMiniLcmApi(
         // NFC like FLEx names recordings; LCM still stores the reference as NFD, which LocalMediaAdapter resolves like FLEx.
         // https://github.com/sillsdev/FieldWorks/blob/aa84a72144ba/Src/Common/Controls/Widgets/LabeledMultiStringView.cs#L431-L432
         var fileName = Path.GetFileName(metadata.Filename).Normalize(NormalizationForm.FormC);
-        var fullPath = Path.Combine(Cache.LangProject.LinkedFilesRootDir, TypeToLinkedFolder(metadata.MimeType), fileName);
+        var fullPath = Path.Combine(LinkedFilesFolder, TypeToLinkedFolder(metadata.MimeType), fileName);
         var directory = Path.GetDirectoryName(fullPath);
         if (directory is not null)
         {
