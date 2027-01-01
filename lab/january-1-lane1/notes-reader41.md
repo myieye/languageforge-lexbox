@@ -13,3 +13,4 @@ A10 comments, custom texts, subsense of a late meaning
 A11 server of release 1: has the table? what after going forward again
 B1 message when nothing is lost (retry worked, project closed, read-only), many messages, threads
 B2 says what to do
+- FOUND F1: server merges in a fork of the database; only commits come back, the record stays in the fork and is deleted: A does nothing on the real server (test WhatComesLateForAWordThatFieldWorksMerged, 7 of 9 fail)
