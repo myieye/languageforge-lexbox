@@ -29,7 +29,7 @@ namespace LcmCrdt.Changes.Merging;
 /// Those of a sense that others become part of depend on that instead. Those of any other sense aren't applied if something was merged into it that the author didn't know
 /// </param>
 /// <param name="seenCommits">
-/// the commits that edited any of those entries and senses, as far as the author had them. The merge itself doesn't need them:
+/// the commits that edited any of those entries and senses, as far as the author had them and their app could read them completely. The merge itself doesn't need them:
 /// they tell a text that the author left out from one that arrived too late for them. They say nothing about any other entry or sense.
 /// Without them, or for a commit that isn't among them, the author hadn't seen it
 /// </param>
