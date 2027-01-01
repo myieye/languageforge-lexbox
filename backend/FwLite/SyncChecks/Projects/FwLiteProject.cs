@@ -101,6 +101,9 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
         return JsonSerializer.Serialize(changes.MissingFromClient, SyncJsonOptions);
     }
 
+    /// <summary>The whole history, as a new device downloads it.</summary>
+    public Task<string> AllCommits() => CommitsMissingFrom(new SyncState(new Dictionary<Guid, long>()));
+
     public Task<SyncState> ReadSyncState() => services.GetRequiredService<DataModel>().GetSyncState();
 
     private JsonSerializerOptions SyncJsonOptions => services.GetRequiredService<IOptions<HarmonyConfig>>().Value.MakeLcmCrdtSyncJsonOptions();

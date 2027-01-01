@@ -8,7 +8,7 @@ public static class PlanShrinker
     /// <summary>Enough for nearly every plan of 40 steps</summary>
     private const int MaxRuns = 250;
 
-    public static async Task<PlanResult> Shrink(PlanResult failure, Func<IReadOnlyList<string>, Task<PlanResult>> play)
+    public static async Task<PlanResult> Shrink(PlanResult failure, Func<IReadOnlyList<string>, Task<PlanResult>> play, int maxRuns = MaxRuns)
     {
         var runs = 0;
         var target = failure.Findings[0];
@@ -30,12 +30,12 @@ public static class PlanShrinker
                 if (best.Steps[i].Split(", ") is [var simple, _, ..]) changed |= await Attempt([.. best.Steps.Take(i), simple, .. best.Steps.Skip(i + 1)]);
                 if (i < best.Steps.Count && best.Steps[i].Split(" before ") is [var atEnd, _]) changed |= await Attempt([.. best.Steps.Take(i), atEnd, .. best.Steps.Skip(i + 1)]);
             }
-        } while (changed && runs < MaxRuns);
+        } while (changed && runs < maxRuns);
         return best;
 
         async Task<bool> Attempt(IReadOnlyList<string> steps)
         {
-            if (runs++ >= MaxRuns) return false;
+            if (runs++ >= maxRuns) return false;
             var result = await play(steps);
             if (!result.Findings.Any(finding => IsSame(finding, target))) return false;
             best = result;

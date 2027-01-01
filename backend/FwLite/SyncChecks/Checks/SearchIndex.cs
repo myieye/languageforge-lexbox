@@ -12,7 +12,9 @@ public static class SearchIndex
     {
         var findings = new List<Finding>();
         var indexed = (await StoredHistory.ReadRows(database, "SELECT * FROM EntrySearchRecord")).ToLookup(row => Guid.Parse(row["Id"]!.ToString()));
-        var audio = shown.WritingSystems.Vernacular.Where(ws => ws.IsAudio).Select(ws => ws.WsId).ToHashSet();
+        // Forms, glosses and definitions are indexed only in the writing systems that FwLite has. FLEx data can hold texts in others, which FwLite doesn't show.
+        var vernacular = shown.WritingSystems.Vernacular.Where(ws => !ws.IsAudio).Select(ws => ws.WsId).ToHashSet();
+        var analysis = shown.WritingSystems.Analysis.Where(ws => !ws.IsAudio).Select(ws => ws.WsId).ToHashSet();
         foreach (var entry in shown.Entries)
         {
             if (indexed[entry.Id].ToArray() is not [var row])
@@ -20,10 +22,10 @@ public static class SearchIndex
                 findings.Add(new(FindingKind.SearchIndexDiffers, "Entry (not once)"));
                 continue;
             }
-            Check(nameof(Entry.LexemeForm), entry.LexemeForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
-            Check(nameof(Entry.CitationForm), entry.CitationForm.Values.Where(v => !audio.Contains(v.Key)).Select(v => v.Value));
-            Check(nameof(Sense.Gloss), entry.Senses.SelectMany(s => s.Gloss.Values.Values));
-            Check(nameof(Sense.Definition), entry.Senses.SelectMany(s => s.Definition.Values).Select(text => text.GetPlainText()));
+            Check(nameof(Entry.LexemeForm), entry.LexemeForm.Values.Where(v => vernacular.Contains(v.Key)).Select(v => v.Value));
+            Check(nameof(Entry.CitationForm), entry.CitationForm.Values.Where(v => vernacular.Contains(v.Key)).Select(v => v.Value));
+            Check(nameof(Sense.Gloss), entry.Senses.SelectMany(s => s.Gloss.Values).Where(v => analysis.Contains(v.Key)).Select(v => v.Value));
+            Check(nameof(Sense.Definition), entry.Senses.SelectMany(s => s.Definition).Where(v => analysis.Contains(v.Key)).Select(v => v.Value.GetPlainText()));
             // these are indexed in every writing system, but not the addresses of recordings
             var examples = entry.Senses.SelectMany(s => s.ExampleSentences).ToArray();
             Check(nameof(EntrySearchRecord.Example), examples.SelectMany(e => Plain(e.Sentence)));

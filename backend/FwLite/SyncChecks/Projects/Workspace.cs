@@ -116,6 +116,14 @@ public sealed class Workspace : IAsyncDisposable
         return fwLite;
     }
 
+    /// <summary>A new device that has downloaded these commits, all at once.</summary>
+    public async Task<FwLiteProject> Download(string code, string commits)
+    {
+        var fwLite = await Open(await _services.GetRequiredService<CrdtProjectsService>().CreateProject(new(code, code)));
+        await fwLite.ReceiveCommits(commits);
+        return fwLite;
+    }
+
     private async Task<FwLiteProject> Open(CrdtProject project)
     {
         // A scope can only hold one open FwLite project
