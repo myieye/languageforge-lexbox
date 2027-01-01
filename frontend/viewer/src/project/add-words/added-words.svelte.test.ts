@@ -1098,7 +1098,7 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
   it('a slip of the finger or the way back does not take one without a meaning off the device', async () => {
     const words = open();
     search('moto');
-    const word = words.begin('moto');
+    const word = words.begin(undefined, 'moto');
     record(words, 100);
     await words.stored;
     const kept = () => [...stored.values()].map(({word, recording, removed}) => [word, !!recording, !!removed]);
@@ -1396,7 +1396,7 @@ describe('on a device with several users', () => {
     let user: string | undefined;
     let words!: AddedWords;
     $effect.root(() => void (words = create('crdt:demo', () => user)));
-    words.addText('kali');
+    words.addText(undefined, 'kali');
     await settled(words);
     user = 'one';
     words.retryAll();
