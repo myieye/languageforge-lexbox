@@ -18,7 +18,7 @@ Waiting until most people have release 1's app isn't needed for safety. It spare
 It keeps every change that it doesn't know, and shows it after its update, also offline.
 - **Release 1 and develop** show words as before, without variants, custom fields and reversal entries. Their Activity lists such changes by a technical name, like "Json patch variant", with "Preview not available". Editing or deleting such a word there harms nothing: the texts in custom fields stay, and a link to a deleted word goes.
 - **Only develop and older:** when FieldWorks merges words, the example sentences of the meanings that were moved disappear in that app (#123). They are there for everybody else, and there again after the update.
-- **Everybody, also with the new app:** a meaning that somebody added offline to a word that FieldWorks has merged meanwhile is lost. A change of a meaning that was there already is kept. Sync before merging in FieldWorks.
+- **Everybody, also with an old app:** what somebody adds offline to a word that FieldWorks merges meanwhile goes into the word that stays, also when it arrives after the merge: meanings, examples, pictures, links, notes and custom texts. The server does it with the next sync, so for a moment the new part is gone. Not taken along: a new spelling or part of speech (the history of the deleted word has them), comments on that word, and what comes late for a merge that was synced before release 2. To be safe, sync before merging in FieldWorks.
 
 ## Checks before approving the server
 The commands are for Tim, with `K` and `$P` from [release 1's page](../groundwork.md). Agents don't touch the cluster.

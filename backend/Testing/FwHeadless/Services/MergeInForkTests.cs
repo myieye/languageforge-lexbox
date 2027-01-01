@@ -113,6 +113,28 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         simulation.Hub.ServerFwData.Should().Contain(late.Id.ToString());
     }
 
+    /// <summary>Then no sync finishes that merge, and the server has to know of it all the same</summary>
+    [Fact]
+    public async Task WhatComesLate_AfterAnAdminHadTheSnapshotRegenerated_GoesIntoTheOtherToo()
+    {
+        await using var simulation = await template.StartSimulation();
+        var (merged, into) = (simulation.FieldWorksWord.EntryId, simulation.LiteWord.EntryId);
+        await using var device = await simulation.AddDevice();
+        var late = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late" } } });
+        var mergedFwData = await MergeInFieldWorks(simulation.Hub.ServerFwData, merged, into);
+        simulation.Hub.EditInFieldWorks(_ => mergedFwData);
+        simulation.NextCrash = CrashPoint.BeforeUpload;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        (await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true)).Result.Should().BeOfType<Ok>();
+        PendingMergeService.Exists(simulation.FwDataProject).Should().BeFalse();
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        await simulation.InLexbox(async (api, _) => (await api.GetEntry(into))!.Senses.Select(s => s.Id).Should().Contain(late.Id));
+        simulation.Hub.ServerFwData.Should().Contain(late.Id.ToString());
+    }
+
     /// <summary>Everything that can come late, through the server's own sync. The record of the merge is all that it knows from the sync before</summary>
     /// <param name="writtenAfterTheMerge">The device was still offline when the merge was synced, and somebody writes only then</param>
     [Theory]
