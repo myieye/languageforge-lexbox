@@ -8,8 +8,9 @@ namespace SyncChecks.Replay;
 
 /// <param name="Commits">In order. The first one is imported, and the others are synced into that same FwLite project.</param>
 /// <param name="CheckEvery">How many steps lie between two full checks: a fresh import, a second sync, a replay of the history and a new download</param>
+/// <param name="OnlyAtInterval">Doesn't make another full check when the sides differ in a new way, which takes longer and only says sooner what the next one finds</param>
 /// <param name="Folder">Keeps the FwLite project, the synced state and the results, so that the next run goes on from there. None for a run in one go.</param>
-public record ChainPlan(IReadOnlyList<string> Commits, int CheckEvery, string? Folder = null);
+public record ChainPlan(IReadOnlyList<string> Commits, int CheckEvery, string? Folder = null, bool OnlyAtInterval = false);
 
 /// <param name="Findings">Only what the step before didn't have already, or had another number of</param>
 /// <param name="Gone">What the step before had and this one doesn't</param>
@@ -107,7 +108,7 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
 
             var newlyDifferent = sides.Except(_state.AfterImport).Except(_state.Carried).Any();
             var atInterval = _state.Next % plan.CheckEvery == 0 || _state.Next == plan.Commits.Count - 1;
-            fullCheck = newlyDifferent || atInterval || _state.Next <= _state.FullChecksUntil;
+            fullCheck = newlyDifferent && !plan.OnlyAtInterval || atInterval || _state.Next <= _state.FullChecksUntil;
             if (fullCheck)
             {
                 var onlyFullCheck = await CheckInFull(fwLite, step);
@@ -157,6 +158,7 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
         var watch = Stopwatch.StartNew();
         await using var workspace = new Workspace();
         await using var copies = new Workspace();
+        await using var downloads = new Workspace(configureHarmony: ProjectTables.KeepEverySnapshot);
 
         // The files as FLEx left them, and not as the sync did
         var untouched = await CheckOut(workspace, plan.Commits[_state.Next]);
@@ -176,10 +178,11 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
         var tables = await ProjectTables.Read(database);
         var replayed = await copies.AddCopy(fwLite);
         await replayed.ReplayHistory();
-        findings.AddRange(tables.Compare(FindingKind.ReplayDiffers, await ProjectTables.Read(replayed.Api.Project.DbPath)));
         var replaying = Lap();
-        var download = await workspace.Download("download", await fwLite.AllCommits());
-        findings.AddRange(tables.Compare(FindingKind.DevicesDiffer, await ProjectTables.Read(download.Api.Project.DbPath)));
+        var download = await downloads.Download("download", await fwLite.AllCommits());
+        var expected = await ProjectTables.Read(download.Api.Project.DbPath);
+        findings.AddRange(tables.CompareWith(expected, FindingKind.DevicesDiffer));
+        findings.AddRange((await ProjectTables.Read(replayed.Api.Project.DbPath)).CompareWith(expected, FindingKind.ReplayDiffers));
         var downloading = Lap();
 
         // In a copy, so that a fault in it doesn't reach the next steps

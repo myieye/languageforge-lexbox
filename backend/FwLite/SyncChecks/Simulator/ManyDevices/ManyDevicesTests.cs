@@ -10,7 +10,7 @@ namespace SyncChecks.Simulator.ManyDevices;
 /// <summary>The commits of real syncs reach many devices in any order, see <see cref="DevicesRun"/>.</summary>
 public class ManyDevicesTests(ITestOutputHelper output)
 {
-    /// <summary>The seeds of the long run, such as 1000-1999</summary>
+    /// <summary>The seeds of a long run, such as 1000-1999. Better with <see cref="ChainCommits.StepVariable"/>, which has far more commits to choose from.</summary>
     public const string SeedsVariable = "SYNC_CHECKS_DEVICE_SEEDS";
 
     /// <summary>A seed and the steps of a shortened plan, to play only that: <c>101: a stores; b restarts</c></summary>
@@ -71,13 +71,16 @@ public class ManyDevicesTests(ITestOutputHelper output)
         Report($"{sizes.Count} plans from {ChainCommits.Source} took {watch.Elapsed.TotalMinutes:F1} minutes, on average with {sizes.Average(s => s.Before):F0} commits before, {sizes.Average(s => s.Chosen):F0} in the plan and {sizes.Average(s => s.Steps):F0} steps");
         if (!slow.IsEmpty) Report($"linq2db's mapper went into its slow mode with seed {string.Join(", ", slow.Order())}");
         Report($"Milliseconds for each: {string.Join(", ", DevicesRun.Time.Select(t => $"{t.Key} {t.Value / sizes.Count:F0}"))}");
-        foreach (var same in failures.GroupBy(f => $"{f.Result.Findings[0].Kind}: {f.Result.Findings[0].Subject}"))
+        foreach (var finding in failures.SelectMany(f => f.Result.Findings).Select(f => $"New: {f.Kind}: {f.Subject}").Distinct()) Report(finding);
+        // One bug can show in many ways, so the most frequent ones are enough
+        foreach (var (rank, same) in failures.GroupBy(f => $"{f.Result.Findings[0].Kind}: {f.Result.Findings[0].Subject}").OrderByDescending(g => g.Count()).Index())
         {
             Report($"\n{same.Key}, with seed {string.Join(", ", same.Select(f => f.Seed).Order())}");
+            if (rank >= 2) continue;
             var (seed, failure) = same.MinBy(f => f.Result.Steps.Count);
             var (run, _, before) = Project(commits, ProjectOf(seed));
             await using var _1 = run;
-            var shortest = await PlanShrinker.Shrink(failure, run.Play, maxRuns: 400);
+            var shortest = await PlanShrinker.Shrink(failure, run.Play, maxRuns: 150);
             await run.Play(shortest.Steps); // for the details
             Report($"The shortest plan that was found for it, after {before.Count} commits of the import:\n{string.Join('\n', shortest.Steps)}\n=> {string.Join(", ", shortest.Findings)}, {shortest.When}\n{string.Join('\n', run.Details.Take(20))}");
         }
@@ -96,15 +99,19 @@ public class ManyDevicesTests(ITestOutputHelper output)
     private static (DevicesRun Run, IReadOnlyList<ChainCommit> Chosen, IReadOnlyList<ChainCommit> Before) Project(ChainCommits commits, int seed)
     {
         var random = new Random(seed);
-        var (before, chosen) = commits.Choose(random, random.Next(3, 40));
+        var (before, chosen) = commits.Choose(random, random.Next(3, 30));
+        chosen = ChainCommits.WithStandingClocks(chosen, random);
         return (new DevicesRun(before, chosen.ToDictionary(c => c.Number)), chosen, before);
     }
 
     private static IReadOnlyList<string> Plan(IReadOnlyList<ChainCommit> all, IReadOnlyList<ChainCommit> chosen, int seed)
     {
         var random = new Random(seed);
-        var targets = all.SelectMany(c => c.Objects).Distinct().Select(id => id.ToString("N")[..8]).ToArray();
-        List<string> steps = [.. chosen.Select(c => $"with {c.Number}")];
+        var targets = all.SelectMany(c => c.Changes).Where(c => !c.FillsList).Select(c => c.Object).Distinct().Select(id => id.ToString("N")[..8]).ToArray();
+        // Few, so that edits meet
+        random.Shuffle(targets);
+        targets = targets[..Math.Min(targets.Length, random.Next(2, 9))];
+        List<string> steps = [$"snapshots every {(random.Next(4) == 0 ? 100 : random.Next(1, 12))} changes", .. chosen.Select(c => $"with {c.Number}")];
         var waiting = DevicesRun.Names.ToDictionary(name => name, _ =>
         {
             var numbers = chosen.Select(c => c.Number).ToArray();

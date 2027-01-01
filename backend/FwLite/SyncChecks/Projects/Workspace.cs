@@ -6,6 +6,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony.Config;
 using SIL.IO;
 using SIL.LCModel;
 using SyncChecks.Checks;
@@ -23,7 +24,8 @@ public sealed class Workspace : IAsyncDisposable
     private readonly List<AsyncServiceScope> _scopes = [];
 
     /// <param name="repeatsMerges">Whether the sync repeats merges made in FLEx in FwLite</param>
-    public Workspace(bool? repeatsMerges = null)
+    /// <param name="configureHarmony">Changes how the FwLite projects are stored</param>
+    public Workspace(bool? repeatsMerges = null, Action<HarmonyConfig>? configureHarmony = null)
     {
         Directory.CreateDirectory(FlexFolder);
         Directory.CreateDirectory(FwLiteFolder);
@@ -47,6 +49,7 @@ public sealed class Workspace : IAsyncDisposable
                 c.ProjectPath = FwLiteFolder;
                 c.ThrowOnModelVersionReconcileFailure = true;
             })
+            .PostConfigure<HarmonyConfig>(c => configureHarmony?.Invoke(c))
             .BuildServiceProvider();
     }
 

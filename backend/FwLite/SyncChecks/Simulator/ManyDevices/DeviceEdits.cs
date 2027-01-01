@@ -1,5 +1,6 @@
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
+using SyncChecks.Upgrade;
 
 namespace SyncChecks.Simulator.ManyDevices;
 
@@ -7,15 +8,15 @@ namespace SyncChecks.Simulator.ManyDevices;
 public static class DeviceEdits
 {
     public static readonly string[] Kinds =
-        ["gloss", "form", "note", "new-sense", "first", "move", "delete-sense", "delete-entry", "domain", "part-of-speech", "component", "variant", "example", "publication", "restore-form"];
+        ["gloss", "form", "form", "form", "note", "new-sense", "first", "move", "delete-sense", "delete-entry", "domain", "part-of-speech", "component", "component", "remove-component", "variant", "variant", "remove-variant", "example", "publication", "restore-form"];
 
     /// <param name="words">The kind, and the start of the ids of a sense or entry and of another entry</param>
     /// <param name="number">Makes the texts and new ids, so that a plan does the same each time</param>
-    public static async Task Make(IMiniLcmApi api, string[] words, int number)
+    /// <param name="database">To look up the ids, because the API would have to read all entries for that</param>
+    public static async Task Make(IMiniLcmApi api, string database, string[] words, int number)
     {
-        var entries = await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync();
-        var entry = entries.FirstOrDefault(e => Is(e.Id, words[1]) || e.Senses.Any(s => Is(s.Id, words[1])));
-        var other = entries.FirstOrDefault(e => Is(e.Id, words[2]) || e.Senses.Any(s => Is(s.Id, words[2])));
+        var entry = await Find(words[1]);
+        var other = await Find(words[2]);
         if (entry is null) return;
         var sense = entry.Senses.FirstOrDefault(s => Is(s.Id, words[1])) ?? entry.Senses.FirstOrDefault();
         var writingSystems = await api.GetWritingSystems();
@@ -25,7 +26,8 @@ public static class DeviceEdits
         switch (words[0])
         {
             case "gloss" when sense is not null: await Change(after => after.Senses.Single(s => s.Id == sense.Id).Gloss[analysis] = $"gloss {number}"); break;
-            case "form": await Change(after => after.LexemeForm[vernacular] = $"form {number}"); break;
+            // Only three, so that many words are homographs: numbering them changes words that the commit itself doesn't name
+            case "form": await Change(after => after.LexemeForm[vernacular] = $"form {number % 3}"); break;
             // The same form as another word has, for the homograph numbers
             case "restore-form" when other is not null: await Change(after => after.LexemeForm = other.LexemeForm.Copy()); break;
             case "note": await Change(after => after.Note[analysis] = new RichString($"note {number}", analysis)); break;
@@ -46,16 +48,32 @@ public static class DeviceEdits
                 var parts = await api.GetPartsOfSpeech().OrderBy(p => p.Id).ToArrayAsync();
                 if (parts.Length > 0) await api.SetSensePartOfSpeech(sense.Id, parts[number % parts.Length].Id);
                 break;
-            case "component" when other is not null && other.Id != entry.Id && entry.Components.All(c => c.ComponentEntryId != other.Id) && other.Components.Count == 0:
+            case "component" when other is not null && other.Id != entry.Id && entry.Components.All(c => c.ComponentEntryId != other.Id) && !await IsPartOf(entry, other):
                 await api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, other));
                 break;
-            case "variant" when other is not null && other.Id != entry.Id && entry.VariantOf.All(v => v.MainEntryId != other.Id) && other.VariantOf.Count == 0:
+            case "variant" when other is not null && other.Id != entry.Id && entry.VariantOf.All(v => v.MainEntryId != other.Id) && !await IsPartOf(entry, other):
                 await api.CreateVariant(Variant.FromEntries(entry, other));
                 break;
             case "example" when sense is not null:
                 await api.CreateExampleSentence(entry.Id, sense.Id, new ExampleSentence { Id = id, SenseId = sense.Id, Sentence = { [vernacular] = new RichString($"example {number}", vernacular) } });
                 break;
+            case "remove-component" when entry.Components.Count > 0: await api.DeleteComplexFormComponent(entry.Components[0]); break;
+            case "remove-variant" when entry.VariantOf.Count > 0: await api.DeleteVariant(entry.VariantOf[0]); break;
             case "publication" when entry.PublishIn.Count > 0: await api.RemovePublication(entry.Id, entry.PublishIn[0].Id); break;
+        }
+
+        // The app refuses links that make a loop
+        async Task<bool> IsPartOf(Entry part, Entry whole)
+        {
+            var seen = new HashSet<Guid>();
+            var open = new Queue<Guid>([whole.Id]);
+            while (open.TryDequeue(out var id))
+            {
+                if (id == part.Id) return true;
+                if (seen.Add(id) && await api.GetEntry(id) is { } found)
+                    foreach (var next in found.Components.Select(c => c.ComponentEntryId).Concat(found.VariantOf.Select(v => v.MainEntryId))) open.Enqueue(next);
+            }
+            return false;
         }
 
         Task Change(Action<Entry> change)
@@ -63,6 +81,12 @@ public static class DeviceEdits
             var after = entry.Copy();
             change(after);
             return api.UpdateEntry(entry, after);
+        }
+
+        async Task<Entry?> Find(string start)
+        {
+            var ids = await StoredHistory.ReadRows(database, $"SELECT Id FROM Entry WHERE Id LIKE '{start}%' UNION SELECT EntryId FROM Sense WHERE Id LIKE '{start}%' ORDER BY 1 LIMIT 1");
+            return ids is [var row] ? await api.GetEntry(Guid.Parse(row["Id"]!.ToString())) : null;
         }
 
         static bool Is(Guid id, string start) => id.ToString("N").StartsWith(start);

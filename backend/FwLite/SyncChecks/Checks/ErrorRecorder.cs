@@ -34,7 +34,7 @@ public sealed class ErrorRecorder : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (!IsEnabled(logLevel)) return;
-            if (Environment.GetEnvironmentVariable(MessagesVariable) is { Length: > 0 } file) File.AppendAllText(file, $"{category}: {formatter(state, exception)}\n{exception}\n\n");
+            if (Environment.GetEnvironmentVariable(MessagesVariable) is { Length: > 0 } file) File.AppendAllText(file, $"{category}: {formatter(state, exception)}\n{exception}\n{Environment.StackTrace}\n\n");
             errors.Enqueue(exception is null ? category : $"{category}: {exception.GetType().Name}");
         }
     }

@@ -1,0 +1,38 @@
+Made up: rows are written before those of deleted objects go. A component that was removed and added again then has the same unique pair twice, and the device can't store what it got.
+Test: FullyQualifiedName~DevicesWithTheSameCommits_AreEqual
+Finding: Crash
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/harmony/src/SIL.Harmony/Db/FastProjection.cs b/backend/harmony/src/SIL.Harmony/Db/FastProjection.cs
+index 7a2b2c3e8..d8e9fd435 100644
+--- a/backend/harmony/src/SIL.Harmony/Db/FastProjection.cs
++++ b/backend/harmony/src/SIL.Harmony/Db/FastProjection.cs
+@@ -154,14 +154,6 @@ internal class FastProjection
+ 
+         await DeferForeignKeyChecks(dbContext);
+ 
+-        // deletes first (like the slow path) so a unique value can be freed and re-inserted within the same batch
+-        foreach (var (type, typeWrites) in byType)
+-        {
+-            var deleted = typeWrites.Where(w => w.IsDelete).Select(w => w.Snapshot).ToList();
+-            if (deleted.Count == 0) continue;
+-            await DeletePerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), deleted);
+-        }
+-
+         foreach (var (type, typeWrites) in byType)
+         {
+             var live = typeWrites.Where(w => !w.IsDelete).Select(w => w.Snapshot).ToList();
+@@ -171,6 +163,14 @@ internal class FastProjection
+             if (info.HasUniqueValues && live.Count > 1) await DeletePerQueryAsync(connection, transaction, info, live);
+             await UpsertPerQueryAsync(connection, transaction, info, live);
+         }
++
++        // deletes first (like the slow path) so a unique value can be freed and re-inserted within the same batch
++        foreach (var (type, typeWrites) in byType)
++        {
++            var deleted = typeWrites.Where(w => w.IsDelete).Select(w => w.Snapshot).ToList();
++            if (deleted.Count == 0) continue;
++            await DeletePerQueryAsync(connection, transaction, GetTableInfo(dbContext, type, sqlHelper), deleted);
++        }
+     }
+ 
+     /// <summary>
