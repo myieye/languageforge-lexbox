@@ -118,7 +118,8 @@ internal class NewInMerged(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, IReadOnlySe
     {
         switch (part)
         {
-            case Sense sense when await GetTarget(all, sense.EntryId) is { } entryId && await crdt.GetEntry(entryId) is not null:
+            // Maybe FieldWorks has just brought back the one that it was added to
+            case Sense sense when await crdt.GetEntry(await GetTarget(all, sense.EntryId) ?? sense.EntryId) is { Id: var entryId }:
                 sense.EntryId = entryId;
                 sense.DeletedAt = null;
                 sense.ExampleSentences = [];
