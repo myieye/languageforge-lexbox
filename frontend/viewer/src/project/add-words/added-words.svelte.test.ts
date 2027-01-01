@@ -81,7 +81,7 @@ function fakeLocks() {
   };
 }
 
-function create(project: string, user?: string | (() => string)) {
+function create(project: string, user?: string | (() => string | undefined)) {
   return new AddedWords({
     user: () => typeof user === 'function' ? user() : user,
     api: () => api,
@@ -1354,6 +1354,19 @@ describe('on a device with several users', () => {
     words.retryAll();
     await settled(words);
     expect(entries.size).toBe(0);
+    user = 'one';
+    words.retryAll();
+    await settled(words);
+    expect(only().lexemeForm.seh).toBe('kali');
+  });
+
+  it('a word from before anybody signed in is saved by who signs in on the open page', async () => {
+    failNext.createEntry = 'before';
+    let user: string | undefined;
+    let words!: AddedWords;
+    $effect.root(() => void (words = create('crdt:demo', () => user)));
+    words.addText('kali');
+    await settled(words);
     user = 'one';
     words.retryAll();
     await settled(words);
