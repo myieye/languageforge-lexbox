@@ -167,6 +167,14 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return merged;
     }
 
+    /// <summary>The merged senses that reversal entries still link, and where each is now</summary>
+    public async Task<Dictionary<Guid, Guid>> GetMergedWithReversalLinks()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var gone = await repo.ReversalEntrySenses.Where(link => !repo.Senses.Any(s => s.Id == link.SenseId)).Select(link => link.SenseId).Distinct().ToArrayAsyncEF();
+        return gone.Length == 0 ? [] : await GetMergedInto(gone);
+    }
+
     /// <returns>null if it doesn't exist, or was deleted without being merged</returns>
     public async Task<T?> GetEvenIfMerged<T>(Guid id) where T : class, IMergeable =>
         await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.Merged is not null) ? latest : null;
