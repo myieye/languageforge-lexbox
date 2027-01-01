@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MiniLcm.SyncHelpers;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Moq;
@@ -165,5 +166,17 @@ public class SyncChangeCountTests
         edit(edited);
         after = [edited, AutoFaker.Generate<T>()];
         return before;
+    }
+
+    /// <summary>Comparing each word with all others takes more than ten seconds for these</summary>
+    [Fact]
+    public async Task ComparingAVeryLargeDictionary_TakesLittleTime()
+    {
+        Entry[] entries = [.. Enumerable.Range(0, 100_000).Select(_ => new Entry { Id = Guid.NewGuid() })];
+        var watch = Stopwatch.StartNew();
+
+        (await EntrySync.SyncFull(entries, entries, _api.Object)).Should().Be(0);
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(6));
     }
 }
