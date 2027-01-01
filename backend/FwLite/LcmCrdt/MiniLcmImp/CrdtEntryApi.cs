@@ -417,6 +417,8 @@ public class CrdtEntryApi(
                 current = await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence);
                 ReplacedValues.ThrowIfAny(before, after, onlyIfStill, current, await ReplacedValues.SingleTexts(api.GetCustomFieldDefinitions()));
             }
+            // With another headword it is numbered anew. A number written beside that would be taken as it is, and the others left with a gap
+            if (!HomographGroup.HasSameForms(before, after)) before = before with { HomographNumber = after.HomographNumber };
             await EntrySync.SyncFull(before, after, api);
             // throws when the entry is deleted by now, and then nothing may be saved
             return await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);

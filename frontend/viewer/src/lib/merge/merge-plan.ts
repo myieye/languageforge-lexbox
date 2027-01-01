@@ -378,15 +378,26 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
   const top = new Map(combined.flatMap(group => group.map(id => [id, group[0]] as const)));
   const remaining = new Map<string, string[]>();
   const followSense = (id: string | undefined) => id && (top.get(id) ?? id);
+  // A meaning that gets one it was below takes the place of that, as in FieldWorks
+  const parentOf = (sense: ReadonlyDeep<ISense>) => {
+    let parentId = sense.parentSenseId;
+    const above = new Set<string>();
+    for (let id = parentId; id && !above.has(id); id = all.get(id)?.parentSenseId) {
+      above.add(id);
+      if (followSense(id) === sense.id) parentId = all.get(id)?.parentSenseId;
+    }
+    return followSense(parentId);
+  };
   result.senses = [...all.values()]
     .filter(sense => (top.get(sense.id) ?? sense.id) === sense.id)
     .map(sense => {
-      const into = {...copy(sense), entryId: target.id};
+      const into = {...copy(sense), entryId: target.id, parentSenseId: parentOf(sense)};
       const group = combined.find(([first]) => first === sense.id) ?? [sense.id];
       for (const id of group.slice(1)) merger.sense(into, all.get(id)!);
       remaining.set(sense.id, group);
       return into;
     });
+  result.senses = belowTheirParents(result.senses);
   // Links to a meaning that was combined into another one follow it
   result.complexForms = unique(result.complexForms.map(link => ({...link, componentSenseId: followSense(link.componentSenseId)})), complexFormKey);
   result.variants = unique(result.variants.map(link => ({...link, mainSenseId: followSense(link.mainSenseId)})), variantKey);
@@ -409,6 +420,15 @@ export function planMerge(target: ReadonlyDeep<IEntry>, source: ReadonlyDeep<IEn
     notShown: fieldsNotShown(customFields, combined.length > 0),
     problem,
   };
+}
+
+/** In the order of FieldWorks: subsenses directly follow the sense that they are in */
+function belowTheirParents(senses: ISense[]): ISense[] {
+  const ids = new Set(senses.map(({id}) => id));
+  const withSubsenses = (sense: ISense): ISense[] => [sense, ...senses.filter(({parentSenseId}) => parentSenseId === sense.id).flatMap(withSubsenses)];
+  const sorted = senses.filter(({parentSenseId}) => !parentSenseId || !ids.has(parentSenseId)).flatMap(withSubsenses);
+  // Without one that is above itself
+  return sorted.length === senses.length ? sorted : senses;
 }
 
 function fieldsNotShown(fields: readonly ICustomFieldDefinition[], combinesMeanings: boolean): FieldsNotShown {

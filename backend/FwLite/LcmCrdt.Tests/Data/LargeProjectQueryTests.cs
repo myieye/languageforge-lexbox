@@ -127,10 +127,12 @@ public class LargeProjectQueryTests : IAsyncLifetime
 
         var commits = await ((ICrdtDbContext)_fixture.DbContext).Commits.AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync();
         var all = commits.OrderBy(c => c.CompareKey).SelectMany(c => c.ChangeEntities.OrderBy(e => e.Index)
-            .Select(e => (c.Id, e.Index, e.EntityId, IntoId: e.Change.GetType().GetProperty("IntoId")?.GetValue(e.Change) as Guid?))).ToArray();
+            .Select(e => (c.Id, e.Index, e.EntityId, IntoId: e.Change.GetType().GetProperty("IntoId")?.GetValue(e.Change) as Guid?,
+                // The merge of two entries combines these senses, on both sides
+                Combined: (e.Change as MergeChange<Entry>)?.CombinedSenses?.SelectMany(c => new[] { c.SenseId, c.IntoId }).ToArray() ?? []))).ToArray();
         foreach (var id in words.Append(late).SelectMany(e => e.Senses.Select(s => s.Id).Append(e.Id)))
         {
-            var expected = all.Where(c => c.EntityId == id || c.IntoId == id).Select(c => (c.Id, c.Index)).ToArray();
+            var expected = all.Where(c => c.EntityId == id || c.IntoId == id || c.Combined.Contains(id)).Select(c => (c.Id, c.Index)).ToArray();
             expected.Should().NotBeEmpty();
             (await History.GetHistory(id)).Select(h => (h.CommitId, h.changeIndex)).Should().Equal(expected);
         }

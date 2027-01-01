@@ -54,3 +54,15 @@ test('a message that comes or goes later takes no focus', async ({page}) => {
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(2);
   await expect(page.locator('body')).toBeFocused();
 });
+
+test('the same message again replaces the one that is still open', async ({page}) => {
+  await new DemoProjectPage(page).goto();
+  await showMessage(page, 'not saved');
+  await showMessage(page, 'another message');
+  await showMessage(page, 'not saved');
+  await showMessage(page, 'last message');
+
+  const messages = page.locator('[data-sonner-toast]');
+  await expect(messages.filter({hasText: 'last message'})).toHaveCount(1);
+  await expect(messages).toHaveCount(3);
+});

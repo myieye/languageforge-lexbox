@@ -722,10 +722,12 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await SecondSyncShouldDoNothing();
     }
 
+    private const string SpacesOnly = "spaces only";
+
     public static TheoryData<string, RichString> UnusualTexts => new()
     {
         { "formatting", new RichString([new RichSpan { Text = "bold", Ws = "en", Bold = RichTextToggle.On }, new RichSpan { Text = " deux", Ws = "fr" }]) },
-        { "spaces only", new RichString("  ", "en") },
+        { SpacesOnly, new RichString("  ", "en") },
         { "composed", new RichString("é".Normalize(NormalizationForm.FormC), "en") },
         { "decomposed", new RichString("é".Normalize(NormalizationForm.FormD), "en") },
         { "another language", new RichString("deux", "fr") },
@@ -751,6 +753,13 @@ public class CustomFieldSyncTests : IAsyncLifetime
         await Sync();
         var userApi = _fixture.Services.GetRequiredService<MiniLcmApiWriteNormalizationWrapperFactory>().Create(Crdt);
         await SetTexts(userApi, _entry, text, ws);
+        if (name == SpacesOnly)
+        {
+            // What FieldWorks has arrives, but one that is typed in the app counts as none
+            (await Texts(Crdt)).Should().BeEmpty();
+            await SecondSyncShouldDoNothing();
+            return;
+        }
         (await Sync()).Should().Be((0, 3));
         (await Texts(Crdt)).Should().HaveCount(9).And.Equal(await Texts(FwData));
         await SecondSyncShouldDoNothing();

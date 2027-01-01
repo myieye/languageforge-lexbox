@@ -177,6 +177,27 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         link.ComponentHeadword.Should().Be(suffix);
     }
 
+    [Theory]
+    [InlineData('\t')]
+    [InlineData('\u00A0')]
+    [InlineData('\u200B')]
+    [InlineData('\u200E')]
+    [InlineData('\u200F')]
+    [InlineData('\u3000')]
+    [InlineData('\uFEFF')]
+    public async Task ComplexFormComponentHeadwords_HaveNoInvisibleEnds(char invisible)
+    {
+        await Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = WritingSystemType.Vernacular, WsId = "es", Name = "es", Abbreviation = "es", Font = "Arial" });
+        var word = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{invisible}a{invisible}b {invisible}" } } });
+        var onlyInvisible = await Api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{invisible}" }, { "es", "es" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(word, onlyInvisible));
+
+        var link = (await Api.GetEntry(word.Id))!.Components.Should().ContainSingle().Subject;
+
+        link.ComplexFormHeadword.Should().Be($"a{invisible}b");
+        link.ComponentHeadword.Should().Be("es");
+    }
+
     [Fact]
     public async Task ComplexFormComponentHeadwords_FollowTextsAndTheOrderOfLanguages()
     {
@@ -1020,6 +1041,36 @@ public abstract class ComplexFormComponentTestsBase : MiniLcmTestBase
         await Api.CreateEntry(component, CreateEntryOptions.AsIs with { AllowExistingIds = true });
 
         await ShouldStillBeAnOldComplexForm(complexForm.Id);
+    }
+
+    /// <summary>Its first component made it a stem with a type</summary>
+    [Fact]
+    public async Task ARootSavedAsItWas_IsNoComplexFormAnyMore()
+    {
+        await EnsureUnspecifiedComplexFormTypeExists();
+        var root = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(root, _componentEntry));
+        var complexForm = (await Api.GetEntry(root.Id))!;
+        (complexForm.MorphType, complexForm.ComplexFormTypes.Count).Should().Be((MorphTypeKind.Stem, 1));
+
+        await Api.UpdateEntry(complexForm, root);
+
+        (await Api.GetEntry(root.Id)).Should().BeEquivalentTo(root);
+    }
+
+    /// <summary>FieldWorks would delete what the editor didn't show</summary>
+    [Fact]
+    public async Task ARootSavedAsItWas_IsRefusedWhenItGotAnotherComponentMeanwhile()
+    {
+        var root = await Api.CreateEntry(new() { LexemeForm = { { "en", "root" } }, MorphType = MorphTypeKind.Root });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(root, _componentEntry));
+        var complexForm = (await Api.GetEntry(root.Id))!;
+        var other = await Api.CreateEntry(new() { LexemeForm = { { "en", "other" } } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(root, other));
+
+        await Api.Invoking(api => api.UpdateEntry(complexForm, root)).Should().ThrowAsync<FluentValidation.ValidationException>();
+
+        (await Api.GetEntry(root.Id))!.Components.Should().HaveCount(2);
     }
 
     /// <summary>a root with a component and without a type, as older apps and FieldWorks projects have them</summary>

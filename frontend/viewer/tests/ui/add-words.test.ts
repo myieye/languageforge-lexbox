@@ -101,6 +101,27 @@ test.describe('on a phone', () => {
     expect(entry.senses[0].semanticDomains).toHaveLength(1);
   });
 
+  test('the topic is still chosen after the app was closed, until it is taken off', async ({page}) => {
+    await openPage(page);
+    await page.getByRole('button', {name: 'Select a topic'}).click();
+    const topic = page.locator('[data-topic]').first();
+    const code = await topic.getAttribute('data-topic');
+    await topic.click();
+    await expect(page.getByRole('button', {name: 'No topic'})).toBeVisible();
+
+    const ui = await openPage(page);
+    await expect(page.getByRole('button', {name: 'No topic'})).toBeVisible();
+    await say(ui, page);
+    await expect(ui.card).toHaveAttribute('data-status', 'saved', {timeout: 30_000});
+    const [entry] = await find(page, ({lexemeForm, senses}) => !lexemeForm.seh && !!lexemeForm['seh-Zxxx-x-audio'] && senses.some(({semanticDomains}) => semanticDomains.length));
+    expect(entry.senses[0].semanticDomains.map(({code}) => code)).toEqual([code]);
+
+    await page.getByRole('button', {name: 'No topic'}).click();
+    await openPage(page);
+    await expect(ui.record).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Select a topic'})).toBeVisible();
+  });
+
   test('typing starts with the keyboard button', async ({page}) => {
     const ui = await openPage(page);
     await expect(ui.word).toBeHidden();

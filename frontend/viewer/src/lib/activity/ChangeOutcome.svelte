@@ -2,7 +2,7 @@
   import * as Alert from '$lib/components/ui/alert';
   import {Icon} from '$lib/components/ui/icon';
   import type {IChangeContext, IChangeEntity} from '$lib/dotnet-types';
-  import {isMerge} from '$lib/merge/merge-change';
+  import {isMerge, isNewLink} from '$lib/merge/merge-change';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {pt} from '$lib/views/view-text';
   import type {Snippet} from 'svelte';
@@ -10,7 +10,7 @@
   import ActivityItemChangePreview from './ActivityItemChangePreview.svelte';
   import {isDelete} from './change-header';
 
-  /** What became of a merge, its undo or a delete, which can be more or less than its author saw. */
+  /** What became of a merge, its undo, a new link or a delete, which can be more or less than its author saw. */
   const {context, change, hideEntryActions = false, children}: {
     context: IChangeContext;
     change: IChangeEntity;
@@ -28,6 +28,9 @@
     <Alert.Description class="text-foreground">
       {#if isMerge(change)}
         {$t`These two were not merged. Somebody else merged, linked or deleted one of them first. If both are still there, you can merge them again.`}
+      {:else if isNewLink(change)}
+        {pt($t`This link was not added. Somebody else deleted one of the two entries first, or linked them so that this link would make a circle.`,
+            $t`This link was not added. Somebody else deleted one of the two words first, or linked them so that this link would make a circle.`, viewService.currentView)}
       {:else}
         {$t`This merge was not undone. Somebody else merged or deleted one of the two first.`}
       {/if}

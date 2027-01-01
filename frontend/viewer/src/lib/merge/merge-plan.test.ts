@@ -277,6 +277,18 @@ describe('combining meanings', () => {
   it('ignores groups with meanings that are gone', () => {
     expect(planMerge(target, source, {groups: [['a1', 'deleted']]}).result.senses).toHaveLength(3);
   });
+
+  it.each([
+    ['below the meaning that it was in, behind those of the other word', [['a', 'b']], 'a a1<a b1<a b11<b1 c'],
+    ['below what it was in, when that stays', [], 'a a1<a c b b1<b b11<b1'],
+    ['below the one above, when its own became part of it', [['b', 'b1']], 'a a1<a c b b11<b'],
+    ['below the one that is left when that was below it', [['b11', 'b']], 'a a1<a c b11 b1<b11'],
+    ['with those below it', [['a1', 'b1']], 'a a1<a b11<a1 c b'],
+  ])('shows a subsense %s', (_, groups, expected) => {
+    const withSubsenses = (names: string) => names.split(' ').map(name => name.split('<')).map(([id, parentSenseId]) => sense(id, id, {parentSenseId}));
+    const {result} = planMerge(entry('t', {senses: withSubsenses('a a1<a c')}), entry('s', {senses: withSubsenses('b b1<b b11<b1')}), {groups});
+    expect(result.senses.map(({id, parentSenseId}) => parentSenseId ? `${id}<${parentSenseId}` : id).join(' ')).toBe(expected);
+  });
 });
 
 describe('nothing is lost without a word about it', () => {

@@ -45,6 +45,10 @@ public enum FindingKind
     ChangedByOpening,
     /// <summary>Making the FwLite project's data again from its history gives something else, so another device could see something else.</summary>
     ReplayDiffers,
+    /// <summary>The FwData bridge shows something else than the objects of liblcm have.</summary>
+    BridgeDiffers,
+    /// <summary>Undoing an edit didn't bring back what was there before it.</summary>
+    NotUndone,
     /// <summary>The FwLite project's search index doesn't have an entry, or has another form of it.</summary>
     SearchIndexDiffers,
     /// <summary>Two devices that have the same history show something else.</summary>
@@ -83,6 +87,12 @@ public enum FindingKind
     RejectedByFlex,
     /// <summary>An edit from FwLite left something else in FLEx than the same edit made with FLEx's own code.</summary>
     DiffersFromFlex,
+    /// <summary>The same edit, made in a FieldWorks project and in an FwLite project, left something else.</summary>
+    TwinsDiffer,
+    /// <summary>A FieldWorks project and an FwLite project don't agree on whether an edit can be made, or why not.</summary>
+    RefusedByOne,
+    /// <summary>An edit that changes nothing was stored anyway.</summary>
+    WroteNothingNew,
 }
 
 /// <param name="Subject">What is affected, usually <c>Class.Property</c>. Never project content, because it ends up in public CI logs.</param>

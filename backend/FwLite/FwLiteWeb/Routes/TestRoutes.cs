@@ -72,6 +72,7 @@ public static class TestRoutes
             r = await processor.RestoreLateParts(remote, r, [.. r.MissingFromLocal, .. r.MissingFromRemote]);
             r = await processor.TakeLateEditsAlong(remote, r, isLexbox: true);
             await syncRepository.UpdateSyncDate(syncDate, [.. unsynced.Select(c => c.Id), .. r.MissingFromLocal.Select(c => c.Id), .. r.MissingFromRemote.Select(c => c.Id)]);
+            services.GetRequiredService<FwLiteShared.Events.ProjectEventBus>().PublishEvent(current.Project, new FwLiteShared.Events.SyncEvent(LexCore.Sync.SyncStatus.Success));
             await processor.ApplyCommentReadStatus(r);
             await processor.SendNotifications(r);
             return Results.Ok(new { got = r.MissingFromLocal.Length, sent = r.MissingFromRemote.Length, r.IsSynced });

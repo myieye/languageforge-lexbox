@@ -130,3 +130,14 @@ test.describe('Focus after deleting', () => {
     await expect(page.getByRole('button', {name: 'Add meaning'})).toBeFocused();
   });
 });
+
+// As in a FieldWorks project opened directly: no history to restore it from
+test('without a history the app says that a deleted meaning or example does not come back', async ({page}) => {
+  await openEntry(page);
+  for (const name of ['Meaning 1', 'Example 1']) {
+    await promptDelete(page, name);
+    await expect(page.getByRole('alertdialog')).toContainText("This can't be undone in this project.");
+    await page.getByRole('alertdialog').getByRole('button', {name: "Don't delete"}).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+  }
+});

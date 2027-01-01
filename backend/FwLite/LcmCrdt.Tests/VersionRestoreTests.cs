@@ -305,6 +305,44 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AWordThatGetsItsOldNameBack_ChangesTheNumbersOfOthers()
+    {
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bank" } });
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bank" } });
+        var version = (await Commits(entry.Id))[^1];
+        await Edit(entry.Id, e => e.LexemeForm["en"] = "shore");
+        (await Get(other.Id)).HomographNumber.Should().Be(0);
+        HashSet<Guid> changed = [];
+
+        var shown = await GetRestore(version, entry.Id);
+        (await Service.RestoreVersion(version, entry.Id, shown!.Undo, shown.CurrentSnapshotId, changed)).Should().BeTrue();
+
+        (await Get(other.Id)).HomographNumber.Should().NotBe(0);
+        changed.Should().Equal(other.Id);
+    }
+
+    /// <summary>They come back with new ids then, because the other sense can come back with them too</summary>
+    [Theory]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 0 })]
+    [InlineData(new[] { 1 })]
+    [InlineData(new[] { 2 })]
+    [InlineData(new[] { 0, 2 })]
+    public async Task PicturesMovedToASenseThatWasDeleted_ComeBackInTheirPlace(int[] stay)
+    {
+        var entry = await CreateFullEntry("first");
+        var before = await Edit(entry.Id, e => e.Senses[0].Pictures.AddRange([NewPicture("second"), NewPicture("third")]));
+        var version = (await Commits(before.Senses[0].Id))[^1];
+        var other = await Api.CreateSense(entry.Id, new Sense());
+        foreach (var i in new[] { 0, 1, 2 }.Except(stay)) await Api.MovePicture(entry.Id, other.Id, before.Senses[0].Pictures[i].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteSense(entry.Id, other.Id);
+
+        await Restore(version, before.Senses[0].Id);
+
+        (await Get(entry.Id)).Senses[0].Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("first", "second", "third");
+    }
+
+    [Fact]
     public async Task PicturesRemovedSince_GetPlacesOfTheirOwn_WhenANewerOneHasTheirs()
     {
         var entry = await CreateFullEntry("first");
@@ -395,6 +433,57 @@ public class VersionRestoreTests : IAsyncLifetime
         await Restore((await Commits(example.Id))[0], example.Id);
 
         (await Get(entry.Id)).Senses[0].ExampleSentences[0].Translations.Select(t => t.Text["en"].GetPlainText()).Should().BeEquivalentTo("new", "old");
+    }
+
+    /// <summary>Links stay when a version is restored. In an edit, a word with components can't become a root or lose its last type either</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVersionWithoutComponents_DoesntMakeTheWordARootWithComponents(bool undo)
+    {
+        var unspecified = MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId;
+        await Api.CreateComplexFormType(new() { Id = unspecified, Name = new() { ["en"] = "Unspecified Complex Form" } });
+        var type = (await NewListItems("type")).Type;
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "old" }, MorphType = MorphTypeKind.BoundRoot });
+        var component = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "component" } });
+        await Edit(entry.Id, e => (e.LexemeForm["en"], e.MorphType, e.ComplexFormTypes) = ("new", MorphTypeKind.Stem, [type]));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(entry, component));
+        var commits = await Commits(entry.Id);
+
+        if (!undo) await Restore(commits[0], entry.Id);
+        // The one that added the component changed nothing in the entry itself
+        else foreach (var commit in commits[1..]) if (await GetUndo(commit, entry.Id) is not null) await Undo(commit, entry.Id);
+
+        var now = await Get(entry.Id);
+        now.LexemeForm["en"].Should().Be("old");
+        now.Components.Should().ContainSingle();
+        now.MorphType.Should().Be(MorphTypeKind.BoundStem);
+        now.ComplexFormTypes.Select(t => t.Id).Should().Equal(unspecified);
+    }
+
+    /// <summary>Stored by an earlier version of the app</summary>
+    [Fact]
+    public async Task ATextOfOnlySpace_IsntWrittenAgain()
+    {
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "word" }, CitationForm = { ["en"] = " " } });
+        await Edit(entry.Id, e => e.CitationForm["en"] = "cited");
+
+        await Restore((await Commits(entry.Id))[0], entry.Id);
+
+        (await Get(entry.Id)).CitationForm.Values.Should().BeEmpty();
+    }
+
+    /// <summary>FieldWorks refuses it, so the next sync would take it back</summary>
+    [Fact]
+    public async Task AVersionFromBeforeAStemBecameAnAffix_DoesntChangeThatBack()
+    {
+        var entry = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "old" }, MorphType = MorphTypeKind.Stem });
+        await Edit(entry.Id, e => (e.LexemeForm["en"], e.MorphType) = ("new", MorphTypeKind.Suffix));
+
+        await Restore((await Commits(entry.Id))[0], entry.Id);
+
+        var now = await Get(entry.Id);
+        (now.LexemeForm["en"], now.MorphType).Should().Be(("old", MorphTypeKind.Suffix));
     }
 
     [Fact]

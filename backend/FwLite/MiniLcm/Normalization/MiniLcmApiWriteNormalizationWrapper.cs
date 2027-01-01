@@ -604,10 +604,13 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         var copy = example.Copy();
         copy.Sentence = StringNormalizer.Normalize(example.Sentence);
         copy.Translations = [.. example.Translations.Select(NormalizeTranslation)];
-        copy.Reference = StringNormalizer.Normalize(example.Reference);
+        copy.Reference = NormalizeReference(example.Reference);
         copy.CustomFields = NormalizeCustomFields(example.CustomFields);
         return copy;
     }
+
+    /// <summary>One without text is no reference, as in FieldWorks</summary>
+    private static RichString? NormalizeReference(RichString? reference) => reference is { IsEmpty: false } ? StringNormalizer.Normalize(reference) : null;
 
     private static Translation NormalizeTranslation(Translation translation)
     {
@@ -625,6 +628,8 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     {
         var copy = picture.Copy();
         copy.Caption = StringNormalizer.Normalize(picture.Caption);
+        // No validator refuses them, and FieldWorks stores none
+        foreach (var (ws, _) in picture.Caption.Where(c => c.Value.IsEmpty)) copy.Caption.Remove(ws);
         // Normalizing MediaUri might change the filename, we want to accept whatever FW Classic gives us even if it's wrong
         return copy;
     }
@@ -870,18 +875,29 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         var normalizedPatch = new SystemTextJsonPatch.JsonPatchDocument<T>();
         foreach (var op in update.Patch.Operations)
         {
-            var normalizedValue = NormalizePatchValue(op.Value);
+            var normalizedValue = typeof(T) == typeof(ExampleSentence) && op is { Path: $"/{nameof(ExampleSentence.Reference)}", Value: RichString reference }
+                ? NormalizeReference(reference)
+                : NormalizePatchValue(op.Value);
+            // Such as /LexemeForm/en. Without text it is none, as when the whole object is saved
+            var removes = op.Op is "add" or "replace" && op.Path?.Count(c => c == '/') == 2 && HasNoText(normalizedValue);
             var normalizedOp = new SystemTextJsonPatch.Operations.Operation<T>
             {
-                Op = op.Op,
+                Op = removes ? "remove" : op.Op,
                 Path = op.Path,
                 From = op.From,
-                Value = normalizedValue,
+                Value = removes ? null : normalizedValue,
             };
             normalizedPatch.Operations.Add(normalizedOp);
         }
         return new UpdateObjectInput<T>(normalizedPatch);
     }
+
+    private static bool HasNoText(object? value) => value switch
+    {
+        string text => text.Length == 0 || StringNormalizer.IsOnlySpace(text),
+        RichString text => text.IsEmpty,
+        _ => false,
+    };
 
     [return: NotNullIfNotNull(nameof(value))]
     private static object? NormalizePatchValue(object? value)

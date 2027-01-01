@@ -12,29 +12,32 @@ internal static class ReferencedMedia
         LexEntryTags.kClassId, LexSenseTags.kClassId, LexExampleSentenceTags.kClassId, CmTranslationTags.kClassId,
         MoFormTags.kClassId, LexPronunciationTags.kClassId, LexEtymologyTags.kClassId, LexExtendedNoteTags.kClassId,
         CmPictureTags.kClassId, LexEntryRefTags.kClassId, LexReferenceTags.kClassId, ReversalIndexEntryTags.kClassId,
+        CmPossibilityTags.kClassId, // and its subclasses: parts of speech, semantic domains
     ];
 
     /// <summary>
     /// The files that pictures and recordings in the dictionary refer to, whether they exist or not.
     /// Projects often come without some of them.
     /// </summary>
-    internal static IEnumerable<string> ReferencedMediaPaths(this LcmCache cache)
+    /// <param name="cache">the project</param>
+    /// <param name="linkedFilesFolder">see <see cref="IMediaAdapter.LinkedFilesFolder"/></param>
+    internal static IEnumerable<string> ReferencedMediaPaths(this LcmCache cache, string linkedFilesFolder)
     {
         var files = cache.ServiceLocator.GetInstance<ICmFileRepository>().AllInstances()
             .Where(file => !string.IsNullOrEmpty(file.InternalPath))
-            .Select(file => file.AbsoluteInternalPath);
-        return files.Concat(cache.AudioPaths());
+            .Select(file => LinkedFilesRelativePathHelper.GetFullPathFromRelativeLFPath(file.InternalPath, linkedFilesFolder));
+        return files.Concat(cache.AudioPaths(linkedFilesFolder));
     }
 
     /// <summary>Recordings have no object of their own, only their file name as the text of an audio writing system.</summary>
-    private static IEnumerable<string> AudioPaths(this LcmCache cache)
+    private static IEnumerable<string> AudioPaths(this LcmCache cache, string linkedFilesFolder)
     {
         int[] audioWritingSystems = [.. cache.ServiceLocator.WritingSystems.AllWritingSystems
             .Select(ws => ws.Handle)
             .Where(ws => cache.GetWritingSystemId(ws).IsAudio)];
         if (audioWritingSystems.Length == 0) yield break;
 
-        var folder = Path.Combine(cache.LangProject.LinkedFilesRootDir, FwDataMiniLcmApi.AudioVisualFolder);
+        var folder = Path.Combine(linkedFilesFolder, FwDataMiniLcmApi.AudioVisualFolder);
         var metaData = cache.ServiceLocator.GetInstance<IFwMetaDataCacheManaged>();
         var objects = cache.ServiceLocator.GetInstance<ICmObjectRepository>();
         var fieldsByClass = new Dictionary<int, int[]>();

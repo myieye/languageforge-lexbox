@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import * as Editor from '$lib/components/editor';
   import {type IActivityChangeInfo, type IChangeContext, type IChangeEntity, type IEntry, type IExampleSentence, type ISense, type IVariant} from '$lib/dotnet-types';
   import type {IReviewMark} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReviewMark';
@@ -116,7 +117,7 @@
     if (hideEntryActions) return [];
     const currentView = viewService.currentView;
     function headword(e: IEntry): string {
-      return writingSystemService.viewBestHeadwordWithHomograph(e, currentView) || $t`Untitled`;
+      return writingSystemService.viewBestHeadwordWithHomograph(e, currentView) || unwrittenName(e, writingSystemService.vernacular);
     }
     if (!isLink(kind)) return actionsEntry ? [{entryId: actionsEntry.id, headword: headword(actionsEntry)}] : [];
     const [from, to] = kind === 'variant' ? [
@@ -189,7 +190,7 @@
     {#if liveEntry}
       <Headwords class="font-semibold" entry={liveEntry} placeholder={$t`Untitled`} />
     {:else}
-      <span class="text-muted-foreground">{snapshotHeadword || $t`Untitled`} <span class="text-base font-normal">{$t`(deleted)`}</span></span>
+      <span class="text-muted-foreground">{snapshotHeadword || (entry ? unwrittenName(entry, writingSystemService.vernacular) : $t`Untitled`)} <span class="text-base font-normal">{$t`(deleted)`}</span></span>
     {/if}
   </span>
 {/snippet}
@@ -220,7 +221,7 @@
 {#snippet restoreButton()}
   {#if restorable}
     <RestoreEntryButton entryId={restorable.id}
-                        headword={writingSystemService.viewBestHeadwordWithHomograph(restorable, viewService.currentView) || $t`Untitled`}
+                        headword={writingSystemService.viewBestHeadwordWithHomograph(restorable, viewService.currentView) || unwrittenName(restorable, writingSystemService.vernacular)}
                         describedby={synced ? restoreNoteId : undefined} />
   {:else if deletedPart}
     <RestorePartButton partId={deletedPart.id} size="xs" name={anchor?.before || $t`Untitled`}

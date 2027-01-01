@@ -1,6 +1,7 @@
-using SyncChecks.Checks;
+namespace SyncChecks.Checks;
 
-namespace SyncChecks.Simulator.RandomRuns;
+/// <summary>What went wrong in a plan, and the steps up to there</summary>
+public record PlanResult(IReadOnlyList<string> Steps, IReadOnlyList<Finding> Findings, string When);
 
 /// <summary>Makes a plan that fails as short and simple as it can be, while it still fails in the same way.</summary>
 public static class PlanShrinker
@@ -8,7 +9,8 @@ public static class PlanShrinker
     /// <summary>Enough for nearly every plan of 40 steps</summary>
     private const int MaxRuns = 250;
 
-    public static async Task<PlanResult> Shrink(PlanResult failure, Func<IReadOnlyList<string>, Task<PlanResult>> play, int maxRuns = MaxRuns)
+    /// <param name="simpler">What a step can be replaced with, if the plan still fails. By default without what follows a comma or "before".</param>
+    public static async Task<PlanResult> Shrink(PlanResult failure, Func<IReadOnlyList<string>, Task<PlanResult>> play, Func<string, IEnumerable<string>>? simpler = null, int maxRuns = MaxRuns)
     {
         var runs = 0;
         var target = failure.Findings[0];
@@ -26,9 +28,7 @@ public static class PlanShrinker
             }
             for (var i = 0; i < best.Steps.Count; i++)
             {
-                // Without a wrong clock, a fault or an unusual place, if it fails without them too
-                if (best.Steps[i].Split(", ") is [var simple, _, ..]) changed |= await Attempt([.. best.Steps.Take(i), simple, .. best.Steps.Skip(i + 1)]);
-                if (i < best.Steps.Count && best.Steps[i].Split(" before ") is [var atEnd, _]) changed |= await Attempt([.. best.Steps.Take(i), atEnd, .. best.Steps.Skip(i + 1)]);
+                foreach (var step in (simpler ?? Simpler)(best.Steps[i])) changed |= await Attempt([.. best.Steps.Take(i), step, .. best.Steps.Skip(i + 1)]);
             }
         } while (changed && runs < maxRuns);
         return best;
@@ -41,6 +41,13 @@ public static class PlanShrinker
             best = result;
             return true;
         }
+    }
+
+    // Without a wrong clock, a fault or an unusual place, if it fails without them too
+    private static IEnumerable<string> Simpler(string step)
+    {
+        if (step.Split(", ") is [var simple, _, ..]) yield return simple;
+        if (step.Split(" before ") is [var atEnd, _]) yield return atEnd;
     }
 
     // How often it happens may change

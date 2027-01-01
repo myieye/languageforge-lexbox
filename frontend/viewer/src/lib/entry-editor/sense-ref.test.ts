@@ -56,6 +56,7 @@ describe('senseLabel', () => {
 
 describe('linkLabelParts', () => {
   const service = {
+    vernacular: [{wsId: 'seh'}, {wsId: 'seh-Zxxx-x-audio', isAudio: true}],
     viewBestHeadwordWithHomograph: (entry: IEntry) => entry.lexemeForm.seh,
     viewFirstGlossOrDef: (sense: ISense) => sense.gloss.en ?? '',
     pickBestAlternative: (name: Record<string, string>) => name.en ?? '',
@@ -90,6 +91,14 @@ describe('linkLabelParts', () => {
     expect(label([sense('a'), sense('b', 'house', {en: ' '})], 'b')).toBe('nyumba₂ (2 · house)');
     expect(label([sense('a', undefined, noun)], 'a')).toBe('nyumba₂ (Noun)');
     expect(label([sense('a')], 'a')).toBe('nyumba₂');
+  });
+
+  it('names a word that is only recorded, or only has a photo', () => {
+    const word = {lexemeForm: {}, citationForm: {}};
+    const labelOf = (entry: object, senseId?: string) => linkLabel(linkLabelParts(service, view, entry as IEntry, senseId));
+    expect(labelOf({...word, lexemeForm: {'seh-Zxxx-x-audio': 'sil-media://1'}, senses: [sense('a', 'house')]}, 'a')).toBe('Recorded word (house)');
+    expect(labelOf({...word, senses: [{...sense('a'), pictures: [{}]}]})).toBe('Photo without a word');
+    expect(labelOf({...word, senses: [sense('a', 'house')]}, 'a')).toBe('house');
   });
 
   it('leaves out the part of speech when the view hides it', () => {

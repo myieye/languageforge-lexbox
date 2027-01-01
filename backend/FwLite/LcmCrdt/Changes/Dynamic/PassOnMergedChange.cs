@@ -73,19 +73,25 @@ public class PassOnMergedChange<T>(Guid entityId, T? before, T? after) : EditCha
         {
             var old = had.FirstOrDefault(p => p.Id == picture.Id);
             var index = pictures.FindIndex(p => p.Id == picture.Id);
-            var isNew = old is null && index < 0;
-            if (!isNew && (old is null || index < 0 || SameContent(old, picture))) continue;
-            var copy = picture.Copy();
-            copy.Order = isNew ? ++order : pictures[index].Order;
-            if (isNew) pictures.Add(copy);
-            else pictures[index] = copy;
+            if (old is null && index < 0)
+            {
+                var added = picture.Copy();
+                added.Order = ++order;
+                pictures.Add(added);
+            }
+            if (old is null || index < 0) continue;
+            // Only what was changed: somebody can have changed the rest here
+            var copy = pictures[index].Copy();
+            if (old.MediaUri != picture.MediaUri) copy.MediaUri = picture.MediaUri;
+            foreach (var ws in old.Caption.Keys.Union(picture.Caption.Keys))
+            {
+                old.Caption.TryGetValue(ws, out var oldText);
+                picture.Caption.TryGetValue(ws, out var text);
+                if (Equals(oldText, text)) continue;
+                if (text is null) copy.Caption.Remove(ws);
+                else copy.Caption[ws] = text;
+            }
+            pictures[index] = copy;
         }
-    }
-
-    private static bool SameContent(Picture a, Picture b)
-    {
-        b = b.Copy();
-        b.Order = a.Order;
-        return CopiedDataReactions.SameData(a, b);
     }
 }

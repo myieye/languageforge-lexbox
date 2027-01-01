@@ -1121,6 +1121,28 @@ public class VariantSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>,
         await ShouldBeInSync();
     }
 
+    /// <summary>Earlier versions could leave that in a project</summary>
+    [Fact]
+    public async Task AComplexFormTypeThatIsThereTwice_CanBeTakenOffInLite()
+    {
+        var type = await FwData.CreateComplexFormType(new() { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } });
+        await FwData.AddComplexFormType(_variant.Id, type.Id);
+        var types = LexVariant.ComplexFormEntryRefs.Single().ComplexEntryTypesRS;
+        InFwData(() => types.Add(types[0]));
+        types.Should().HaveCount(2, "otherwise this tests nothing");
+        await Import();
+        await Sync();
+        (await Crdt.GetEntry(_variant.Id))!.ComplexFormTypes.Should().ContainSingle();
+
+        await Crdt.RemoveComplexFormType(_variant.Id, type.Id);
+        await Sync();
+        await Sync();
+
+        types.Should().BeEmpty();
+        (await Crdt.GetEntry(_variant.Id))!.ComplexFormTypes.Should().BeEmpty();
+        await ShouldBeInSync();
+    }
+
     /// <summary>The next sync takes the entry for a new one, although Lite has it already</summary>
     [Fact]
     public async Task LinksAddedToANewEntryAfterASyncThatStopped_Stay()

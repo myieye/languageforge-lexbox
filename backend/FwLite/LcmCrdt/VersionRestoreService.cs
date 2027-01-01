@@ -11,6 +11,7 @@ using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Normalization;
 using MiniLcm.SyncHelpers;
+using MiniLcm.Wrappers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -51,8 +52,9 @@ public class VersionRestoreService(
     }
 
     /// <param name="currentSnapshotId">from <see cref="GetVersionRestores"/></param>
+    /// <param name="changedEntryIds">gets the other entries that got another homograph number</param>
     /// <returns>false when nothing was written, because the object has changed since <see cref="GetVersionRestores"/></returns>
-    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, bool undo, Guid currentSnapshotId)
+    public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, bool undo, Guid currentSnapshotId, ICollection<Guid>? changedEntryIds = null)
     {
         if (await Load(commitId, objectId) is not { } versions || versions.SnapshotId != currentSnapshotId) return false;
         if (await Plan(versions, undo) is not { } plan) return false;
@@ -67,6 +69,11 @@ public class VersionRestoreService(
             metadata[undo ? CommitHelpers.UndoneChangeProp : CommitHelpers.RestoredVersionProp] = commitId.ToString();
             note?.AddTo(metadata);
         });
+        if (changedEntryIds is not null && versions.Current is Entry)
+        {
+            await using var repo = await repoFactory.CreateRepoAsync();
+            foreach (var id in await repo.GetEntriesChangedWith(objectId)) changedEntryIds.Add(id);
+        }
         return true;
     }
 
@@ -345,14 +352,19 @@ public class VersionRestoreService(
 
     private static async Task<(IObjectWithId, List<IChange>)> RestoreEntry(Entry current, Entry version, MiniLcmRepository repo, List<(LeftOutPartKind, IObjectWithId)> missing)
     {
+        // They stay, so what the older version was without them may not fit any more
+        var hasComponents = await repo.ComplexFormComponents.AnyAsync(c => c.ComplexFormEntryId == current.Id);
+        var types = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, current.ComplexFormTypes, repo.ComplexFormTypes, missing);
+        if (hasComponents && types.Count == 0 && current.ComplexFormTypes.Count > 0)
+            types = await repo.ComplexFormTypes.Where(t => t.Id == MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId).ToListAsync();
         var restored = current with
         {
             LexemeForm = OldTexts(current.LexemeForm, version.LexemeForm),
             CitationForm = OldTexts(current.CitationForm, version.CitationForm),
             LiteralMeaning = OldTexts(current.LiteralMeaning, version.LiteralMeaning),
             Note = OldTexts(current.Note, version.Note),
-            MorphType = version.MorphType,
-            ComplexFormTypes = await StillExisting(LeftOutPartKind.ComplexFormType, version.ComplexFormTypes, current.ComplexFormTypes, repo.ComplexFormTypes, missing),
+            MorphType = OldMorphType(current.MorphType, version.MorphType, hasComponents),
+            ComplexFormTypes = types,
             PublishIn = await StillExisting(LeftOutPartKind.Publication, version.PublishIn, current.PublishIn, repo.Publications, missing),
         };
         return (restored,
@@ -363,6 +375,13 @@ public class VersionRestoreService(
             ..Added(current.PublishIn, restored.PublishIn).Select(p => new AddPublicationChange(current.Id, p)),
             ..Added(restored.PublishIn, current.PublishIn).Select(p => new RemovePublicationChange(current.Id, p.Id)),
         ]);
+    }
+
+    /// <summary>The same rules as for any other edit: FieldWorks wouldn't take over the rest, and the next sync would take it back</summary>
+    private static MorphTypeKind OldMorphType(MorphTypeKind current, MorphTypeKind version, bool hasComponents)
+    {
+        if (version != current && hasComponents) version = version.WithoutRoot();
+        return current.CanChangeTo(version) ? version : current;
     }
 
     private static async Task<(IObjectWithId, List<IChange>)> RestoreSense(Sense current, Sense version, MiniLcmRepository repo, List<(LeftOutPartKind, IObjectWithId)> missing)
@@ -384,7 +403,8 @@ public class VersionRestoreService(
         }
 
         var pictureChanges = new List<IChange>();
-        foreach (var (old, index) in version.Pictures.Select((p, i) => (p, i)))
+        var newIds = new Dictionary<Guid, Guid>();
+        foreach (var old in version.Pictures)
         {
             if (restored.Pictures.Find(p => p.Id == old.Id) is { } picture)
             {
@@ -396,10 +416,13 @@ public class VersionRestoreService(
             // one that was moved to another sense stays there
             else if (await repo.GetPictureOwner(old.Id) is null)
             {
-                bool IsThere(Picture p) => restored.Pictures.Exists(r => r.Id == p.Id);
-                var between = new BetweenPosition(version.Pictures.Take(index).LastOrDefault(IsThere)?.Id, version.Pictures.Skip(index).FirstOrDefault(IsThere)?.Id);
+                Guid[] there = [.. version.Pictures.Select(p => newIds.GetValueOrDefault(p.Id, p.Id)).Where(id => id == old.Id || restored.Pictures.Exists(r => r.Id == id))];
+                var place = Array.IndexOf(there, old.Id);
+                var between = new BetweenPosition(place > 0 ? there[place - 1] : null, place + 1 < there.Length ? there[place + 1] : null);
                 picture = old.Copy();
                 picture.Caption = StringNormalizer.Normalize(old.Caption);
+                // That can come back too, and FieldWorks refuses a picture that is there twice
+                if (await repo.IsPictureInDeletedSense(old.Id)) picture.Id = newIds[old.Id] = Guid.NewGuid();
                 pictureChanges.AddRange(CrdtPictureApi.CreateChanges(picture, restored, current.Id, between));
                 picture.Order = OrderPicker.PickFreeOrder(restored.Pictures, between);
                 restored.Pictures.Add(picture);
@@ -446,7 +469,7 @@ public class VersionRestoreService(
     }
 
     private static string Text(MultiString texts, WritingSystemId ws) =>
-        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) ? text : null) ?? "";
+        StringNormalizer.Normalize(texts.Values.TryGetValue(ws, out var text) && !StringNormalizer.IsOnlySpace(text) ? text : null) ?? "";
 
     private static bool IsSame(RichString? a, RichString? b) =>
         (StringNormalizer.Normalize(a)?.GetPlainText() ?? "") == (StringNormalizer.Normalize(b)?.GetPlainText() ?? "");

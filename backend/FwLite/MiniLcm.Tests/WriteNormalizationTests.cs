@@ -427,6 +427,70 @@ public class WriteNormalizationTests
 
     #region JsonPatch Tests
 
+    private static readonly RichSpan _text = new() { Text = "ab", Ws = "en" };
+    private static readonly RichSpan _noText = new() { Text = "", Ws = "en", Bold = RichTextToggle.On };
+
+    /// <summary>FieldWorks doesn't keep them, so the next sync would see a difference</summary>
+    [Fact]
+    public void PiecesWithoutText_AreLeftOutOfAText()
+    {
+        StringNormalizer.Normalize(new RichString([_text, _noText])).Spans.Should().Equal(_text);
+        StringNormalizer.Normalize(new RichString([_noText, _text])).Spans.Should().Equal(_text);
+        StringNormalizer.Normalize(new RichString([_text, _noText, _text])).Spans.Should().Equal(_text with { Text = "abab" });
+        // The validators refuse it, so it has to stay recognizable
+        StringNormalizer.Normalize(new RichString([_noText])).IsEmpty.Should().BeTrue();
+    }
+
+    /// <summary>FieldWorks loses them when the project is opened again. Nobody typed the one in the gloss now, so it stays as it is</summary>
+    [Fact]
+    public async Task TextsOfOnlySpace_AreNone()
+    {
+        var sense = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = " " } };
+        var before = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "a", ["fr"] = "b" }, Senses = [sense] };
+        var after = before.Copy();
+        (after.LexemeForm["en"], after.LexemeForm["fr"], after.CitationForm["en"]) = (" \n", " b ", "\u00a0");
+        Entry[] written = [];
+        Mock.Get(_mockApi).Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi?>(), It.IsAny<Entry?>()))
+            .Callback<Entry, Entry, IMiniLcmApi?, Entry?>((b, a, _, _) => written = [b, a]);
+
+        await _normalizingApi.UpdateEntry(before, after, null, null);
+
+        written[1].LexemeForm.Values.Should().Equal(new Dictionary<WritingSystemId, string> { ["fr"] = " b " });
+        written[1].CitationForm["en"].Should().Be("\u00a0");
+        written.SelectMany(e => e.Senses).Should().OnlyContain(s => s.Gloss.Values.Count == 0, "only what differs is written");
+    }
+
+    [Fact]
+    public async Task CaptionsWithoutText_AreNone()
+    {
+        Picture? written = null;
+        Mock.Get(_mockApi).Setup(api => api.CreatePicture(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Picture>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, Picture, BetweenPosition?>((_, _, picture, _) => written = picture);
+
+        await _normalizingApi.CreatePicture(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Caption = { ["en"] = new([_noText]), ["fr"] = new([_text]) } });
+
+        written!.Caption.Keys.Should().Equal("fr");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AReferenceWithoutText_IsNone(bool withSpan)
+    {
+        var noText = new RichString(withSpan ? [_noText] : []);
+        List<RichString?> written = [];
+        var mock = Mock.Get(_mockApi);
+        mock.Setup(api => api.CreateExampleSentence(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ExampleSentence>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, ExampleSentence, BetweenPosition?>((_, _, example, _) => written.Add(example.Reference));
+        mock.Setup(api => api.UpdateExampleSentence(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UpdateObjectInput<ExampleSentence>>()))
+            .Callback<Guid, Guid, Guid, UpdateObjectInput<ExampleSentence>>((_, _, _, update) => written.Add((RichString?)update.Patch.Operations.Single().Value));
+
+        await _normalizingApi.CreateExampleSentence(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Reference = noText });
+        await _normalizingApi.UpdateExampleSentence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new UpdateObjectInput<ExampleSentence>().Set(e => e.Reference, noText));
+
+        written.Should().HaveCount(2).And.OnlyContain(reference => reference == null);
+    }
+
     [Fact]
     public async Task UpdateEntry_JsonPatch_NormalizesValuesToNfd()
     {
