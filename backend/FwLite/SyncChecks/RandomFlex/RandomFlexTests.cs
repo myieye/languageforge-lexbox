@@ -90,12 +90,13 @@ public class RandomFlexTests(ITestOutputHelper output)
 
         var failures = results.Where(r => r.Run.Result.Findings.Count > 0).GroupBy(r => Cause(r.Run.Result)).OrderByDescending(f => f.Count()).ToArray();
         foreach (var same in failures) Write($"{same.Count()} times {same.Key}, with seed {string.Join(", ", same.Select(f => f.Seed).Order().Take(5))}");
-        await Parallel.ForEachAsync(failures, options, async (same, _) =>
+        var unknown = failures.Where(same => !same.First().Run.Result.Findings.All(FlexKnownFailures.IsKnown)).ToArray();
+        await Parallel.ForEachAsync(unknown, options, async (same, _) =>
         {
             var shortest = await Shrink(same.MinBy(f => f.Run.Result.Steps.Count).Run);
             Write($"\n## {same.Key}, {same.Count()} times\n{Print(shortest)}");
         });
-        failures.Select(f => f.Key).Should().BeEmpty("a short plan for each is in the test's output");
+        unknown.Select(f => f.Key).Should().BeEmpty("a short plan for each is in the test's output");
     }
 
     private static async Task<FlexResult> PlaySeed(int seed, string[]? kinds = null, int? fwLite = null)

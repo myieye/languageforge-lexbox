@@ -111,6 +111,7 @@ public static partial class FlexRun
                             }
                         }
                         (typed, unsure) = (editor.Texts, editor.Unsure);
+                        inFwLite.MergedInFlex.UnionWith(editor.MergedInto);
                         api.Cache.ServiceLocator.WritingSystemManager.Save();
                         api.Save();
                     }
@@ -236,7 +237,7 @@ public static partial class FlexRun
     /// <summary>What FwLite knows may have changed where somebody edited in FwLite, and everything else has to be as FieldWorks left it.</summary>
     private static IEnumerable<Finding> JudgeBothSides(SyncStepResult sync, IReadOnlyList<Typed> typed, HashSet<(Guid, string, string?)> unsure, FwLiteSteps inFwLite, List<string> details)
     {
-        foreach (var lost in FwLiteSteps.FindLost(typed, inFwLite.Texts, unsure, sync.FlexAfter)) yield return lost;
+        foreach (var lost in FwLiteSteps.FindLost(typed, inFwLite.Texts, unsure, inFwLite.MergedInFlex, sync.FlexAfter)) yield return lost;
         var (before, after) = (sync.FlexBefore, sync.FlexAfter);
         var homographs = new HomographNumbers(after.Objects);
         var comparison = new List<string>();
@@ -259,6 +260,11 @@ public static partial class FlexRun
             if (old.Length > now.Length && old.Where(after.Objects.ContainsKey).SequenceEqual(now)) return true;
             // FwLite moves and deletes only the meaning itself. Its subsenses stay behind, see SeparateSubsenses
             if (subject == "LexSense.Senses") return old.Except(now).Concat(now.Except(old)).All(sense => IsMovedOrDeleted(sense) || IsMovedOrDeleted(before.Objects.GetValueOrDefault(sense)?.OwnerId));
+            // A meaning takes the grammatical info along that is still in its old word
+            if (subject == "LexEntry.MorphoSyntaxAnalyses" && old.Except(now).All(info => after.Objects.GetValueOrDefault(info)?.OwnerId is not { } owner || IsEdited(owner))) return true;
+            if (subject is "MoStemMsa.(owner)" or "MoInflAffMsa.(owner)" or "MoDerivAffMsa.(owner)" or "MoUnclassifiedAffixMsa.(owner)" or "MoDerivStepMsa.(owner)") return IsEdited(id);
+            if (subject == "LexEntry.DateModified" && HasLost(id, "MorphoSyntaxAnalyses")) return true;
+            if (subject == "LexRefType.DateModified" && HasLost(id, "Members")) return true;
             return IsEdited(id) && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."));
         }
 
@@ -275,6 +281,7 @@ public static partial class FlexRun
             return obj.OwnerId is { } owner && IsGone(owner) && IsGoneWithADelete(owner) && !(obj.Class == "LexSense" && before.Objects[owner].Class == "LexSense" && inFwLite.Deleted.Contains(Guid.Parse(owner)));
         }
 
+        bool HasLost(string id, string property) => before.Objects[id].References(property).Except(after.Objects[id].References(property)).Any();
         bool IsGone(string id) => !after.Objects.ContainsKey(id);
         bool IsMovedOrDeleted(string? id) => id is not null && Guid.Parse(id) is var guid && (inFwLite.Moved.Contains(guid) || inFwLite.Deleted.Contains(guid));
         bool IsEdited(string id) => inFwLite.Entries.Contains(RootOf(after, id)) || inFwLite.Entries.Contains(RootOf(before, id)) || IsInEditedSense(after, id);

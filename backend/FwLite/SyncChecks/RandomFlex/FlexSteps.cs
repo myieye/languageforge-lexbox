@@ -28,6 +28,7 @@ public class FlexSteps(FlexObjects objects, LcmCache cache)
     /// <summary>What was typed in FieldWorks since the last sync</summary>
     public List<Typed> Texts { get; } = [];
     public HashSet<(Guid, string, string?)> Unsure { get; } = [];
+    public HashSet<Guid> MergedInto { get; } = [];
 
     public IReadOnlyList<DoneEdit> Do(string step)
     {
@@ -210,6 +211,7 @@ public class FlexSteps(FlexObjects objects, LcmCache cache)
         if (gone is ILexSense or IMoForm && gone.OwnerOfClass<ILexEntry>() != stays.OwnerOfClass<ILexEntry>()) throw new StepNotPossible("not in one word");
         Done(gone, "merged");
         Done(stays, "merged into");
+        MergedInto.Add(stays.Guid);
         stays.MergeObject(gone, true);
         if (gone.IsValidObject) gone.Delete();
     }

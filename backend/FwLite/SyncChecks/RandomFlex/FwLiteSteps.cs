@@ -16,6 +16,8 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
     /// <summary>The entries that were edited, and those next to them</summary>
     public HashSet<string> Entries { get; } = [];
     public HashSet<string> Senses { get; } = [];
+    /// <summary>What FieldWorks merged something into meanwhile</summary>
+    public HashSet<Guid> MergedInFlex { get; } = [];
     /// <summary>The senses that are in another entry since</summary>
     public HashSet<Guid> Moved { get; } = [];
     /// <summary>What FwLite deleted takes along what was in it and links to it</summary>
@@ -49,6 +51,8 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
             case ["delete", var name] when await api.GetEntry(objects.Id(name)) is { } gone:
                 await api.DeleteEntry(gone.Id, onlyIfStill: null);
                 Deleted.Add(gone.Id);
+                // Also what FwLite had just moved into it
+                Deleted.UnionWith(gone.Senses.Select(s => s.Id));
                 return Done("LexEntry", "deleted", gone.Id);
             case ["delete", var name]:
                 var goneSense = await Sense(name);
@@ -108,7 +112,7 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
     }
 
     /// <summary>A text may only be gone if the other side typed something in the same place, or what it was in is gone.</summary>
-    public static IEnumerable<Finding> FindLost(IEnumerable<Typed> inFlex, IEnumerable<Typed> inFwLite, IReadOnlySet<(Guid, string, string?)> unsure, RawProject after)
+    public static IEnumerable<Finding> FindLost(IEnumerable<Typed> inFlex, IEnumerable<Typed> inFwLite, IReadOnlySet<(Guid, string, string?)> unsure, IReadOnlySet<Guid> mergedInto, RawProject after)
     {
         var typed = Last(inFlex, "FieldWorks").Concat(Last(inFwLite, "FwLite")).GroupBy(t => (t.Typed.Id, t.Typed.Property, t.Typed.Ws));
         foreach (var place in typed)
@@ -119,6 +123,8 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
             var part = obj.Parts.FirstOrDefault(p => p.Key.Property == place.Key.Property && (place.Key.Ws is null || p.Key.WritingSystem == place.Key.Ws));
             var now = Normalize(part.Value?.Value);
             if (place.Any(t => Normalize(t.Typed.Text) == now)) continue;
+            // Beside a text that the merge put there
+            if (mergedInto.Contains(place.Key.Id) && place.Any(t => now.Contains(Normalize(t.Typed.Text)))) continue;
             yield return new(FindingKind.LostEdit, $"{obj.Class}.{new PropertyPart(place.Key.Property).ReportedName}, typed in {string.Join(" and ", place.Select(t => t.Side))}");
         }
 
