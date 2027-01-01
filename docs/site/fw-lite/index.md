@@ -30,11 +30,11 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 - [Link variants of a word](/fw-lite/variants): other spellings, dialect forms and irregular
   forms.
 - [Merge two words](/fw-lite/merge-words): what to do when a word is in the
+  dictionary twice, in FieldWorks projects on your computer.
 - [Use custom fields](/fw-lite/custom-fields): see and change the fields your team added in
   FieldWorks Classic.
 - [Find a word by its meaning](/fw-lite/meaning-index): look up the words for something you
   know in English or another language.
-  dictionary twice, and how to find such words.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
 Are you the project manager? [Turn on FieldWorks Lite](/lexbox/fw-lite)
