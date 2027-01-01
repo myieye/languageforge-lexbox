@@ -112,6 +112,19 @@ test('merges a duplicate, combines the same meaning, and undoes it', async ({pag
   await expect(openWord(page)).toHaveAttribute('title', 'kalumba₂');
 });
 
+test('joined meanings of a FieldWorks project can lose what FieldWorks Lite does not show', async ({page}) => {
+  await start(page);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHistoryService({} as never, {name: 'p', code: 'p', id: 'p', clientId: 'p', role: 'Editor', fwProjectId: 'fw'} as never));
+  await openEntry(page, GOES);
+  await openPicker(page);
+  await candidates(page).filter({hasText: 'beginner'}).click();
+  await expect(summary(page)).toContainText('Everything is kept');
+  await expect(page.getByTestId('merge-not-shown')).toBeHidden();
+  await page.getByRole('button', {name: 'Join them'}).click();
+  await expect(summary(page)).toContainText('Everything shown here is kept');
+  await expect(page.getByTestId('merge-not-shown')).toContainText('only that of the first is kept');
+});
+
 test('words that cannot be merged come last, however many there are', async ({page}) => {
   const affixes = Array.from({length: 12}, (_, i) => word(`0b6e4c5a-0000-4000-8000-0000000001${i + 10}`, 'kalumba', [], {morphType: 'Suffix'}));
   await start(page, [...affixes, ...words(), word('0b6e4c5a-0000-4000-8000-000000000200', 'kalumbana', [])]);
