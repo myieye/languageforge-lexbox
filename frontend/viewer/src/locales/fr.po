@@ -1499,6 +1499,11 @@ msgstr ""
 msgid "Component"
 msgstr "Composant"
 
+#. Somebody added # as a component of a word. That did nothing, because somebody else linked or deleted one of them first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Component not added: #"
+msgstr ""
+
 #. Standalone plural noun used as {0} in "Reordered {0}". Refers to the list of component entries in a compound word.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "components"
@@ -3660,6 +3665,11 @@ msgstr ""
 msgid "Moved"
 msgstr ""
 
+#. A line in Activity that begins with the name of a meaning. # is the word that it was in before
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Moved from #"
+msgstr ""
+
 #. Activity-log line. Shown when a sense was moved into the entry it now belongs to (shown as the subject) from a different entry.
 #: src/lib/activity/ChangeSummary.svelte
 msgid "Moved from another entry"
@@ -4042,6 +4052,11 @@ msgstr "Pas égal à"
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "Not in this project. Try one on your data, then add it or make it your own."
+msgstr ""
+
+#. A line in Activity that begins with the name of a word. The link did nothing, because somebody else linked or deleted one of the two first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Not linked as a variant of #"
 msgstr ""
 
 #. Status text in the project sidebar indicating the user is not authenticated with the sync server.
@@ -6194,6 +6209,14 @@ msgstr ""
 #: src/home/CreateProjectDialog.svelte
 #: src/lib/author/NameDialog.svelte
 msgid "This lets others see which changes you made."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This link was not added. Somebody else deleted one of the two entries first, or linked them so that this link would make a circle."
+msgstr ""
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This link was not added. Somebody else deleted one of the two words first, or linked them so that this link would make a circle."
 msgstr ""
 
 #. Activity detail. The merge of two dictionary words, or of two meanings of a word

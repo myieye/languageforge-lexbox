@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
@@ -6,7 +7,7 @@ using SIL.Harmony.Core;
 
 namespace LcmCrdt.Tests;
 
-/// <summary>What Activity and the history say about merges, also when somebody else did something meanwhile</summary>
+/// <summary>What Activity and the history say about merges and links, also when somebody else did something meanwhile</summary>
 public class MergeOutcomesTests : HistoryServiceActivityTestsBase
 {
     private async Task<ActivityChange> InActivity(Commit commit) => (await Service.ProjectActivity()).Single(a => a.CommitId == commit.Id).Changes[0];
@@ -172,5 +173,52 @@ public class MergeOutcomesTests : HistoryServiceActivityTestsBase
 
         (await Service.ListActivityChangeTypes()).Select(t => t.Label).Should()
             .Contain(["Merge entry", "Undo merge of entry", "Delete entry with what was merged into it"]);
+    }
+
+    [Fact]
+    public async Task ALink_ThatWouldCloseACircle_SaysThatItWasNotMade()
+    {
+        var (aId, bId) = (await CreateEntry("a"), await CreateEntry("b"));
+        var made = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), aId, bId), Meta());
+        // By somebody who hadn't received that
+        var variant = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), bId, aId), Meta());
+        var component = await DataModel.AddChange(ClientId, new AddEntryComponentChange(ComplexFormComponent.FromEntries(new() { Id = bId }, new() { Id = aId })), Meta());
+
+        (await InActivity(made)).Info.HadNoEffect.Should().BeNull();
+        foreach (var dropped in new[] { variant, component })
+        {
+            var info = (await InActivity(dropped)).Info;
+            info.HadNoEffect.Should().BeTrue();
+            (info.Entry!.Headword, info.Target!.Text).Should().Be(("b", "a"));
+            (await Service.LoadChangeContext(dropped.Id, 0)).HadNoEffect.Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task ALink_ToADeletedWord_SaysThatItWasNotMade()
+    {
+        var (aId, bId) = (await CreateEntry("a"), await CreateEntry("b"));
+        await DataModel.AddChange(ClientId, new DeleteChange<Entry>(bId), Meta());
+        var link = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), aId, bId), Meta());
+
+        (await InActivity(link)).Info.HadNoEffect.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ALink_ThatIsThereOrWasThere_DoesNotSayThatItWasNotMade()
+    {
+        var (aId, bId, cId) = (await CreateEntry("a"), await CreateEntry("b"), await CreateEntry("c"));
+        var (linkId, removedId) = (Guid.NewGuid(), Guid.NewGuid());
+        var link = await DataModel.AddChange(ClientId, new AddVariantChange(linkId, aId, bId), Meta());
+        // Two people made the same one: the words are linked
+        var again = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), aId, bId), Meta());
+        var removed = await DataModel.AddChange(ClientId, new AddVariantChange(removedId, aId, cId), Meta());
+        await DataModel.AddChange(ClientId, new DeleteChange<Variant>(removedId), Meta());
+
+        foreach (var commit in new[] { link, again, removed })
+        {
+            (await InActivity(commit)).Info.HadNoEffect.Should().BeNull();
+            (await Service.LoadChangeContext(commit.Id, 0)).HadNoEffect.Should().BeNull();
+        }
     }
 }
