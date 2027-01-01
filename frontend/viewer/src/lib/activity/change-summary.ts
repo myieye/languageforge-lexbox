@@ -6,6 +6,8 @@ import type {IActivityEntryName} from '$lib/dotnet-types/generated-types/LcmCrdt
 import type {IActivitySenseName} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivitySenseName';
 import {isObjectType, type ObjectType} from '$lib/entry-editor/diff-view/diff-fields';
 import {changeKind} from './change-header';
+import type {ICommitMetadata} from '$lib/dotnet-types/generated-types/SIL/Harmony/Core/ICommitMetadata';
+import {RESTORED_ENTRY_KEY} from './utils';
 import type {IActivityChange} from '$lib/dotnet-types/generated-types/LcmCrdt/IActivityChange';
 
 export type SummaryEntity = 'entry' | 'sense' | 'example';
@@ -34,6 +36,8 @@ export type BulkNoun =
 export type ChangeFact =
   | {kind: 'create'; entity: SummaryEntity; label?: string; audioOnly?: boolean}
   | {kind: 'delete'; entity: SummaryEntity}
+  // A whole commit that brought a deleted entry back
+  | {kind: 'restoreEntry'}
   // `audio` marks a media value (a recording): the value/ws are dropped and the summary shows an audio marker.
   | {kind: 'setField'; entity: SummaryEntity; fieldId: FieldId; ws?: string; value: string; audio?: boolean}
   // The system-assigned homograph number (a jsonPatch on a non-view field) — surfaced specifically, not as a generic patch.
@@ -454,6 +458,7 @@ export type FactCategory = 'added' | 'removed' | 'changed' | 'reordered' | 'othe
 export function factCategory(fact: ChangeFact): FactCategory {
   switch (fact.kind) {
     case 'create':
+    case 'restoreEntry':
     case 'addItem':
     case 'createObject':
     case 'bulkCreate':
@@ -516,6 +521,7 @@ function isStructuralFact(fact: ChangeFact): boolean {
       return fact.entity !== 'example';
     case 'createObject':
     case 'deleteObject':
+    case 'restoreEntry':
     case 'bulkCreate':
       return true;
     default:
@@ -590,9 +596,12 @@ export const ROW_FACT_CAP = 6;
  * Bounded summary of a commit for one row of the activity list. A bulk create collapses to a single counted
  * line; any other commit lists its leading changes until the fact budget fills, with the rest counted — an
  * entry- or sense-creation commit is NOT collapsed, so it renders grouped under its entry header exactly
- * like the same tree inside a bigger commit. Never parses more changes than it shows.
+ * like the same tree inside a bigger commit. A restore is one line: the parts came back with the entry. Never parses more changes than it shows.
  */
-export function summarizeActivity(activityChanges: readonly IActivityChange[]): {entries: ChangeFactWithInfo[]; remaining: number} {
+export function summarizeActivity(activityChanges: readonly IActivityChange[], metadata?: ICommitMetadata): {entries: ChangeFactWithInfo[]; remaining: number} {
+  const restoredEntryId = metadata?.extraMetadata[RESTORED_ENTRY_KEY];
+  const restored = restoredEntryId && activityChanges.find((c) => c.entity.entityId === restoredEntryId);
+  if (restored) return {entries: [{fact: {kind: 'restoreEntry'}, info: restored.info}], remaining: 0};
   const changes = activityChanges.map((c) => c.entity);
   const changeInfo = activityChanges.map((c) => c.info);
   const changeTypes = [...new Set(changes.map((c) => changeType(c.change)))];

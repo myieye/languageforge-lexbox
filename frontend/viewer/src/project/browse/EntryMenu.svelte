@@ -16,6 +16,7 @@
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import OpenInFieldWorksButton from '$lib/components/OpenInFieldWorksButton.svelte';
   import {navigate, useRouter} from 'svelte-routing';
+  import {useDeletedNotice} from '$lib/restore/deleted-notice';
   import {usePluginService} from '$project/data/plugin-service.svelte';
 
   const multiWindowService = useMultiWindowService();
@@ -24,6 +25,7 @@
   const writingSystemService = useWritingSystemService();
   const miniLcmApi = useMiniLcmApi();
   const viewService = useViewService();
+  const deletedNotice = useDeletedNotice();
 
   let { entry, contextMenu = false, children = undefined }: {
     entry: IEntry;
@@ -39,9 +41,13 @@
   async function onDelete() {
     // The prompt names this entry, so delete this one even if `entry` changes while it is open.
     const {id} = entry;
-    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), headword)) return;
+    const name = headword;
+    if (!await dialogsService.promptDelete(pt($t`Entry`, $t`Word`, viewService.currentView), name)) return;
+    // The open entry stays on the screen with a bar that says so. From the list, it would just be gone.
+    const showNotice = contextMenu ? await deletedNotice.prepare(id, name) : undefined;
     await miniLcmApi.deleteEntry(id);
     projectEventBus.notifyEntryDeleted(id);
+    showNotice?.();
   }
 
   const features = useFeatures();

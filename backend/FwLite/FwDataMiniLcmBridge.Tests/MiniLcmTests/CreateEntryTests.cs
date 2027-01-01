@@ -1,6 +1,8 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Media;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
@@ -27,5 +29,64 @@ public class CreateEntryTests(ProjectLoaderFixture fixture) : CreateEntryTestsBa
         lexEntry.PrimaryMorphType.Should().NotBeNull();
         lexEntry.PrimaryMorphType.Guid.Should().Be(MoMorphTypeTags.kguidMorphStem);
         lexEntry.PrimaryMorphType.Name.UiString.Should().Be("stem");
+    }
+
+    private static readonly CreateEntryOptions Restore = new(LeaveOutExistingParts: true);
+
+    private static Sense SenseWithParts(string gloss) => new()
+    {
+        Id = Guid.NewGuid(),
+        Gloss = { ["en"] = gloss },
+        ExampleSentences = [NewExample(), NewExample()],
+        Pictures = [new() { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound }, new() { Id = Guid.NewGuid(), MediaUri = MediaUri.NotFound }]
+    };
+
+    private static ExampleSentence NewExample() =>
+        new() { Id = Guid.NewGuid(), Sentence = { ["en"] = new RichString("example", "en") }, Translations = [new() { Id = Guid.NewGuid(), Text = { ["en"] = new RichString("translation", "en") } }] };
+
+    [Fact]
+    public async Task AddingADeletedEntryAgain_LeavesPartsWhereTheyWereMoved()
+    {
+        var target = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "target" }, Senses = [SenseWithParts("target sense")] });
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, Senses = [SenseWithParts("moves"), SenseWithParts("stays")] });
+        var compound = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "compound" } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(compound, entry));
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(compound, entry, entry.Senses[0].Id));
+        var known = (await Api.GetEntry(entry.Id))!;
+        var (moves, stays, targetSense) = (known.Senses[0], known.Senses[1], target.Senses[0]);
+        await Api.MoveSense(target.Id, moves.Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.MoveExampleSentence(target.Id, targetSense.Id, stays.ExampleSentences[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.MovePicture(target.Id, targetSense.Id, stays.Pictures[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteEntry(entry.Id);
+        var targetBefore = await Api.GetEntry(target.Id);
+        // what the link says once the sense has moved
+        var senseLink = (await Api.GetEntry(compound.Id))!.Components.Should().ContainSingle().Subject;
+
+        var restored = await Api.CreateEntry(known, Restore);
+
+        var sense = restored.Senses.Should().ContainSingle().Subject;
+        sense.Id.Should().Be(stays.Id);
+        sense.ExampleSentences.Should().ContainSingle().Which.Id.Should().Be(stays.ExampleSentences[1].Id);
+        sense.Pictures.Should().ContainSingle().Which.Id.Should().Be(stays.Pictures[1].Id);
+        (await Api.GetEntry(target.Id)).Should().BeEquivalentTo(targetBefore);
+        (await Api.GetEntry(compound.Id))!.Components.Select(c => (c.ComponentEntryId, c.ComponentSenseId))
+            .Should().BeEquivalentTo([(target.Id, senseLink.ComponentSenseId), (entry.Id, null)]);
+    }
+
+    /// <summary>Two windows can do it at the same time</summary>
+    [Fact]
+    public async Task AddingADeletedEntryAgainTwice_ChangesNothingTheSecondTime()
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" }, Senses = [SenseWithParts("sense")] });
+        var known = (await Api.GetEntry(entry.Id))!;
+        await Api.DeleteEntry(entry.Id);
+        await Api.CreateEntry(known.Copy(), Restore);
+        await Api.CreateSense(entry.Id, SenseWithParts("added since"));
+        var before = (await Api.GetEntry(entry.Id))!;
+
+        var again = await Api.CreateEntry(known, Restore);
+
+        again.Should().BeEquivalentTo(before);
+        before.Senses.Should().HaveCount(2);
     }
 }

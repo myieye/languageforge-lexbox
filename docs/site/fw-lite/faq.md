@@ -54,6 +54,36 @@ in a different place, so **sync your projects before updating**, then log in and
 again afterwards.
 :::
 
+## I deleted a word by mistake. Can I get it back?
+
+Yes, if you can edit the project. When you delete a word from the word list, a message says so. Choose
+**Restore** in it. If the message is gone, open **Activity**, choose the line that says the word was
+deleted, and choose **Restore** there. The word comes back with its meanings, example sentences and links
+to other words, and with any changes that others made to it in the meantime. If you open a
+link to a deleted word, **Restore** is offered there too.
+
+Some things may not come back:
+
+- Links to things that no longer exist, such as another deleted word or a deleted
+  publication. FieldWorks Lite lists what it left out.
+- Information that only FieldWorks Classic knows, such as pronunciations and variants, if the
+  deletion has already reached it. If you notice a mistake, restore the word soon.
+
+What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
+you yet. It comes back when your device or theirs syncs.
+
+If someone removed a meaning, an example sentence or a link to another word, or moved a meaning or example sentence
+to another word, and that reaches you only after the word was restored, it is back in the word. Remove or move it again.
+
+If you opened a **FieldWorks project directly** on this computer, there is no Activity page.
+You can only choose **Restore** while the deleted word is still open, or in the message after you
+deleted it from the word list. Each deleted word has its own message, which stays until you close it
+or the project. **Restore** adds the word again with
+what FieldWorks Lite shows. A meaning, example sentence or picture that was moved to another word before
+the deletion stays there, and a message lists it. Everything that only FieldWorks Classic knows is lost, such as
+pronunciations, grammar notes, the creation date and links from texts. To get
+that back, use a FieldWorks backup from before the deletion.
+
 ## Is my work safe if my phone or computer breaks?
 
 Anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,

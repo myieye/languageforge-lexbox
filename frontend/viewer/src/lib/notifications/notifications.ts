@@ -1,3 +1,4 @@
+import {SvelteSet} from 'svelte/reactivity';
 import {toast} from 'svelte-sonner';
 import {copyText} from '$lib/services/clipboard';
 
@@ -35,6 +36,9 @@ type ToastOptions = {
   timeout?: NotificationDuration;
   description?: string;
 }
+
+/** Those that must all be readable at once, so they aren't piled up */
+const spreadOut = new SvelteSet<string | number>();
 
 type PromiseToastOptions<T> = Omit<ToastOptions, 'type'> &
   Pick<NonNullable<Parameters<typeof toast.promise<T>>[1]>, 'loading' | 'success' | 'error' | 'action'>;
@@ -89,12 +93,14 @@ export class AppNotification {
     return toast.promise(promise, { duration: pickDuration(timeout), ...rest });
   }
 
-  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> | NotificationType): void {
+  /** Returns a function that takes it away */
+  public static displayAction(message: string, action: NotificationAction, options?: Omit<ToastOptions, 'timeout'> & {spread?: boolean} | NotificationType): () => void {
     const optionsObj = typeof options === 'string' ? {type: options} : options ?? {};
-    const { type = 'plain', ...rest } = optionsObj;
+    const { type = 'plain', spread = false, ...rest } = optionsObj;
     const toaster = getToaster(type);
-    toaster(message, {
+    const id = toaster(message, {
       duration: INFINITY,
+      onDismiss: ({id}) => spreadOut.delete(id),
       action: {
         label: action.label,
         onClick: (event) => {
@@ -107,9 +113,20 @@ export class AppNotification {
       },
       ...rest,
     });
+    if (spread) spreadOut.add(id);
+    return () => {
+      spreadOut.delete(id);
+      toast.dismiss(id);
+    };
+  }
+
+  /** How many are open that must all be readable at once */
+  public static get spreadCount(): number {
+    return spreadOut.size;
   }
 
   public static clear(): void {
+    spreadOut.clear();
     toast.dismiss();
   }
 }

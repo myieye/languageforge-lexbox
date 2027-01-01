@@ -14,7 +14,7 @@
 
   type EntryAction = ComponentProps<typeof EntryActionsButton>;
 
-  let {label, crumbs = [], identity, actions = [], badge, now}: {
+  let {label, crumbs = [], identity, actions = [], restore, badge, now}: {
     /** The change's name, e.g. "Edit entry", for assistive tech */
     label: string;
     /** The change's parents by their current name */
@@ -23,6 +23,8 @@
     identity: Snippet;
     /** One button group per live entry the change touches */
     actions?: EntryAction[];
+    /** Takes the place of the actions when the change deleted the entry */
+    restore?: Snippet;
     badge?: ChangeBadge;
     /** The entry's current state, when its headword is no longer the one the change left */
     now?: IEntry;
@@ -46,6 +48,8 @@
         <EntryActionsButton {...action} />
       {/each}
     </div>
+  {:else if restore}
+    <div class="float-end ms-2 mb-1">{@render restore()}</div>
   {/if}
   {#if crumbs.length}
     <!-- Current names, muted: the parent's context, not what changed. A block on narrow cards, so it truncates beside the actions instead of dropping below them. -->
@@ -64,6 +68,8 @@
   {#if badge === 'added'}
     <!-- The badges' text says what the color does, so neither relies on the other -->
     <Badge variant="outline" class={cn(addedTint, 'border-transparent align-middle')}>{$t`Added`}</Badge>
+  {:else if badge === 'restored'}
+    <Badge variant="outline" class={cn(addedTint, 'border-transparent align-middle')}>{$t`Restored`}</Badge>
   {:else if badge === 'deleted'}
     <Badge class="align-middle" variant="destructive">{$t`Deleted`}</Badge>
   {:else if badge === 'removed'}

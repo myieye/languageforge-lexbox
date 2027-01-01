@@ -15,10 +15,13 @@
   import {useWritingSystemService} from '$project/data';
   import ActivityChangeHeader from './ActivityChangeHeader.svelte';
   import {senseInEntry, senseLabel} from '$lib/entry-editor/sense-ref';
-  import {changeBadge, changeKind, isReorder, parentCrumb} from './change-header';
+  import {changeBadge, changeKind, headwordMovedOn, isReorder, parentCrumb} from './change-header';
   import {pt} from '$lib/views/view-text';
   import {existing, type SinceThen} from './since-then';
   import {cn} from '$lib/utils';
+  import {useFeatures} from '$lib/services/feature-service';
+  import RestoreEntryButton from '$lib/restore/RestoreEntryButton.svelte';
+  import RestoreNote from '$lib/restore/RestoreNote.svelte';
 
   type Props = {
     context: IChangeContext,
@@ -30,9 +33,11 @@
     since?: SinceThen,
     /** For entry history inside the entry editor, where the change's entry is already open */
     hideEntryActions?: boolean,
+    /** Whether the change has left this device */
+    synced?: boolean,
   }
 
-  const { context, change, info, since, hideEntryActions = false }: Props = $props();
+  const { context, change, info, since, hideEntryActions = false, synced = false }: Props = $props();
 
   const viewService = useViewService();
   const writingSystemService = useWritingSystemService();
@@ -60,7 +65,7 @@
   // Later changes describes the entity as it stands now, not what this change did to it
   const badge = $derived(since
     ? (since.status === 'deleted' ? 'deleted' : undefined)
-    : anySnapshot && changeBadge(kind, {before, after, reorder}));
+    : anySnapshot && changeBadge(kind, {before, after, reorder, wasDeleted: !!context.previousSnapshot?.deletedAt}));
 
   // The identity across the same span the diff shows
   const anchor = $derived.by((): AnchorText | undefined => {
@@ -103,6 +108,12 @@
     ].filter(a => !!a);
   });
 
+  const features = useFeatures();
+  const restoreNoteId = $props.id();
+  const restorable = $derived(kind === 'entry' && badge === 'deleted' && !since && !hideEntryActions && features.write && affectedEntry?.deletedAt
+    ? affectedEntry
+    : undefined);
+
   const componentSense = $derived.by(() => {
     const found = cfc && senseInEntry(component, cfc.componentSenseId);
     if (!found) return undefined;
@@ -115,8 +126,7 @@
   const now = $derived.by(() => {
     if (since || kind !== 'entry' || !before || !actionsEntry || !anchor) return undefined;
     const current = entryAnchor(writingSystemService, viewService.currentView, undefined, actionsEntry);
-    const changed = (current.after || undefined) !== (anchor.after || undefined) || (current.afterHomograph ?? 0) !== (anchor.afterHomograph ?? 0);
-    return changed ? actionsEntry : undefined;
+    return headwordMovedOn(anchor, current) ? actionsEntry : undefined;
   });
 
   const crumbs = $derived(kind === 'complexFormComponent' ? [] : parentCrumb(kind, info));
@@ -154,6 +164,14 @@
   </span>
 {/snippet}
 
+{#snippet restoreButton()}
+  {#if restorable}
+    <RestoreEntryButton entryId={restorable.id}
+                        headword={writingSystemService.viewBestHeadwordWithHomograph(restorable, viewService.currentView) || $t`Untitled`}
+                        describedby={synced ? restoreNoteId : undefined} />
+  {/if}
+{/snippet}
+
 {#snippet sinceNote()}
   {#if since}
     <p class="text-sm mb-2 text-muted-foreground">
@@ -170,7 +188,11 @@
   {#if anchor || cfc}
     <div class="mb-3">
       <ActivityChangeHeader label={context.changeName} {crumbs} {badge} {actions} {now}
-                            identity={cfc ? componentIdentity : anchorIdentity} />
+                            identity={cfc ? componentIdentity : anchorIdentity}
+                            restore={restorable && restoreButton} />
+      {#if restorable && synced}
+        <RestoreNote id={restoreNoteId} class="text-muted-foreground" />
+      {/if}
     </div>
   {/if}
 
