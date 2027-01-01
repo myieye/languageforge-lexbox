@@ -42,8 +42,8 @@ public class FwDataBridgeConfig
     public bool AutoMigrateLcmData { get; set; } = false;
 
     /// <summary>
-    /// Off until the sync compares custom fields: then entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>,
-    /// which the sync takes as "not known".
+    /// For projects opened directly. Off until the app shows custom fields: then entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>,
+    /// which means "not known". The sync and the import read them in any case.
     /// </summary>
     public bool ReadCustomFieldValues { get; set; } = false;
 

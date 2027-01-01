@@ -65,6 +65,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         // liblcm would save by itself after 5 minutes, and a sync that stops after that would leave half of a merge in FwData.
         if (!dryRun) fwdata.StopAutoSave();
+        fwdata.ReadCustomFieldValues = true;
 
         fwdata.ReadWholeLexicon();
 
@@ -116,6 +117,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         var syncResult = projectSnapshot is null
             ? await ImportInternal(crdtApi, fwdataApi, fwdata.EntryCount)
+            : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, crdt, fwdata);
             : await SyncInternal(crdtApi, fwdataApi, projectSnapshot, new MergeSync(crdt, fwdata, crdtApi, fwdataApi, logger), fwdata, dryRun);
 
         if (!dryRun)
@@ -165,6 +167,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         }
     }
 
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, MergeSync mergeSync,
+
     /// <remarks>
     /// The order matters:
     /// <list type="bullet">
@@ -177,11 +181,14 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
     /// <item>The variant types to filter by are read after their own first diff, so types that are new in FieldWorks stay on the links.</item>
     /// </list>
     /// </remarks>
-    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, MergeSync mergeSync,
+    private async Task<SyncResult> SyncInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata)
         FwDataMiniLcmApi fwdata, bool dryRun)
     {
+        // First, because everything else writes to FwData, and this stops the sync if it would delete texts there
+        var (customFields, crdtChanges) = await CustomFieldsSync.Start(crdtApi, fwdataApi, projectSnapshot, logger);
+
         var currentFwDataWritingSystems = await fwdataApi.GetWritingSystems();
-        var crdtChanges = await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
+        crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
         var writingSystemsForFwData = await WithoutHidden(await crdtApi.GetWritingSystems(), currentFwDataWritingSystems, projectSnapshot.WritingSystems, fwdataApi);
         var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, writingSystemsForFwData, fwdataApi);
 
@@ -213,15 +220,15 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         fwdataChanges += await MorphTypeSync.Sync(currentFwDataMorphTypes, await crdtApi.GetMorphTypes().ToArrayAsync(), fwdataApi);
 
         var currentFwDataEntries = await fwdataApi.GetAllEntries().ToArrayAsync();
-        var (syncedEntries, editedFwDataEntries, repeatedMerges) = config.Value.RepeatFieldWorksMergesInCrdt
-            ? await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries)
-            : (projectSnapshot.Entries, currentFwDataEntries, 0);
-        crdtChanges += repeatedMerges;
+        UnresolvedMedia.RemoveNeverUploaded(projectSnapshot.Entries, currentFwDataEntries, fwdata, await crdt.GetNeverUploadedMedia());
+        crdtChanges += movedSubsenses;
+            crdtChanges += repeatedMerges;
         var keptEntries = await mergeSync.WithWhatLiteMergedInto(syncedEntries, editedFwDataEntries);
         var (mergedSyncedEntries, mergedFwDataEntries) = await mergeSync.WithMergesOfLite(
             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+        crdtChanges += await crdt.CollectCustomFieldTexts(() => EntrySync.SyncFull(projectSnapshot.Entries, currentFwDataEntries, crdtApi));
         crdtChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi);
         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
@@ -229,10 +236,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += numberChanges;
 
         await RemoveDeletedReferences(crdtEntries, crdtApi);
+        customFields.KeepTextsThatCrdtDidNotTake(currentFwDataEntries, currentCrdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         fwdataChanges += merged.Changes;
-        (merged, var movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
-        crdtChanges += movedSubsenses;
+        UnresolvedMedia.UseFwDataValues(currentCrdtEntries, currentFwDataEntries, fwdata);
         // FwData links can have a type that is deleted in the CRDT, but protected in FwData. It must stay on them, because it comes back
         var crdtVariantTypes = currentCrdtVariantTypes.Select(t => t.Id).ToHashSet();
         fwdataChanges += await EntrySync.SyncFull(HomographSync.WithoutNumbers(WithoutOtherVariantTypes(merged.FwData, crdtVariantTypes)),
@@ -246,9 +253,6 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         return new SyncResult(crdtChanges, fwdataChanges, merged.Refused);
     }
-        var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
-        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, crdtEntries, fwdataApi);
-        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
 
     /// <summary>
     /// CRDT entries keep their complex form types and publications when those are deleted, but FwData can't add a deleted one.
@@ -303,6 +307,15 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         return [.. entries.Select(e => e.VariantOf.Concat(e.Variants).All(v => v.Types.All(t => types.Contains(t.Id)))
             ? e
             : e with { VariantOf = [.. e.VariantOf.Select(Filtered)], Variants = [.. e.Variants.Select(Filtered)] })];
+        var (syncedEntries, editedFwDataEntries, repeatedMerges) = config.Value.RepeatFieldWorksMergesInCrdt
+            ? await mergeSync.RepeatInCrdt(projectSnapshot.Entries, currentFwDataEntries)
+            : (projectSnapshot.Entries, currentFwDataEntries, 0);
+        (merged, var movedSubsenses) = await mergeSync.PlaceSubsensesOfMerged(syncedEntries, currentFwDataEntries, merged);
+        var crdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, crdtEntries, fwdataApi);
+        crdtChanges += await EntrySync.SyncFull(WithoutOtherVariantTypes(snapshotEntries, knownVariantTypes), currentFwDataEntries, crdtApi);
+        var currentCrdtEntries = await crdtApi.GetAllEntries().ToArrayAsync();
+        fwdataChanges += await EntrySync.SyncFull(currentFwDataEntries, currentCrdtEntries, fwdataApi);
 
         Variant Filtered(Variant variant) => variant with { Types = [.. variant.Types.Where(t => types.Contains(t.Id))] };
     }

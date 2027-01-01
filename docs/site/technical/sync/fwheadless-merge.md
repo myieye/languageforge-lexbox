@@ -73,6 +73,9 @@ arrives during a merge isn't in the snapshot, and the next merge brings it to Fi
 The new one is written beside the old one and then moved into place, so a crash can't leave half a file.
 The [sync worker](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwHeadless/Services/SyncHostedService.cs) explains why both details matter.
 
+One thing in the snapshot isn't from the Harmony data: a recording or picture whose file the server can't find.
+FwData doesn't get it, so the snapshot keeps what FwData has there. It stays in FieldWorks Lite, and the first merge that can find the file sends it.
+
 **What FieldWorks has** is recorded in a second file, `fw_sent_to_fieldworks.json`, right after the snapshot: Harmony's sync
 state (per client the number of commits, the newest date and a hash) of the commits that the merge started from and of
 those it wrote from FieldWorks' changes. FwHeadless also fetches commits between merges, so its Harmony database can't tell what
@@ -110,7 +113,6 @@ FieldWorks, comments and new senses in FieldWorks Lite.
 FwHeadless does this for merges made in FieldWorks only when `FwLiteProjectSync__RepeatFieldWorksMergesInCrdt` is `true`. It is off by
 default because apps from before FieldWorks Lite could merge can't read such a merge: they keep showing the merged entry, and nobody else sees
 a note typed there. While it is off, the merge reaches FieldWorks Lite as moves and a delete. Every app understands those, but they delete the
-comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
 Turn it on when hardly any such app is left. It can be switched at any time: only merges that are synced from then on are affected.
 Merges made in FieldWorks Lite are always repeated in FieldWorks.
 
@@ -160,6 +162,15 @@ FieldWorks Lite doesn't read the glosses, features and slots of irregularly infl
 references without a main entry, a variant or component link from an entry to one of its own senses, loops of entries, or the
 order of references. The merge leaves them as they are.
 
+comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label and
+type, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+(dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
+texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
+have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
+because an older backup was restored and accepted: FW Lite can't create the field in FieldWorks, and deleting it would delete the texts. The message names the
+fields. Create them again in FieldWorks with the same name and type (`String` is the choice "first analysis" or "first vernacular" writing system,
+`MultiUnicode` any other), do a Send/Receive, and the next job puts the texts back. A snapshot from before custom fields were synced says nothing about their texts, so the first merge after that only adds.
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the

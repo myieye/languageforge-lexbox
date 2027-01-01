@@ -1,6 +1,7 @@
 using SIL.Harmony.Config;
 using System.Text.Json;
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
 using Microsoft.Extensions.Options;
 using MiniLcm;
@@ -29,13 +30,16 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
     /// <summary>
     /// Writes a snapshot that isn't the project's yet, see <see cref="ReplaceProjectSnapshot"/>
     /// </summary>
-    public async Task WriteProjectSnapshot(IMiniLcmReadApi crdtApi, string path)
+    /// <param name="fwDataApi">Has just been synced with <paramref name="crdtApi"/></param>
+    public async Task WriteProjectSnapshot(IMiniLcmReadApi crdtApi, string path, FwDataMiniLcmApi fwDataApi)
     {
-        await WriteProjectSnapshot(path, await TakeProjectSnapshot(crdtApi));
+        var snapshot = await TakeProjectSnapshot(crdtApi);
+        await UnresolvedMedia.UseFwDataValues(snapshot.Entries, fwDataApi);
+        await WriteProjectSnapshot(path, snapshot);
     }
 
     /// <summary>
-    /// Moves a snapshot written by <see cref="WriteProjectSnapshot(IMiniLcmReadApi, string)"/> into place
+    /// Moves a snapshot written by <see cref="WriteProjectSnapshot(IMiniLcmReadApi, string, FwDataMiniLcmApi)"/> into place
     /// </summary>
     public void ReplaceProjectSnapshot(FwDataProject project, string newSnapshotPath)
     {

@@ -6,8 +6,9 @@ namespace MiniLcm.Import;
 
 /// <summary>
 /// Populates <paramref name="importTo"/> from a <see cref="ProjectSnapshot"/> in dependency order
-/// (writing systems → parts of speech → publications → complex-form types → variant types →
+/// (custom fields → writing systems → parts of speech → publications → complex-form types → morph types →
 /// morph types → semantic domains → entries). Both FwData→CRDT import and template-based project creation funnel
+/// (writing systems → parts of speech → publications → complex-form types → variant types →
 /// through here, so the ordering and the create-vs-update rules live in exactly one place.
 /// </summary>
 public class ProjectImporter(ILogger<ProjectImporter> logger)
@@ -15,6 +16,12 @@ public class ProjectImporter(ILogger<ProjectImporter> logger)
     public async Task ImportProject(IMiniLcmApi importTo, ProjectSnapshot snapshot)
     {
         logger.LogInformation("Starting project import");
+
+        // Values of a custom field that doesn't exist yet would be ignored.
+        // A sync, because an import that is resumed may find some, and they may have changed.
+        var customFields = snapshot.CustomFieldDefinitions ?? [];
+        logger.LogInformation("Importing/Syncing {Count} custom fields", customFields.Length);
+        await CustomFieldDefinitionSync.Sync(await importTo.GetCustomFieldDefinitions().ToArrayAsync(), customFields, importTo);
 
         await ImportWritingSystems(importTo, snapshot.WritingSystems);
 

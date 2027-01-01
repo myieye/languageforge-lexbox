@@ -230,6 +230,7 @@ This orchestrates the bidirectional sync:
 
 2. **Order of sync operations matters**
    - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → VariantTypes → MorphTypes → Entries
+   - CustomFieldDefinitions → WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
    - Entries depend on the others; sync them last
 
 3. **Complex forms and variants sync is two-phase**
@@ -246,6 +247,12 @@ This orchestrates the bidirectional sync:
 5. **Null `CustomFields` is not empty `CustomFields`**
    - Null means "not known" (an older record or plugin, or a bridge that doesn't read them): nothing is written. Empty means "no values": the other side's are cleared
    - So never replace null with an empty map on an object that is on its way in. Stored CRDT objects always have a map
+   - The one exception is the snapshot: `CustomFieldsSync` gives an old one empty maps, so that its first sync adds all of FieldWorks' texts
+
+6. **Custom field definitions go one way, FwData → CRDT, and first** (`CustomFieldsSync`)
+   - If the CRDT lacks a field, all its texts look cleared there. So texts of a field that the CRDT gets in this sync are taken out of the snapshot first: then all of FieldWorks' texts are new. That also repairs a field that was deleted in the CRDT
+   - A field with texts that neither FwData nor the snapshot has (an older backup was accepted) stops the sync. Only one that the snapshot has was deleted in FieldWorks
+   - If the fields still differ after that, the sync throws before it writes to FwData; never soften that
 
 5. **Never merge an incomplete CRDT model**
    - A change that this version can't read or apply is skipped, and looks undone. `ServerNeedsUpdateException.ThrowIfNeeded` stops the merge, before it starts and again before `Save()`

@@ -451,6 +451,7 @@ public class SyncWorker(
                     await PendingMergeService.WriteSentToFieldWorks(fwDataProject, await SentToFieldWorks.OfFork(forkDbContextFactory));
                     pendingMerge = await pendingMergeService.Start(fork.Api, fwDataProject);
                 });
+                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi));
 
         logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}, RefusedMerges: {RefusedMerges}",
 
