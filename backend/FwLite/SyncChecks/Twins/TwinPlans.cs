@@ -52,6 +52,7 @@ public static class TwinPlans
         ["Merge undone"] = ["add e4, lexeme seh ab, sense s4", "add e5, lexeme seh b, sense s5", "link e4 to e5", "add e6", "link e5 to e6", "merge e4 into e5", "undo"],
         ["Every kind of thing, closed and opened"] = ["add e4, lexeme seh ab, sense s4", "add x4 to s4, sentence seh bold", "add l101 to x4, text en a", "add c4 to s4, caption en b",
             "set plain en of s4 to ab", "set single pt of e4 to b", "allomorph seh ba on e4", "reversal r4 en ab of s4", "ws move pt Analysis before en", "add e5", "move s4 to e5", "reopen", "merge e5 into e4", "reopen"],
+        ["Type of a variant deleted from the list"] = ["add e4, sense s4", "add e5", "add v4", "variant e5 of s4, type v4", "delete v4"],
         ["Publication added twice"] = ["add e4", "put b1 on e4, alone", "again"],
         ["Publication taken off twice"] = ["add e4", "put b1 on e4", "take b1 off e4, alone", "again"],
         ["Reference with an empty text"] = ["add e4", "add s4 to e4", "add x5 to s4", "set reference en of x5 to empty"],

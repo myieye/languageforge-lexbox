@@ -152,8 +152,8 @@ public partial class TwinSide
             if (parts[0] is not ["delete", ..] && entry.Components.Count > 0 && entry.ComplexFormTypes.Count == 0 && Shown.Entries.Any(e => e.Id == entry.Id && e.ComplexFormTypes.Count > 0)) entry.ComplexFormTypes.Add(new() { Id = UnspecifiedComplexForm, Name = [] });
             if (entry.ComplexFormTypes.Count > 1 && Shown.Entries.Any(e => e.Id == entry.Id && e.ComplexFormTypes is [var only] && only.Id == UnspecifiedComplexForm)) entry.ComplexFormTypes.RemoveAll(t => t.Id == UnspecifiedComplexForm);
         }
-        // A variant without a type is an unspecified one
-        foreach (var link in entries.Where(_ => !parts[0].Has("as given") && parts[0] is not ["merge", ..]).SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0 && !withoutType.Contains((v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)))) link.Types.Add(new() { Id = UnspecifiedVariant });
+        // A variant without a type is an unspecified one, but not because its type was deleted from the list
+        foreach (var link in entries.Where(_ => !parts[0].Has("as given") && parts[0] is not ["merge" or "delete", ..]).SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0 && !withoutType.Contains((v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)))) link.Types.Add(new() { Id = UnspecifiedVariant });
         foreach (var entry in entries) LeaveOutWhatHasNoText(entry);
         return entries;
 
