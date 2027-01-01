@@ -201,7 +201,7 @@
     }, {
       semanticDomains: filters.semanticDomain ? [filters.semanticDomain] : [],
       partOfSpeech: filters.partOfSpeech,
-    });
+    }, {opensEntry: true});
     if (!entry) return;
     onSelectEntry(entry);
   }
