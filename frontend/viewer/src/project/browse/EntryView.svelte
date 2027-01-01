@@ -10,6 +10,7 @@
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
   import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
+  import NotificationRoom from '$lib/notifications/NotificationRoom.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
@@ -685,6 +686,7 @@
                 ondelete={savePartDeletion} />
             {/key}
           </div>
+          <NotificationRoom />
         </ScrollArea>
         <SpecialLetterRow />
       </ResizablePane>

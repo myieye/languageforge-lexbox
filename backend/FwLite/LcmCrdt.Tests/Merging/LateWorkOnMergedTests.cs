@@ -1082,7 +1082,7 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     {
         var commit = await device.DataModel.AddChanges(device.GetService<CurrentProjectService>().ProjectData.ClientId, [new JsonPatchChange<Entry>(id, (JsonPatchDocument<Entry>)new UpdateObjectInput<Entry>().Set(e => e.Note["en"], Text(note)).Patch)]);
         await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
-        await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commit.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
+        await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commit.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LateEditsModelVersion - 1));
     }
 
     private static async Task<string> Note(MiniLcmApiFixture device, Guid id) => (await device.Api.GetEntry(id))!.Note["en"].GetPlainText();
