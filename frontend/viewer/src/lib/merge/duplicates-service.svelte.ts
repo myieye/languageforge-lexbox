@@ -6,6 +6,7 @@ import {useProjectStorage} from '$lib/storage';
 import type {StoredList} from '$lib/storage/stored-list.svelte';
 import {delay} from '$lib/utils/time';
 import {useWritingSystemService} from '$project/data';
+import {readEntryOutlines} from '$project/data/entry-outlines';
 import {useProjectContext} from '$project/project-context.svelte';
 import {isAbout, readDecisions, toDecision, type DuplicateStatus} from './duplicate-decisions';
 import {findDuplicateSets, inSlices, withoutWords, type DuplicateSet} from './duplicate-sets';
@@ -25,7 +26,6 @@ export function useDuplicatesService(): DuplicatesService {
   });
 }
 
-const PAGE_SIZE = 2000;
 /** With more changes than this at once, reading everything again is quicker */
 const MAX_SINGLE_UPDATES = 500;
 
@@ -145,23 +145,7 @@ export class DuplicatesService {
 
   async #readAll(): Promise<void> {
     this.#changedIds.clear();
-    const outlines = new Map<string, IEntryOutline>();
-    const total = await this.api().countEntries(undefined, undefined);
-    let last = '';
-    for (let done = 0; ;) {
-      this.progress = {done, total};
-      // Each page begins with the last word of the one before
-      const page = await this.api().getEntryOutlines(done, PAGE_SIZE + 1);
-      // They are sorted by id. After a delete the rest moves up, so go back, or some would be skipped.
-      if (done && (!page.length || page[0].id > last)) {
-        done -= PAGE_SIZE;
-        continue;
-      }
-      page.forEach(outline => outlines.set(outline.id, outline));
-      if (page.length <= PAGE_SIZE) break;
-      last = page[PAGE_SIZE].id;
-      done += PAGE_SIZE;
-    }
+    const outlines = await readEntryOutlines(this.api(), progress => (this.progress = progress));
     this.#outlines = outlines;
     this.#words.clear();
     this.#complete = true;
