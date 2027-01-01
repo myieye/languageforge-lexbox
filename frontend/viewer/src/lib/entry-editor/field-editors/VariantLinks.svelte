@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import EntryOrSensePicker, {type EntrySenseSelection} from '../EntryOrSensePicker.svelte';
   import EntryOrSenseItemList from '../EntryOrSenseItemList.svelte';
   import VariantTypesMenu from './VariantTypesMenu.svelte';
@@ -164,7 +165,7 @@
   const title = $derived(field === 'variantOf'
     ? pt($t`Link a main entry`, $t`Link a main word`, viewService.currentView)
     : $t`Link a variant`);
-  const headword = $derived(writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || $t`Untitled`);
+  const headword = $derived(writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular));
   const pickerDescription = $derived.by(() => {
     const view = viewService.currentView;
     return field === 'variantOf'

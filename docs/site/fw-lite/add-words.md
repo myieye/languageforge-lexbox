@@ -108,6 +108,6 @@ A photo from another device shows here once it was downloaded: open the word and
 
 ## Write the words down later
 
-In **Browse**, a word without text is called **Recorded word** or **Photo without a word**.
-Under **Tasks**, choose **Word or Display as** and the language. It shows these words one by one, so that somebody can
+In **Browse** and in **Activity**, a word without text is called **Recorded word** or **Photo without a word**.
+Play the recording in the list to hear which one it is. Under **Tasks**, choose **Word or Display as** and the language. It shows these words one by one, so that somebody can
 listen or look and type the word.

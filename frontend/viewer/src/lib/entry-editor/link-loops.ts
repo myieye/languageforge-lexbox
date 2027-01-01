@@ -1,3 +1,4 @@
+import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
 import type {IEntry, ISense} from '$lib/dotnet-types';
 import {useMiniLcmApi} from '$lib/services/service-provider';
 import {pt} from '$lib/views/view-text';
@@ -34,7 +35,7 @@ export function useRefuseLink() {
 
   return async ({fromId, toId, picked, sense}: {fromId: string; toId: string; picked: IEntry; sense?: ISense}): Promise<string | undefined> => {
     const view = viewService.currentView;
-    const headword = writingSystemService.viewBestHeadwordWithHomograph(picked, view) || gt`Untitled`;
+    const headword = writingSystemService.viewBestHeadwordWithHomograph(picked, view) || unwrittenName(picked, writingSystemService.vernacular);
     // Someone else may have deleted it since it was listed. The backend leaves such a link out without a word.
     const [[current], isLoop] = await Promise.all([
       api.getEntriesByIds([picked.id]),

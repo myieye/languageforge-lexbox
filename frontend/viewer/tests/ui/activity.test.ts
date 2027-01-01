@@ -112,14 +112,20 @@ test('a meaning without a text is called as in the word list', async ({page}) =>
   await expect(page.getByTestId('diff-anchor').first()).toHaveText('No gloss');
 });
 
-test('a word that nobody has written yet is described in the words of the view', async ({page}) => {
+test('a word that nobody has written yet is called as in the word list', async ({page}) => {
   await openDemoWithHistory(page);
-  await page.evaluate(() => (window as unknown as {activityCommits: {info: object}[]}).activityCommits[0].info = {});
+  await page.evaluate(() => {
+    const {activityCommits} = window as unknown as {activityCommits: {type: string, change: {change: {$type: string}}, info: object}[]};
+    const word = {id: 'word', homographNumber: 0};
+    for (const [index, entry] of [{...word, hasRecording: true}, {...word, hasPhoto: true}, word].entries()) {
+      activityCommits[index].change.change.$type = activityCommits[0].type;
+      activityCommits[index].info = {entry};
+    }
+  });
   await page.getByRole('button', {name: 'Activity', exact: true}).click();
-  await expect(rows(page).first()).toContainText(/Created word\s*\(no text\)/);
-  await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
-  await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
-  await expect(rows(page).first()).toContainText(/Created entry\s*\(no headword\)/);
+  await expect(rows(page).nth(0)).toContainText(/Created word\s*Recorded word/);
+  await expect(rows(page).nth(1)).toContainText(/Created word\s*Photo without a word/);
+  await expect(rows(page).nth(2)).toContainText(/Created word\s*Untitled/);
 });
 
 test('the filter narrows the list by group or type, and pages within it', async ({page}) => {

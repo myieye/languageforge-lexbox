@@ -5,6 +5,7 @@ import type {ReadonlyDeep} from 'type-fest';
 import {gt} from 'svelte-i18n-lingui';
 import {pt} from '$lib/views/view-text';
 import {subscribeLanguageChange} from '$lib/i18n';
+import {unwrittenKind, unwrittenKindName} from '$lib/components/dictionary/unwritten-word';
 import {senseNumbers, type NumberedSense} from './sense-numbers';
 
 /**
@@ -54,6 +55,12 @@ export function senseLabelInEntry(
 
 export type LinkLabelParts = {headword?: string; number?: string; partOfSpeech?: string; text?: string};
 
+/** {@link unwrittenKindName}, but nothing for a word that has neither a recording nor a photo */
+function unwrittenLabel(entry: ReadonlyDeep<IEntry>, {vernacular}: WritingSystemService): string | undefined {
+  const kind = unwrittenKind(entry, vernacular);
+  return kind && unwrittenKindName(kind);
+}
+
 /** What a link to an entry, or to one of its senses, shows. The part of speech only if the view has that field. */
 export function linkLabelParts(
   writingSystemService: WritingSystemService,
@@ -61,7 +68,7 @@ export function linkLabelParts(
   entry: ReadonlyDeep<IEntry>,
   senseId: string | undefined,
 ): LinkLabelParts {
-  const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view);
+  const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view) || unwrittenLabel(entry, writingSystemService);
   const found = senseInEntry(entry, senseId);
   if (typeof found !== 'object') return {headword};
   const {sense, number} = found;

@@ -23,6 +23,9 @@ export function photoOf(entry: Word): string | undefined {
 
 /** For a message, which can't show the photo */
 export function unwrittenName(entry: Word, vernacular: Vernacular): string {
-  const kind = unwrittenKind(entry, vernacular);
+  return unwrittenKindName(unwrittenKind(entry, vernacular));
+}
+
+export function unwrittenKindName(kind: 'recording' | 'photo' | undefined): string {
   return kind === 'recording' ? gt`Recorded word` : kind === 'photo' ? gt`Photo without a word` : gt`Untitled`;
 }
