@@ -291,16 +291,22 @@ public class RestorePartSyncTests(ITestOutputHelper output) : IAsyncLifetime
 
             var action = random.Next(10);
             // What FieldWorks changed since its last sync is gone with a delete there: nobody else ever saw it
-            if (isFieldWorks && action < 3) foreach (var project in new[] { actual, control }) await project.SyncFieldWorks();
+            if (isFieldWorks && action < 3)
+            {
+                foreach (var project in new[] { actual, control }) await project.SyncFieldWorks();
+                // That sync can have deleted it, or moved the example to another sense
+                var senses = (await api.GetEntries().ToArrayAsync()).SelectMany(e => e.Senses);
+                sense = senses.FirstOrDefault(s => action == 2 ? s.ExampleSentences.Any(e => e.Id == example?.Id) : s.Id == sense?.Id);
+            }
             switch (action)
             {
                 case 0 or 1 when sense is not null:
                     Log($"delete sense {sense.Gloss["en"]}");
-                    await api.DeleteSense(word.Id, sense.Id);
+                    await api.DeleteSense(sense.EntryId, sense.Id);
                     break;
-                case 2 when example is not null:
+                case 2 when sense is not null && example is not null:
                     Log($"delete example {example.Sentence["en"].GetPlainText()}");
-                    await api.DeleteExampleSentence(word.Id, sense!.Id, example.Id);
+                    await api.DeleteExampleSentence(sense.EntryId, sense.Id, example.Id);
                     break;
                 case 3 or 4 when !isFieldWorks:
                     var service = actual.Devices[d].GetService<EntryRestoreService>();

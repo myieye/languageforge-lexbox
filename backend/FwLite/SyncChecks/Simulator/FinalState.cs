@@ -62,11 +62,14 @@ public static class FinalState
 
         void AddTexts(string name, string field, RawObject owner, string property)
         {
-            foreach (var (part, value) in owner.Parts.Where(part => part.Key.Property == property && part.Key.WritingSystem is not null))
+            foreach (var (part, value) in owner.Parts.Where(part => part.Key.Property == property))
             {
-                var runs = value.Elements("Run").ToArray();
-                state.AddText(name, field, part.WritingSystem!, runs.Length == 0
-                    ? value.Value
+                // Older files have the only text of a custom field like this, without naming its writing system
+                var text = part.WritingSystem is null ? value.Element("Str") : value;
+                var runs = text?.Elements("Run").ToArray() ?? [];
+                if ((part.WritingSystem ?? runs.FirstOrDefault()?.Attribute("ws")?.Value) is not { } writingSystem) continue;
+                state.AddText(name, field, writingSystem, runs.Length == 0
+                    ? text!.Value
                     : string.Concat(runs.Select(run => Format(run.Value, run.Attribute("bold") is not null, run.Attribute("italic") is not null))));
             }
         }
