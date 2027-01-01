@@ -49,6 +49,11 @@ public record CommentThread : IObjectWithId<CommentThread>
     }
 }
 
+/// <param name="Threads">newest first, with their comments</param>
+/// <param name="DeletedSenses">what some of the threads are about, as it was last</param>
+/// <param name="DeletedExamples">what some of the threads are about, as it was last</param>
+public record EntryComments(CommentThread[] Threads, Sense[] DeletedSenses, ExampleSentence[] DeletedExamples);
+
 public record UserComment : IObjectWithId<UserComment>
 {
     public Guid Id { get; set; }

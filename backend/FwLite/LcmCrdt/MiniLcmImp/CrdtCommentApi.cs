@@ -2,7 +2,9 @@ using FluentValidation;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
+using LinqToDB;
 using LinqToDB.Async;
+using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Exceptions;
 using SIL.Harmony.Changes;
 
@@ -10,6 +12,7 @@ namespace LcmCrdt.MiniLcmImp;
 
 public class CrdtCommentApi(
     MiniLcmRepositoryFactory repoFactory,
+    Microsoft.EntityFrameworkCore.IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     HarmonyChangeWriter harmonyChangeWriter,
     CurrentAuthorService currentAuthorService,
     LocalCommentReadStatusService commentReadStatusService)
@@ -28,6 +31,31 @@ public class CrdtCommentApi(
         await foreach (var thread in threads.AsAsyncEnumerable())
         {
             yield return thread;
+        }
+    }
+
+    public async Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var id = entryId.AsText();
+        var threads = await dbContext.CommentThreads.ToLinqToDB()
+            .LoadWith(t => t.Comments)
+            .Where(t => CommentSubjectQueries.IsThreadOfEntry(t.Id, id))
+            .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
+            .ToArrayAsyncLinqToDB();
+        foreach (var thread in threads)
+            thread.Comments = [.. thread.Comments!.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)];
+        return new EntryComments(threads, await DeletedSubjects<Sense>(SubjectType.Sense), await DeletedSubjects<ExampleSentence>(SubjectType.ExampleSentence));
+
+        async Task<T[]> DeletedSubjects<T>(SubjectType type) where T : class, IObjectWithId
+        {
+            var ids = threads.Where(t => t.SubjectType == type).Select(t => t.SubjectId).ToHashSet();
+            if (ids.Count == 0) return [];
+            var existing = await dbContext.Set<T>().Where(o => ids.Contains(o.Id)).Select(o => o.Id).ToArrayAsyncEF();
+            ids.ExceptWith(existing);
+            Dictionary<Guid, T> deleted = [];
+            await ActivityChangeInfoResolver.RecoverDeleted(dbContext, ids, deleted);
+            return [.. deleted.Values];
         }
     }
 
@@ -66,6 +94,14 @@ public class CrdtCommentApi(
     public async IAsyncEnumerable<UserComment> GetUnreadCommentsForSubject(SubjectType subjectType, Guid subjectId)
     {
         foreach (var comment in await commentReadStatusService.GetUnreadCommentsForSubject(subjectType, subjectId))
+        {
+            yield return comment;
+        }
+    }
+
+    public async IAsyncEnumerable<UserComment> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        foreach (var comment in await commentReadStatusService.GetUnreadCommentsForEntry(entryId))
         {
             yield return comment;
         }

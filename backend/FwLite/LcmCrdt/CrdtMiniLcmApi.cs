@@ -656,6 +656,11 @@ public class CrdtMiniLcmApi(
         return commentApi.GetCommentThreads(subjectType, subjectId, includeComments);
     }
 
+    public async Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        return await commentApi.GetEntryComments(entryId);
+    }
+
     public async Task<CommentThread?> GetCommentThread(Guid id)
     {
         return await commentApi.GetCommentThread(id);
@@ -679,6 +684,11 @@ public class CrdtMiniLcmApi(
     public IAsyncEnumerable<UserComment> GetUnreadCommentsForSubject(SubjectType subjectType, Guid subjectId)
     {
         return commentApi.GetUnreadCommentsForSubject(subjectType, subjectId);
+    }
+
+    public IAsyncEnumerable<UserComment> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        return commentApi.GetUnreadCommentsForEntry(entryId);
     }
 
     public async Task<int> CountUnreadComments(Guid? threadId = null)

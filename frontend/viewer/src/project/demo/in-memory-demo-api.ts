@@ -61,6 +61,7 @@ import {MorphTypesService} from '$project/data/morph-types.svelte';
 import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/PreferenceKey';
 import {foldText} from '$lib/utils/text-match';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
+import type {IEntryComments} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IEntryComments';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
 import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -384,13 +385,61 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return (await this.getUnreadComments()).filter(comment => threadIds.includes(comment.commentThreadId));
   }
 
-  async countUnreadComments(threadId?: string): Promise<number> {
-    return (await this.getUnreadComments(threadId)).length;
+  /** Senses and examples that were deleted, or moved, by id, with the entry that had them. */
+  #removed = new Map<string, {entryId: string, sense?: ISense, example?: IExampleSentence}>();
+
+  #rememberParts(entry: IEntry): void {
+    for (const sense of entry.senses) {
+      this.#removed.set(sense.id, {entryId: entry.id, sense});
+      for (const example of sense.exampleSentences) this.#removed.set(example.id, {entryId: entry.id, example});
+    }
   }
 
-  #hasUnreadComments(entry: IEntry): boolean {
-    return this._userComments.some(comment => this.#unreadCommentIds.has(comment.id)
-      && this._commentThreads.some(thread => thread.id === comment.commentThreadId && thread.subjectId === entry.id));
+  #entryIdOf({subjectId}: ICommentThread): string | undefined {
+    const parts = (entry: IEntry) => [entry, ...entry.senses, ...entry.senses.flatMap(sense => sense.exampleSentences)];
+    return this._entries.find(entry => parts(entry).some(({id}) => id === subjectId))?.id
+      ?? this.#removed.get(subjectId)?.entryId;
+  }
+
+  async getEntryComments(entryId: string): Promise<IEntryComments> {
+    const own = this._commentThreads.filter(thread => this.#entryIdOf(thread) === entryId);
+    const threads = (await Promise.all(own.map(async thread =>
+      (await this.getCommentThreads(thread.subjectType, thread.subjectId, true)).filter(({id}) => id === thread.id)))).flat();
+    const existing = this._entries.find(({id}) => id === entryId)?.senses ?? [];
+    const removed = [...new Set(threads.map(({subjectId}) => subjectId))]
+      .filter(id => !existing.some(sense => sense.id === id || sense.exampleSentences.some(example => example.id === id)))
+      .map(id => this.#removed.get(id));
+    return {
+      threads: threads.reverse(),
+      deletedSenses: removed.flatMap(part => part?.sense ?? []),
+      deletedExamples: removed.flatMap(part => part?.example ?? []),
+    };
+  }
+
+  async getUnreadCommentsForEntry(entryId: string): Promise<IUserComment[]> {
+    return (await this.getUnreadComments()).filter(comment => this.#isIn(comment, entryId));
+  }
+
+  #isIn(comment: IUserComment, entryId: string): boolean {
+    return this._commentThreads.some(thread => thread.id === comment.commentThreadId && this.#entryIdOf(thread) === entryId);
+  }
+
+  async countUnreadComments(threadId?: string): Promise<number> {
+    const unread = await this.getUnreadComments(threadId);
+    if (threadId) return unread.length;
+    const entryIds = this.#entryIdsOf(unread);
+    return unread.filter(({commentThreadId}) => this._entries.some(({id}) => id === entryIds.get(commentThreadId))).length;
+  }
+
+  /** By thread. Finding one goes through all entries, so once and not for every entry. */
+  #entryIdsOf(comments: IUserComment[]): Map<string, string | undefined> {
+    const threadIds = new Set(comments.map(({commentThreadId}) => commentThreadId));
+    return new Map(this._commentThreads.filter(({id}) => threadIds.has(id)).map(thread => [thread.id, this.#entryIdOf(thread)]));
+  }
+
+  #entryIdsWithUnreadComments(): Set<string | undefined> {
+    const unread = this._userComments.filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id));
+    return new Set(this.#entryIdsOf(unread).values());
   }
 
   async createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
@@ -632,7 +681,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (gridifyFilter) {
       // Only these clauses are emulated; others are ignored.
       for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = clause === 'UnreadComments!=null' ? (entry: IEntry) => this.#hasUnreadComments(entry) : missingFilters[clause];
+        const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause];
         if (matches) entries = entries.filter(matches);
       }
     }
@@ -666,6 +716,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   updateEntry(before: IEntry, after: IEntry): Promise<IEntry> {
     const index = this._entries.findIndex(e => e.id === after.id);
     if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
+    this.#rememberParts(this._entries[index]);
     const saved = applyEdit(before, after, this._entries[index]);
     this.#replaced.set(after.id, this._entries[index]);
     this._entries.splice(index, 1, saved);
@@ -718,6 +769,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   deleteEntry(guid: string): Promise<void> {
     const entryIndex = this._entries.findIndex(e => e.id === guid);
     if (entryIndex >= 0) {
+      this.#rememberParts(this._entries[entryIndex]);
       this._entries.splice(entryIndex, 1);
       this.#projectEventBus.notifyEntryDeleted(guid);
     }
@@ -726,6 +778,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteSense(entryGuid: string, senseGuid: string): Promise<void> {
     const entry = this._entries.find(e => e.id === entryGuid)!;
+    this.#rememberParts(entry);
     entry.senses.splice(entry.senses.findIndex(s => s.id === senseGuid), 1);
     this.#projectEventBus.notifyEntryUpdated(entry);
     return Promise.resolve();
@@ -734,6 +787,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   deleteExampleSentence(entryGuid: string, senseGuid: string, exampleSentenceGuid: string): Promise<void> {
     const entry = this._entries.find(e => e.id === entryGuid)!;
     const sense = entry.senses.find(s => s.id === senseGuid)!;
+    this.#rememberParts(entry);
     sense.exampleSentences.splice(sense.exampleSentences.findIndex(es => es.id === exampleSentenceGuid), 1);
     this.#projectEventBus.notifyEntryUpdated(entry);
     return Promise.resolve();

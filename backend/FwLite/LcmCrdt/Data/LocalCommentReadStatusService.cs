@@ -1,4 +1,5 @@
 using LcmCrdt.Utils;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LcmCrdt.Data;
@@ -25,13 +26,28 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
         return await query.ToArrayAsync();
     }
 
+    public async Task<UserComment[]> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var id = entryId.AsText();
+        return await UnreadComments(dbContext).ToLinqToDB()
+            .Where(c => CommentSubjectQueries.IsThreadOfEntry(c.CommentThreadId, id))
+            .ToArrayAsyncLinqToDB();
+    }
+
     public async Task<int> CountUnreadComments(Guid? threadId = null)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-        var query = UnreadComments(dbContext);
         if (threadId is not null)
-            query = query.Where(c => c.CommentThreadId == threadId);
-        return await query.CountAsync();
+            return await UnreadComments(dbContext).CountAsync(c => c.CommentThreadId == threadId);
+        return await UnreadCommentsInEntries(dbContext).CountAsyncLinqToDB();
+    }
+
+    // What the filter for unread comments finds. Those of a deleted entry come back with it
+    private static IQueryable<UserComment> UnreadCommentsInEntries(LcmCrdtDbContext dbContext)
+    {
+        return UnreadComments(dbContext).ToLinqToDB()
+            .Where(c => CommentSubjectQueries.IsThreadOfExistingEntry(c.CommentThreadId));
     }
 
     public async Task MarkCommentRead(Guid commentId)
@@ -68,7 +84,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         // Not one delete of everything: it may have to wait for a sync, and would then also take the comments that one brought
-        var commentIds = await UnreadComments(dbContext).Select(c => c.Id).ToArrayAsync();
+        var commentIds = await UnreadCommentsInEntries(dbContext).Select(c => c.Id).ToArrayAsyncLinqToDB();
         await RemoveUnreadComments(commentIds);
         return commentIds;
     }
