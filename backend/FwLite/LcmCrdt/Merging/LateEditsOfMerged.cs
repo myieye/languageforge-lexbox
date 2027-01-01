@@ -6,6 +6,7 @@ using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -40,7 +41,7 @@ public enum LeftOutEditKind
 /// This writes them into what it was merged into, with ordinary edits that every app version reads.
 /// </summary>
 /// <remarks>Only the device that sends its half later does something: the author of the other half can't have known it.</remarks>
-public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbContext> dbContextFactory, HarmonyChangeWriter changeWriter, CrdtMergeApi mergeApi)
+public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbContext> dbContextFactory, HarmonyChangeWriter changeWriter, CrdtMergeApi mergeApi, ILogger<LateEditsOfMerged> logger)
 {
     /// <summary>Call it after a sync, and sync again when it changed anything.</summary>
     /// <param name="withUndated">
@@ -50,6 +51,58 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     public async Task<LateEditsTaken> TakeAlong(IReadOnlyCollection<Commit> received, IReadOnlyCollection<Commit> sent, bool withUndated = false)
     {
         if (changeWriter.ProjectData.IsReadonly) return new([], []);
+        var left = await dataModel.GetLocalState<LeftForNextTime>(LeftForNextTime.Key);
+        var again = left ?? new(await FindOwnEditsOfOldApp(), []);
+        received = await With(received, again.Received);
+        sent = await With(sent, again.Sent);
+        HashSet<Guid> failedIds = [];
+        LateEditsTaken taken;
+        try
+        {
+            taken = await TakeAlong(received, sent, withUndated, failedIds);
+        }
+        catch
+        {
+            // The sync itself worked, so nothing else would bring these here again
+            await dataModel.SetLocalState(LeftForNextTime.Key, new LeftForNextTime(Ids(sent), Ids(received)));
+            throw;
+        }
+        if (left is not { Sent: [], Received: [] } || failedIds.Count > 0)
+            await dataModel.SetLocalState(LeftForNextTime.Key, new LeftForNextTime([.. Ids(sent).Where(failedIds.Contains)], [.. Ids(received).Where(failedIds.Contains)]));
+        return taken;
+
+        static Guid[] Ids(IEnumerable<Commit> commits) => [.. commits.Select(c => c.Id)];
+
+        async Task<IReadOnlyCollection<Commit>> With(IReadOnlyCollection<Commit> commits, Guid[] ids)
+        {
+            if (ids.Length == 0) return commits;
+            await using var db = await dbContextFactory.CreateDbContextAsync();
+            return [.. commits.UnionBy(await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).Where(c => EF.Parameter(ids).Contains(c.Id)).ToArrayAsync(), c => c.Id)];
+        }
+    }
+
+    /// <summary>What a sync sent and received of words that this couldn't be done for. Missing until the first sync of an app that does this</summary>
+    private record LeftForNextTime(Guid[] Sent, Guid[] Received)
+    {
+        public const string Key = "lateEditsOfMerged";
+    }
+
+    /// <summary>
+    /// What was written here in merged entries and senses before this app was updated. Otherwise only the device that merged them takes that along,
+    /// and it may not sync any more, or be the server
+    /// </summary>
+    private async Task<Guid[]> FindOwnEditsOfOldApp()
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var clientId = changeWriter.ProjectData.ClientId;
+        var mergedIds = await db.Database.SqlQuery<Guid>($"SELECT DISTINCT EntityId AS Value FROM Snapshots WHERE EntityIsDeleted AND json_type(Entity, '$.Obj.Merged') = 'object'").ToArrayAsync();
+        return await db.Set<Commit>().Where(c => c.ClientId == clientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion && EF.Parameter(mergedIds).Contains(e.EntityId)))
+            .Select(c => c.Id).ToArrayAsync();
+    }
+
+    /// <param name="failedIds">gets what one word failed with: the others go on, and the next sync tries that one again</param>
+    private async Task<LateEditsTaken> TakeAlong(IReadOnlyCollection<Commit> received, IReadOnlyCollection<Commit> sent, bool withUndated, HashSet<Guid> failedIds)
+    {
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var clientId = changeWriter.ProjectData.ClientId;
         var sentNowIds = sent.Select(c => c.Id).ToHashSet();
@@ -92,13 +145,16 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             Commit[] commits = [.. exchanged.Concat(stored[id]).Where(c => c.Id != merge.Id && !seen.Contains(c.Id) && (isMergeSent || sentIds.Contains(c.Id) || (merge.ClientId == clientId && IsFromOldApp(c))))
                 .DistinctBy(c => c.Id).OrderBy(c => c.CompareKey)];
             if (commits.Length == 0) continue;
-            var edits = obj switch
+            await TryFor(id, exchanged, async () =>
             {
-                Entry entry => await TakeAlong(entry, merge, commits, exchanged),
-                Sense sense => await TakeAlong(sense, merge, commits, exchanged),
-                _ => null
-            };
-            if (edits is not null) late.Add(edits);
+                var edits = obj switch
+                {
+                    Entry entry => await TakeAlong(entry, merge, commits, exchanged),
+                    Sense sense => await TakeAlong(sense, merge, commits, exchanged),
+                    _ => null
+                };
+                if (edits is not null) late.Add(edits);
+            });
         }
 
         // What the last own edit of the one that stays was made without. Only a merge says what its author had seen
@@ -119,15 +175,31 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             var seen = others.Where(IsMerge).Select(SeenBy).ToArray();
             // The author of a later edit can have got an own one nearby
             Commit[] unseen = [.. own.Where(c => (seen.Length == 0 || seen.Any(s => !s.Contains(c.Id))) && (sentNowIds.Contains(c.Id) || others.All(o => IsMerge(o) || c.CompareKey.CompareTo(o.CompareKey) > 0)))];
-            var changedId = into switch
+            await TryFor(id, [.. own, .. others], async () =>
             {
-                Entry entry => await KeepBesideTakenAlong(entry, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(entry, unseen, others),
-                Sense sense => await KeepBesideTakenAlong(sense, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(sense, unseen, others),
-                _ => null
-            };
-            if (changedId is { } entryId) changedIds.Add(entryId);
+                var changedId = into switch
+                {
+                    Entry entry => await KeepBesideTakenAlong(entry, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(entry, unseen, others),
+                    Sense sense => await KeepBesideTakenAlong(sense, own, others, [.. ownTakenAlong[id]]) ?? await KeepBesideMerged(sense, unseen, others),
+                    _ => null
+                };
+                if (changedId is { } entryId) changedIds.Add(entryId);
+            });
         }
         return new([.. late], [.. changedIds]);
+
+        async Task TryFor(Guid id, Commit[] exchanged, Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Failed to take late edits of {Id} along, the next sync tries again", id);
+                failedIds.UnionWith(exchanged.Select(c => c.Id));
+            }
+        }
 
         IEnumerable<Commit> ArrivedAfterOwn(Guid id) =>
             sentById[id].MaxBy(c => c.CompareKey) is { } own ? receivedBefore[id].Where(c => arrival[c.Id] > arrival[own.Id]) : [];
