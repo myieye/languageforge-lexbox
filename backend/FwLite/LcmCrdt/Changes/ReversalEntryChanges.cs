@@ -91,13 +91,14 @@ internal static class ReversalEntryChangeContext
 {
     /// <summary>
     /// Follows the stored parents, also those of deleted entries: they can come back, and would close the loop then.
-    /// Every change of a parent asks this, so there is never a loop to get caught in here.
+    /// Also true below a loop that is there already.
     /// </summary>
     public static async ValueTask<bool> WouldMakeReversalLoop(this IChangeContext context, Guid entryId, Guid? parentId)
     {
+        HashSet<Guid> visited = [entryId];
         while (parentId is { } id)
         {
-            if (id == entryId) return true;
+            if (!visited.Add(id)) return true;
             parentId = ((await context.GetSnapshot(id))?.Entity.DbObject as ReversalEntry)?.ParentId;
         }
         return false;

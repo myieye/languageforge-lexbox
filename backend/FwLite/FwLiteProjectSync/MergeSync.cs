@@ -14,7 +14,7 @@ namespace FwLiteProjectSync;
 /// </summary>
 /// <param name="crdtApi">what the sync writes to, which records it in a dry run</param>
 /// <param name="fwdataApi">the same for FieldWorks</param>
-internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger)
+internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger, IReadOnlySet<Guid> singleTextFields)
 {
     private static readonly MergedEntries _none = new(new Dictionary<Guid, Guid>(), new Dictionary<Guid, Guid>());
 
@@ -24,11 +24,43 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <summary>A dry run writes to a copy of the CRDT, but not to FieldWorks</summary>
     private readonly bool _isDryRun = fwdataApi is RecordingMiniLcmApi;
 
+    /// <summary>
+    /// Merges in the CRDT since the last sync whose author didn't know a custom field, for example with an older app. FieldWorks would join the texts,
+    /// and then that would look like something to undo. Has to run before the merges of FieldWorks are repeated: their texts come with the first diff.
+    /// </summary>
+    public async Task<int> TakeCustomTextsAlong(Entry[] snapshot)
+    {
+        var changes = 0;
+        foreach (var (id, intoId) in await crdt.Merges.GetMergedInto(Ids(snapshot)))
+        {
+            CustomFieldText[] texts = [];
+            if (await crdt.GetEntry(intoId) is { } entry)
+            {
+                texts = await crdt.Merges.FindCustomTextsLeftBehind(id, entry);
+                if (texts.Length > 0) await crdtApi.SetCustomFieldTexts<Entry>(intoId, intoId, texts);
+            }
+            else if (await crdt.GetSense(intoId) is { } sense)
+            {
+                texts = await crdt.Merges.FindCustomTextsLeftBehind(id, sense);
+                if (texts.Length > 0) await crdtApi.SetCustomFieldTexts<Sense>(sense.EntryId, intoId, texts);
+            }
+            if (texts.Length > 0) changes++;
+        }
+        return changes;
+    }
+
+    private async Task<MergedEntries> FindMerges(Entry[] snapshot, Entry[] fwData)
+    {
+        // FieldWorks' merge leaves them out, see LexEntryMerge
+        var droppedFields = await fwdata.GetCustomFieldDefinitions().Where(f => f.Type == CustomFieldType.RichMultiText).Select(f => f.Id).ToHashSetAsync();
+        return MergedEntries.Find(snapshot, fwData, fwdata.GetForms, (into, other) => MergedTexts.HasAll(into, other, singleTextFields, droppedFields));
+    }
+
     /// <summary>Merges made in FieldWorks since the last sync</summary>
     /// <returns>The snapshot with those merges, so that only the rest is synced. And FieldWorks's entries, with what the CRDT changed in a merged text</returns>
     public async Task<(Entry[] Snapshot, Entry[] FwData, int Changes)> RepeatInCrdt(Entry[] snapshot, Entry[] fwData)
     {
-        var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
+        var merges = await FindMerges(snapshot, fwData);
         if (merges.IsEmpty) return (snapshot, fwData, 0);
         var changes = 0;
         var lastSync = snapshot;
@@ -110,7 +142,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// </summary>
     public async Task<(Entry[] Snapshot, Entry[] FwData)> WithWhatLiteChangedInMerged(Entry[] snapshot, Entry[] fwData)
     {
-        var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
+        var merges = await FindMerges(snapshot, fwData);
         if (merges.IsEmpty) return (snapshot, fwData);
         var now = await crdtApi.GetAllEntries().ToArrayAsync();
         var mergedInLite = await crdt.Merges.GetMergedInto(Ids(snapshot));
@@ -231,7 +263,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
     /// <param name="edited">the entries of the other side</param>
     /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <param name="editedMerges">what the other side merged itself. Not needed for the merges of Lite: those of FieldWorks are in all of these by then</param>
-    private static Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges, bool withCitationForms = false)
+    private Entry[] WithEditedTexts(Entry[] lastSync, Entry[] fwData, Entry[] merged, Entry[] edited, MergedEntries merges, MergedEntries editedMerges, bool withCitationForms = false)
     {
         var (entriesBefore, entriesMerged, entriesEdited) = (lastSync.ToDictionary(e => e.Id), merged.ToDictionary(e => e.Id), edited.ToDictionary(e => e.Id));
         var (sensesBefore, sensesMerged, sensesEdited) = (Senses(lastSync), Senses(merged), Senses(edited));
@@ -239,7 +271,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var isMergedInFwData = ReferenceEquals(merged, fwData);
         return [.. fwData.Select(entry =>
         {
-            var copy = entry with { LexemeForm = entry.LexemeForm.Copy(), CitationForm = entry.CitationForm.Copy(), Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
+            var copy = entry with { LexemeForm = entry.LexemeForm.Copy(), CitationForm = entry.CitationForm.Copy(), Note = entry.Note.Copy(), LiteralMeaning = entry.LiteralMeaning.Copy(), CustomFields = entry.CustomFields?.Copy(), Senses = [.. entry.Senses.Select(s => s.Copy())] };
             var isChanged = false;
             var isMergedToo = merges.Entries.Any(m => m.Value == entry.Id && (editedMerges.Entries.ContainsKey(m.Key) || editedMerges.Entries.ContainsKey(entry.Id)));
             foreach (var id in From(merges.Entries, entry.Id))
@@ -247,16 +279,16 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                 if (entriesBefore.TryGetValue(id, out var before) && entriesEdited.TryGetValue(id, out var now)
                     && entriesMerged.TryGetValue(entry.Id, out var intoMerged))
                 {
-                    var intoBefore = entriesBefore.GetValueOrDefault(entry.Id) ?? new();
-                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), withCitationForms);
+                    var intoBefore = entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() };
+                    isChanged |= MergedTexts.CarryOver(new(before, now, isMergedToo, HasMerged(editedMerges.Entries, id, From(merges.Entries, entry.Id))), new MergedTexts.Target<Entry>(intoBefore, intoMerged, copy, entriesEdited.GetValueOrDefault(entry.Id, intoBefore)), singleTextFields, withCitationForms);
                 }
             }
             // A text of one that was merged on there went along with it
             if (isMergedInFwData && entriesEdited.TryGetValue(entry.Id, out var editedEntry) && entriesMerged.TryGetValue(entry.Id, out var mergedEntry) && !editedMerges.Entries.ContainsKey(entry.Id))
             {
-                var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new(), mergedEntry, copy, editedEntry);
+                var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new() { CustomFields = new() }, mergedEntry, copy, editedEntry);
                 Guid[] sources = [.. From(merges.Entries, entry.Id).Where(id => id != entry.Id && entriesBefore.ContainsKey(id))];
-                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, withCitationForms);
+                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, singleTextFields, withCitationForms);
             }
             foreach (var sense in copy.Senses)
             {
@@ -266,14 +298,14 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
                     if (sensesBefore.TryGetValue(id, out var before) && sensesEdited.TryGetValue(id, out var now)
                         && sensesMerged.TryGetValue(sense.Id, out var intoMerged))
                     {
-                        var intoBefore = sensesBefore.GetValueOrDefault(sense.Id) ?? new();
-                        isChanged |= MergedTexts.CarryOver(new(before, now, isSenseMergedToo, HasMerged(editedMerges.Senses, id, From(merges.Senses, sense.Id))), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense, sensesEdited.GetValueOrDefault(sense.Id, intoBefore)));
+                        var intoBefore = sensesBefore.GetValueOrDefault(sense.Id) ?? new() { CustomFields = new() };
+                        isChanged |= MergedTexts.CarryOver(new(before, now, isSenseMergedToo, HasMerged(editedMerges.Senses, id, From(merges.Senses, sense.Id))), new MergedTexts.Target<Sense>(intoBefore, intoMerged, sense, sensesEdited.GetValueOrDefault(sense.Id, intoBefore)), singleTextFields);
                     }
                 }
                 if (!isMergedInFwData || !sensesEdited.TryGetValue(sense.Id, out var editedSense) || !sensesMerged.TryGetValue(sense.Id, out var mergedSense) || editedMerges.Senses.ContainsKey(sense.Id)) continue;
-                var target = new MergedTexts.Target<Sense>(sensesBefore.GetValueOrDefault(sense.Id) ?? new(), mergedSense, sense, editedSense);
+                var target = new MergedTexts.Target<Sense>(sensesBefore.GetValueOrDefault(sense.Id) ?? new() { CustomFields = new() }, mergedSense, sense, editedSense);
                 Guid[] senseSources = [.. From(merges.Senses, sense.Id).Where(id => id != sense.Id && sensesBefore.ContainsKey(id))];
-                isChanged |= MergedTexts.KeepFirstTexts([.. senseSources.Select(id => sensesBefore[id])], [.. senseSources.Where(id => HasMerged(editedMerges.Senses, sense.Id, [id])).Select(id => sensesBefore[id])], target);
+                isChanged |= MergedTexts.KeepFirstTexts([.. senseSources.Select(id => sensesBefore[id])], [.. senseSources.Where(id => HasMerged(editedMerges.Senses, sense.Id, [id])).Select(id => sensesBefore[id])], target, singleTextFields);
             }
             return isChanged ? copy : entry;
         })];
@@ -453,8 +485,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             [.. entries.Select(e => e.Id == sense.EntryId ? e with { Senses = [.. e.Senses, WithoutContents(sense)] } : e)];
     }
 
-    public record Result(Entry[] FwData, Entry[] Crdt, int Changes);
-    public record Result(Entry[] FwData, Entry[] Crdt, int FwDataChanges, int CrdtChanges, int Refused = 0);
+    public record Result(Entry[] FwData, Entry[] Crdt, int Changes, int Refused = 0);
 
     /// <summary>
     /// Merges that the CRDT has and FieldWorks doesn't. Only what was in the snapshot counts: an entry that came back in FieldWorks after its merge was synced
@@ -515,8 +546,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
         var after = await fwdataApi.GetAllEntries().ToArrayAsync();
         // A word and its meaning that were refused together were one merge
         var refusedMerges = refused.Count(id => !entryOf.TryGetValue(id, out var entryId) || !refused.Contains(entryId));
-        return new(after, WithRefused(crdtEntries, after), changes);
-        return new(after, WithRefused(numbered, after), changes, numberChanges, refusedMerges);
+        return new(after, WithRefused(crdtEntries, after), changes, refusedMerges);
 
         // liblcm takes back what it did until then. If this stopped the sync, it would also stop every later one
         async Task<bool> TryMerge(Guid id, Guid intoId, Func<Task> merge)
@@ -630,7 +660,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
 
             bool IsBrought(Guid id) => _subsensesOfMerged.Contains(id) && !moved.Contains(id);
         }
-        return (new(fwData, crdtEntries, merged.Changes + fwDataChanges), crdtChanges);
+        return (new(fwData, crdtEntries, merged.Changes + fwDataChanges, merged.Refused), crdtChanges);
 
         // Compared with each merged entry on its own, because the order in which they were merged isn't known here
         (HashSet<Guid> Moved, HashSet<Guid> ReorderedSubsenses) MovedInCrdt(Guid entryId, Guid[] order)

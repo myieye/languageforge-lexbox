@@ -12,6 +12,8 @@ namespace FwLiteProjectSync;
 /// <param name="lastTexts">By entry, sense or example sentence: the texts of the last sync</param>
 internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, HashSet<Guid> singleTextFields, ILogger logger)
 {
+    public IReadOnlySet<Guid> SingleTextFields => singleTextFields;
+
     /// <summary>
     /// Makes FW Lite's fields equal to FieldWorks', and prepares the snapshot for comparing the values.
     /// Has to run before anything is written to FwData, because it throws if syncing would delete texts there.
@@ -35,8 +37,8 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
 
         crdtFields = await crdtApi.GetCustomFieldDefinitions().ToArrayAsync();
         if (!fwDataFieldIds.SetEquals(crdtFields.Select(f => f.Id)))
-            throw new InvalidOperationException($"FW Lite has the custom fields {Names(crdtFields)}, but FieldWorks has {Names(fwDataFields)}. " +
-                "Syncing would delete the texts of those that FW Lite lacks.");
+            throw new CustomFieldsDifferException($"Nothing was synced, because FieldWorks Lite has the custom fields {Names(crdtFields)}, but FieldWorks has {Names(fwDataFields)}. " +
+                "Syncing would delete the texts in the fields that FieldWorks Lite doesn't have. Please ask a Lexbox admin for help.");
 
         var singleTextFields = fwDataFields.Where(f => f.Type == CustomFieldType.SingleText).Select(f => f.Id).ToHashSet();
         return (new(PrepareSnapshot(projectSnapshot.Entries, fieldsOnBothSides), singleTextFields, logger), changes);
@@ -57,8 +59,8 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
             .ToHashSetAsync();
         unknown = [.. unknown.Where(f => fieldsWithTexts.Contains(f.Id))];
         if (unknown.Length == 0) return;
-        throw new InvalidOperationException($"FieldWorks doesn't have the custom fields {Names(unknown)}, and nobody deleted them there since the last sync. " +
-            "Syncing would delete their texts in FW Lite. Create them again in FieldWorks with the same name and type, and the texts go back there.");
+        throw new CustomFieldsDifferException($"Nothing was synced, because FieldWorks doesn't have the custom fields {Names(unknown)}, and nobody deleted them there since the last sync. " +
+            "Syncing would delete their texts in FieldWorks Lite. Create the fields again in FieldWorks with the same name and type, use Send/Receive, and sync again. Then the texts go back there.");
     }
 
     private static string Names(CustomFieldDefinition[] fields) => fields.Length == 0 ? "none" : string.Join(", ", fields.Select(f => $"'{f.Class}/{f.Type}/{f.Name}'"));
@@ -82,6 +84,7 @@ internal class CustomFieldsSync(Dictionary<Guid, CustomFieldValues> lastTexts, H
     /// somebody changed it in FW Lite, and so FieldWorks still has the text of the last sync. If it has another one, FW Lite didn't take it.
     /// That should never happen, but if it does, FieldWorks keeps its text.
     /// </summary>
+    /// <param name="fwDataEntries">What the first half took as FieldWorks' entries, so with the merges that were made in FW Lite</param>
     public void KeepTextsThatCrdtDidNotTake(Entry[] fwDataEntries, Entry[] crdtEntries)
     {
         var crdtObjects = crdtEntries.SelectMany(ObjectsWithCustomFields).ToDictionary(o => o.Id, o => o.Object);

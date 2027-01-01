@@ -13,7 +13,7 @@ namespace LcmCrdt.Merging;
 /// wherever they are still as the commit of the merge left them. Later edits stay, except what <see cref="LateEditsOfMerged"/> took along:
 /// the one that comes back has that itself.
 /// </summary>
-internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged)
+internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, ModelAtCommit before, ModelAtCommit after, Entry merged, CustomTextMerge customTexts)
 {
     private readonly MergedInto _merge = merged.Merged!;
 
@@ -71,7 +71,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
                 Revert(reverted.LiteralMeaning, oldEntry.LiteralMeaning, leftEntry.LiteralMeaning, [merged.LiteralMeaning]);
                 Revert(reverted.Note, oldEntry.Note, leftEntry.Note, [merged.Note]);
                 if (now.MorphType == leftEntry.MorphType) reverted.MorphType = oldEntry.MorphType;
-                return EntryMerge.Edits(now, reverted);
+                return [.. EntryMerge.Edits(now, reverted), .. customTexts.Revert(now, oldEntry, leftEntry, [merged])];
             }
             case (Sense oldSense, Sense leftSense, Sense now):
             {
@@ -81,7 +81,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
                 Revert(reverted.Gloss.Values, oldSense.Gloss.Values, leftSense.Gloss.Values, [.. senses.Select(s => s.Gloss.Values)], keepsTexts);
                 Revert(reverted.Definition, oldSense.Definition, leftSense.Definition, [.. senses.Select(s => s.Definition)], keepsTexts);
                 if (now.PartOfSpeechId == leftSense.PartOfSpeechId || (oldSense.PartOfSpeechId is null && senses.Any(s => s.PartOfSpeechId == now.PartOfSpeechId))) reverted.PartOfSpeechId = oldSense.PartOfSpeechId;
-                return EntryMerge.Edits(now, reverted);
+                return [.. EntryMerge.Edits(now, reverted), .. customTexts.Revert(now, oldSense, leftSense, [.. senses], keepsTexts)];
             }
             default: return [];
         }
@@ -125,7 +125,7 @@ internal class EntryMergeUndo(DataModel dataModel, MiniLcmRepository repo, Model
     /// <summary>Each text that the merge changed, and nobody since</summary>
     /// <param name="merged">those of what comes back: a text that differs only by one of these has it from there</param>
     /// <param name="onlyMissing">only those that the merge took out</param>
-    private static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left, IReadOnlyCollection<IDictionary<WritingSystemId, T>> merged, bool onlyMissing = false) where T : class
+    internal static void Revert<T>(IDictionary<WritingSystemId, T> now, IDictionary<WritingSystemId, T> old, IDictionary<WritingSystemId, T> left, IReadOnlyCollection<IDictionary<WritingSystemId, T>> merged, bool onlyMissing = false) where T : class
     {
         foreach (var ws in old.Keys.Union(left.Keys).Union(merged.SelectMany(m => m.Keys)).ToArray())
         {

@@ -140,10 +140,13 @@ public class MiniLcmRepository(
         return await GetWritingSystem(id, WritingSystemType.Analysis) ?? await GetWritingSystem(id, WritingSystemType.Vernacular);
     }
 
-    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(ComplexFormComponent complexFormComponent)
+    public async Task<AddEntryComponentChange> CreateComplexFormComponentChange(
+        ComplexFormComponent complexFormComponent,
+        BetweenPosition? between = null)
     {
         complexFormComponent.Order = await OrderPicker.PickOrder(
-            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId));
+            dbContext.ComplexFormComponents.Where(c => c.ComplexFormEntryId == complexFormComponent.ComplexFormEntryId),
+            between);
         return new AddEntryComponentChange(complexFormComponent);
     }
 
@@ -415,15 +418,6 @@ public class MiniLcmRepository(
         (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId && c.EntityId == entryId)))
         .Select(c => c.Change).OfType<MergeChange<Entry>>().First();
 
-    public static IChange[] EditsOf(IChange change) => change switch
-    {
-        MergeChange<Entry> merge => merge.Edits,
-        MergeChange<Sense> merge => merge.Edits,
-        UndoMergeChange<Entry> undo => undo.Edits,
-        UndoMergeChange<Sense> undo => undo.Edits,
-        _ => null
-    } ?? [];
-
     /// <summary>The links of an entry that would close a loop through others when it is merged into another one. A link between the two just goes.</summary>
     public async Task<IObjectWithId[]> GetLinksThatCloseALoop(Guid sourceId, Guid targetId)
     {
@@ -453,6 +447,20 @@ public class MiniLcmRepository(
             dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId).Select(c => c.EntityId));
         return [.. entries.Except(authored)];
     }
+
+    /// <summary>What the author of a commit chose for the results of its merges</summary>
+    public async Task<IChange[]> GetEditsOfMerges(Guid commitId) =>
+        [.. (await EntityFrameworkQueryableExtensions.ToArrayAsync(dbContext.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commitId)))
+            .SelectMany(c => EditsOf(c.Change))];
+
+    public static IChange[] EditsOf(IChange change) => change switch
+    {
+        MergeChange<Entry> merge => merge.Edits,
+        MergeChange<Sense> merge => merge.Edits,
+        UndoMergeChange<Entry> undo => undo.Edits,
+        UndoMergeChange<Sense> undo => undo.Edits,
+        _ => null
+    } ?? [];
 
     public async Task<Guid?> GetSenseEntryId(Guid senseId)
     {

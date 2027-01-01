@@ -438,7 +438,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             if (after is Sense sense && before is Sense senseBefore && MergeOutcomes.HasSameContent(senseBefore, sense)) continue;
             await ResolveSensePartOfSpeech(after);
             await ResolveSensePartOfSpeech(before);
-            var entries = await OwningEntryId(after.GetType(), id) is { } entryId ? new[] { await GetCurrentOrLatestEntry(entryId) } : [];
+            var entries = await OwningEntryId(after.GetType(), id) is { } entryId && await GetCurrentOrLatestEntry(entryId) is { } owner ? new[] { owner } : [];
             others.Add(new ChangeContext(change, after, before, entries));
         }
         return others.Count == 0 ? context : context with { Others = [.. others] };

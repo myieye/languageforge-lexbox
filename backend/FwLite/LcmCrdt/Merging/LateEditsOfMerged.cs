@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
@@ -95,7 +96,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var clientId = changeWriter.ProjectData.ClientId;
         var mergedIds = await db.Database.SqlQuery<Guid>($"SELECT DISTINCT EntityId AS Value FROM Snapshots WHERE EntityIsDeleted AND json_type(Entity, '$.Obj.Merged') = 'object'").ToArrayAsync();
-        return await db.Set<Commit>().Where(c => c.ClientId == clientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion && EF.Parameter(mergedIds).Contains(e.EntityId)))
+        return await db.Set<Commit>().Where(c => c.ClientId == clientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LateEditsModelVersion && EF.Parameter(mergedIds).Contains(e.EntityId)))
             .Select(c => c.Id).ToArrayAsync();
     }
 
@@ -214,7 +215,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
 
     private static bool IsMerge(Commit commit) => commit.ChangeEntities.Any(e => e.Change is MergeChange<Entry> or MergeChange<Sense>);
 
-    private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion);
+    private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LateEditsModelVersion);
 
     /// <summary>Also by what a merge or undo gave a chosen text, and by the senses that a merge combined</summary>
     private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => Edited(commits).ToLookup(c => c.Id, c => c.Commit);
@@ -253,13 +254,13 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         List<LeftOutEdit> leftOut = [];
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var writingSystems = await db.WritingSystemsOrdered.ToArrayAsync();
-        var entryId = await Write<T>(intoId, merged.Id, (into, result) =>
+        var entryId = await Write<T>(intoId, merged.Id, (into, result, singleTexts) =>
         {
-            CarryOver(old, edited, intoBefore, into, result);
+            CarryOver(old, edited, intoBefore, into, result, singleTexts);
             var (own, texts) = (Texts(into), Texts(result));
             foreach (var (key, text) in Texts(edited))
             {
-                if (key.Ws.IsAudio && !Equals(texts.GetValueOrDefault(key), text)) leftOut.Add(new(LeftOutEditKind.Recording, null));
+                if (key.Ws.IsAudio && key.CustomField is null && !Equals(texts.GetValueOrDefault(key), text)) leftOut.Add(new(LeftOutEditKind.Recording, null));
                 if (key.Field == nameof(Entry.LexemeForm) && !key.Ws.IsAudio && !MergedTexts.HasPart(Plain(own.GetValueOrDefault(key)), Plain(text))) leftOut.Add(new(LeftOutEditKind.LexemeForm, Plain(text)));
             }
             if (partOfSpeech.IsChanged && (merged, intoBefore, result) is (Sense { PartOfSpeechId: { } newId } sense, Sense senseBefore, Sense intoSense) && newId != intoSense.PartOfSpeechId)
@@ -372,7 +373,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             bool HasPart(Dictionary<TextKey, object> texts, object part) => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(key)), Plain(part));
         }
         if (Texts(edited).Count == 0) return null;
-        var entry = await Write<T>(into.Id, into.Id, (current, result) => CarryOver(old, edited, New<T>(), current, result));
+        var entry = await Write<T>(into.Id, into.Id, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
         return entry.IsChanged ? entry.InEntry : null;
     }
 
@@ -411,42 +412,54 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             }
         }
         if (Texts(edited).Count == 0) return null;
-        var entry = await Write<T>(intoId, into.Id, (current, result) => CarryOver(old, edited, New<T>(), current, result));
+        var entry = await Write<T>(intoId, into.Id, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
         return entry.IsChanged ? entry.InEntry : null;
 
         static bool HasPart(Dictionary<TextKey, object> texts, KeyValuePair<TextKey, object> text) => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(text.Key)), Plain(text.Value));
     }
 
     /// <param name="fromId">see <see cref="CommitHelpers.TakenAlongFrom"/></param>
-    /// <param name="change">gets it as it is, and a copy to change</param>
+    /// <param name="change">gets it as it is, a copy to change, and the custom fields with room for one text</param>
     /// <returns>the entry it is in, or null when it is gone</returns>
-    private async Task<(Guid? InEntry, bool IsChanged)> Write<T>(Guid id, Guid fromId, Action<T, T> change) where T : class, IMergeable
+    private async Task<(Guid? InEntry, bool IsChanged)> Write<T>(Guid id, Guid fromId, Action<T, T, IReadOnlySet<Guid>> change) where T : class, IMergeable
     {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var singleTexts = await db.Set<CustomFieldDefinition>().Where(f => f.Type == CustomFieldType.SingleText).Select(f => f.Id).ToHashSetAsync();
         if (await dataModel.GetLatest<T>(id) is not { DeletedAt: null } now) return (null, false);
         var result = (T)(object)(now switch { Entry entry => entry.Copy(), Sense sense => sense.Copy(), _ => throw new NotSupportedException($"{typeof(T).Name} can't be merged") });
-        change(now, result);
+        foreach (var o in new[] { now, result }) ((IHasCustomFields)o).CustomFields ??= new();
+        change(now, result, singleTexts);
         IChange[] edits = (now, result) switch
         {
-            (Entry before, Entry after) => [.. EntryMerge.Edits(before, after)],
-            (Sense before, Sense after) => [.. EntryMerge.Edits(before, after)],
+            (Entry before, Entry after) => [.. EntryMerge.Edits(before, after), .. CustomTexts(before, after)],
+            (Sense before, Sense after) => [.. EntryMerge.Edits(before, after), .. CustomTexts(before, after)],
             _ => []
         };
-        if (edits.Length > 0) await changeWriter.AddCommit(edits, metadata => CommitHelpers.StampAsTakenAlong(metadata, fromId));
+        if (edits.Length > 0) await mergeApi.AddEdits(edits, fromId);
         return (now is Sense { EntryId: var entryId } ? entryId : id, edits.Length > 0);
+
+        static IEnumerable<IChange> CustomTexts<TOwner>(TOwner before, TOwner after) where TOwner : class, IObjectWithId, IHasCustomFields =>
+            CustomFieldValues.Diff(before.CustomFields, after.CustomFields).Select(t => new SetCustomFieldTextChange<TOwner>(before.Id, t.FieldId, t.Ws, t.Text));
     }
 
-    private static void CarryOver<T>(T old, T edited, T intoBefore, T into, T result)
+    private static void CarryOver<T>(T old, T edited, T intoBefore, T into, T result, IReadOnlySet<Guid> singleTexts)
     {
         switch (old, edited, intoBefore, into, result)
         {
-            case (Entry o, Entry e, Entry b, Entry i, Entry r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(b, i, r, b), withCitationForms: true); break;
-            case (Sense o, Sense e, Sense b, Sense i, Sense r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(b, i, r, b)); break;
+            case (Entry o, Entry e, Entry b, Entry i, Entry r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(WithCustomFields(b), i, r, b), singleTexts, withCitationForms: true); break;
+            case (Sense o, Sense e, Sense b, Sense i, Sense r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(WithCustomFields(b), i, r, b), singleTexts); break;
+        }
+
+        static TOwner WithCustomFields<TOwner>(TOwner o) where TOwner : IHasCustomFields
+        {
+            o.CustomFields ??= new();
+            return o;
         }
     }
 
-    private static T New<T>() => (T)(object)(typeof(T) == typeof(Entry) ? new Entry() : new Sense());
+    private static T New<T>() => (T)(object)(typeof(T) == typeof(Entry) ? new Entry { CustomFields = new() } : new Sense { CustomFields = new() });
 
-    private record struct TextKey(string Field, WritingSystemId Ws);
+    private record struct TextKey(string Field, Guid? CustomField, WritingSystemId Ws);
 
     /// <summary>All its own texts, as string or <see cref="RichString"/></summary>
     private static Dictionary<TextKey, object> Texts<T>(T o)
@@ -465,13 +478,14 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
                 Add(nameof(Sense.Definition), sense.Definition);
                 break;
         }
+        foreach (var (fieldId, values) in (o as IHasCustomFields)?.CustomFields?.Texts ?? []) Add(nameof(IHasCustomFields.CustomFields), values, fieldId);
         return texts;
 
-        void Add<TText>(string field, IDictionary<WritingSystemId, TText> values) where TText : class
+        void Add<TText>(string field, IDictionary<WritingSystemId, TText> values, Guid? customField = null) where TText : class
         {
             foreach (var (ws, text) in values)
             {
-                if (Plain(text) != "") texts[new(field, ws)] = text;
+                if (Plain(text) != "") texts[new(field, customField, ws)] = text;
             }
         }
     }
@@ -486,6 +500,11 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             case (nameof(Entry.LiteralMeaning), Entry entry): entry.LiteralMeaning[key.Ws] = (RichString)text; break;
             case (nameof(Sense.Gloss), Sense sense): sense.Gloss[key.Ws] = (string)text; break;
             case (nameof(Sense.Definition), Sense sense): sense.Definition[key.Ws] = (RichString)text; break;
+            case (nameof(IHasCustomFields.CustomFields), IHasCustomFields owner):
+                var texts = owner.CustomFields!.Texts;
+                if (!texts.TryGetValue(key.CustomField!.Value, out var values)) texts[key.CustomField.Value] = values = new();
+                values[key.Ws] = (RichString)text;
+                break;
         }
     }
 

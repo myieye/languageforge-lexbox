@@ -1,4 +1,3 @@
-using System.Globalization;
 using MiniLcm.Models;
 
 namespace LcmCrdt.Merging;
@@ -21,22 +20,24 @@ internal static class MergedTexts
     /// <param name="Edited">as it is on the side that didn't merge, the one of <see cref="Edit{T}"/></param>
     public record struct Target<T>(T Before, T Merged, T FwData, T Edited);
 
+    /// <param name="singleTextFields">Custom fields with room for one text, whatever its language</param>
     /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <returns>whether anything was carried over</returns>
-    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, bool withCitationForms = false)
+    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, IReadOnlySet<Guid> singleTextFields, bool withCitationForms = false)
     {
         return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
             | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
             | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite, onlyRecordings: true)
             | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite, onlyRecordings: !withCitationForms)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, onlyRecordings: !withCitationForms);
+            | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite);
     }
 
-    /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry})"/>
-    public static bool CarryOver(Edit<Sense> edit, Target<Sense> into)
+    /// <inheritdoc cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid})"/>
+    public static bool CarryOver(Edit<Sense> edit, Target<Sense> into, IReadOnlySet<Guid> singleTextFields)
     {
         return CarryOver(edit.Before.Gloss, edit.Now.Gloss, into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
-            | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite);
+            | CarryOver(edit.Before.Definition, edit.Now.Definition, into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
+            | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite);
     }
 
     /// <summary>
@@ -45,18 +46,20 @@ internal static class MergedTexts
     /// </summary>
     /// <param name="sources">what was merged, at the last sync</param>
     /// <param name="mergedThere">those of them that the other side merged the same way, so that its text can hold theirs in any form</param>
-    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into, bool withCitationForms = false)
+    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into, IReadOnlySet<Guid> singleTextFields, bool withCitationForms = false)
     {
         return (withCitationForms && KeepFirstTexts(sources.Select(s => s.CitationForm), mergedThere.Select(s => s.CitationForm), into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm))
             | KeepFirstTexts(sources.Select(s => s.Note), mergedThere.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note)
-            | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), mergedThere.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning);
+            | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), mergedThere.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning)
+            | KeepFirstCustomTexts(sources, mergedThere, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields);
     }
 
-    /// <inheritdoc cref="KeepFirstTexts(IReadOnlyCollection{Entry}, IReadOnlyCollection{Entry}, Target{Entry})"/>
-    public static bool KeepFirstTexts(IReadOnlyCollection<Sense> sources, IReadOnlyCollection<Sense> mergedThere, Target<Sense> into)
+    /// <inheritdoc cref="KeepFirstTexts(IReadOnlyCollection{Entry}, IReadOnlyCollection{Entry}, Target{Entry}, IReadOnlySet{Guid})"/>
+    public static bool KeepFirstTexts(IReadOnlyCollection<Sense> sources, IReadOnlyCollection<Sense> mergedThere, Target<Sense> into, IReadOnlySet<Guid> singleTextFields)
     {
         return KeepFirstTexts(sources.Select(s => s.Definition), mergedThere.Select(s => s.Definition), into.Before.Definition, into.Merged.Definition, into.FwData.Definition, into.Edited.Definition)
-            | KeepFirstTexts(sources.Select(s => s.Gloss), mergedThere.Select(s => s.Gloss), into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss);
+            | KeepFirstTexts(sources.Select(s => s.Gloss), mergedThere.Select(s => s.Gloss), into.Before.Gloss, into.Merged.Gloss, into.FwData.Gloss, into.Edited.Gloss)
+            | KeepFirstCustomTexts(sources, mergedThere, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields);
     }
 
     private static bool KeepFirstTexts(IEnumerable<MultiString> sources, IEnumerable<MultiString> mergedThere, MultiString before, MultiString merged, MultiString fwData, MultiString edited)
@@ -79,12 +82,35 @@ internal static class MergedTexts
         var isChanged = false;
         foreach (var (ws, text) in edited)
         {
-            if (ws.IsAudio || !fwData.TryGetValue(ws, out var current)
+            if (!fwData.TryGetValue(ws, out var current) || JoinedTexts.IsRecording(text)
                 || PartsBeside(text.GetPlainText(), sources.Select(Text), mergedThere.Select(Text), Text(before), Text(merged), current.GetPlainText()) is not { } parts) continue;
+            // In a field with room for one of the two, a text replaces a recording, as in a merge
+            if (JoinedTexts.IsRecording(current)) parts = [];
             fwData[ws] = parts.Aggregate(text, (joined, part) => Joined(joined, Part(current, part), Place.After(joined)));
             isChanged = true;
 
             string? Text(RichMultiString texts) => texts.TryGetValue(ws, out var value) ? value.GetPlainText() : null;
+        }
+        return isChanged;
+    }
+
+    private static bool KeepFirstCustomTexts(IEnumerable<IHasCustomFields> sources, IEnumerable<IHasCustomFields> mergedThere, IHasCustomFields before, IHasCustomFields merged, IHasCustomFields fwData, IHasCustomFields edited, IReadOnlySet<Guid> singleTextFields)
+    {
+        // Null is "not known"
+        CustomFieldValues[] sourceValues = [.. sources.Select(s => s.CustomFields).OfType<CustomFieldValues>()];
+        CustomFieldValues[] mergedThereValues = [.. mergedThere.Select(s => s.CustomFields).OfType<CustomFieldValues>()];
+        if (before.CustomFields is not { } beforeValues || merged.CustomFields is not { } mergedValues
+            || fwData.CustomFields is not { } fwDataValues || edited.CustomFields is not { } editedValues) return false;
+        var isChanged = false;
+        foreach (var fieldId in editedValues.Texts.Keys)
+        {
+            var isSingle = singleTextFields.Contains(fieldId);
+            var texts = Of(fwDataValues);
+            if (!KeepFirstTexts(sourceValues.Select(Of), mergedThereValues.Select(Of), Of(beforeValues), Of(mergedValues), texts, Of(editedValues))) continue;
+            Store(fwDataValues, fieldId, texts, isSingle);
+            isChanged = true;
+
+            RichMultiString Of(CustomFieldValues values) => TextsOf(values, fieldId, isSingle);
         }
         return isChanged;
     }
@@ -102,7 +128,7 @@ internal static class MergedTexts
         {
             if (IndexOfPart(rest, source) is >= 0 and var index) rest = string.Join(Separator, Parts(rest.Remove(index, source.Length)));
         }
-        string[] missing = [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
+        string[] missing = [.. Parts(rest).Where(part => !IsJoinedPart(text, part) && !(JoinedTexts.HasWords(text, part) && mergedThere.Any(source => IsJoinedPart(source, part))))];
         // As a whole where possible, with its own formatting and line breaks
         return missing.SequenceEqual(Parts(current)) ? [current] : missing;
     }
@@ -130,19 +156,58 @@ internal static class MergedTexts
         return isChanged;
     }
 
-    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isMergedToo, bool hasJoinedText, bool isOnlyInLite)
+    private static bool CarryOverCustomFields(IHasCustomFields editBefore, IHasCustomFields editNow, IHasCustomFields before, IHasCustomFields merged, IHasCustomFields fwData, IHasCustomFields edited, IReadOnlySet<Guid> singleTextFields, bool isMergedToo, bool hasJoinedText, bool isOnlyInLite)
     {
-        var isOwn = ReferenceEquals(editBefore, before);
+        // Null is "not known"
+        if (editBefore.CustomFields is not { } oldValues || editNow.CustomFields is not { } newValues || before.CustomFields is not { } beforeValues
+            || merged.CustomFields is not { } mergedValues || fwData.CustomFields is not { } fwDataValues || edited.CustomFields is not { } editedValues) return false;
+        var isChanged = false;
+        foreach (var fieldId in newValues.Texts.Keys)
+        {
+            var isSingle = singleTextFields.Contains(fieldId);
+            var texts = Of(fwDataValues);
+            if (!CarryOver(Of(oldValues), Of(newValues), Of(beforeValues), Of(mergedValues), texts, Of(editedValues), ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText, isOnlyInLite)) continue;
+            Store(fwDataValues, fieldId, texts, isSingle);
+            isChanged = true;
+
+            RichMultiString Of(CustomFieldValues values) => TextsOf(values, fieldId, isSingle);
+        }
+        return isChanged;
+    }
+
+    /// <summary>A copy. A single text is under the same key for everyone, because its language can differ and it is still the same text</summary>
+    private static RichMultiString TextsOf(CustomFieldValues values, Guid fieldId, bool isSingle)
+    {
+        if (values.Texts.GetValueOrDefault(fieldId) is not { Count: > 0 } texts) return [];
+        return isSingle ? new() { [SingleTextKey] = texts.First().Value.Copy() } : texts.Copy();
+    }
+
+    private static readonly WritingSystemId SingleTextKey = "en";
+
+    private static void Store(CustomFieldValues values, Guid fieldId, RichMultiString texts, bool isSingle)
+    {
+        if (texts.Count == 0) values.Texts.Remove(fieldId);
+        else values.Texts[fieldId] = isSingle ? new() { [texts.First().Value.Spans[0].Ws] = texts.First().Value } : texts;
+    }
+
+    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isMergedToo, bool hasJoinedText, bool isOnlyInLite) =>
+        CarryOver(editBefore, editNow, before, merged, fwData, edited, ReferenceEquals(editBefore, before), isMergedToo, hasJoinedText, isOnlyInLite);
+
+    private static bool CarryOver(RichMultiString editBefore, RichMultiString editNow, RichMultiString before, RichMultiString merged, RichMultiString fwData, RichMultiString edited, bool isOwn, bool isMergedToo, bool hasJoinedText, bool isOnlyInLite)
+    {
         var isChanged = false;
         foreach (var (ws, text) in editNow)
         {
             if (text.IsEmpty) continue;
-            var wasOverwritten = !isOwn && string.IsNullOrEmpty(Text(before)) && WasOverwritten(text.GetPlainText(), Text(merged), Text(fwData));
+            // Where there is room for one, the merge puts a text in place of a recording, see CustomTextMerge
+            var hadRoom = string.IsNullOrEmpty(Text(before)) || IsRecordingBefore(text, Value(before));
+            var wasOverwritten = !isOwn && hadRoom && WasOverwritten(text.GetPlainText(), Text(merged), Text(fwData));
             if (text.Equals(Value(editBefore)) && !wasOverwritten) continue;
             var current = Equals(Value(fwData), Value(before)) || (isOwn && text.Equals(Value(fwData)) && IsJoinedPart(Text(merged), Text(editBefore))) ? Value(merged) : Value(fwData);
             if (!isOwn && current is not { IsEmpty: false } && !Equals(Value(edited), Value(before))) current = Value(edited);
+            if (!isOwn && IsRecordingBefore(text, current)) current = null;
             var isApart = !isOwn && !isMergedToo && !Equals(Value(edited), Value(before)) && !Equals(current, Value(merged)) && StartsWith(current?.GetPlainText(), Text(edited));
-            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, hasJoinedText, isOnlyInLite, ws.IsAudio, isApart) is not { } place) continue;
+            if (FindPlace(current?.GetPlainText(), Text(editBefore), text.GetPlainText(), Text(before), isOwn, hasJoinedText, isOnlyInLite, JoinedTexts.IsRecording(text), isApart) is not { } place) continue;
             fwData[ws] = current is null ? text : Joined(current, text, place);
             isChanged = true;
 
@@ -151,6 +216,9 @@ internal static class MergedTexts
         }
         return isChanged;
     }
+
+    private static bool IsRecordingBefore(RichString text, RichString? before) =>
+        before is not null && JoinedTexts.IsRecording(before) && !JoinedTexts.IsRecording(text);
 
     /// <summary>
     /// The merge gave this text to the one that stays, which had none, and somebody wrote another one there on the other side. Nobody took this one out, so it must not go
@@ -214,7 +282,7 @@ internal static class MergedTexts
         if (isOwn && current == before) return null;
         var index = string.IsNullOrEmpty(old) ? -1 : IndexOfPart(current, old, isOnlyInLite);
         // Each side joined the texts in its own way. Without that, "dog food" doesn't stand for "dog"
-        if (hasJoinedText && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => HasWords(edited, part))) return new(0, current.Length);
+        if (hasJoinedText && index >= 0 && Parts(current.Remove(index, old!.Length)).All(part => JoinedTexts.HasWords(edited, part))) return new(0, current.Length);
         // The same text can have been in both
         if (index >= 0 && (isOwn || before is null || IndexOfPart(before, old!, isOnlyInLite) < 0)) return new(index, index + old!.Length);
         return isOwn ? null : new(current.Length, current.Length);
@@ -223,7 +291,7 @@ internal static class MergedTexts
     /// <summary>As Lite joins them, not only with a space. The page that joins two texts leaves out the spaces around them, so those make no difference</summary>
     public static bool HasPart(string text, string part) => IsJoinedPart(WithoutExtraSpaces(text), WithoutExtraSpaces(part));
 
-    /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, bool)"/> puts it there</summary>
+    /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid}, bool)"/> puts it there</summary>
     public static bool HasInstead(string text, string part, string earlier)
     {
         if (part == "" || IndexOfPart(text, part, isOnlyInLite: true) is not (>= 0 and var start) || HasPart(earlier, part)) return false;
@@ -291,20 +359,17 @@ internal static class MergedTexts
         string? Text(WritingSystemId ws) => form.Values.TryGetValue(ws, out var text) ? text : null;
     }
 
-    private static bool Has(string text, string other) => text == other || HasWords(text, other);
+    private static bool Has(string text, string other) => text == other || JoinedTexts.HasWords(text, other);
 
-    /// <summary>However the user joined them. "cat" isn't in "cats"</summary>
-    private static bool HasWords(string text, string words)
+    /// <summary>Whether FieldWorks' own merge kept the custom texts</summary>
+    /// <param name="singleTextFields">see <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid})"/></param>
+    /// <param name="droppedFields">Those whose texts FieldWorks loses when it merges</param>
+    public static bool HasAll(IHasCustomFields into, IHasCustomFields merged, IReadOnlySet<Guid> singleTextFields, IReadOnlySet<Guid> droppedFields)
     {
-        for (var i = text.IndexOf(words, StringComparison.Ordinal); i >= 0; i = text.IndexOf(words, i + 1, StringComparison.Ordinal))
-        {
-            var end = i + words.Length;
-            if ((i == 0 || !IsInWord(text[i - 1])) && (end == text.Length || !IsInWord(text[end]))) return true;
-        }
-        return false;
-
-        static bool IsInWord(char c) => char.IsLetterOrDigit(c) || char.IsSurrogate(c)
-            || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+        // Null is "not known"
+        if (into.CustomFields is not { } texts || merged.CustomFields is not { } others) return true;
+        return others.Texts.Keys.Where(id => !droppedFields.Contains(id))
+            .All(id => HasAll(TextsOf(texts, id, singleTextFields.Contains(id)), TextsOf(others, id, singleTextFields.Contains(id))));
     }
 
     /// <summary>In a text that somebody chose, "cat" isn't a part of "cat food"</summary>

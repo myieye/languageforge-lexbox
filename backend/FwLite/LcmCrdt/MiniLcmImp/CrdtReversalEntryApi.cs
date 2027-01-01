@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LinqToDB;
@@ -6,12 +7,13 @@ using LinqToDB.Async;
 using LinqToDB.EntityFrameworkCore;
 using MiniLcm.Culture;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SystemTextJsonPatch;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     private const int BatchSize = 1000;
 
@@ -95,7 +97,14 @@ public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
                 .ToArrayAsyncLinqToDB();
         }
 
-        var senseIds = entries.Values.SelectMany(e => e.SenseIds).Distinct().ToArray();
+        var senseIds = entries.Values.SelectMany(e => e.SenseIds).ToHashSet();
+        var liveIds = await repo.Senses.Where(s => senseIds.Contains(s.Id)).Select(s => s.Id).ToAsyncEnumerable().ToHashSetAsync();
+        // The link of a merged sense stays as it is until FieldWorks has made the same merge
+        var remaining = new Dictionary<Guid, Guid>();
+        foreach (var id in senseIds.Except(liveIds)) remaining[id] = await FollowMerges(id);
+        foreach (var entry in entries.Values) entry.SenseIds = [.. entry.SenseIds.Select(id => remaining.GetValueOrDefault(id, id)).Distinct()];
+        senseIds = [.. liveIds, .. remaining.Values];
+
         var words = await (
             from sense in repo.Senses
             join entry in repo.Entries on sense.EntryId equals entry.Id
@@ -113,6 +122,9 @@ public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
             }).ToArrayAsyncLinqToDB();
         return ReversalIndexReader.ToRows(ids, entries.Values, words.ToDictionary(w => w.SenseId), writingSystem);
     }
+
+    private ValueTask<Guid> FollowMerges(Guid senseId) => Merges.Follow(senseId, async id =>
+        await dataModel.GetLatest<Sense>(id) is { DeletedAt: not null, Merged: { } merged } ? merged.IntoId : null);
 
     private static async Task<ReversalEntry[]> GetVisible(MiniLcmRepository repo, IQueryable<ReversalEntry> query)
     {

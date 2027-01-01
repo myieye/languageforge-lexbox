@@ -19,7 +19,8 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
     /// what FieldWorks makes of the two: people also copy a text before they delete a sense, or write one that has its words.
     /// </summary>
     /// <param name="formsOf">the headword and allomorphs of an entry in FieldWorks</param>
-    public static MergedEntries Find(Entry[] before, Entry[] after, Func<Guid, MultiString[]> formsOf)
+    /// <param name="hasCustomTextsOf">whether the first one has the custom texts of the second one</param>
+    public static MergedEntries Find(Entry[] before, Entry[] after, Func<Guid, MultiString[]> formsOf, Func<IHasCustomFields, IHasCustomFields, bool> hasCustomTextsOf)
     {
         var sensesAfter = after.SelectMany(e => e.Senses.Select(s => (Entry: e, Sense: s))).ToDictionary(s => s.Sense.Id);
         var entriesAfter = after.ToDictionary(e => e.Id);
@@ -48,7 +49,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
                 var into = entriesAfter[intoId];
                 var hasAllSenses = entry.Senses.All(s => sensesAfter.ContainsKey(s.Id) || senses.ContainsKey(s.Id) || into.Senses.Any(other => HasTextsOf(other, s)));
                 if (hasAllSenses && HasFormOf(entry, intoId)
-                    && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning))
+                    && MergedTexts.HasAll(into.Note, entry.Note) && MergedTexts.HasAll(into.LiteralMeaning, entry.LiteralMeaning) && hasCustomTextsOf(into, entry))
                 {
                     entries[entry.Id] = intoId;
                     continue;
@@ -74,7 +75,7 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
             }
         }
 
-        static bool HasBecomePartOf(Sense into, Sense intoBefore, Sense sense, Sense[] gone) =>
+        bool HasBecomePartOf(Sense into, Sense intoBefore, Sense sense, Sense[] gone) =>
             HasTextsOf(into, sense) && sense.SemanticDomains.All(d => into.SemanticDomains.Any(o => o.Id == d.Id))
             && (MergedTexts.IsAnyJoined(into.Gloss, intoBefore.Gloss, sense.Gloss, [.. gone.Select(s => s.Gloss)])
                 || MergedTexts.IsAnyJoined(into.Definition, intoBefore.Definition, sense.Definition, [.. gone.Select(s => s.Definition)]));
@@ -82,9 +83,9 @@ public record MergedEntries(IReadOnlyDictionary<Guid, Guid> Entries, IReadOnlyDi
         static IEnumerable<Guid> PartsOf(Sense sense) => sense.ExampleSentences.Select(e => e.Id).Concat(sense.Pictures.Select(p => p.Id));
         static Guid? TheOnly(IEnumerable<Guid> ids) => ids.Distinct().Take(2).ToArray() is [var id] && id != Guid.Empty ? id : null;
         // Without any text there is nothing to tell by
-        static bool HasTextsOf(Sense into, Sense sense) =>
+        bool HasTextsOf(Sense into, Sense sense) =>
             (sense.Gloss.Values.Values.Any(text => !string.IsNullOrEmpty(text)) || sense.Definition.Values.Any(text => !text.IsEmpty))
-            && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition);
+            && MergedTexts.HasAll(into.Gloss, sense.Gloss) && MergedTexts.HasAll(into.Definition, sense.Definition) && hasCustomTextsOf(into, sense);
         // It becomes an allomorph, or fills up the headword when the two don't differ in the first writing system
         bool HasFormOf(Entry entry, Guid intoId) => formsOf(intoId).Any(form => MergedTexts.IsFormWith(form, entry.LexemeForm));
         // Homographs have no such sign: the headword of the one that stays is the same already

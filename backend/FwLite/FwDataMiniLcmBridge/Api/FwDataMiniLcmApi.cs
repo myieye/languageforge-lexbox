@@ -367,7 +367,8 @@ public partial class FwDataMiniLcmApi(
     {
         return Cache.LangProject.AllPartsOfSpeech
             .OrderBy(p => p.Name.BestAnalysisAlternative.Text)
-            .Select(FromLcmPartOfSpeech));
+            .ToAsyncEnumerable()
+            .Select(FromLcmPartOfSpeech);
     }
 
     public Task<PartOfSpeech?> GetPartOfSpeech(Guid id)
@@ -549,7 +550,8 @@ public partial class FwDataMiniLcmApi(
             SemanticDomainRepository
             .AllInstances()
             .OrderBy(LcmHelpers.GetSemanticDomainCode)
-            .Select(FromLcmSemanticDomain));
+            .ToAsyncEnumerable()
+            .Select(FromLcmSemanticDomain);
     }
 
     public Task<SemanticDomain?> GetSemanticDomain(Guid id)
@@ -691,7 +693,8 @@ public partial class FwDataMiniLcmApi(
         return
             MorphTypeRepository
             .AllInstances()
-            .Select(FromLcmMorphType));
+            .ToAsyncEnumerable()
+            .Select(FromLcmMorphType);
     }
 
     public Task<MorphType?> GetMorphType(Guid id)
@@ -936,7 +939,8 @@ public partial class FwDataMiniLcmApi(
         if (!SenseRepository.TryGetObject(senseId, out var sense)) return AsyncEnumerable.Empty<ReversalEntry>();
         return sense.ReferringReversalIndexEntries
             .Distinct()
-            .Select(FromLcmReversalEntry));
+            .ToAsyncEnumerable()
+            .Select(FromLcmReversalEntry);
     }
 
     public Task<ReversalIndex[]> GetReversalIndexes()
@@ -2138,7 +2142,7 @@ public partial class FwDataMiniLcmApi(
             () =>
             {
                 lexEntry.KeepMsasWithinTheirEntries();
-            () => DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses));
+                DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses);
             });
         return Task.CompletedTask;
     }
@@ -2358,15 +2362,13 @@ public partial class FwDataMiniLcmApi(
             return;
         }
 
-        // not Add: that lists a sense that is already last a second time
+        AddOrMoveToEnd(lexEntry.SensesOS, lexSense);
     }
 
     /// <summary>Liblcm moves an item that is already in the sequence, except the last one: that one is then in it twice</summary>
     private static void AddOrMoveToEnd<T>(ILcmOwningSequence<T> sequence, T item) where T : class, ICmObject
     {
         if (sequence.LastOrDefault() != item) sequence.Add(item);
-        lexEntry.SensesOS.Insert(lexEntry.SensesOS.Count, lexSense);
-        AddOrMoveToEnd(lexEntry.SensesOS, lexSense);
     }
 
     // inserting/adding also re-parents an example currently owned by a different sense (LCM owning sequences move on insert)
@@ -2580,9 +2582,8 @@ public partial class FwDataMiniLcmApi(
             {
                 lexSense.Entry.KeepMsasWithinTheirEntries();
                 PromoteSubsenses(lexSense);
-            () => DeleteWithEmptiedVariantRefs(lexSense, lexSense.AllSenses));
+                DeleteWithEmptiedVariantRefs(lexSense, lexSense.AllSenses);
             });
-                lexSense.Delete();
         return Task.CompletedTask;
     }
 

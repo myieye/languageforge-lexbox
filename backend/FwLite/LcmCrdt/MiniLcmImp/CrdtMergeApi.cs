@@ -3,8 +3,11 @@ using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LcmCrdt.Merging;
+using LcmCrdt.Utils;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MiniLcm.Exceptions;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Config;
@@ -14,7 +17,7 @@ namespace LcmCrdt.MiniLcmImp;
 
 public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel, IOptions<HarmonyConfig> harmonyConfig)
 {
-    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         // Someone may have deleted or moved something since the user saw it
@@ -29,11 +32,22 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             if (senses.All(s => s.Id != id)) throw NotFoundException.ForType<Sense>(id);
         }
 
-        var edits = EntryMerge.ChosenValues(source, target, result, combinedSenses).ToArray();
+        var customTexts = (await CustomTexts(repo)).MergeEntries(current, senses, source, target, result, combinedSenses, customTextsChosen);
+        IChange[] edits = [.. EntryMerge.ChosenValues(source, target, result, combinedSenses), .. customTexts];
         Guid[] ids = [source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)];
         await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), await EntryMerge.AllMergedInto(dataModel, ids), edits, await GetSeenCommits(repo, ids, [source, target], current)));
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
+
+    public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddChange(await EntryMerge.Delete<T>(dataModel, id));
+
+    /// <summary>Ordinary edits in one commit, for <see cref="LateEditsOfMerged"/></summary>
+    internal async Task AddEdits(IChange[] edits, Guid takenAlongFrom)
+    {
+        await harmonyChangeWriter.AddCommit(edits, metadata => CommitHelpers.StampAsTakenAlong(metadata, takenAlongFrom));
+    }
+
+    private static async Task<CustomTextMerge> CustomTexts(MiniLcmRepository repo) => new(await repo.CustomFieldDefinitions.ToArrayAsyncEF());
 
     /// <summary>
     /// The same merge as somebody made it in FieldWorks: without checks or chosen values, because the sync brings those.
@@ -84,16 +98,20 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         }
         return [.. commitIds.Except(unseen)];
 
-        async Task FindUnseen<T>(T seen, T now, Func<T, T, IEnumerable<IChange>> diff) where T : class, IMergeable
+        async Task FindUnseen<T>(T seen, T now, Func<T, T, IEnumerable<IChange>> diff) where T : class, IMergeable, IHasCustomFields
         {
-            var changed = EntryMerge.FieldsOf(diff(seen, now)).ToHashSet();
+            var changed = Fields(seen, now).ToHashSet();
             if (changed.Count == 0) return;
             foreach (var commitId in commitIds)
             {
                 if (await dataModel.GetBeforeCommit<T>(commitId, seen.Id) is not { } before) continue;
                 var after = await dataModel.GetAtCommit<T>(commitId, seen.Id);
-                if (changed.Overlaps(EntryMerge.FieldsOf(diff(before, after)))) unseen.Add(commitId);
+                if (changed.Overlaps(Fields(before, after))) unseen.Add(commitId);
             }
+
+            // Not every caller has read the custom texts
+            IEnumerable<string> Fields(T before, T after) => EntryMerge.FieldsOf(diff(before, after))
+                .Concat(seen.CustomFields is null ? [] : CustomFieldValues.Diff(before.CustomFields ?? new(), after.CustomFields ?? new()).Select(t => $"{t.FieldId}/{t.Ws}"));
         }
     }
 
@@ -149,11 +167,26 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<T?> GetEvenIfMerged<T>(Guid id) where T : class, IMergeable =>
         await dataModel.GetLatest<T>(id) is { } latest && (latest.DeletedAt is null || latest.Merged is not null) ? latest : null;
 
-    /// <summary>Whether an entry or sense was merged into this one, and is still merged</summary>
-    public async Task<bool> HasMerged(Guid id) => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere.Length: > 0 };
+    /// <summary>
+    /// The custom texts of a merged entry or sense that its merge didn't take along, because its author's app didn't know the field or the text yet.
+    /// Whoever knew them has written them, or something else, in the merge.
+    /// </summary>
+    /// <returns>what to set on the one it is in now</returns>
+    public async Task<CustomFieldText[]> FindCustomTextsLeftBehind<T>(Guid mergedId, T into) where T : class, IMergeable, IHasCustomFields
+    {
+        if (await dataModel.GetLatest<T>(mergedId) is not { Merged: { IntoId: var intoId, CommitId: var commitId }, CustomFields.Texts.Count: > 0 } merged) return [];
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var customTexts = await CustomTexts(repo);
+        var missing = customTexts.Missing(merged, into);
+        if (missing.Length == 0) return [];
+        await using var after = await dataModel.OpenAtCommit(commitId);
+        if (await after.Get<T>(intoId) is not { } intoThen) return [];
+        var missingThen = customTexts.Missing(merged, intoThen).Select(t => t.FieldId).ToHashSet();
+        missingThen.ExceptWith((await repo.GetEditsOfMerges(commitId)).Where(e => e.EntityId == intoId).OfType<ISetCustomFieldTextChange>().Select(e => e.FieldId));
+        return [.. missing.Where(t => missingThen.Contains(t.FieldId) && !WasJoinedSince(t))];
 
-    /// <summary>With all that this device knows was merged into it</summary>
-    public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddChange(await EntryMerge.Delete<T>(dataModel, id));
+        bool WasJoinedSince(CustomFieldText text) => CustomTextMerge.HasWords(into, merged, text) && !CustomTextMerge.HasWords(intoThen, merged, text);
+    }
 
     /// <summary>Whether Lexbox has the merge of this entry, so that FieldWorks can have it too. False if it isn't merged</summary>
     public async Task<bool> IsMergeSynced(Guid mergedEntryId)
@@ -166,8 +199,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     public async Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
         var undo = await PlanUndo(mergedEntryId);
-        if (undo.Changes.Length > 0) await harmonyChangeWriter.AddCommit(undo.Changes);
         await using var repo = await repoFactory.CreateRepoAsync();
+        if (undo.Changes.Length > 0) await harmonyChangeWriter.AddCommit(undo.Changes);
         var entry = await repo.GetEntry(mergedEntryId) ?? throw NotFoundException.ForType<Entry>(mergedEntryId);
         return [entry, .. await repo.GetEntriesByIds([.. undo.OtherEntryIds])];
     }
@@ -182,7 +215,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         await using var repo = await repoFactory.CreateRepoAsync();
         await using var before = await dataModel.OpenBeforeCommit(merged.CommitId) ?? throw new InvalidOperationException("Nothing comes before the merge");
         await using var after = await dataModel.OpenAtCommit(merged.CommitId);
-        var undo = new EntryMergeUndo(dataModel, repo, before, after, entry);
+        var undo = new EntryMergeUndo(dataModel, repo, before, after, entry, await CustomTexts(repo));
         return (await undo.Plan(), await undo.GetOtherEntries());
     }
 }
