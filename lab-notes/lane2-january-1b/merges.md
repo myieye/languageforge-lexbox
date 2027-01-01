@@ -21,7 +21,7 @@ For shared-out work (`SplitWork`), `RawMerge` must come to the real later commit
 
 ## 3. Results
 
-- **Real merges:** 63 directions ok, 32 merges. All 14 in which both sides changed the same entry are in it, both ways round. The last result of each case counts: three first failed through a fault or a missing reason in the test, and passed when run again. The rest of the 49 haven't been run.
+- **Real merges:** 32 of the 49, both ways round, 64 runs, all clean. All 14 in which both sides changed the same entry are in it, both ways round. The last result of each case counts: three first failed through a fault or a missing reason in the test, and passed when run again. The rest of the 49 haven't been run.
 - **Shared-out work:** seeds 1 to 23. 18 are clean. Seeds 12, 19 and 21 have open findings, see below. Seeds 2 and 3 only had new texts in word analyses after a meaning had moved. That has a reason now, but the two weren't run again.
 - No edit of either side was missing without a conflict.
 - **CI:** one real merge (45 s) and one seed (92 s), both measured beside other long runs. Under two minutes on a quiet machine is likely, but not measured.
