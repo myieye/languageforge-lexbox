@@ -73,6 +73,21 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         project.ShouldHaveDroppedTheMerge();
     }
 
+    /// <summary>By this id the next sync knows whether a merge that was stopped has reached the repository</summary>
+    [Fact]
+    public async Task TheCommitHasTheIdOfTheMerge()
+    {
+        const string message = "FieldWorks Lite sync 0a1b2c3d";
+        using var project = projects.AfterSendReceive.Copy();
+        await project.ChangeOurGloss("ours, new");
+
+        (await project.SendReceiveAs(message)).Output.Should().Contain("Sync success");
+
+        (await SendReceiveHelpers.ContainsCommit(project.FwData.ProjectFolder, message)).Should().BeTrue();
+        (await SendReceiveHelpers.ContainsCommit(project.FwData.ProjectFolder, "FieldWorks Lite sync ffffffff")).Should().BeFalse();
+        project.Hg("log -r . -T {user}").Should().Be("FieldWorks Lite", "HasMovedToNewerModel tells our commits by it");
+    }
+
     /// <summary>
     /// Whether an error on the way counts is decided by what Chorus and LfMergeBridge write, so this asks them.
     /// The sync must not go on as if FieldWorks had the merge when the hub refused it.
@@ -507,6 +522,9 @@ public sealed class InterruptedSendReceiveTests(InterruptedSendReceiveTests.Proj
         // Success would be false: Chorus can pull from a folder like this hub, but not push to it, and reports that
         public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceive(IProgress? progress = null) =>
             SendReceiveHelpers.SendReceive(FwData, HubName, $"{_folder.FullName}/", progress: progress ?? new NullProgress());
+
+        public Task<SendReceiveHelpers.LfMergeBridgeResult> SendReceiveAs(string commitMessage) =>
+            SendReceiveHelpers.SendReceive(FwData, HubName, $"{_folder.FullName}/", commitMessage: commitMessage);
 
         /// <summary>Chorus takes a folder for a USB drive. A hub with an address works as Lexbox does.</summary>
         public async Task<(SendReceiveHelpers.LfMergeBridgeResult Result, string Progress)> SendReceiveWithServedHub(bool acceptsPushes)
