@@ -608,6 +608,30 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         oldEntry.MorphoSyntaxAnalysesOC.Should().BeEquivalentTo(usedByRule ? [nounMsa] : Array.Empty<IMoMorphSynAnalysis>());
     }
 
+    /// <summary>liblcm deletes grammatical info that only texts and a stem name use as soon as one text gets another, and clears it in all others</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MovingASense_LeavesOtherTextsTheirGrammaticalInfo(bool usedByStemName)
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var oldEntry = await CreateEntry(MorphTypeKind.Suffix, 2);
+        var newEntry = await CreateEntry(MorphTypeKind.Suffix, 1);
+        SetMsa<IMoInflAffMsa>(oldEntry, msa => msa.PartOfSpeechRA = verb);
+        var nounMsa = Edit(() => Create<IMoInflAffMsa>(oldEntry.MorphoSyntaxAnalysesOC.Add));
+        Edit(() => nounMsa.PartOfSpeechRA = noun);
+        var moved = oldEntry.SensesOS[0];
+        var textOfMoved = CreateMorphBundle(nounMsa, moved);
+        var textOfOther = CreateMorphBundle(nounMsa, oldEntry.SensesOS[1]);
+        if (usedByStemName) Edit(() => Create<IMoStemName>(noun.StemNamesOC.Add).DefaultAffixRA = nounMsa);
+
+        await _api.MoveSense(newEntry.Guid, moved.Guid, new BetweenPosition(null, null), MoveKind.Reparent);
+
+        textOfMoved.MsaRA.Owner.Should().Be(newEntry);
+        textOfOther.MsaRA.Should().BeAssignableTo<IMoInflAffMsa>().Which.PartOfSpeechRA.Should().Be(noun);
+    }
+
     /// <summary>liblcm deletes an MSA that only a stem name uses. Through the wrong entry, so that its own entry still listed it in the file</summary>
     [Theory]
     [InlineData(true)]

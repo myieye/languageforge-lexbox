@@ -110,14 +110,14 @@ public static class MorphoSyntaxExtensions
     }
 
     /// <summary>
-    /// Text analyses of a sense that moves get its MSA. liblcm deletes an MSA that no sense uses as soon as one analysis gets another,
+    /// Text analyses of a sense that moves get its MSA. liblcm deletes an MSA that no sense or rule uses as soon as one analysis gets another,
     /// and clears it in all others. Those of other senses, or without one, get a copy.
     /// </summary>
     private static void KeepMsasThatOnlyTextsName(ILexSense[] senses)
     {
         var msas = senses.SelectMany(sense => sense.ReferringObjects.OfType<IWfiMorphBundle>()).Select(bundle => bundle.MsaRA).OfType<IMoMorphSynAnalysis>().Distinct().ToArray();
         foreach (var msa in msas) KeepMsaWithinItsEntry(msa);
-        foreach (var msa in msas.Where(msa => msa.Owner is ILexEntry && msa.ReferringObjects.All(user => user is IWfiMorphBundle)).ToArray())
+        foreach (var msa in msas.Where(msa => msa.Owner is ILexEntry && !msa.ReferringObjects.Any(IsCountedByLiblcm)).ToArray())
         {
             var others = msa.ReferringObjects.OfType<IWfiMorphBundle>().Where(bundle => !senses.Contains(bundle.SenseRA)).ToArray();
             if (others.Length == 0) continue;
@@ -142,10 +142,8 @@ public static class MorphoSyntaxExtensions
         var usersElsewhere = msa.ReferringObjects.OfType<ILexSense>().Where(sense => sense.Entry != msa.Owner);
         foreach (var users in usersElsewhere.GroupBy(sense => sense.Entry).ToArray())
         {
-            // not CanDelete: whether liblcm counts senses of other entries there depends on its version.
-            // Only what liblcm counts: it deletes the MSA although anything else uses it, such as a stem name
-            var isNeededByItsEntry = msa.ReferringObjects
-                .Any(user => user is ILexSense sense ? sense.Entry == msa.Owner : user is IMoMorphAdhocProhib or IMoMorphSynAnalysis);
+            // not CanDelete: whether liblcm counts senses of other entries there depends on its version
+            var isNeededByItsEntry = msa.ReferringObjects.Any(user => IsCountedByLiblcm(user) && !(user is ILexSense sense && sense.Entry != msa.Owner));
             if (isNeededByItsEntry)
             {
                 var copy = CopyMsa(msa, users.Key);
@@ -158,6 +156,9 @@ public static class MorphoSyntaxExtensions
             }
         }
     }
+
+    /// <summary>It deletes an MSA although anything else uses it, such as a text analysis or a stem name</summary>
+    private static bool IsCountedByLiblcm(ICmObject user) => user is ILexSense or IMoMorphAdhocProhib or IMoMorphSynAnalysis;
 
     /// <summary>
     /// The text analyses that have the MSA of the sense get the copy too.
