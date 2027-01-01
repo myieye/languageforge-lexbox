@@ -1,3 +1,4 @@
+using FwLiteShared.LocalSync;
 using System.Data;
 using System.Net;
 using System.Text;
@@ -650,6 +651,18 @@ public class SyncServiceTests : IAsyncLifetime
 
         failed.LastStatus.Should().Be(SyncStatus.UnknownError);
         _lexbox.Commits.Count.Should().Be(onServer);
+        (await failed.Sync.CountUnsentChanges()).Should().Be(1);
+        var wifi = failed.Scope.ServiceProvider.GetRequiredService<LocalSyncHost>();
+        await wifi.Invoking(h => h.GetSyncState(ProjectId)).Should().ThrowAsync<ProjectUpgradeFailedException>();
+        await wifi.Invoking(h => h.GetChanges(ProjectId, new SyncState(new Dictionary<Guid, long>()))).Should().ThrowAsync<ProjectUpgradeFailedException>();
+        await wifi.Invoking(h => h.AddRange(ProjectId, [])).Should().ThrowAsync<ProjectUpgradeFailedException>();
+
+        // It fails at the next start too, and what was typed is still there
+        var stillFull = await CopyProject(failed);
+        await failed.Scope.DisposeAsync();
+        failed = await StartApp(stillFull);
+        await failed.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<ProjectUpgradeFailedException>();
+        (await failed.Api.GetEntry(merged.Id))!.Note["en"].GetPlainText().Should().Be("typed after the update");
         (await failed.Sync.CountUnsentChanges()).Should().Be(1);
 
         var afterRestart = await CopyProject(failed);
