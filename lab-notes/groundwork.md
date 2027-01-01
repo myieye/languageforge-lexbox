@@ -1,6 +1,6 @@
 # Groundwork release: rollout page
 
-State of January 1, 2027. Nothing here is merged. `claude/lab-groundwork-faults` is the release in one piece. [What it holds](groundwork/contents.md), [what was tested](groundwork/README.md).
+State of January 1, 2027. Nothing here is merged. `claude/lab-groundwork-together` is the release in one piece. [What it holds](groundwork/contents.md), [what was tested](groundwork/README.md).
 
 It prepares every project, once, for new kinds of changes, and closes several ways to lose data in the sync with FieldWorks. *FwHeadless* is the server program that does that sync. *Harmony* is the library that stores the changes.
 
@@ -15,7 +15,7 @@ Merge nothing from this page before both halves of round 1 are out: the release 
 ## Before round 2: bring the code over
 1. **Harmony's** fork pull requests to sillsdev/harmony, in this order: 13 (c9671ea), 14 (d5ff1be), 15 (a2748b9), 16 (f2320eb, it contains 4), 2 (a249534), 9 (804c86c), and of 7 only the commit 2b8541e. On 836c9ac nothing conflicts in this order, and the result is exactly the copy in `backend/harmony`. Each merge publishes a package `0.2.1-rc.<number>`.
 2. **Lexbox** as one patch, not as single pull requests. Merged one by one they give other code than what was tested, without a conflict:
-   `git diff --binary a4187395b claude/lab-groundwork-faults -- . ':!backend/harmony' ':!lab-notes' > release.patch`, then `git apply --3way release.patch`
+   `git diff --binary a4187395b claude/lab-groundwork-together -- . ':!backend/harmony' ':!lab-notes' > release.patch`, then `git apply --3way release.patch`
 3. Put the last Harmony number into `backend/Directory.Packages.props`, in three lines. Let CI run.
 
 ## On the day
