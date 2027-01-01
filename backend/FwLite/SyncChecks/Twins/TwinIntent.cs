@@ -9,6 +9,8 @@ public partial class TwinSide
     private static readonly Guid UnspecifiedComplexForm = new("fec038ed-6a8c-4fa5-bc96-a4f515a98c50");
     private static readonly Guid UnspecifiedVariant = new("3942addb-99fd-43e9-ab7d-99025ceb0d4e");
 
+    private readonly Dictionary<Guid, Entry> _hidden = [];
+
     /// <summary>
     /// The entries as they have to be after a step: what it says is done, and nothing else has changed. Both sides could be wrong in the same way.
     /// Only as much as <see cref="TwinFacts"/> looks at.
@@ -18,6 +20,7 @@ public partial class TwinSide
         var entries = Shown.Entries.Select(e => e.Copy()).ToList();
         var parts = step.Split(" & ").Select(TwinStep.Parse).ToArray();
         var withParts = entries.Where(e => e.Components.Count > 0).Select(e => e.Id).ToHashSet();
+        var withoutType = entries.SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0).Select(v => (v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)).ToHashSet();
         switch (parts[0])
         {
             case ["add", ['e', ..] name]:
@@ -74,6 +77,12 @@ public partial class TwinSide
                 entries.Remove(source);
                 entries[entries.IndexOf(target)] = MergeResult(source, target);
                 target = With(target.Id);
+                // The screen can't show custom fields, so those of the other word are added
+                foreach (var (field, texts) in source.CustomFields?.Texts ?? [])
+                {
+                    var own = (target.CustomFields ??= new()).Texts;
+                    if (!own.ContainsKey(field)) own[field] = texts.Copy();
+                }
                 // What was linked to the word that is gone is linked to the one that stays, once, and not to itself
                 target.Components.AddRange(source.Components);
                 target.VariantOf.AddRange(source.VariantOf);
@@ -109,6 +118,22 @@ public partial class TwinSide
         // A word can't be made of its own sense, so that link goes when the sense comes
         foreach (var entry in entries.Where(_ => parts[0] is ["move" or "merge", ..]))
         {
+            if (parts[0] is ["move", ..])
+            {
+                // It is only not shown as long as the sense is there
+                if (_hidden.Remove(entry.Id, out var hidden))
+                {
+                    entry.Components.AddRange(hidden.Components.Where(c => entry.Components.All(own => own.ComponentSenseId != c.ComponentSenseId)));
+                    entry.VariantOf.AddRange(hidden.VariantOf.Where(v => entry.VariantOf.All(own => own.MainSenseId != v.MainSenseId)));
+                }
+                Entry toHide = new()
+                {
+                    Id = entry.Id,
+                    Components = [.. entry.Components.Where(c => entry.Senses.Any(s => s.Id == c.ComponentSenseId))],
+                    VariantOf = [.. entry.VariantOf.Where(v => entry.Senses.Any(s => s.Id == v.MainSenseId))],
+                };
+                if (toHide.Components.Count + toHide.VariantOf.Count > 0) _hidden[entry.Id] = toHide;
+            }
             entry.Components.RemoveAll(c => entry.Senses.Any(s => s.Id == c.ComponentSenseId));
             entry.VariantOf.RemoveAll(v => entry.Senses.Any(s => s.Id == v.MainSenseId));
         }
@@ -123,7 +148,7 @@ public partial class TwinSide
             }
         }
         // As FLEx: a word becomes an unspecified complex form with its first component if it has no type, and a root becomes a stem. A real type takes the place of "unspecified".
-        foreach (var entry in entries.Where(_ => !parts[0].Has("as given") && parts[0] is not ["merge" or "move", ..]))
+        foreach (var entry in entries.Where(_ => !parts[0].Has("as given") && (parts.Length > 1 || parts[0] is not ["merge" or "move", ..])))
         {
             if (entry.Components.Count > 0 && !withParts.Contains(entry.Id))
             {
@@ -134,7 +159,7 @@ public partial class TwinSide
             if (entry.ComplexFormTypes.Count > 1 && Shown.Entries.Any(e => e.Id == entry.Id && e.ComplexFormTypes is [var only] && only.Id == UnspecifiedComplexForm)) entry.ComplexFormTypes.RemoveAll(t => t.Id == UnspecifiedComplexForm);
         }
         // A variant without a type is an unspecified one
-        foreach (var link in entries.Where(_ => !parts[0].Has("as given")).SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0)) link.Types.Add(new() { Id = UnspecifiedVariant });
+        foreach (var link in entries.Where(_ => !parts[0].Has("as given") && parts[0] is not ["merge", ..]).SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0 && !withoutType.Contains((v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)))) link.Types.Add(new() { Id = UnspecifiedVariant });
         return entries;
 
         Entry With(Guid id) => entries.Single(e => e.Id == id);

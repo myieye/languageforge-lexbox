@@ -110,7 +110,7 @@ public class TwinRun
         // Not with a place in a list, because only the sync repeats those
         if (step == Again) return _steps.Count > 0 && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant", ..] and { Before: null };
         // What can be taken back by saving the entry as it was. Only FwLite can undo a merge.
-        if (step == Undo) return _steps.Count > 0 && !_wasRefused && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant" or "merge", ..];
+        if (step == Undo) return _steps.Count > 0 && !_wasRefused && TwinStep.Parse(_steps[^1].Split(" & ")[0]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant" or "merge", ..];
         foreach (var part in step.Split(" & ").Select(TwinStep.Parse))
         {
             var (used, made) = part.Objects();
@@ -124,7 +124,7 @@ public class TwinRun
     /// <summary>An edit and its undo leave no trace.</summary>
     private async Task<IReadOnlyList<Finding>> DoUndo()
     {
-        var (step, flexBefore, fwLiteBefore) = (TwinStep.Parse(_steps[^2]), _before, _fwLiteBefore);
+        var (step, flexBefore, fwLiteBefore) = (TwinStep.Parse(_steps[^2].Split(" & ")[0]), _before, _fwLiteBefore);
         var kind = $"undo {KindOf(_steps[^2])}";
         Exception? refusal;
         if (step is ["merge", var gone, ..])
@@ -141,6 +141,8 @@ public class TwinRun
                 await FwLite.Undo(fwLiteBefore, entry);
             });
         }
+        // FieldWorks can't take a morph type away either
+        if (refusal is FluentValidation.ValidationException && flexBefore.Entries.Any(e => e.MorphType == MorphTypeKind.Unknown && Flex.EntryWith(e.Id).MorphType != MorphTypeKind.Unknown)) return [];
         if (refusal is not null)
         {
             Details = Short(refusal);
@@ -178,7 +180,7 @@ public class TwinRun
         }
         if (step == "reopen")
         {
-            var before = Flex.Shown;
+            var before = _before = Flex.Shown;
             await _projects.Reopen();
             Flex = new(_projects.Flex, isFlex: true);
             await ReadAll();
@@ -196,7 +198,10 @@ public class TwinRun
         var start = Stopwatch.GetTimestamp();
         var flexRefusal = await Refusal(() => Flex.Do(step));
         start = TwinTimes.Add("edit in FieldWorks", start);
-        var fwLiteRefusal = await Refusal(() => FwLite.Do(step));
+        if (flexRefusal is null && TwinStep.Parse(step) is ["ws", "add", var code, var type, ..])
+            FwLite.NewWritingSystem = await _projects.Flex.GetWritingSystem(code, Enum.Parse<WritingSystemType>(type));
+        // FwLite has no allomorphs, so it can't refuse one
+        var fwLiteRefusal = kind == "allomorph" ? flexRefusal : await Refusal(() => FwLite.Do(step));
         start = TwinTimes.Add("edit in FwLite", start);
         TwinTimes.AddStep(flexRefusal is not null || fwLiteRefusal is not null);
         _wasRefused = flexRefusal is not null;
@@ -267,6 +272,7 @@ public class TwinRun
         Details = $"FieldWorks: {(flexRefusal is null ? flex : Short(flexRefusal))}\nFwLite:     {(fwLiteRefusal is null ? fwLite : Short(fwLiteRefusal))}\n{TwinRules.Print(FwLite.Shown, nameof(ProjectSnapshot.Entries))}";
         if (TwinRules.Refused(flexRefusal, fwLiteRefusal) is { } refused) return [new(FindingKind.RefusedByOne, $"{kind}: {refused}")];
         if (flex == fwLite) return [];
+        if (TwinStep.Parse(step) is ["glosses", _, var searched] && await OnlyFoundByAllomorph($"find {searched}")) return [];
         if (step.StartsWith("find ") && await OnlyFoundByAllomorph(step)) return [];
         var what = flex.Split(' ').Order().SequenceEqual(fwLite.Split(' ').Order()) ? "the order" : "what is found";
         return [new(FindingKind.TwinsDiffer, $"{kind}: {what}{TwinStep.Parse(step).ReadKind}")];

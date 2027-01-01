@@ -41,21 +41,32 @@ public static class TwinReads
         ["translation-has-a"] = "Senses.ExampleSentences.Translations.Text[en]=*a",
     };
 
-    /// <summary>Every operator on every field. Texts only have letters, so nothing has to be escaped.</summary>
+    /// <summary>Every field, with the operators that the app uses. Those of Gridify itself can't give the same on both sides, see <see cref="TextFilter"/>.</summary>
     public static string RandomFilter(Random random)
     {
-        string[] words = ["a", "b", "ab", "Ab", "A"];
-        var part = random.Next(4) == 0 ? Pick(WithoutText) : $"{Pick(TextFields)}[{Pick("en", "pt", "seh", "ar", "en pt")}]{Pick(Operators)}{Pick([.. words, ""])}";
+        var part = random.Next(6) switch
+        {
+            0 or 1 => Pick(WithoutText),
+            2 => $"{Pick([.. TextFields, .. CustomFields])}{Pick("=", "!=")}",
+            3 => $"{Pick(CustomFields)}#di*{Pick(Words)}",
+            4 => $"{Pick(TextFields)}!={Pick(Words)}",
+            _ => $"{Pick(TextFields)}#{Pick("", "i", "d", "di")}{Pick("*", "^", "$", "=")}{Pick(Words)}",
+        };
         return random.Next(3) > 0 ? part : $"{part}{Pick("|", ";")}{Pick(WithoutText)}";
 
         string Pick(params string[] choices) => choices[random.Next(choices.Length)];
     }
 
-    private static readonly string[] Operators = ["=", "!=", "=*", "!*", "^", "!^", "$", "!$", "#*", "#^", "#$", "#=", "#i*", "#i^", "#i$", "#i=", "#d*", "#d^", "#d$", "#d=", "#di*", "#di^", "#di$", "#di="];
+    private static readonly string[] Words = ["a", "b", "ab", "Ab", "A"];
     private static readonly string[] TextFields =
     [
-        "LexemeForm", "CitationForm", "LiteralMeaning", "Note", "Senses.Gloss", "Senses.Definition", "Senses.ExampleSentences.Sentence",
-        "Senses.ExampleSentences.ExistingSentence", "Senses.ExampleSentences.SentenceTranslation", "Senses.ExampleSentences.Translations.Text",
+        .. from field in new[] { "LexemeForm", "CitationForm", "Senses.ExampleSentences.Sentence", "Senses.ExampleSentences.ExistingSentence" } from ws in new[] { "seh", "ar" } select $"{field}[{ws}]",
+        .. from field in new[] { "LiteralMeaning", "Note", "Senses.Gloss", "Senses.Definition", "Senses.ExampleSentences.SentenceTranslation", "Senses.ExampleSentences.Translations.Text" } from ws in new[] { "en", "pt" } select $"{field}[{ws}]",
+    ];
+    private static readonly string[] CustomFields =
+    [
+        .. from field in new[] { (CustomFieldFilter.EntryPath, CustomFieldClass.Entry), (CustomFieldFilter.SensePath, CustomFieldClass.Sense), (CustomFieldFilter.ExamplePath, CustomFieldClass.ExampleSentence) }
+        from name in new[] { "single", "plain" } select $"{field.Item1}[{TwinProjects.CustomField(field.Item2, name).Id}]",
     ];
     private static readonly string[] WithoutText =
     [

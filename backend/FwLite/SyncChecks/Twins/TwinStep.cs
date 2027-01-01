@@ -29,7 +29,7 @@ public partial class TwinStep : IReadOnlyList<string>
     /// <summary>All objects that have to be there for the step, and the ones it makes</summary>
     public (string[] Used, string[] New) Objects()
     {
-        string[] made = [.. _words is ["add", var name, ..] ? [name] : Array.Empty<string>(), .. Extras.Select(e => e.Split(' ')).Where(e => e is ["sense" or "example", _]).Select(e => e[1])];
+        string[] made = [.. _words is ["add" or "reversal", var name, ..] ? [name] : Array.Empty<string>(), .. Extras.Select(e => e.Split(' ')).Where(e => e is ["sense" or "example", _]).Select(e => e[1])];
         var used = ObjectName().Matches(_line).Select(m => m.Value).Except(made).Distinct();
         return ([.. used], made);
     }

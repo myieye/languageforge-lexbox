@@ -34,6 +34,20 @@ public static class TwinKnownFailures
             [new(WroteNothingNew, "set pos alone: FwLite stores SetPartOfSpeechChange")], s => s.Last is [TwinRun.Again]),
         new("Semantic domain taken off twice", "RemoveSemanticDomainFromSense stores a change even if the sense hasn't the domain. What is shown stays right.",
             [new(WroteNothingNew, "take d alone: FwLite stores RemoveSemanticDomainChange")], s => s.Last is [TwinRun.Again]),
+        new("Caption with an empty text", "SenseValidator doesn't look at captions of pictures, so FwLite stores an empty one. FieldWorks stores none.",
+            [new(TwinsDiffer, "add c: Entries.Senses.Pictures.Caption")], s => s.Steps[^1].Contains("caption") && s.Steps[^1].Contains("empty")),
+        new("Name of only a space", "FwLite keeps the name of a list item that is only a space. FieldWorks loses it when the project is closed and opened.",
+            [new(TwinsDiffer, "reopen: VariantTypes.Name")], s => s.Last is ["reopen"] && s.Had(" space")),
+        new("Text of only a space", "FwLite and FieldWorks take a text that is only a space, and FieldWorks loses it when the project is closed and opened.",
+            [new(LostOnSave, "reopen: e lexeme (missing)")], OnlySpacesLost),
+        new("Custom texts merged", "Where both words have a text in a custom field, FieldWorks puts a space between the two, and FwLite a semicolon.",
+            [new(TwinsDiffer, "merge e: Entries.CustomFields.Texts")], s => s.Last is ["merge", ..]),
+        new("Link and its type undone", "Saving a word as it was before it became a complex form takes the type off first. RemoveComplexFormType puts \"unspecified\" in its place while there is a component, and that stays. The same happens when an earlier version is restored.",
+            [new(NotUndone, "undo link e in FwLite: Entries.ComplexFormTypes (extra)")], s => s.Last is [TwinRun.Undo]),
+        new("Homograph undone", "Saving a word as it was also sends its old homograph number. The other word with the form then gets none, so there is a 2 without a 1.",
+            [new(NotUndone, "undo set lexeme in FwLite: Entries.HomographNumber")], s => s.Last is [TwinRun.Undo]),
+        new("Homographs without text", "liblcm also numbers words without any text, if their text was taken away. FwLite doesn't.",
+            [new(TwinsDiffer, "set lexeme patch: Entries.HomographNumber", 2)], HaveNoText),
         new("Publication added twice", "AddPublication stores a change even if the word has the publication. What is shown stays right.",
             [new(WroteNothingNew, "put b alone: FwLite stores AddPublicationChange")], s => s.Last is [TwinRun.Again]),
         new("Publication taken off twice", "RemovePublication stores a change even if the word hasn't the publication. What is shown stays right.",
@@ -54,9 +68,22 @@ public static class TwinKnownFailures
 
     // What is stored without need is one fault for each kind of step. A difference can show up after another kind of step with the same cause, which IsIt looks for.
     private static bool IsSame(Finding finding, Finding known, TwinSituation situation) => finding.Kind == known.Kind
-        && (finding.Kind == WroteNothingNew ? finding.Subject == known.Subject : WithoutStep(finding.Subject) == WithoutStep(known.Subject));
+        && (finding.Kind == LostOnSave || (finding.Kind == WroteNothingNew ? finding.Subject == known.Subject : WithoutStep(finding.Subject) == WithoutStep(known.Subject)));
 
     private static string WithoutStep(string subject) => subject[(subject.IndexOf(": ", StringComparison.Ordinal) + 2)..];
+
+    private static bool HaveNoText(TwinSituation s)
+    {
+        var others = s.FwLite.Entries.ToDictionary(e => e.Id, e => e.HomographNumber);
+        return s.Flex.Entries.Where(e => others.GetValueOrDefault(e.Id) != e.HomographNumber)
+            .All(e => string.IsNullOrWhiteSpace(e.LexemeForm["seh"]) && string.IsNullOrWhiteSpace(e.CitationForm["seh"]));
+    }
+
+    private static bool OnlySpacesLost(TwinSituation s)
+    {
+        var (before, after) = (TwinFacts.Of(s.Before.Entries, plain: true), TwinFacts.Of(s.Flex.Entries, plain: true));
+        return s.Last is ["reopen"] && before.All(f => string.IsNullOrWhiteSpace(f.Value) || after.GetValueOrDefault(f.Key) == f.Value);
+    }
 
     private static Entry? Word(ProjectSnapshot shown, string name) => shown.Entries.SingleOrDefault(e => e.Id == Id(name));
 

@@ -103,8 +103,9 @@ public static class TwinFacts
             facts[$"{e} publications"] = Set(publications.Except(entry.DoNotPublishInRC).Select(p => p.Guid));
             var complexForms = entry.EntryRefsOS.Where(r => r.RefType == LexEntryRefTags.krtComplexForm).ToArray();
             facts[$"{e} types"] = Set(complexForms.SelectMany(r => r.ComplexEntryTypesRS).Select(t => t.Guid));
-            facts[$"{e} components"] = List(complexForms.SelectMany(r => r.ComponentLexemesRS).Select(c => c.Guid));
-            facts[$"{e} variantof"] = Set(entry.EntryRefsOS.Where(r => r.RefType == LexEntryRefTags.krtVariant).SelectMany(r => r.ComponentLexemesRS).Select(c => c.Guid));
+            // Proposed: a word keeps the link to a sense that was moved into it, and the bridge doesn't show it as long as the sense is there, like FwLite
+            facts[$"{e} components"] = List(complexForms.SelectMany(r => r.ComponentLexemesRS).Where(c => c is not ILexSense own || own.Entry != entry).Select(c => c.Guid));
+            facts[$"{e} variantof"] = Set(entry.EntryRefsOS.Where(r => r.RefType == LexEntryRefTags.krtVariant).SelectMany(r => r.ComponentLexemesRS).Where(c => c is not ILexSense own || own.Entry != entry).Select(c => c.Guid));
             facts[$"{e} senses"] = List(entry.SensesOS.Select(s => s.Guid));
             foreach (var sense in entry.SensesOS)
             {

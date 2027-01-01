@@ -50,6 +50,9 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
         };
     }
 
+    /// <summary>What FieldWorks made of a new one, which looks up its name and font. FwLite gets it as from a sync.</summary>
+    public WritingSystem? NewWritingSystem { get; set; }
+
     public Task<string> Ask(string step) => TwinReads.Read(api, TwinStep.Parse(step));
 
     private IEnumerable<ExampleSentence> Examples => Senses.SelectMany(s => s.ExampleSentences);
@@ -155,7 +158,7 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
                 return true;
             }
             case ["ws", "add", var ws, var type, ..]:
-                await api.CreateWritingSystem(new WritingSystem { Id = Id($"w{ws.Sum(c => c)}"), WsId = ws, Type = Enum.Parse<WritingSystemType>(type), Name = ws, Abbreviation = ws, Font = "" }, PlaceOfWs(ws, type, step.Before));
+                await api.CreateWritingSystem((NewWritingSystem ?? new WritingSystem { Id = default, WsId = ws, Type = Enum.Parse<WritingSystemType>(type), Name = ws, Abbreviation = ws, Font = "" }) with { Id = Id($"w{ws.Sum(c => c) + type.Length}") }, PlaceOfWs(ws, type, step.Before));
                 return true;
             case ["ws", "move", var ws, var type, ..]:
                 await api.MoveWritingSystem(ws, Enum.Parse<WritingSystemType>(type), PlaceOfWs(ws, type, step.Before));
