@@ -37,7 +37,7 @@ public class SyncWorkerTests
         var result = await h.RunAsync(new SyncResult(CrdtChanges: 1, FwdataChanges: 1));
 
         result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
-        result.Error.Should().Contain("LexEntry b3c1").And.Contain("'Deleted' does not exist");
+        result.Error.Should().Contain("LexEntry b3c1").And.Contain("'Deleted' does not exist").And.Contain("sync again");
         h.Steps.Should().NotContain([Sync, Import, PostSendReceive, RegenerateSnapshot]);
     }
 
