@@ -60,6 +60,18 @@ export class FieldWorksRepo {
     return (await this.requireEntry(entryId)).entry;
   }
 
+  /** The XML of all entries */
+  async getEntries(): Promise<Map<string, string>> {
+    const lexicon = join(this.dir, 'Linguistics', 'Lexicon');
+    const entries = new Map<string, string>();
+    for (const name of await readdir(lexicon)) {
+      if (!name.endsWith('.lexdb')) continue;
+      const content = await readFile(join(lexicon, name), 'utf8');
+      for (const [entry, id] of content.matchAll(/<LexEntry\s+guid="([^"]+)"[\s\S]*?<\/LexEntry>/g)) entries.set(id, entry);
+    }
+    return entries;
+  }
+
   /** Edits the entry's XML, and sends it like FieldWorks Classic's Send/Receive would */
   async changeEntry(entryId: string, change: (entry: string) => string): Promise<void> {
     const {file, content, start, entry} = await this.requireEntry(entryId);

@@ -12,6 +12,7 @@ export interface LaunchConfig {
   logFile?: string;
   /** Where the projects and the login are kept. The working directory if omitted. */
   dataDir?: string;
+  extraArgs?: string[];
 }
 
 const DEFAULT_LAUNCH_TIMEOUT_MS = 30_000;
@@ -95,6 +96,7 @@ export class FwLiteLauncher {
       '--FwLite:UseDevAssets', 'false',
     ];
     if (config.dataDir) args.push('--LcmCrdt:ProjectPath', config.dataDir, '--Auth:CacheFileName', join(config.dataDir, 'msal.json'));
+    if (config.extraArgs) args.push(...config.extraArgs);
     if (config.logFile) args.push('--FwLiteWeb:LogFileName', config.logFile);
 
     return new Promise((resolve, reject) => {
