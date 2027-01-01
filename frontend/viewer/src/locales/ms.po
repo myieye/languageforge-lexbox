@@ -230,7 +230,7 @@ msgstr "{num, plural, one {# perkataan lagi} other {# perkataan lagi}}"
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "{num, plural, one {Show # more...} other {Show # more...}}"
-msgstr "{num, plural, one {Tunjukkan # lebih banyak...} other {Tunjukkan # lebih banyak...}}"
+msgstr "{num, plural, other {Tunjukkan # lagi...}}"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "You filled in # word"
@@ -691,7 +691,7 @@ msgstr ""
 #. Filter option: clear part of speech filter
 #: src/project/browse/filter/PartOfSpeechSelect.svelte
 msgid "Any part of speech"
-msgstr "Mana-mana bahagian pertuturan"
+msgstr "Mana-mana jenis perkataan"
 
 #. Filter dropdown option
 #. Clears publication filter
@@ -802,7 +802,7 @@ msgstr "Segerakkan automatik"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
-msgstr ""
+msgstr "Segerakkan automatik. Sinkron terakhir: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
@@ -1028,7 +1028,7 @@ msgstr "Projek FieldWorks Klasik"
 #. Button to clear selection
 #: src/lib/components/field-editors/select.svelte
 msgid "clear"
-msgstr "padam"
+msgstr "Kosongkan"
 
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
@@ -1331,7 +1331,7 @@ msgstr "Cipta Projek Contoh"
 #. Submit button in the create custom view dialog.
 #: src/lib/views/custom/CreateCustomViewDialog.svelte
 msgid "Create View"
-msgstr "Buat Pandangan"
+msgstr "Cipta paparan"
 
 #. Activity-log line. {0} = singular noun for a vocabulary object type (e.g. "part of speech", "custom view"); a chip with the created item's name follows.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1436,7 +1436,7 @@ msgstr "Definisi"
 #: src/lib/entry-editor/field-editors/PictureActionsMenu.svelte
 #: src/lib/plugins/PluginsView.svelte
 msgid "Delete"
-msgstr "Hapus"
+msgstr "Padam"
 
 #. Dialog title with item name
 #: src/lib/entry-editor/DeleteDialog.svelte
@@ -1444,7 +1444,7 @@ msgstr "Hapus"
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "Delete {0}"
-msgstr "Hapus {0}"
+msgstr "Padam {0}"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Delete Word"
@@ -1659,7 +1659,7 @@ msgstr ""
 
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Downloading update..."
-msgstr "Muat turun kemas kini..."
+msgstr "Memuat turun kemas kini..."
 
 #. Generic progress message
 #: src/home/Server.svelte
@@ -1723,7 +1723,7 @@ msgstr ""
 #. Dialog title when editing an existing custom view.
 #: src/lib/views/custom/EditCustomViewDialog.svelte
 msgid "Edit Custom View"
-msgstr "Sunting Tinjauan Tersuai"
+msgstr "Sunting paparan tersuai"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Edit Word"
@@ -1809,7 +1809,7 @@ msgstr ""
 #. Example: "Entries missing Definition" shows words without definitions
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Entries missing..."
-msgstr "Entri yang hilang..."
+msgstr "Entri tanpa..."
 
 #: src/project/dashboard/DashboardView.svelte
 msgid "Entries with a part of speech"
@@ -2062,7 +2062,7 @@ msgstr "Maklum Balas & Sokongan"
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
 #: src/project/browse/filter/FieldSelect.svelte
 msgid "Field"
-msgstr "Bidang"
+msgstr "Medan"
 
 #. Section label in custom view form.
 #. Shows checkboxes to select which dictionary fields are visible (grouped by entry, sense, example).
@@ -2416,7 +2416,7 @@ msgstr "Bantuan & Lain-lain"
 #. Radio button option to hide the Dictionary Preview panel in the entry editor. Paired with "Show" and "Pinned".
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Hide"
-msgstr "Sembunyi"
+msgstr "Sembunyikan"
 
 #. Button in the activity view's change preview. It hides again the fields that this change did not modify
 #: src/lib/entry-editor/diff-view/DiffCollapsed.svelte
@@ -2550,7 +2550,7 @@ msgstr ""
 #. Relative timestamp used instead of a duration when the event is less than one unit old, e.g. "Last sync: just now". Lowercase because it is usually substituted into a longer phrase.
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "just now"
-msgstr "sekarang juga"
+msgstr "baru sahaja"
 
 #: src/lib/plugins/studio/LeaveDialog.svelte
 msgid "Keep editing"
@@ -2578,7 +2578,7 @@ msgstr "Perubahan terakhir: #"
 #. Label showing the timestamp of the last local sync in the sync panel. # is replaced by a formatted relative date component (e.g., "5 minutes ago").
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Last sync: #"
-msgstr "Sinkron terakhir: #"
+msgstr "Penyegerakan terakhir: #"
 
 #: src/project/sync/WifiSyncSection.svelte
 msgid "Last synced"
@@ -2629,7 +2629,7 @@ msgstr "Bentuk leksem"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Lexeme form or Citation form is required"
-msgstr "Bentuk leksem atau bentuk sitasi diperlukan."
+msgstr "Bentuk leksem atau bentuk petikan diperlukan."
 
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
@@ -2771,7 +2771,7 @@ msgstr ""
 #. Warning shown in the delete-project confirmation dialog. Markdown link format: [link text]({0}) where {0} = URL to the sync dialog. "Lexbox" is a product name — do not translate.
 #: src/home/HomeView.svelte
 msgid "Make sure your [changes are synced]({0}) to Lexbox."
-msgstr "Pastikan [perubahan anda diselaraskan]({0}) ke Lexbox."
+msgstr "Pastikan [perubahan anda disegerakkan]({0}) ke Lexbox."
 
 #. Detail under "Still opening the project...". After an app update, opening a project can rebuild its data, and closing the app restarts that work.
 #: src/DotnetProjectView.svelte
@@ -2915,7 +2915,7 @@ msgstr "Perkataan hilang {0}"
 #. {0} = field name (Definition, Gloss, Example sentence, etc.)
 #: src/project/browse/filter/MissingSelect.svelte
 msgid "Missing: {0}"
-msgstr "Hilang: {0}"
+msgstr "Tiada: {0}"
 
 #. Section label in the theme picker popup for the light/dark/system mode selector. Options below it: "Light", "Dark", "System".
 #: src/lib/components/ThemePicker.svelte
@@ -2978,7 +2978,7 @@ msgstr ""
 #. Placeholder text in the name input of the custom view form.
 #: src/lib/views/custom/CustomViewForm.svelte
 msgid "My custom view..."
-msgstr "Pandangan tersuai saya..."
+msgstr "Paparan tersuai saya..."
 
 #. Field label for the custom view name input.
 #: src/home/CreateProjectDialog.svelte
@@ -3021,7 +3021,7 @@ msgstr "Baru"
 #. Button label in the manage custom views dialog; opens the create form.
 #: src/lib/views/custom/ManageCustomViewsDialog.svelte
 msgid "New Custom View"
-msgstr "Tampilan Tersuai Baru"
+msgstr "Paparan tersuai baru"
 
 #. Sync status indicator in the FwLite↔Classic sync panel. Shown when there are pending changes waiting to be applied. Paired with "No new data".
 #: src/project/sync/FwClassicSyncView.svelte
@@ -3365,7 +3365,7 @@ msgstr ""
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
-msgstr "Satu komit FieldWorks Classic mungkin terdiri daripada perubahan pada berbilang entri atau medan. Sebaliknya, satu komit mungkin hanya menjejaskan data yang tidak diselaraskan ke FieldWorks Lite."
+msgstr "Satu komit FieldWorks Classic mungkin terdiri daripada perubahan pada berbilang entri atau medan. Sebaliknya, satu komit mungkin hanya menjejaskan data yang tidak disegerakkan ke FieldWorks Lite."
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -3793,7 +3793,7 @@ msgstr ""
 #. Field label: selects which publications an entry appears in.
 #: src/lib/views/entity-config.ts
 msgid "Publish Entry in"
-msgstr "Terbitkan Kemasukan dalam"
+msgstr "Terbitkan entri dalam"
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Publish in"
@@ -3875,7 +3875,7 @@ msgstr "Rakam definisi"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Gloss"
-msgstr "Rakamkan gloss"
+msgstr "Rakam glos"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Lexeme form"
@@ -4088,7 +4088,7 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentThread.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Resolve"
-msgstr "Menyelesaikan"
+msgstr "Selesaikan"
 
 #: src/lib/notifications/NotificationOutlet.svelte
 #: src/lib/updates/UpdateDialogContent.svelte
@@ -4172,7 +4172,7 @@ msgstr "Simpan"
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "Save and apply"
-msgstr "Simpan dan terpakai"
+msgstr "Simpan dan terapkan"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Save as"
@@ -4686,7 +4686,7 @@ msgstr ""
 #. Label showing sync timestamp in activity
 #: src/lib/activity/ActivityItem.svelte
 msgid "Synced: #"
-msgstr "Diseleraskan: #"
+msgstr "Disegerakkan: #"
 
 #. Progress message during sync
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4878,7 +4878,7 @@ msgstr ""
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
-msgstr "Item {0} telah dipadam"
+msgstr "{0} ini telah dipadam"
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -5123,7 +5123,7 @@ msgstr "Jenis"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Citation form"
-msgstr "Taip borang petikan"
+msgstr "Taip bentuk petikan"
 
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
@@ -5329,7 +5329,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Upload pending"
-msgstr "Pemunggahan sedang menunggu"
+msgstr "Muat naik yang tertunda"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Uploaded"
@@ -5342,7 +5342,7 @@ msgstr ""
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Uploaded pending files"
-msgstr "Fail belum selesai telah dimuat naik"
+msgstr "Fail yang tertunda telah dimuat naik"
 
 #: src/lib/entry-editor/field-editors/PicturesEditor.svelte
 msgid "Uploading pictures is not supported here"
@@ -5393,7 +5393,7 @@ msgstr ""
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 #: src/lib/views/custom/CustomViewWritingSystems.svelte
 msgid "Vernacular"
-msgstr "Bahasaan"
+msgstr "Vernakular"
 
 #. Field label in the create-project dialog. The writing system for the language being documented (the vernacular), entered as an IETF language tag.
 #: src/home/CreateProjectDialog.svelte
@@ -5416,7 +5416,7 @@ msgstr ""
 #. Button label
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
-msgstr "Lihat"
+msgstr "Paparan"
 
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"

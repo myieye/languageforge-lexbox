@@ -123,7 +123,7 @@ msgstr "{0} (FieldWorks)"
 
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} activity types"
-msgstr "{0} các loại hoạt động"
+msgstr "{0} loại hoạt động"
 
 #. Time display format
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
@@ -254,7 +254,7 @@ msgstr "**Ít trường hơn** (ví dụ ẩn *Loại hình thức phức tạp*
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
 msgid "**Fewer morpheme types** (only *Root*, *Bound Root*, *Stem*, *Bound Stem*, *Particle*, *Phrase*, and *Discontiguous Phrase*)"
-msgstr "**Ít loại môrphêm hơn** (chỉ *Gốc*, *Gốc liên kết*, *Thân*, *Thân liên kết*, *Phụ tố*, *Cụm từ*, và *Cụm từ rời rạc*)"
+msgstr "**Ít loại hình vị hơn** (chỉ *Gốc*, *Gốc liên kết*, *Thân*, *Thân liên kết*, *Tiểu từ*, *Cụm từ*, và *Cụm từ rời rạc*)"
 
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
@@ -691,7 +691,7 @@ msgstr ""
 #. Filter option: clear part of speech filter
 #: src/project/browse/filter/PartOfSpeechSelect.svelte
 msgid "Any part of speech"
-msgstr "Bất kỳ loại từ nào"
+msgstr "Bất kỳ từ loại nào"
 
 #. Filter dropdown option
 #. Clears publication filter
@@ -802,7 +802,7 @@ msgstr "Đang đồng bộ tự động"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
-msgstr ""
+msgstr "Đang đồng bộ tự động. Lần đồng bộ cuối: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
@@ -1612,7 +1612,7 @@ msgstr "Tải xuống {0}"
 #. Link label to open the updates download page
 #: src/lib/updates/UpdateDialog.svelte
 msgid "Download page"
-msgstr "Tải xuống trang"
+msgstr "Trang tải xuống"
 
 #: src/lib/entry-editor/field-editors/EditPictureDialog.svelte
 msgid "Download Picture"
@@ -1840,7 +1840,7 @@ msgstr ""
 #: src/lib/activity/ChangeSummary.svelte
 #: src/project/browse/EntryView.svelte
 msgid "entry"
-msgstr "nhập"
+msgstr "mục"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word"
@@ -1868,7 +1868,7 @@ msgstr ""
 #. Label for picker when creating relationships: select only the entry itself (not a specific sense/meaning)
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Entry Only"
-msgstr "Chỉ mục"
+msgstr "Chỉ riêng mục"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or meaning:"
@@ -1891,7 +1891,7 @@ msgstr "Bằng"
 #. Error message when update check fails
 #: src/lib/updates/UpdateDialogContent.svelte
 msgid "Error checking for updates: {0}"
-msgstr "Kiểm tra lỗi khi cập nhật: {0}"
+msgstr "Lỗi khi kiểm tra cập nhật: {0}"
 
 #. Error notification
 #: src/project/ProjectSidebar.svelte
@@ -2659,11 +2659,11 @@ msgstr "Tải tất cả"
 
 #: src/lib/media-manager/MediaFileDetail.svelte
 msgid "Load it to preview or export."
-msgstr "Tải lên để xem trước hoặc xuất."
+msgstr "Tải về để xem trước hoặc xuất."
 
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
 msgid "Load picture"
-msgstr "Tải ảnh lên"
+msgstr "Tải ảnh"
 
 #: src/lib/media-manager/MediaManagerView.svelte
 msgid "Loaded {0} file(s)"
@@ -3010,7 +3010,7 @@ msgstr ""
 #: src/project/sync/FwLiteSyncView.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Never"
-msgstr "Không bao giờ"
+msgstr "Chưa bao giờ"
 
 #. Badge label on the primary "New Entry" / "New Word" button indicating it creates a new item.
 #: src/project/PrimaryNewEntryButton.svelte
@@ -3499,7 +3499,7 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
-msgstr "Loại từ"
+msgstr "Từ loại"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -3777,7 +3777,7 @@ msgstr ""
 #. Used to organize entries by which publication(s) they should appear in
 #: src/project/browse/SearchFilter.svelte
 msgid "Publication"
-msgstr "Phát hành"
+msgstr "Ấn phẩm"
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Publications are dictionaries or word lists that entries can be assigned to for distribution.
 #: src/lib/activity/ChangeSummary.svelte
@@ -3793,7 +3793,7 @@ msgstr ""
 #. Field label: selects which publications an entry appears in.
 #: src/lib/views/entity-config.ts
 msgid "Publish Entry in"
-msgstr "Đăng bài viết trong"
+msgstr "Xuất bản mục trong"
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Publish in"
@@ -3867,11 +3867,11 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Citation form"
-msgstr "Ghi lại hình thức trích dẫn"
+msgstr "Ghi âm hình thức trích dẫn"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Definition"
-msgstr "Ghi lại định nghĩa"
+msgstr "Ghi âm định nghĩa"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Gloss"
@@ -3879,11 +3879,11 @@ msgstr "Ghi lại định nghĩa thuật ngữ"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Lexeme form"
-msgstr "Ghi lại hình thức lexeme"
+msgstr "Ghi âm hình thức lexeme"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Lexeme form or Citation form"
-msgstr "Ghi lại hình thức lexeme hoặc hình thức trích dẫn"
+msgstr "Ghi âm hình thức lexeme hoặc hình thức trích dẫn"
 
 #. Task instruction for an audio writing system: record a spoken translation of the highlighted sentence.
 #: src/project/tasks/tasks-service.ts
@@ -3892,7 +3892,7 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Word"
-msgstr "Ghi lại một từ"
+msgstr "Ghi âm một từ"
 
 #. Task instruction for an audio writing system: record the sentence with the microphone.
 #: src/project/tasks/tasks-service.ts
@@ -3901,11 +3901,11 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record Display as"
-msgstr "Ghi lại Hiển thị dưới dạng"
+msgstr "Ghi âm “Hiển thị dưới dạng”"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record Word or Display as"
-msgstr "Ghi lại từ hoặc hiển thị dưới dạng"
+msgstr "Ghi âm Từ hoặc “Hiển thị dưới dạng”"
 
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Recording isn't available on this device."
@@ -3963,7 +3963,7 @@ msgstr ""
 
 #: src/lib/media-manager/media-file-utils.ts
 msgid "Remote only"
-msgstr "Chỉ làm việc từ xa"
+msgstr "Chỉ từ xa"
 
 #. Button to delete item
 #: src/lib/entry-editor/ItemListItem.svelte
@@ -4741,7 +4741,7 @@ msgstr "Hãy chia sẻ với chúng tôi cách bạn làm việc và điều gì
 #. View description
 #: src/project/browse/ViewPicker.svelte
 msgid "The *FieldWorks Classic* view, on the other hand, is designed for users who are familiar with *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."
-msgstr "Ngược lại, chế độ xem *FieldWorks Classic* được thiết kế cho người dùng quen thuộc với *FieldWorks Language Explorer*."
+msgstr "Ngược lại, chế độ xem *FieldWorks Classic* được thiết kế cho người dùng quen thuộc với *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."
 
 #. View description
 #: src/project/browse/ViewPicker.svelte
@@ -4878,7 +4878,7 @@ msgstr ""
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
-msgstr "Đường dẫn này {0} đã bị xóa."
+msgstr "Đã xóa {0} này"
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -5275,7 +5275,7 @@ msgstr "Chưa đặt tiêu đề"
 #. Sync status - no pending changes
 #: src/project/sync/FwLiteSyncView.svelte
 msgid "Up to date"
-msgstr "Cập nhật"
+msgstr "Đã cập nhật"
 
 #. Dialog button with entry name
 #: src/lib/entry-editor/EditEntryDialog.svelte
@@ -5416,7 +5416,7 @@ msgstr ""
 #. Button label
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
-msgstr "Xem"
+msgstr "Chế độ xem"
 
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
@@ -5451,7 +5451,7 @@ msgstr "Chúng tôi cũng thu thập các báo cáo lỗi kèm theo thông tin k
 
 #: src/lib/about/PrivacyDialog.svelte
 msgid "We collect usage data to understand how FieldWorks Lite is used and where to improve it. When you're signed in to Lexbox it's linked to your account, and it never includes your dictionary content."
-msgstr "Chúng tôi thu thập dữ liệu sử dụng để tìm hiểu cách thức FieldWorks Lite được sử dụng và những điểm cần cải thiện. Khi bạn đăng nhập vào Lexbox, ứng dụng này sẽ được liên kết với tài khoản của bạn, và dữ liệu thu thập tuyệt đối không bao gồm nội dung từ điển của bạn."
+msgstr "Chúng tôi thu thập dữ liệu sử dụng để tìm hiểu cách thức FieldWorks Lite được sử dụng và những điểm cần cải thiện. Khi bạn đăng nhập vào Lexbox, dữ liệu này sẽ được liên kết với tài khoản của bạn, và tuyệt đối không bao gồm nội dung từ điển của bạn."
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "What can a plugin do?"
@@ -5549,7 +5549,7 @@ msgstr "Chỉ từ"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Word or Display as is required"
-msgstr "Từ hoặc Hiển thị như là bắt buộc."
+msgstr "Từ hoặc “Hiển thị dưới dạng” là bắt buộc."
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry or sense:"

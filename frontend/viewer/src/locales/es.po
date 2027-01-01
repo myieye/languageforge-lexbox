@@ -129,7 +129,7 @@ msgstr "{0} tipos de actividad"
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 #: src/lib/components/ui/format/format-relative-date-fn.svelte.ts
 msgid "{0} ago"
-msgstr "{0} hace"
+msgstr "hace {0}"
 
 #: src/lib/activity/ActivityFilter.svelte
 msgid "{0} authors"
@@ -174,12 +174,12 @@ msgstr "{0} respuestas"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 msgid "{0} resolved"
-msgstr "{0} resuelto"
+msgstr "Resueltas: {0}"
 
 #. Display name for server
 #: src/home/Server.svelte
 msgid "{0} Server"
-msgstr "{0} Servidor"
+msgstr "Servidor {0}"
 
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
@@ -210,7 +210,7 @@ msgstr ""
 #. Commit count display
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "{num, plural, one {# new FieldWorks Classic commit} other {# new FieldWorks Classic commits}}"
-msgstr "{num, plural, one {# nuevo FieldWorks Classic commit} other {# nuevos FieldWorks Classic commits}}"
+msgstr "{num, plural, one {# nuevo commit de FieldWorks Classic} other {# nuevos commits de FieldWorks Classic}}"
 
 #. Commit count display
 #: src/project/sync/FwClassicSyncView.svelte
@@ -249,7 +249,7 @@ msgstr ""
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
 msgid "**Fewer fields** (e.g. hides *Complex form types*, *Literal meaning*)"
-msgstr "**Menos campos** (p. ej. esconde *Tipos de formularios complejos*, *Significado literal*)"
+msgstr "**Menos campos** (p. ej. esconde *Tipos de formas complejas*, *Significado literal*)"
 
 #. Description of Lite view
 #: src/project/browse/ViewPicker.svelte
@@ -664,7 +664,7 @@ msgstr "Código del sistema de análisis"
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/dashboard/DashboardView.svelte
 msgid "Analysis writing systems"
-msgstr "Sistemas de análisis de escritura"
+msgstr "Sistemas de escritura de análisis"
 
 #: src/lib/about/PrivacyDialog.svelte
 msgid "Analytics are turned off."
@@ -679,7 +679,7 @@ msgstr ""
 #. Filter option: clear grammatical info filter
 #: src/project/browse/filter/PartOfSpeechSelect.svelte
 msgid "Any grammatical info."
-msgstr "Cualquier información gramatical."
+msgstr "Cualquier información gramatical"
 
 #. Text on the morph type filter dropdown trigger when no morph type filter is applied.
 #: src/project/browse/filter/MorphTypeSelect.svelte
@@ -691,7 +691,7 @@ msgstr ""
 #. Filter option: clear part of speech filter
 #: src/project/browse/filter/PartOfSpeechSelect.svelte
 msgid "Any part of speech"
-msgstr "Cualquier parte del discurso"
+msgstr "Cualquier parte de la oración"
 
 #. Filter dropdown option
 #. Clears publication filter
@@ -802,7 +802,7 @@ msgstr "Sincronización automática"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Auto syncing. Last sync: #"
-msgstr ""
+msgstr "Sincronización automática. Última sincronización: #"
 
 #: src/lib/entry-editor/comments/CommentPanel.svelte
 #: src/project/SyncDialog.svelte
@@ -849,7 +849,7 @@ msgstr "Basado en {0}"
 #. Sort option
 #: src/project/browse/sort/SortMenu.svelte
 msgid "Best match"
-msgstr "Mejor partido"
+msgstr "Mejor coincidencia"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -865,7 +865,7 @@ msgstr ""
 #: src/project/ProjectSidebar.svelte
 #: src/project/tasks/TaskList.svelte
 msgid "Browse"
-msgstr "Visite"
+msgstr "Explorar"
 
 #: src/project/browse/BrowseView.svelte
 msgid "Browse view failed"
@@ -1018,7 +1018,7 @@ msgstr "Elegir tema"
 #: src/lib/views/entity-config.ts
 #: src/project/dashboard/DashboardView.svelte
 msgid "Citation form"
-msgstr "Formulario de cita"
+msgstr "Forma de cita"
 
 #. Section header for projects from FieldWorks
 #: src/home/HomeView.svelte
@@ -1059,7 +1059,7 @@ msgstr "Cerrar"
 #: src/lib/layout/ViewErrorBoundary.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Close Dictionary"
-msgstr "Cerrar Diccionario"
+msgstr "Cerrar diccionario"
 
 #. Activity-log line: a user closed (resolved) a discussion thread. Matches the "Closed" status in the comments dialog.
 #: src/lib/activity/ChangeSummary.svelte
@@ -1144,7 +1144,7 @@ msgstr ""
 #. Examples: "compound", "derivative", "inflectional" (varies by project)
 #: src/lib/views/entity-config.ts
 msgid "Complex form types"
-msgstr "Tipos de formularios complejos"
+msgstr "Tipos de formas complejas"
 
 #. Field label
 #: src/lib/views/entity-config.ts
@@ -1781,7 +1781,7 @@ msgstr ""
 
 #: src/lib/entry-editor/comments/CommentItem.svelte
 msgid "Empty comment"
-msgstr "Vaciar comentario"
+msgstr "Comentario vacío"
 
 #. Filter operator
 #. Search operator: matches fields ending with the search term
@@ -2056,7 +2056,7 @@ msgstr "Error al subir archivos"
 #: src/lib/about/FeedbackDialog.svelte
 #: src/project/ProjectSidebar.svelte
 msgid "Feedback & Support"
-msgstr "Comentarios y Soporte"
+msgstr "Comentarios y soporte"
 
 #. Column header in filters
 #. Dropdown showing available fields to filter by (Word, Definition, Example, etc.)
@@ -2076,7 +2076,7 @@ msgstr ""
 
 #: src/home/HomeView.svelte
 msgid "FieldWorks Lite collects usage data to help us improve it."
-msgstr "FieldWorks Lite recopila datos de uso para ayudarnos a mejorarlos."
+msgstr "FieldWorks Lite recopila datos de uso para ayudarnos a mejorarlo."
 
 #: src/lib/notifications/NotificationOutlet.svelte
 msgid "FieldWorks Lite has been updated. Restart to finish installing."
@@ -2327,7 +2327,7 @@ msgstr ""
 #. {0} = entry/word name (e.g., "Go to banana")
 #: src/lib/entry-editor/EntryOrSenseItemList.svelte
 msgid "Go to {0}"
-msgstr "Visite {0}"
+msgstr "Ir a {0}"
 
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
@@ -2386,7 +2386,7 @@ msgstr ""
 #: src/lib/views/entity-config.ts
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
-msgstr "Información gramatical."
+msgstr "Información gramatical"
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -2407,7 +2407,7 @@ msgstr ""
 #: src/project/browse/sort/SortMenu.svelte
 #: src/project/tasks/tasks-service.ts
 msgid "Headword"
-msgstr "Palabra clave"
+msgstr "Lema"
 
 #: src/project/ProjectSidebar.svelte
 msgid "Help & More"
@@ -2431,13 +2431,13 @@ msgstr ""
 #: src/lib/history/HistoryView.svelte
 #: src/project/browse/EntryMenu.svelte
 msgid "History"
-msgstr "Historia"
+msgstr "Historial"
 
 #. Instructions show above audio record button.
 #. The '#' character will be replace with a line break.
 #: src/lib/components/audio/audio-provider.svelte
 msgid "Hold to record or#press and release to start recording."
-msgstr "Mantén presionado para grabar o#presionar y liberar para empezar a grabar."
+msgstr "Mantén presionado para grabar o#presiona y suelta para empezar a grabar."
 
 #: src/lib/plugins/plugin-api-adapter.ts
 msgid "Homograph number"
@@ -2629,7 +2629,7 @@ msgstr "Forma del lexema"
 #: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/views/custom/validation.ts
 msgid "Lexeme form or Citation form is required"
-msgstr "Se requiere la forma de lexema o la forma de citación"
+msgstr "Se requiere la forma del lexema o la forma de cita"
 
 #: src/lib/components/ThemePicker.svelte
 msgid "Light"
@@ -2771,7 +2771,7 @@ msgstr ""
 #. Warning shown in the delete-project confirmation dialog. Markdown link format: [link text]({0}) where {0} = URL to the sync dialog. "Lexbox" is a product name — do not translate.
 #: src/home/HomeView.svelte
 msgid "Make sure your [changes are synced]({0}) to Lexbox."
-msgstr "Asegúrese de que su [cambios están sincronizados]({0}) en Lexbox."
+msgstr "Asegúrese de que sus [cambios estén sincronizados]({0}) con Lexbox."
 
 #. Detail under "Still opening the project...". After an app update, opening a project can rebuild its data, and closing the app restarts that work.
 #: src/DotnetProjectView.svelte
@@ -3134,7 +3134,7 @@ msgstr "Ningún archivo para subir"
 
 #: src/lib/history/HistoryView.svelte
 msgid "No history found"
-msgstr "No se han encontrado antecedentes"
+msgstr "No se ha encontrado historial"
 
 #: src/lib/plugins/studio/panels/AboutPanel.svelte
 msgid "No internet"
@@ -3143,7 +3143,7 @@ msgstr ""
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 msgid "No items found"
-msgstr "No se han encontrado artículos"
+msgstr "No se han encontrado elementos"
 
 #. Status on a tab: nothing was changed in this item after this change.
 #: src/lib/activity/ActivityItem.svelte
@@ -3264,7 +3264,7 @@ msgstr ""
 #: src/project/ProjectSidebar.svelte
 #: src/project/sync/SyncMethodList.svelte
 msgid "Not logged in"
-msgstr "No conectado"
+msgstr "Sesión no iniciada"
 
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "Not logged in, unable to download"
@@ -3365,7 +3365,7 @@ msgstr ""
 #. Explanation of sync behavior
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "One FieldWorks Classic commit may consist of changes to multiple entries or fields. On the other hand, a commit may only affect data that is not synced to FieldWorks Lite."
-msgstr "Un commit de FieldWorks Classic puede consistir en cambios en múltiples entradas o campos. Por otro lado, un commit sólo puede afectar a los datos que no están sincronizados con FieldWorks Lite."
+msgstr "Un commit de FieldWorks Classic puede consistir en cambios en múltiples entradas o campos. También puede ocurrir que un commit sólo afecte a datos que no se sincronizan con FieldWorks Lite."
 
 #: src/lib/plugins/studio/InternetPromptDialog.svelte
 msgid "Online, a plugin can send this project's data to any website."
@@ -3599,7 +3599,7 @@ msgstr "Fotos"
 #. Allows quick reference while editing without scrolling
 #: src/project/browse/EditorViewOptions.svelte
 msgid "Pinned"
-msgstr "Pinned"
+msgstr "Fijada"
 
 #. Field label for operating system/platform
 #: src/lib/updates/UpdateDialog.svelte
@@ -3867,7 +3867,7 @@ msgstr ""
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Citation form"
-msgstr "Grabar un formulario de cita"
+msgstr "Grabar una forma de cita"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Definition"
@@ -3883,7 +3883,7 @@ msgstr "Grabar una forma del lexema"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Record a Lexeme form or Citation form"
-msgstr "Grabar una forma del lexema o formulario de cita"
+msgstr "Grabar una forma del lexema o una forma de cita"
 
 #. Task instruction for an audio writing system: record a spoken translation of the highlighted sentence.
 #: src/project/tasks/tasks-service.ts
@@ -3968,7 +3968,7 @@ msgstr "Solo remoto"
 #. Button to delete item
 #: src/lib/entry-editor/ItemListItem.svelte
 msgid "Remove"
-msgstr "Eliminar"
+msgstr "Quitar"
 
 #. Button to delete audio from entry
 #: src/lib/components/field-editors/audio-input.svelte
@@ -4017,7 +4017,7 @@ msgstr ""
 #: src/lib/entry-editor/comments/CommentThread.svelte
 #: src/lib/entry-editor/comments/CommentThread.svelte
 msgid "Reopen"
-msgstr "Vuelva a abrir"
+msgstr "Volver a abrir"
 
 #. Activity-log line: a user reopened a previously closed discussion thread.
 #: src/lib/activity/ChangeSummary.svelte
@@ -4077,7 +4077,7 @@ msgstr ""
 
 #: src/project/browse/SearchFilter.svelte
 msgid "Reset"
-msgstr "Reset"
+msgstr "Restablecer"
 
 #. Tooltip of the Reset button in the entry-list filter popover. Restores the filters the current view applies by default.
 #: src/project/browse/SearchFilter.svelte
@@ -4148,7 +4148,7 @@ msgstr ""
 #. Badge on a possible-duplicate result: its headword is identical to the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Same headword"
-msgstr "Misma palabra clave"
+msgstr "Mismo lema"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "Same word"
@@ -4195,7 +4195,7 @@ msgstr ""
 #. Submit button in the edit custom view dialog.
 #: src/lib/views/custom/EditCustomViewDialog.svelte
 msgid "Save View"
-msgstr "Guardar Vista"
+msgstr "Guardar vista"
 
 #: src/lib/plugins/studio/StudioHeader.svelte
 msgid "Saved for the team."
@@ -4250,7 +4250,7 @@ msgstr ""
 #. Validation error when no analysis writing systems are selected in custom view form.
 #: src/lib/views/custom/validation.ts
 msgid "Select at least one analysis writing system"
-msgstr "Seleccione al menos un sistema de análisis de escritura"
+msgstr "Seleccione al menos un sistema de escritura de análisis"
 
 #. Validation error when no vernacular writing systems are selected in custom view form.
 #: src/lib/views/custom/validation.ts
@@ -4343,7 +4343,7 @@ msgstr ""
 #: src/lib/plugins/plugin-api-adapter.ts
 #: src/lib/views/entity-config.ts
 msgid "Sentence"
-msgstr "Sentencia"
+msgstr "Frase"
 
 #: src/lib/entry-editor/object-editors/EntryEditor.svelte
 msgid "Sentence is required"
@@ -4478,7 +4478,7 @@ msgstr "Glosa similar"
 #. Badge on a possible-duplicate result: its headword partly matches the one being typed in the New Entry dialog
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
 msgid "Similar headword"
-msgstr "Palabra clave similar"
+msgstr "Lema similar"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Similar gloss"
@@ -4551,7 +4551,7 @@ msgstr ""
 
 #: src/project/browse/sort/SortWritingSystemMenu.svelte
 msgid "Sort writing system"
-msgstr "Ordenar sistema"
+msgstr "Sistema de escritura para ordenar"
 
 #: src/lib/plugins/studio/StudioSidePanel.svelte
 msgid "Source"
@@ -4615,7 +4615,7 @@ msgstr "Sincronizar"
 #: src/project/ProjectSidebar.svelte
 #: src/project/SyncDialog.svelte
 msgid "Sync Changes"
-msgstr "Sincronizar Cambios"
+msgstr "Sincronizar cambios"
 
 #. Success message showing change counts
 #: src/project/sync/FwClassicSyncView.svelte
@@ -4625,7 +4625,7 @@ msgstr "Sincronización completa. {0} se aplicaron a FieldWorks Classic. {1} se 
 #. Section title
 #: src/project/sync/FwClassicSyncView.svelte
 msgid "Sync FieldWorks Lite and FieldWorks Classic"
-msgstr "Sync FieldWorks Lite y FieldWorks Clásico"
+msgstr "Sincronizar FieldWorks Lite y FieldWorks Classic"
 
 #: src/project/sync/SyncMethodList.svelte
 msgid "Sync FieldWorks Lite and FieldWorks Classic in Lexbox"
@@ -4746,7 +4746,7 @@ msgstr "La vista *FieldWorks Classic*, por otra parte, está diseñada para usua
 #. View description
 #: src/project/browse/ViewPicker.svelte
 msgid "The *FieldWorks Lite* view is designed for non-linguists and differs from the *FieldWorks Classic* view in the following ways:"
-msgstr "La vista *FieldWorks Lite* está diseñada para las no-listas y difiere de la vista *FieldWorks Classic* de las siguientes maneras:"
+msgstr "La vista *FieldWorks Lite* está diseñada para personas que no son lingüistas y difiere de la vista *FieldWorks Classic* de las siguientes maneras:"
 
 #. Relevant view: Classic
 #. Lite view equivalent: "The base form of the word"
@@ -4878,7 +4878,7 @@ msgstr ""
 #. Alert text shown in EntryView when the currently displayed entry/word has been deleted
 #: src/project/browse/EntryView.svelte
 msgid "This {0} was deleted"
-msgstr "Este {0} ha sido eliminado"
+msgstr "Esta {0} ha sido eliminada"
 
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
@@ -4983,7 +4983,7 @@ msgstr ""
 #. Help message
 #: src/lib/components/OpenInFieldWorksButton.svelte
 msgid "This project is now open in FieldWorks. To continue working in FieldWorks Lite, close the project in FieldWorks and click Reopen."
-msgstr "Este proyecto está ahora abierto en FieldWorks. Para continuar trabajando en FieldWorks Lite, cierre el proyecto en FieldWorks y haga clic en Vuelva a abrir."
+msgstr "Este proyecto está ahora abierto en FieldWorks. Para continuar trabajando en FieldWorks Lite, cierre el proyecto en FieldWorks y haga clic en Volver a abrir."
 
 #: src/lib/troubleshoot/TroubleshootDialog.svelte
 msgid "This rebuilds the project's stored data from its history of changes."
@@ -5123,7 +5123,7 @@ msgstr "Tipo"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Citation form"
-msgstr "Escriba un formulario de cita"
+msgstr "Escriba una forma de cita"
 
 #. Task instruction
 #: src/project/tasks/tasks-service.ts
@@ -5137,11 +5137,11 @@ msgstr "Escriba una glosa"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form"
-msgstr "Escriba un formulario de Lexema"
+msgstr "Escriba una forma del lexema"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Lexeme form or Citation form"
-msgstr "Escriba un formulario de Lexema o Citación"
+msgstr "Escriba una forma del lexema o una forma de cita"
 
 #: src/project/tasks/tasks-service.ts
 msgid "Type a Word"
@@ -5407,7 +5407,7 @@ msgstr "El sistema de escritura vernácular es requerido"
 #: src/lib/entry-editor/diff-view/diff-fields.ts
 #: src/project/dashboard/DashboardView.svelte
 msgid "Vernacular writing systems"
-msgstr "Sistemas de escritura vernáculares"
+msgstr "Sistemas de escritura vernáculos"
 
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "Version"
@@ -5416,7 +5416,7 @@ msgstr ""
 #. Button label
 #: src/project/browse/ViewPicker.svelte
 msgid "View"
-msgstr "Ver"
+msgstr "Vista"
 
 #: src/lib/entry-editor/EditEntryDialog.svelte
 msgid "View {0}"
@@ -5541,7 +5541,7 @@ msgstr "Palabra"
 #. Filter option: select only word-level (not meaning-level) items
 #: src/lib/entry-editor/EntryOrSensePicker.svelte
 msgid "Word only"
-msgstr "Sólo palabras"
+msgstr "Sólo la palabra"
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Lexeme form or Citation form is required"
