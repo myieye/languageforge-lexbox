@@ -2,10 +2,13 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Linq;
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
+using LcmCrdt.Changes;
 using LcmCrdt.Data;
 using LcmCrdt.LocalSync;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
+using SystemTextJsonPatch;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
 namespace LcmCrdt.Tests.LocalSync;
@@ -152,6 +155,28 @@ public class LocalSyncServiceTests : IAsyncLifetime
         events.Should().BeEmpty();
     }
 
+    /// <summary>Harmony can send it again in parts (#188), and then each of them fails with an error of its own</summary>
+    [Fact]
+    public async Task WhenABigPushFails_WhatArrivedIsStillAnnounced()
+    {
+        var onOther = await CommentOnANewEntry();
+        var own = await _local.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "banana" } });
+        for (var i = 0; i < 2; i++)
+        {
+            await _local.DataModel.AddChanges(Guid.NewGuid(), Enumerable.Range(0, 2000).Select(n =>
+                new JsonPatchChange<Entry>(own.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], $"banana {n}"))));
+        }
+        var events = RecordLocalEvents();
+        var errors = new List<Exception>();
+        var remote = new UnreliableCopy(OverJsonFrom(_other)) { GetSendError = () => errors[^1], WhileSending = () => { errors.Add(new IOException()); return Task.CompletedTask; } };
+
+        var sync = async () => await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other));
+
+        await sync.Should().ThrowAsync<IOException>();
+        (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
+        events.OfType<EntriesChangedEvent>().Should().Contain(e => e.ChangedEntryIds.Contains(onOther.Id));
+    }
+
     [Fact]
     public async Task WhenTheProjectBreaksWhileSending_TheErrorIsStillTheOneFromSending()
     {
@@ -205,6 +230,7 @@ public class LocalSyncServiceTests : IAsyncLifetime
 
         public Func<Task> WhileSending { get; init; } = () => Task.CompletedTask;
         public Exception SendError { get; init; } = new IOException("The drive is full");
+        public Func<Exception>? GetSendError { get; init; }
 
         /// <summary>Makes storing them fail</summary>
         public bool HasABrokenCommit { get; init; }
@@ -219,7 +245,7 @@ public class LocalSyncServiceTests : IAsyncLifetime
         {
             if (StoresWhatItGets) await inner.AddRangeFromSync(commits);
             await WhileSending();
-            throw SendError;
+            throw GetSendError?.Invoke() ?? SendError;
         }
 
         public Task<SyncState> GetSyncState() => inner.GetSyncState();
