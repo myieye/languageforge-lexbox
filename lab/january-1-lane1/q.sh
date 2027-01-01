@@ -1,0 +1,1 @@
+(cd "$(mktemp -d)" && claude -p "Reply with ok" --model haiku --output-format stream-json --verbose --tools "" --strict-mcp-config </dev/null 2>/dev/null) | jq -c 'select(.type=="rate_limit_event").rate_limit_info|{f:.unifiedWindows.five_hour,w:.unifiedWindows.seven_day,o:.usageScopes.others}' | tail -1
