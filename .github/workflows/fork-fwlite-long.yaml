@@ -1,0 +1,132 @@
+name: Fork FwLite long tests
+# Fork-only workflow (this file doesn't exist upstream). The FW Lite tests that only run when a variable asks for them, or that
+# try more cases with one. Start "Fork FwLite" with suite "long" to run them: GitHub only starts workflows by hand that are on develop.
+# Left out: SYNC_CHECKS_FULL_HISTORY (every commit of a project, about 13 hours of work), and the timings of SurveyOfPairs that PairsOfEdits
+# has too, because the survey runs the same pairs and only prints what it finds.
+on:
+  workflow_call:
+    inputs:
+      old-build:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  long-tests:
+    name: ${{ matrix.name }}
+    # Each should take 15 to 40 minutes
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # All pairs of edits, where the normal run has one in 16 of half of the timings
+          - { name: Pairs (before the sync), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: BeforeTheSync', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (during the sync), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: DuringTheSync', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (after the sync), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: AfterTheSync', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (after another FLEx user), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: AfterAnotherFlexUser', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (FW Lite during the sync), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: FwLiteDuringTheSync', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (FW Lite while a merge waits), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: FwLiteWhileAMergeWaits', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (while a merge waits), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: WhileAMergeWaits', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (after a restart), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: AfterARestart', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (after a rolled back commit), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: AfterARolledBackCommit', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs (after a rolled back merge), tests: 'FullyQualifiedName~PairsOfEdits&DisplayName~timing: AfterARolledBackMerge', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: Pairs of two FLEx users, tests: 'FullyQualifiedName~SurveyOfPairs&DisplayName~timing: OnlyFlex', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          - { name: 'Repeated merges, orders and a large project', tests: 'FullyQualifiedName~PairsWithRepeatedMerges|FullyQualifiedName~FwLiteScenarios|FullyQualifiedName~SaveScenarios', env: 'SYNC_CHECKS_FULL_SIMULATION=1' }
+          # The normal tests with the server setting on that repeats the merges of FieldWorks
+          - { name: Merges repeated (sync checks), tests: 'FullyQualifiedName~SyncChecks.&FullyQualifiedName!~SyncChecks.Simulator.', env: 'SYNC_CHECKS_REPEAT_MERGES=1' }
+          - { name: Merges repeated (simulator), tests: 'FullyQualifiedName~SyncChecks.Simulator.&FullyQualifiedName!~FaultScenarios&FullyQualifiedName!~KilledMergeScenarios&FullyQualifiedName!~RandomRuns', env: 'SYNC_CHECKS_REPEAT_MERGES=1' }
+          - { name: Merges repeated (faults), tests: 'FullyQualifiedName~FaultScenarios|FullyQualifiedName~KilledMergeScenarios', env: 'SYNC_CHECKS_REPEAT_MERGES=1' }
+          # More random histories than the normal run, which has a few fixed ones
+          - { name: Random plans, tests: 'FullyQualifiedName~ManyRandomPlans', env: 'SYNC_CHECKS_SEEDS=1000-1899' }
+          - { name: Random merges in the simulator, tests: 'FullyQualifiedName~Simulator.RandomRuns.RandomMergeTests', env: 'SYNC_CHECKS_MERGE_SEEDS=2-31' }
+          - { name: Merges after a stopped sync, tests: 'FullyQualifiedName~RandomMergeRecoveryTests', env: 'MERGE_RECOVERY_SEEDS=100-124' }
+          - { name: Late work on merged words 1/3, tests: 'FullyQualifiedName~AllSmallHistoriesTests', env: 'ALL_HISTORIES=1 ALL_HISTORIES_PART=1/3' }
+          - { name: Late work on merged words 2/3, tests: 'FullyQualifiedName~AllSmallHistoriesTests', env: 'ALL_HISTORIES=1 ALL_HISTORIES_PART=2/3' }
+          - { name: Late work on merged words 3/3, tests: 'FullyQualifiedName~AllSmallHistoriesTests', env: 'ALL_HISTORIES=1 ALL_HISTORIES_PART=3/3' }
+          - { name: 'LcmCrdt: automatic writes and restores', tests: 'FullyQualifiedName~AutomaticWritesTests|FullyQualifiedName~RandomMergeRestoreTests|FullyQualifiedName~RandomVersionRestoreTests', env: 'AUTO_HISTORIES=20 MERGE_RESTORE_HISTORIES=60 RESTORE_SEEDS=60' }
+          - { name: 'LcmCrdt: links, copies and homographs', tests: 'FullyQualifiedName~OldLinkHistoryTests|FullyQualifiedName~CopiedDataRandomHistoryTests|FullyQualifiedName~RandomHomographTests|FullyQualifiedName~RandomPartRestoreTests', env: 'OLD_LINK_HISTORY_SEEDS=1-600 COPIED_DATA_HISTORY_SEEDS=1-40 HOMOGRAPH_SEEDS=40 RESTORE_SEEDS=1-100' }
+          - { name: 'FieldWorks sync: merges', tests: 'FullyQualifiedName~FwLiteProjectSync.Tests.RandomMergeSyncTests|FullyQualifiedName~RandomCustomTextMergeTests', env: 'MERGE_SYNC_HISTORIES=30' }
+          - { name: 'FieldWorks sync: subsenses, late work and homographs', tests: 'FullyQualifiedName~RandomTreeSyncTests|FullyQualifiedName~LateWorkOnMergedSyncTests|FullyQualifiedName~RandomHomographSyncTests', env: 'TREE_SYNC_HISTORIES=30 LATE_HISTORIES=50 HOMOGRAPH_SEEDS=20' }
+          - { name: 'FieldWorks sync: links, forms and writing systems', tests: 'FullyQualifiedName~FwLiteProjectSync.Tests.LinkHistoriesTests|FullyQualifiedName~RandomMorphTypeSyncTests|FullyQualifiedName~WritingSystemRandomSyncTests|FullyQualifiedName~RandomSwapAndMergeTests|FullyQualifiedName~RestoredPartsRepairTests', env: 'LINK_HISTORY_SEEDS=1-60 MORPH_TYPE_SEEDS=1-30 WS_SYNC_SEEDS=60 SWAP_AND_MERGE_STEPS=1200 RESTORED_PARTS=all' }
+          - { name: 'FieldWorks sync: restores', tests: 'FullyQualifiedName~RestorePartSyncTests|FullyQualifiedName~RandomRestoreInTreesTests', env: 'RESTORE_SEEDS=1-100 RESTORE_TREE_SEEDS=1-60' }
+          - { name: 'FieldWorks sync: restores with merges, and with a real older app', tests: 'FullyQualifiedName~RandomRestoreWithOldAppTests|FullyQualifiedName~RandomRestoreInTreesTests', env: 'RESTORE_SEEDS=1-80 RESTORE_TREE_SEEDS=1-60 RESTORE_TREE_MERGES=true', old-app: true }
+          - { name: 'FwHeadless: custom fields', project: backend/Testing/Testing.csproj, tests: 'FullyQualifiedName~RandomCustomFieldSyncTests', env: 'RANDOM_SYNC_SEEDS=1-120' }
+    runs-on: ubuntu-24.04 # hg 6.5.1 in SIL.Chorus.Mercurial crashes on 26.04's Python 3.14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/setup-dotnet@9a946fdbd5fb07b82b2f5a4466058b876ab72bb2 # v5.3.0
+        with:
+          global-json-file: global.json
+      - name: Cache NuGet packages
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/Harmony*.props') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+      - name: Dotnet build
+        run: dotnet build ${{ matrix.project || 'FwLiteCore.slnf' }} -p:BuildAndroid=false
+
+      - name: Checkout the older build
+        if: matrix.old-app
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ inputs.old-build }}
+          path: old-build
+      - name: Build the older app
+        # See backend/FwLite/FwLiteProjectSync.Tests/OldApp/README.md
+        if: matrix.old-app
+        run: |
+          mkdir old-build/backend/FwLite/OldApp
+          cp backend/FwLite/FwLiteProjectSync.Tests/OldApp/OldApp.cs old-build/backend/FwLite/OldApp/
+          dotnet build old-build/backend/FwLite/OldApp/OldApp.cs -o "$RUNNER_TEMP/old-app"
+          echo "OLD_APP=$RUNNER_TEMP/old-app/OldApp.dll" >> "$GITHUB_ENV"
+
+      - name: Restore the sync checks' test project
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/sync-checks
+          key: sync-checks-${{ hashFiles('backend/FwLite/SyncChecks/Projects/**', 'backend/FwLite/SyncChecks/Replay/**') }}
+          restore-keys: |
+            sync-checks-
+
+      - name: Dotnet test
+        env:
+          TZ: America/New_York
+          SYNC_CHECKS_CACHE: ${{ runner.temp }}/sync-checks
+        run: >-
+          env ${{ matrix.env }} dotnet test ${{ matrix.project || 'FwLiteCore.slnf' }} --blame-hang-timeout 50m --blame-hang-dump-type none
+          --logger GitHubActions --logger trx --results-directory "$RUNNER_TEMP/test-times" --no-build -p:BuildAndroid=false
+          --filter "Category!=Benchmark&(${{ matrix.tests }})"
+      - name: Check that there were tests
+        # A filter that matches nothing passes, e.g. after a test was renamed
+        if: ${{ !cancelled() }}
+        run: grep -lqE 'outcome="(Passed|Failed)"' "$RUNNER_TEMP"/test-times/*.trx
+      - name: Keep what each test printed
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: long-tests-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-times
+          retention-days: 14
+          if-no-files-found: ignore
+
+  harmony:
+    name: 'Harmony: random histories'
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/setup-dotnet@9a946fdbd5fb07b82b2f5a4466058b876ab72bb2 # v5.3.0
+        with:
+          global-json-file: backend/harmony/global.json
+      - name: Dotnet test
+        working-directory: backend/harmony # its own global.json selects the test runner
+        env:
+          HARMONY_HISTORY_SEEDS: 800
+        run: dotnet test --configuration Release --project src/SIL.Harmony.Tests/SIL.Harmony.Tests.csproj -- --filter-class '*DynamicReplayTests' '*LookupKeyTests'

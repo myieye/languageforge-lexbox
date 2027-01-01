@@ -42,6 +42,7 @@
   <ItemGroup>
     <!-- json files get imported by default in web projects, so exclude those here so they aren't imported again below -->
     <!-- TODO: Determine if this step is actually necessary -->
+    <Compile Remove="OldApp/OldApp.cs" />
     <Content Remove="Mercurial\contrib\asv.conf.json" />
     <Content Include="Mercurial\**" CopyToOutputDirectory="PreserveNewest" Watch="false" />
     <Content Include="MercurialExtensions\**" CopyToOutputDirectory="PreserveNewest" Watch="false" />

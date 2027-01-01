@@ -3,6 +3,16 @@ name: Fork FwLite
 # fw-lite.yaml with no publishing, releases, benchmarks, or k8s E2E. See FORK.md.
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: 'normal: what a pull request runs. long: only the tests that are skipped or shorter there (fork-fwlite-long.yaml)'
+        type: choice
+        options: [normal, long]
+        default: normal
+      old-build:
+        description: 'long: the commit that the older app is built from'
+        type: string
+        default: 73da8090a0652592ff9d52b41105186be05acdf6 # develop of December 23, 2026
   pull_request:
     paths:
       - 'backend/FwLite/**'
@@ -21,14 +31,22 @@ on:
       - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.suite == 'long' && '-long' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  long:
+    name: Long
+    if: inputs.suite == 'long'
+    uses: ./.github/workflows/fork-fwlite-long.yaml
+    with:
+      old-build: ${{ inputs.old-build }}
+
   dotnet:
+    if: inputs.suite != 'long'
     name: ${{ matrix.name }}
     # The sync tests take 21 to 35 minutes, and a slow runner was cut off at 45. A test that hangs is stopped and named after 15.
     timeout-minutes: 65
@@ -102,6 +120,7 @@ jobs:
           if-no-files-found: ignore
 
   viewer-build:
+    if: inputs.suite != 'long'
     name: Viewer build and i18n check
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -147,6 +166,7 @@ jobs:
         run: pnpm run build
 
   viewer-ui-tests:
+    if: inputs.suite != 'long'
     name: Viewer UI tests (${{ matrix.browser }} ${{ matrix.shard }})
     # A shard should take 20 minutes at most: a slow runner needs up to twice as long. WebKit needs about three times as long as Chromium.
     timeout-minutes: 40
@@ -222,6 +242,7 @@ jobs:
           if-no-files-found: ignore
 
   viewer-vitest:
+    if: inputs.suite != 'long'
     name: Viewer unit tests
     timeout-minutes: 20
     runs-on: ubuntu-latest
