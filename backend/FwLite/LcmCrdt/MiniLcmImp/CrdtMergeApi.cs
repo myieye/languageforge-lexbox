@@ -121,16 +121,20 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         }
         return [.. commitIds.Except(unseen)];
 
-        async Task FindUnseen<T>(T seen, T now, Func<T, T, IEnumerable<IChange>> diff) where T : class, IMergeable
+        async Task FindUnseen<T>(T seen, T now, Func<T, T, IEnumerable<IChange>> diff) where T : class, IMergeable, IHasCustomFields
         {
-            var changed = EntryMerge.FieldsOf(diff(seen, now)).ToHashSet();
+            var changed = Fields(seen, now).ToHashSet();
             if (changed.Count == 0) return;
             foreach (var commitId in commitIds)
             {
                 if (await dataModel.GetBeforeCommit<T>(commitId, seen.Id) is not { } before) continue;
                 var after = await dataModel.GetAtCommit<T>(commitId, seen.Id);
-                if (changed.Overlaps(EntryMerge.FieldsOf(diff(before, after)))) unseen.Add(commitId);
+                if (changed.Overlaps(Fields(before, after))) unseen.Add(commitId);
             }
+
+            // Not every caller has read the custom texts
+            IEnumerable<string> Fields(T before, T after) => EntryMerge.FieldsOf(diff(before, after))
+                .Concat(seen.CustomFields is null ? [] : CustomFieldValues.Diff(before.CustomFields ?? new(), after.CustomFields ?? new()).Select(t => $"{t.FieldId}/{t.Ws}"));
         }
     }
 
