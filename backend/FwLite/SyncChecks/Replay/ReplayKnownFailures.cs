@@ -167,6 +167,11 @@ public static class ReplayKnownFailures
             (Damaged, "(shared settings).(created)", [("5e92fe1282d7", 1)])),
 
         .. SameBug("#3204",
+            "FLEx hid writing systems. They stay hidden there. On the way back, the older FLEx project still shows them: FwLite can't store that one is hidden, so it has nothing to send.",
+            (NotApplied, "LangProject.CurVernWss", [("46be07a2d2c1", 1)]),
+            (WrongValue, "LangProject.CurVernWss", [("ed23e06340f3", 1)])),
+
+        .. SameBug("#3204",
             "FLEx replaced a writing system that has an old code, which FLEx would shorten today. Sync can't add it back to FLEx under that code, so only FwLite keeps it. On the way back, sync adds the new one to FLEx beside the old one.",
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("ab2c9c6db661", 1), ("659ac6c510be", 1)]),
             (DiffersFromImport, "WritingSystems.Vernacular (count)", [("ab2c9c6db661", 1), ("659ac6c510be", 1)]),
