@@ -157,6 +157,10 @@ public async Task<int> PendingCommitCount(FwDataProject project, string? project
    - `RecoverInterruptedSendReceive` notices that by `.hg/unfinished-send-receive`, an uncommitted merge, a half-done update, or a `.fwdata` that is missing or cut short, and rebuilds the file. Call it at the start of every sync, before anything is saved to FwData: what isn't committed gets lost
    - Uploaded files are committed at any time, so a new revision doesn't mean that the `.fwdata` file was committed
 
+5. **Media folder**
+   - Never use `LangProject.LinkedFilesRootDir` or `AbsoluteInternalPath` here: the folder may be on a user's computer
+   - Use `MediaFilePath.LinkedFilesFolder`, or `IMediaAdapter.LinkedFilesFolder` in code shared with FW Lite
+
 ---
 
 ## 🔴 The Real Complexity is in FwLite

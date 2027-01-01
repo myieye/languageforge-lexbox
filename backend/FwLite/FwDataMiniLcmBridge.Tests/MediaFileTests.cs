@@ -97,6 +97,34 @@ public class MediaFileTests : IAsyncLifetime
         GetFwAudioValue(entryId).Should().Be(fileName);
     }
 
+    [Fact]
+    public async Task UsesTheFolderThatTheUserChose()
+    {
+        var linkedFiles = Path.Combine(_api.Cache.ProjectId.ProjectFolder, "chosen", "Media");
+        foreach (var folder in new[] { FwDataMiniLcmApi.AudioVisualFolder, FwDataMiniLcmApi.PicturesFolder })
+            Directory.CreateDirectory(Path.Combine(linkedFiles, folder));
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Choose folder", "Undo", _api.Cache.ServiceLocator.ActionHandler,
+            () => _api.Cache.LangProject.LinkedFilesRootDir = linkedFiles);
+
+        var recording = await _api.SaveFile(new MemoryStream([1]), new LcmFileMetadata("chosen.wav", "audio/wav"));
+        var picture = await _api.SaveFile(new MemoryStream([2]), new LcmFileMetadata("chosen.png", "image/png"));
+        var entry = await _api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "test" },
+            CitationForm = { [_audioWs] = recording.MediaUri!.Value.ToString() },
+            Senses = [new Sense { Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = picture.MediaUri!.Value }] }]
+        });
+
+        File.Exists(Path.Combine(linkedFiles, FwDataMiniLcmApi.AudioVisualFolder, "chosen.wav")).Should().BeTrue();
+        File.Exists(Path.Combine(linkedFiles, FwDataMiniLcmApi.PicturesFolder, "chosen.png")).Should().BeTrue();
+        GetFwAudioValue(entry.Id).Should().Be("chosen.wav");
+        var lcmPicture = _api.EntriesRepository.GetObject(entry.Id).SensesOS[0].PicturesOS.Single();
+        lcmPicture.PictureFileRA.InternalPath.Should().Be(Path.Combine(FwDataMiniLcmApi.PicturesFolder, "chosen.png"));
+        entry.CitationForm[_audioWs].Should().Be(recording.MediaUri.ToString());
+        entry.Senses[0].Pictures[0].MediaUri.Should().Be(picture.MediaUri.Value);
+        (await _api.GetFileStream(picture.MediaUri.Value)).Stream.Should().NotBeNull();
+    }
+
     private async Task<Guid> AddPictureDirectly(string path)
     {
         var entry = await _api.CreateEntry(new Entry { LexemeForm = { ["en"] = "test" }, Senses = [new Sense()] });
