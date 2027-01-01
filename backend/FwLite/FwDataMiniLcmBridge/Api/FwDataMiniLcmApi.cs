@@ -25,7 +25,6 @@ using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.Core.WritingSystems;
 using SIL.LCModel.DomainServices;
-using SIL.LCModel.Infrastructure;
 using SIL.WritingSystems;
 using CollectionExtensions = SIL.Extensions.CollectionExtensions;
 
@@ -102,7 +101,7 @@ public partial class FwDataMiniLcmApi(
         try
         {
             // Save would only repeat the load error
-            if (onCloseSave && cacheLazy.IsValueCreated && !HasLoadError)
+            if (onCloseSave && cacheLazy is { IsValueCreated: true, Value.IsDisposed: false } && !HasLoadError)
             {
                 Save();
             }
@@ -115,9 +114,9 @@ public partial class FwDataMiniLcmApi(
 
     public void Save()
     {
-        if (cacheLazy.Value.IsDisposed) return;
-        logger.LogInformation("Saving FW data file {Name}", Cache.ProjectId.Name);
-        Cache.ActionHandlerAccessor.Commit();
+        logger.LogInformation("Saving FW data file {Name}", Project.Name);
+        // Cache throws when the project was only read in part, and that must never be saved
+        (cacheLazy.Value.IsDisposed ? cacheLazy.Value : Cache).Save();
     }
 
     /// <summary>From now on, only <see cref="Save"/> writes the project, until it's loaded again</summary>
@@ -383,9 +382,8 @@ public partial class FwDataMiniLcmApi(
     {
         IPartOfSpeech? lcmPartOfSpeech = null;
         if (partOfSpeech.Id == default) partOfSpeech.Id = Guid.NewGuid();
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Part of Speech",
+        Cache.DoUsingNewOrCurrentUOW("Create Part of Speech",
             "Remove part of speech",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 lcmPartOfSpeech = Cache.ServiceLocator.GetInstance<IPartOfSpeechFactory>()
@@ -399,9 +397,8 @@ public partial class FwDataMiniLcmApi(
     public Task<PartOfSpeech> UpdatePartOfSpeech(Guid id, UpdateObjectInput<PartOfSpeech> update)
     {
         var lcmPartOfSpeech = PartOfSpeechRepository.GetObject(id);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Part of Speech",
+        Cache.DoUsingNewOrCurrentUOW("Update Part of Speech",
             "Revert Part of Speech",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdatePartOfSpeechProxy(lcmPartOfSpeech, this);
@@ -419,9 +416,8 @@ public partial class FwDataMiniLcmApi(
     public Task DeletePartOfSpeech(Guid id)
     {
         if (!PartOfSpeechRepository.TryGetObject(id, out var lcmPartOfSpeech)) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Part of Speech",
+        Cache.DoUsingNewOrCurrentUOW("Delete Part of Speech",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 PromoteSubPossibilities(lcmPartOfSpeech);
@@ -455,7 +451,7 @@ public partial class FwDataMiniLcmApi(
     {
         if (pub.Id == default) pub.Id = Guid.NewGuid();
         ICmPossibility? lcmPublication = null;
-        NonUndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(Cache.ServiceLocator.ActionHandler, () =>
+        Cache.DoUsingNewOrCurrentNonUndoableUOW(() =>
             {
                 lcmPublication = Cache.ServiceLocator.GetInstance<ICmPossibilityFactory>().Create(pub.Id, Cache.LangProject.LexDbOA.PublicationTypesOA);
                 UpdateLcmMultiString(lcmPublication.Name, pub.Name);
@@ -493,9 +489,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lcmPublication = GetLcmPublication(id);
         if (lcmPublication is null) throw new InvalidOperationException("Tried to update a non-existent publication");
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update publication",
+        Cache.DoUsingNewOrCurrentUOW("Update publication",
             "Revert publication",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdatePublicationProxy(lcmPublication, this);
@@ -514,7 +509,7 @@ public partial class FwDataMiniLcmApi(
     {
         var lcmPublication = GetLcmPublication(id);
         if (lcmPublication is null) return Task.CompletedTask;
-        NonUndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(Cache.ServiceLocator.ActionHandler, () =>
+        Cache.DoUsingNewOrCurrentNonUndoableUOW(() =>
             {
                 lcmPublication.Delete();
             }
@@ -563,9 +558,8 @@ public partial class FwDataMiniLcmApi(
     public async Task<SemanticDomain> CreateSemanticDomain(SemanticDomain semanticDomain)
     {
         if (semanticDomain.Id == Guid.Empty) semanticDomain.Id = Guid.NewGuid();
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Semantic Domain",
+        Cache.DoUsingNewOrCurrentUOW("Create Semantic Domain",
             "Remove semantic domain",
-            Cache.ActionHandlerAccessor,
             () =>
             {
                 var lcmSemanticDomain = Cache.ServiceLocator.GetInstance<ICmSemanticDomainFactory>()
@@ -582,9 +576,8 @@ public partial class FwDataMiniLcmApi(
     public Task<SemanticDomain> UpdateSemanticDomain(Guid id, UpdateObjectInput<SemanticDomain> update)
     {
         var lcmSemanticDomain = SemanticDomainRepository.GetObject(id);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Semantic Domain",
+        Cache.DoUsingNewOrCurrentUOW("Update Semantic Domain",
             "Revert Semantic Domain",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateSemanticDomainProxy(lcmSemanticDomain, this);
@@ -602,9 +595,8 @@ public partial class FwDataMiniLcmApi(
     public Task DeleteSemanticDomain(Guid id)
     {
         if (!SemanticDomainRepository.TryGetObject(id, out var semanticDomain)) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Semantic Domain",
+        Cache.DoUsingNewOrCurrentUOW("Delete Semantic Domain",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 PromoteSubPossibilities(semanticDomain);
@@ -639,9 +631,8 @@ public partial class FwDataMiniLcmApi(
     public Task<ComplexFormType> CreateComplexFormType(ComplexFormType complexFormType)
     {
         if (complexFormType.Id == default) complexFormType.Id = Guid.NewGuid();
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create complex form type",
+        Cache.DoUsingNewOrCurrentUOW("Create complex form type",
             "Remove complex form type",
-            Cache.ActionHandlerAccessor,
             () =>
             {
                 var lexComplexFormType = Cache.ServiceLocator
@@ -657,9 +648,8 @@ public partial class FwDataMiniLcmApi(
     {
         var type = ComplexFormTypesFlattened.SingleOrDefault(c => c.Guid == id);
         if (type is null) throw new NullReferenceException($"unable to find complex form type with id {id}");
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Complex Form Type",
+        Cache.DoUsingNewOrCurrentUOW("Update Complex Form Type",
             "Revert Complex Form Type",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateComplexFormTypeProxy(type, this);
@@ -746,9 +736,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lcmMorphType = MorphTypeRepository.GetObject(id);
         if (lcmMorphType is null) throw new NullReferenceException($"unable to find morph type with id {id}");
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Morph Type",
+        Cache.DoUsingNewOrCurrentUOW("Update Morph Type",
             "Revert Morph Type",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateMorphTypeProxy(lcmMorphType, this);
@@ -785,9 +774,8 @@ public partial class FwDataMiniLcmApi(
         if (variantType.Id == default) variantType.Id = Guid.NewGuid();
         if (FindVariantType(variantType.Id) is { } existing) return Task.FromResult(ToVariantType(existing));
         var lexVariantType = null as ILexEntryType;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create variant type",
+        Cache.DoUsingNewOrCurrentUOW("Create variant type",
             "Remove variant type",
-            Cache.ActionHandlerAccessor,
             () =>
             {
                 lexVariantType = Cache.ServiceLocator
@@ -802,9 +790,8 @@ public partial class FwDataMiniLcmApi(
     public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
     {
         var type = FindVariantType(id) ?? throw NotFoundException.ForType<VariantType>(id);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Variant Type",
+        Cache.DoUsingNewOrCurrentUOW("Update Variant Type",
             "Revert Variant Type",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateVariantTypeProxy(type, this);
@@ -829,9 +816,8 @@ public partial class FwDataMiniLcmApi(
             logger.LogWarning("Not deleting variant type {Id}, because FieldWorks protects it", id);
             return Task.CompletedTask;
         }
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Variant Type",
+        Cache.DoUsingNewOrCurrentUOW("Delete Variant Type",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 // Deleting would take the sub-types with it, and take them off every link
@@ -913,9 +899,8 @@ public partial class FwDataMiniLcmApi(
     /// <param name="senseIds">All senses in order, to know where the added ones go</param>
     public void AddReversalLinks(Guid reversalEntryId, IReadOnlyList<Guid> senseIds, IReadOnlyCollection<Guid> added)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Reversal Links",
+        Cache.DoUsingNewOrCurrentUOW("Add Reversal Links",
             "Remove reversal links",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var links = ReversalIndexEntryRepository.GetObject(reversalEntryId).SensesRS;
@@ -1578,9 +1563,8 @@ public partial class FwDataMiniLcmApi(
         }
         try
         {
-            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Entry",
+            Cache.DoUsingNewOrCurrentUOW("Create Entry",
                 "Remove entry",
-                Cache.ServiceLocator.ActionHandler,
                 () =>
                 {
                     var lexEntry = Cache.CreateEntry(entry.Id, entry.MorphType);
@@ -1642,9 +1626,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Complex Form Component",
+        Cache.DoUsingNewOrCurrentUOW("Create Complex Form Component",
             "Remove Complex Form Component",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var lexEntry = EntriesRepository.GetObject(complexFormComponent.ComplexFormEntryId);
@@ -1662,9 +1645,8 @@ public partial class FwDataMiniLcmApi(
 
         var lexComponent = FindSenseOrEntryComponent(component);
 
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move Complex Form Component",
+        Cache.DoUsingNewOrCurrentUOW("Move Complex Form Component",
             "Move Complex Form Component back",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 InsertComplexFormComponent(lexComplexFormEntry, lexComponent, between);
@@ -1685,9 +1667,8 @@ public partial class FwDataMiniLcmApi(
         if (!EntriesRepository.TryGetObject(complexFormComponent.ComplexFormEntryId, out var lexEntry))
             return Task.CompletedTask;
 
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Complex Form Component",
+        Cache.DoUsingNewOrCurrentUOW("Delete Complex Form Component",
             "Add Complex Form Component",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 RemoveComplexFormComponent(lexEntry, complexFormComponent);
@@ -1697,9 +1678,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task AddComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Complex Form Type",
+        Cache.DoUsingNewOrCurrentUOW("Add Complex Form Type",
             "Remove Complex Form Type",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 AddComplexFormType(EntriesRepository.GetObject(entryId), complexFormTypeId);
@@ -1710,9 +1690,8 @@ public partial class FwDataMiniLcmApi(
     public Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry)) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Complex Form Type",
+        Cache.DoUsingNewOrCurrentUOW("Remove Complex Form Type",
             "Add Complex Form Type",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 RemoveComplexFormType(lexEntry, complexFormTypeId);
@@ -1841,9 +1820,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task<Variant> CreateVariant(Variant variant)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Variant",
+        Cache.DoUsingNewOrCurrentUOW("Create Variant",
             "Remove Variant",
-            Cache.ServiceLocator.ActionHandler,
             () => AddVariant(variant));
         return Task.FromResult(GetVariant(variant));
     }
@@ -1925,9 +1903,8 @@ public partial class FwDataMiniLcmApi(
     public Task DeleteVariant(Variant variant)
     {
         if (!TryFindVariantEnds(variant, out var variantEntry, out var target)) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Variant",
+        Cache.DoUsingNewOrCurrentUOW("Delete Variant",
             "Add Variant",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 foreach (var entryRef in variantEntry.VariantEntryRefs.Where(r => r.ComponentLexemesRS.Contains(target)).ToArray())
@@ -1969,9 +1946,8 @@ public partial class FwDataMiniLcmApi(
         if (VariantRefFor(variantEntry, target) is not { } entryRef || isNeeded?.Invoke(entryRef) is false) return;
         var isShared = entryRef.ComponentLexemesRS.Any(o => o != target);
         if (isShared && SkipRefusedLink(variantEntry, target)) return;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW(action,
+        Cache.DoUsingNewOrCurrentUOW(action,
             "Revert " + action,
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 if (isShared) entryRef = MoveToOwnRef(variantEntry, entryRef, target);
@@ -2052,9 +2028,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task AddPublication(Guid entryId, Guid publicationId)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Publication",
+        Cache.DoUsingNewOrCurrentUOW("Add Publication",
             "Remove Publication",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 AddPublication(EntriesRepository.GetObject(entryId), publicationId);
@@ -2072,9 +2047,8 @@ public partial class FwDataMiniLcmApi(
     public Task RemovePublication(Guid entryId, Guid publicationId)
     {
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry)) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Publication",
+        Cache.DoUsingNewOrCurrentUOW("Remove Publication",
             "Add Publication",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 RemovePublication(lexEntry, publicationId);
@@ -2109,9 +2083,8 @@ public partial class FwDataMiniLcmApi(
     public Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
         var lexEntry = EntriesRepository.GetObject(id);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Entry",
+        Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateEntryProxy(lexEntry, this);
@@ -2136,9 +2109,8 @@ public partial class FwDataMiniLcmApi(
     public Task DeleteEntry(Guid id)
     {
         if (!EntriesRepository.TryGetObject(id, out var lexEntry)) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
+        Cache.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 lexEntry.KeepMsasWithinTheirEntries();
@@ -2186,9 +2158,8 @@ public partial class FwDataMiniLcmApi(
         var chosenCustomTexts = customTextsChosen ? ChosenCustomTexts(source, target, result, combinedSenses, chosen) : [];
         try
         {
-            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
+            Cache.DoUsingNewOrCurrentUOW("Merge Entries",
                 "Revert merge",
-                Cache.ServiceLocator.ActionHandler,
                 () =>
                 {
                     new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen);
@@ -2318,7 +2289,7 @@ public partial class FwDataMiniLcmApi(
         var different = FindDifferent();
         if (different.Length == 0) return (0, new Dictionary<Guid, int>());
         var numbers = entries.ToDictionary(e => e.Id, e => e.HomographNumber);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set homograph numbers", "Revert homograph numbers", Cache.ServiceLocator.ActionHandler, () =>
+        Cache.DoUsingNewOrCurrentUOW("Set homograph numbers", "Revert homograph numbers", () =>
         {
             foreach (var (lexEntry, number) in different.Where(d => FitsItsHomographs(d.LexEntry))) lexEntry.HomographNumber = number;
             foreach (var (lexEntry, _) in different) repository.CorrectHomographNumbers(lexEntry);
@@ -2487,9 +2458,8 @@ public partial class FwDataMiniLcmApi(
         if (sense.Id == default) sense.Id = Guid.NewGuid();
         if (!EntriesRepository.TryGetObject(entryId, out var lexEntry))
             throw new InvalidOperationException("Entry not found");
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Sense",
+        Cache.DoUsingNewOrCurrentUOW("Create Sense",
             "Remove sense",
-            Cache.ServiceLocator.ActionHandler,
             () => CreateSense(lexEntry, sense, between));
         return Task.FromResult(FromLexSense(SenseRepository.GetObject(sense.Id)));
     }
@@ -2498,9 +2468,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lexSense = SenseRepository.GetObject(senseId);
         ValidateOwnership(entryId, lexSense);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Sense",
+        Cache.DoUsingNewOrCurrentUOW("Update Sense",
             "Revert sense",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateSenseProxy(lexSense, this);
@@ -2533,9 +2502,8 @@ public partial class FwDataMiniLcmApi(
             throw new InvalidOperationException("Sense not found");
         if (kind == MoveKind.Reorder) ValidateOwnership(entryId, lexSense);
 
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move Sense",
+        Cache.DoUsingNewOrCurrentUOW("Move Sense",
             "Move Sense back",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 if (lexSense.Entry == lexEntry)
@@ -2567,9 +2535,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Semantic Domain to Sense",
+        Cache.DoUsingNewOrCurrentUOW("Add Semantic Domain to Sense",
             "Remove Semantic Domain from Sense",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var lexSense = SenseRepository.GetObject(senseId);
@@ -2580,9 +2547,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Semantic Domain from Sense",
+        Cache.DoUsingNewOrCurrentUOW("Remove Semantic Domain from Sense",
             "Add Semantic Domain to Sense",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 if (!SenseRepository.TryGetObject(senseId, out var lexSense)) return;
@@ -2594,9 +2560,8 @@ public partial class FwDataMiniLcmApi(
 
     public Task SetSensePartOfSpeech(Guid senseId, Guid? partOfSpeechId)
     {
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set Sense Part Of Speech",
+        Cache.DoUsingNewOrCurrentUOW("Set Sense Part Of Speech",
             "Revert Sense Part Of Speech",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var lexSense = SenseRepository.GetObject(senseId);
@@ -2618,9 +2583,8 @@ public partial class FwDataMiniLcmApi(
     {
         if (!SenseRepository.TryGetObject(senseId, out var lexSense)) return Task.CompletedTask;
         ValidateOwnership(entryId, lexSense);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Sense",
+        Cache.DoUsingNewOrCurrentUOW("Delete Sense",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 lexSense.Entry.KeepMsasWithinTheirEntries();
@@ -2695,9 +2659,8 @@ public partial class FwDataMiniLcmApi(
         if (exampleSentence.Id == default) exampleSentence.Id = Guid.NewGuid();
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create Example Sentence",
+        Cache.DoUsingNewOrCurrentUOW("Create Example Sentence",
             "Remove example sentence",
-            Cache.ServiceLocator.ActionHandler,
             () => CreateExampleSentence(lexSense, exampleSentence, between));
         return Task.FromResult(
             FromLexExampleSentence(senseId, ExampleSentenceRepository.GetObject(exampleSentence.Id)));
@@ -2710,9 +2673,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lexExampleSentence = ExampleSentenceRepository.GetObject(exampleSentenceId);
         ValidateOwnership(lexExampleSentence, entryId, senseId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Example Sentence",
+        Cache.DoUsingNewOrCurrentUOW("Update Example Sentence",
             "Revert example sentence",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdateExampleSentenceProxy(lexExampleSentence, this);
@@ -2746,9 +2708,8 @@ public partial class FwDataMiniLcmApi(
         ValidateOwnership(entryId, lexSense);
         if (kind == MoveKind.Reorder) ValidateOwnership(entryId, senseId, lexExample);
 
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move Example sentence",
+        Cache.DoUsingNewOrCurrentUOW("Move Example sentence",
             "Move Example sentence back",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 InsertExampleSentence(lexSense, lexExample, between);
@@ -2760,9 +2721,8 @@ public partial class FwDataMiniLcmApi(
     {
         if (!ExampleSentenceRepository.TryGetObject(exampleSentenceId, out var lexExampleSentence)) return Task.CompletedTask;
         ValidateOwnership(lexExampleSentence, entryId, senseId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Example Sentence",
+        Cache.DoUsingNewOrCurrentUOW("Delete Example Sentence",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () => lexExampleSentence.Delete());
         return Task.CompletedTask;
     }
@@ -2771,9 +2731,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lexExampleSentence = ExampleSentenceRepository.GetObject(exampleSentenceId);
         ValidateOwnership(lexExampleSentence, entryId, senseId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Add Translation",
+        Cache.DoUsingNewOrCurrentUOW("Add Translation",
             "Revert add",
-            Cache.ServiceLocator.ActionHandler,
             () => CreateExampleSentenceTranslation(lexExampleSentence, translation));
         return Task.CompletedTask;
     }
@@ -2784,9 +2743,8 @@ public partial class FwDataMiniLcmApi(
         ValidateOwnership(lexExampleSentence, entryId, senseId);
         var translation = lexExampleSentence.TranslationsOC.FirstOrDefault(t => t.Guid == translationId);
         if (translation is null) return Task.CompletedTask;
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Remove Translation",
+        Cache.DoUsingNewOrCurrentUOW("Remove Translation",
             "Revert remove",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 translation.Delete();
@@ -2802,9 +2760,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lexExampleSentence = ExampleSentenceRepository.GetObject(exampleSentenceId);
         ValidateOwnership(lexExampleSentence, entryId, senseId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update Translation",
+        Cache.DoUsingNewOrCurrentUOW("Update Translation",
             "Revert update",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var translation = lexExampleSentence.TranslationsOC.First(t => t.Guid == translationId);
@@ -2899,9 +2856,8 @@ public partial class FwDataMiniLcmApi(
         if (!SenseRepository.TryGetObject(senseId, out var lexSense))
             throw new InvalidOperationException("Sense not found");
         ValidateOwnership(entryId, lexSense);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Create picture",
+        Cache.DoUsingNewOrCurrentUOW("Create picture",
             "Remove picture",
-            Cache.ServiceLocator.ActionHandler,
             () => CreatePicture(lexSense, picture, between));
         return Task.FromResult(
             FromLcmPicture(senseId, PictureRepository.GetObject(picture.Id)));
@@ -2914,9 +2870,8 @@ public partial class FwDataMiniLcmApi(
     {
         var lcmPicture = PictureRepository.GetObject(pictureId);
         ValidateOwnership(lcmPicture, entryId, senseId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update picture",
+        Cache.DoUsingNewOrCurrentUOW("Update picture",
             "Revert picture",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 var updateProxy = new UpdatePictureProxy(lcmPicture, this);
@@ -2953,9 +2908,8 @@ public partial class FwDataMiniLcmApi(
         ValidateOwnership(entryId, lexSense);
         if (kind == MoveKind.Reorder) ValidateOwnership(lcmPicture, entryId, senseId);
 
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Move picture",
+        Cache.DoUsingNewOrCurrentUOW("Move picture",
             "Move picture back",
-            Cache.ServiceLocator.ActionHandler,
             () =>
             {
                 InsertPicture(lexSense, lcmPicture, between);
@@ -2967,9 +2921,8 @@ public partial class FwDataMiniLcmApi(
     {
         if (!PictureRepository.TryGetObject(pictureId, out var lcmPicture)) return Task.CompletedTask;
         ValidateOwnership(lcmPicture, entryId, senseId);
-        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete picture",
+        Cache.DoUsingNewOrCurrentUOW("Delete picture",
             "Revert delete",
-            Cache.ServiceLocator.ActionHandler,
             () => lcmPicture.Delete());
         return Task.CompletedTask;
     }
