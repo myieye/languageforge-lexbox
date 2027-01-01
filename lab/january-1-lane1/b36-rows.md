@@ -9,8 +9,8 @@ Rows to add to the table of #149:
 | none | `claude/lab-small36` (tasks and letters on a phone, and a change of user on the open page) | dc16608e4 |
 | none | `claude/lab-durable-drafts` (drafts that survive a killed app) | eb2506635 |
 | none | `claude/lab-open-faults` (lane 2: faults that nobody had picked up; without 46aa4e08c) | a1bfbc4c4 |
-| none | `claude/lab-bigproject` (faults found with a big project) | 125981686 |
-| none | `claude/lab-batch36` (this state) | 125981686 |
+| none | `claude/lab-bigproject` (faults found with a big project) | 51797611e |
+| none | `claude/lab-batch36` (this state) | 51797611e |
 
 Rows whose commit changes:
 

@@ -1,1 +1,1 @@
-**CI on 125981686,** the state here: Fork FwLite 53090774425 and the kind run 53090776377 RESULT. API was green at eb2506635 (53079681063), as was Fork FwLite (53079679255); no server code changed since.
+**CI on 51797611e,** the state here: Fork FwLite 53107068455 (.NET, Chromium, WebKit, the sync checks and the simulator) RESULT. The kind run 53090776377 was green at 125981686; only tests changed since. API was green at eb2506635 (53079681063); no server code changed since.
