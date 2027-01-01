@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import {
   DotnetService,
   type IComplexFormComponent,
@@ -174,13 +175,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
-      setHistoryService(historyService: IHistoryServiceJsInvokable) {
+      setHistoryService(historyService: IHistoryServiceJsInvokable, projectData?: IProjectData) {
         projectContext.setup({
           api: inMemoryLexboxApi,
           historyService,
           projectName: inMemoryLexboxApi.projectName,
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
+          projectData,
         });
       },
       setProjectRole(role: UserProjectRole) {

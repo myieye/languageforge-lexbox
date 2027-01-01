@@ -18,8 +18,9 @@
   import type {MergeState} from './merge-state.svelte';
 
   /** The merged word as it will be, with a choice wherever the two differ. */
-  const {merge, announce}: {
+  const {merge, isFieldWorksProject, announce}: {
     merge: MergeState;
+    isFieldWorksProject: boolean;
     announce: (message: string) => void;
   } = $props();
 
@@ -43,6 +44,8 @@
   function origin(id: string): string {
     return merge.source.senses.some(sense => sense.id === id) ? sourceName : targetName;
   }
+
+  const hidesGrammar = $derived(isFieldWorksProject && [...plan.groups.values()].some(ids => ids.length > 1));
 
   /** What to call the two values of a combined meaning */
   function names(conflict: MergeConflict, group: string[]): {targetName: string; sourceName: string} {
@@ -204,6 +207,11 @@
         <p>{$t`Links from other words to ${sourceName} will point to ${targetName}.`}</p>
       </Collapsible.Content>
     </Collapsible.Root>
+  {/if}
+
+  {#if hidesGrammar}
+    <p class="text-sm text-muted-foreground wrap-anywhere" data-testid="merge-not-shown">{pt($t`Not shown here: status, sense type and grammatical details of the joined senses, such as the inflection class. If more than one has a value, only that of the first is kept.`,
+          $t`Not shown here: status, type and grammatical details of the joined meanings, such as the inflection class. If more than one has a value, only that of the first is kept.`, view)}</p>
   {/if}
 
   {#if plan.dropped.length || plan.lostFormatting.length || plan.linksBetween}

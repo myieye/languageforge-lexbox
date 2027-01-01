@@ -2261,6 +2261,10 @@ msgstr "Everyone on this project will see it under Plugins. You can change or re
 msgid "Everything is kept"
 msgstr "Everything is kept"
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr "Everything shown here is kept"
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -3892,6 +3896,14 @@ msgstr "Not merged: # into #"
 #: src/project/browse/EntryView.svelte
 msgid "Not saved yet: your last changes will be saved when the connection is back."
 msgstr "Not saved yet: your last changes will be saved when the connection is back."
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: status, sense type and grammatical details of the joined senses, such as the inflection class. If more than one has a value, only that of the first is kept."
+msgstr "Not shown here: status, sense type and grammatical details of the joined senses, such as the inflection class. If more than one has a value, only that of the first is kept."
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: status, type and grammatical details of the joined meanings, such as the inflection class. If more than one has a value, only that of the first is kept."
+msgstr "Not shown here: status, type and grammatical details of the joined meanings, such as the inflection class. If more than one has a value, only that of the first is kept."
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.
 #: src/lib/activity/ActivityItem.svelte

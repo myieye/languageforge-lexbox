@@ -62,7 +62,9 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
 
 - **Notes, glosses and definitions** are joined, for example "house; home". You can also keep only one.
 - **The word itself, its recordings and the part of speech** can't be joined, so one has to be chosen.
-- **Will be lost** at the end of the page lists everything that isn't kept. A link between
+- **Status, sense type and grammatical details**, such as the inflection class, are only in FieldWorks. If you join two meanings that both
+  have one, that of the first is kept. In a FieldWorks project the page says so.
+- **Will be lost** at the end of the page lists everything else that isn't kept. A link between
   the two words is always lost, because they become one. If both words have the same text with different
   formatting, such as bold or color, only one formatting is kept, and the list says so.
 

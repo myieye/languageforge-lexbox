@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {useProjectContext} from '$project/project-context.svelte';
   import * as Alert from '$lib/components/ui/alert';
   import {Button, XButton} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
@@ -24,6 +25,8 @@
   import MergeResult from './MergeResult.svelte';
 
   const api = useMiniLcmApi();
+  const projectContext = useProjectContext();
+  const isFieldWorksProject = $derived(projectContext.projectType === 'fwdata' || !!projectContext.projectData?.fwProjectId);
   const features = useFeatures();
   const saveHandler = useSaveHandler();
   const eventBus = useProjectEventBus();
@@ -115,6 +118,7 @@
     return undefined;
   });
   const canMerge = $derived(!!merge && !missing && !problem && linkedThroughOthers === false && features.mergeEntries);
+  const joinsMeanings = $derived(!!plan && [...plan.groups.values()].some(ids => ids.length > 1));
   const lost = $derived(plan ? plan.dropped.length + plan.lostFormatting.length + (plan.linksBetween ? 1 : 0) : 0);
 
   /** Where Cancel and a finished merge lead */
@@ -189,7 +193,7 @@
       {#if problem}
         <Alert.Root variant="destructive" class="mx-auto mb-4 max-w-3xl" data-testid="merge-problem"><Icon icon="i-mdi-alert-circle" /><Alert.Description>{problem}</Alert.Description></Alert.Root>
       {/if}
-      <MergeResult {merge} announce={(message) => announcement = message} />
+      <MergeResult {merge} {isFieldWorksProject} announce={(message) => announcement = message} />
     {:else}
       <div class="mx-auto max-w-3xl space-y-3" aria-busy="true">
         <Skeleton class="h-24 w-full" /><Skeleton class="h-32 w-full" /><Skeleton class="h-32 w-full" />
@@ -212,6 +216,8 @@
             <Button variant="link" class="h-auto min-h-11 px-0 text-start whitespace-normal underline" onclick={showLost}>
               {$plural(lost, {one: '# thing will be lost', other: '# things will be lost'})}
             </Button>
+          {:else if joinsMeanings && isFieldWorksProject}
+            <p>{$t`Everything shown here is kept`}</p>
           {:else}
             <p>{$t`Everything is kept`}</p>
           {/if}
