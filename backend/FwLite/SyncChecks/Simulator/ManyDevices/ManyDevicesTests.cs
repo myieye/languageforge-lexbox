@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using SyncChecks.Checks;
+using SyncChecks.Projects;
 using SyncChecks.Simulator.RandomRuns;
 using Xunit.Abstractions;
 
@@ -12,39 +12,69 @@ public class ManyDevicesTests(ITestOutputHelper output)
     /// <summary>The seeds of the long run, such as 1000-1999</summary>
     public const string SeedsVariable = "SYNC_CHECKS_DEVICE_SEEDS";
 
+    // Xunit shows nothing before the end
+    private static readonly string Progress = Path.Combine(TestData.CacheFolder, "devices.txt");
+    private static readonly Lock ProgressLock = new();
+
+    private void Report(string line)
+    {
+        output.WriteLine(line);
+        lock (ProgressLock) File.AppendAllLines(Progress, [line]);
+    }
+
     [Fact]
     public async Task DevicesWithTheSameCommits_AreEqual()
     {
         var range = (Environment.GetEnvironmentVariable(SeedsVariable) is { Length: > 0 } seeds ? seeds : "1-20").Split('-').Select(int.Parse).ToArray();
+        File.Delete(Progress);
         var commits = await ChainCommits.Get();
         var watch = Stopwatch.StartNew();
         var failures = new ConcurrentBag<(int Seed, PlanResult Result)>();
         var sizes = new ConcurrentBag<(int Before, int Chosen, int Steps)>();
-        await Parallel.ForEachAsync(Enumerable.Range(range[0], range[^1] - range[0] + 1), new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (seed, _) =>
+        var seedsOfProjects = Enumerable.Range(range[0], range[^1] - range[0] + 1).GroupBy(ProjectOf);
+        await Parallel.ForEachAsync(seedsOfProjects, new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (same, _) =>
         {
-            var (run, steps, before) = Plan(commits, seed);
-            var result = await run.Play(steps);
-            sizes.Add((before, steps.Count(s => s.StartsWith("with ")), steps.Count));
-            if (result.Findings.Count > 0) failures.Add((seed, result));
+            var (run, chosen, before) = Project(commits, same.Key);
+            await using var _1 = run;
+            foreach (var seed in same)
+            {
+                var steps = Plan([.. before, .. chosen], chosen, seed);
+                var result = await run.Play(steps);
+                sizes.Add((before.Count, chosen.Count, steps.Count));
+                if (result.Findings.Count == 0) continue;
+                failures.Add((seed, result));
+                Report($"seed {seed}: {string.Join(", ", result.Findings)}, {result.When}");
+            }
         });
-        output.WriteLine($"{sizes.Count} plans took {watch.Elapsed.TotalMinutes:F1} minutes, on average with {sizes.Average(s => s.Before):F0} commits before, {sizes.Average(s => s.Chosen):F0} in the plan and {sizes.Average(s => s.Steps):F0} steps");
+        Report($"{sizes.Count} plans took {watch.Elapsed.TotalMinutes:F1} minutes, on average with {sizes.Average(s => s.Before):F0} commits before, {sizes.Average(s => s.Chosen):F0} in the plan and {sizes.Average(s => s.Steps):F0} steps");
+        Report($"Milliseconds for each: {string.Join(", ", DevicesRun.Time.Select(t => $"{t.Key} {t.Value / sizes.Count:F0}"))}");
         foreach (var same in failures.GroupBy(f => $"{f.Result.Findings[0].Kind}: {f.Result.Findings[0].Subject}"))
         {
-            output.WriteLine($"\n{same.Key}, with seed {string.Join(", ", same.Select(f => f.Seed).Order())}");
+            Report($"\n{same.Key}, with seed {string.Join(", ", same.Select(f => f.Seed).Order())}");
             var (seed, failure) = same.MinBy(f => f.Result.Steps.Count);
-            var (run, _, before) = Plan(commits, seed);
+            var (run, _, before) = Project(commits, ProjectOf(seed));
+            await using var _1 = run;
             var shortest = await PlanShrinker.Shrink(failure, run.Play, maxRuns: 400);
-            await run.Play(shortest.Steps);
-            output.WriteLine($"The shortest plan that was found for it, after {before} commits of the import:\n{string.Join('\n', shortest.Steps)}\n=> {string.Join(", ", shortest.Findings)}, {shortest.When}\n{string.Join('\n', run.Details.Take(20))}");
+            await run.Play(shortest.Steps); // for the details
+            Report($"The shortest plan that was found for it, after {before.Count} commits of the import:\n{string.Join('\n', shortest.Steps)}\n=> {string.Join(", ", shortest.Findings)}, {shortest.When}\n{string.Join('\n', run.Details.Take(20))}");
         }
         failures.Select(f => f.Seed).Should().BeEmpty("a short plan for each is in the test's output");
     }
 
-    private static (DevicesRun Run, IReadOnlyList<string> Steps, int Before) Plan(ChainCommits commits, int seed)
+    /// <summary>Making a project takes longer than a plan, so ten seeds share one.</summary>
+    private static int ProjectOf(int seed) => seed / 10;
+
+    private static (DevicesRun Run, IReadOnlyList<ChainCommit> Chosen, IReadOnlyList<ChainCommit> Before) Project(ChainCommits commits, int seed)
     {
         var random = new Random(seed);
         var (before, chosen) = commits.Choose(random, random.Next(3, 40));
-        var targets = before.Concat(chosen).SelectMany(c => c.Objects).Distinct().Select(id => id.ToString("N")[..8]).ToArray();
+        return (new DevicesRun(before, chosen.ToDictionary(c => c.Number)), chosen, before);
+    }
+
+    private static IReadOnlyList<string> Plan(IReadOnlyList<ChainCommit> all, IReadOnlyList<ChainCommit> chosen, int seed)
+    {
+        var random = new Random(seed);
+        var targets = all.SelectMany(c => c.Objects).Distinct().Select(id => id.ToString("N")[..8]).ToArray();
         List<string> steps = [.. chosen.Select(c => $"with {c.Number}")];
         var waiting = DevicesRun.Names.ToDictionary(name => name, _ =>
         {
@@ -72,6 +102,6 @@ public class ManyDevicesTests(ITestOutputHelper output)
                 case 19: steps.Add($"{name} downloads anew"); break;
             }
         }
-        return (new DevicesRun(before, chosen.ToDictionary(c => c.Number)), steps, before.Count);
+        return steps;
     }
 }

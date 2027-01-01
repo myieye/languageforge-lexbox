@@ -107,7 +107,7 @@ public sealed class ChainDevice : IAsyncDisposable
         var added = rows.Select(row => row["Id"]!.ToString()).Where(id => !Has.Contains(id)).ToHashSet();
         if (added.Count == 0) return [];
         Has.UnionWith(added);
-        return [.. (await StoredHistory.Read(Database)).Where(c => added.Contains(c.Id)).Select(c => (c.Id, StoredHistory.ToJson([c])[1..^1]))];
+        return [.. (await StoredHistory.Read(Database, only: added)).Select(c => (c.Id, StoredHistory.ToJson([c])[1..^1]))];
     }
 
     public IReadOnlyList<Finding> TakeLoggedErrors() => _services.GetRequiredService<ErrorRecorder>().TakeErrors();

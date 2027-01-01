@@ -16,10 +16,12 @@ public static class StoredHistory
 
     /// <summary>All commits in the order they apply.</summary>
     /// <param name="withBookkeeping">Whether to include the columns that an update may change</param>
-    public static async Task<IReadOnlyList<StoredCommit>> Read(string database, bool withBookkeeping = false)
+    /// <param name="only">The ids of the commits to read, if not all</param>
+    public static async Task<IReadOnlyList<StoredCommit>> Read(string database, bool withBookkeeping = false, IEnumerable<string>? only = null)
     {
-        var changes = (await ReadRows(database, "SELECT * FROM ChangeEntities ORDER BY CommitId, [Index]")).ToLookup(row => row["CommitId"]!.ToString());
-        var commits = (await ReadRows(database, "SELECT * FROM Commits ORDER BY DateTime, Counter, Id"))
+        var ids = only is null ? "SELECT Id FROM Commits" : string.Join(',', only.Select(id => $"'{id}'"));
+        var changes = (await ReadRows(database, $"SELECT * FROM ChangeEntities WHERE CommitId IN ({ids}) ORDER BY CommitId, [Index]")).ToLookup(row => row["CommitId"]!.ToString());
+        var commits = (await ReadRows(database, $"SELECT * FROM Commits WHERE Id IN ({ids}) ORDER BY DateTime, Counter, Id"))
             .Select(row => new StoredCommit(row["Id"]!.ToString(), row, [.. changes[row["Id"]!.ToString()]])).ToArray();
         if (withBookkeeping) return commits;
         foreach (var commit in commits)

@@ -41,11 +41,13 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
         var (fwLite, flex) = await Open(workspace, from, "turned");
         var origin = flex.ReadFiles();
         IReadOnlyList<Finding> carried = [];
+        IReadOnlyList<string> shown = [];
         var done = from;
         foreach (var end in ends)
         {
             var portion = Enumerable.Range(done + 1, end - done).SelectMany(i => written[i]).ToArray();
             var findings = new List<Finding>();
+            IReadOnlyList<string> details = [];
             try
             {
                 await fwLite.ReceiveCommits(StoredHistory.ToJson(portion));
@@ -55,7 +57,9 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
                 findings.AddRange(back.StoredChanges.Where(c => c.Key != FwLiteProject.SortingRulesChange).Select(c => new Finding(FindingKind.Echo, $"Backward, {c.Key}", c.Value)));
                 findings.AddRange(SortingRules.Judge(received, back, out _));
                 // From the first commit on, so that an object that the sync made under another id stays one that is new
-                findings.AddRange(RawComparison.Compare(origin, await ReadFiles(end), back.FlexAfter).Findings);
+                var comparison = RawComparison.Compare(origin, await ReadFiles(end), back.FlexAfter);
+                findings.AddRange(comparison.Findings);
+                details = comparison.Details;
                 var again = await SyncStep.Run(fwLite, flex);
                 findings.AddRange(again.StoredChanges.Select(c => new Finding(FindingKind.SecondSyncNotEmpty, $"Backward again, {c.Key}", c.Value)));
                 if (again.ChangedFlex) findings.Add(new(FindingKind.SecondSyncNotEmpty, "Backward again, FLEx files"));
@@ -70,6 +74,8 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
             var byKnown = now.Except(carried).ToLookup(f => ReplayKnownFailures.All.Any(k => k.Kind == f.Kind && k.Subject == f.Subject && k.Scenarios.Keys.Any(knownHere.Contains)));
             report($"{done + 1}-{end}\t{commits[end]}\t{portion.Length} commits\t{(byKnown[false].Any() ? $"NEW {string.Join("; ", byKnown[false])}" : "ok")}"
                 + $"{(byKnown[true].Any() ? $"\tas in replay: {string.Join("; ", byKnown[true])}" : "")}{(carried.Except(now).Any() ? $"\tgone: {string.Join("; ", carried.Except(now))}" : "")}");
+            if (Environment.GetEnvironmentVariable(ReplayTests.ShowObjectsVariable) == "1") foreach (var detail in details.Except(shown)) report($"  {detail}");
+            shown = [.. details];
             carried = now;
             done = end;
         }

@@ -145,9 +145,10 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
     /// <summary>By the rules of <see cref="ReplayScenario"/> for the way from FLEx to FwLite</summary>
     public static IEnumerable<Finding> DamageIn(SyncStepResult step)
     {
-        var damage = RawComparison.FindDamage(step.FlexBefore, step.FlexAfter, null, out var onlyCorrectsHomographNumbers);
-        if (onlyCorrectsHomographNumbers) return damage.Where(f => f.Subject != RawComparison.CorrectedHomographNumber);
-        return step.ChangedFlex ? [.. damage, new(FindingKind.Echo, "Forward, FLEx files")] : damage;
+        var damage = RawComparison.FindDamage(step.FlexBefore, step.FlexAfter, null, out var onlyCorrectsHomographNumbers)
+            // FLEx can leave wrong homograph numbers. Replay allows this only if nothing else changed, but here a writing system can come back in each step.
+            .Where(f => f.Subject != RawComparison.CorrectedHomographNumber);
+        return step.ChangedFlex && !onlyCorrectsHomographNumbers ? [.. damage, new(FindingKind.Echo, "Forward, FLEx files")] : damage;
     }
 
     private async Task<IReadOnlyList<Finding>> CheckInFull(FwLiteProject fwLite, SyncStepResult step)
