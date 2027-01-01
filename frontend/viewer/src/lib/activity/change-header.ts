@@ -22,9 +22,9 @@ function changeTypeKey(change: IChangeEntity | undefined): string | undefined {
   return typeof type === 'string' ? type : undefined;
 }
 
-/** A reorder only changes the entity's place in its parent's list, which none of its fields show. */
+/** It only changes the entity's place in its parent's list, or its parent. None of its fields show that. */
 export function isReorder(change: IChangeEntity | undefined): boolean {
-  return changeTypeKey(change)?.startsWith('SetOrderChange:') ?? false;
+  return /^(SetOrderChange:|MoveSenseToEntryChange$|MoveExampleSentenceToSenseChange$)/.test(changeTypeKey(change) ?? '');
 }
 
 export type ChangeBadge = 'added' | 'deleted' | 'removed' | 'moved';
@@ -35,10 +35,9 @@ export type ChangeBadge = 'added' | 'deleted' | 'removed' | 'moved';
  */
 export function changeBadge(kind: ChangeKind, {before, after, reorder}: {before?: object; after?: object; reorder: boolean}): ChangeBadge | undefined {
   if (kind === 'unknown') return undefined;
-  if (reorder) return 'moved';
   if (!before && after) return 'added';
   if (before && !after) return kind === 'complexFormComponent' ? 'removed' : 'deleted';
-  return undefined;
+  return reorder ? 'moved' : undefined;
 }
 
 /** A parent's current name, as text plus the homograph number of an entry. */
