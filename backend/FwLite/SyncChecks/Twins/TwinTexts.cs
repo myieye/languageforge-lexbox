@@ -56,7 +56,7 @@ public static class TwinTexts
     /// <summary>Without what always fails, see <see cref="TwinKnownFailures"/></summary>
     public static readonly string[] NastyRich = [.. Rich.Keys.Except(["emptyspan"])];
 
-    /// <summary>Not in random plans, because most would stop at a known failure: see <see cref="TwinKnownFailures"/></summary>
+    /// <summary>Not in the headwords of random plans, because most would stop at a known failure: see <see cref="TwinKnownFailures"/></summary>
     public static readonly string[] NotTrimmedInLinks = ["nbsp", "rtlmark"];
 
     public static string Text(string name) => Plain.TryGetValue(name, out var text) ? text : Rich[name]("en").GetPlainText();

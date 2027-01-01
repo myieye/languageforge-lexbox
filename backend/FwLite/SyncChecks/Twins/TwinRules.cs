@@ -21,7 +21,7 @@ public static partial class TwinRules
         return x == y ? null : $"FieldWorks {x}, FwLite {y}";
     }
 
-    private static string Reason(Exception? e) => e switch
+    public static string Reason(Exception? e) => e switch
     {
         null => "did it",
         ValidationException => "invalid",
@@ -29,31 +29,48 @@ public static partial class TwinRules
         _ => e.GetType().Name,
     };
 
-    /// <summary>Takes away what may differ.</summary>
-    public static ProjectSnapshot Comparable(ProjectSnapshot snapshot)
+    /// <summary>What both may refuse, from what the exception says. Anything else that both refuse is a fault of a step or of both.</summary>
+    public static bool IsMeant(Exception refusal) => refusal is ValidationException or NotFoundException;
+
+    /// <summary>The start of the message, which says what kind of reason it is</summary>
+    public static string Message(Exception refusal)
     {
+        var text = refusal.Message.ReplaceLineEndings(" ").Replace("Validation failed:", "").Replace(" -- ", "");
+        text = Changing().Replace(text, "#").Trim();
+        return text.Length > 50 ? text[..50] : text;
+    }
+
+    [GeneratedRegex(@"\d+|\[\w+\]|[0-9a-f-]{30,}|[A-Z]\w+ (?=must not contain)")]
+    private static partial Regex Changing();
+
+    /// <summary>Writes what may differ in the same way, but only where it is as it has to be.</summary>
+    public static ProjectSnapshot Comparable(ProjectSnapshot snapshot, bool isFlex)
+    {
+        var withoutText = snapshot.Entries.Where(e => e.LexemeForm.Values.Concat(e.CitationForm.Values).All(t => string.IsNullOrWhiteSpace(t.Value))).Select(e => e.Id).ToHashSet();
         return snapshot with { Entries = [.. snapshot.Entries.Select(Comparable)] };
 
-        static Entry Comparable(Entry entry)
+        Entry Comparable(Entry entry)
         {
             entry = entry.Copy();
-            // Proposed: a link to an entry without any text has no headword in FwLite, and "(Unknown)" in FieldWorks. See TwinPlans.LinkToEntryWithoutText.
+            // A link to an entry without any text has no headword in FwLite, and "(Unknown)" in FieldWorks. The app shows the same for both.
             foreach (var link in entry.Components.Concat(entry.ComplexForms))
             {
-                link.ComponentHeadword = Headword(link.ComponentHeadword);
-                link.ComplexFormHeadword = Headword(link.ComplexFormHeadword);
+                link.ComponentHeadword = Headword(link.ComponentHeadword, link.ComponentEntryId);
+                link.ComplexFormHeadword = Headword(link.ComplexFormHeadword, link.ComplexFormEntryId);
             }
             foreach (var link in entry.VariantOf.Concat(entry.Variants))
             {
-                link.VariantHeadword = Headword(link.VariantHeadword);
-                link.MainHeadword = Headword(link.MainHeadword);
+                link.VariantHeadword = Headword(link.VariantHeadword, link.VariantEntryId);
+                link.MainHeadword = Headword(link.MainHeadword, link.MainEntryId);
             }
-            // Proposed: FieldWorks keeps the semantic domains of a sense as a collection without an order, and lists them differently after one was taken away.
+            // FieldWorks keeps the semantic domains of a sense as a collection without an order, and lists them differently after one was taken away. FwLite's order is the one they came in, see TwinRun.
             foreach (var sense in entry.Senses) sense.SemanticDomains = [.. sense.SemanticDomains.OrderBy(d => d.Id)];
+            // Proposed: the same for the translations of an example (TranslationsOC)
+            foreach (var example in entry.Senses.SelectMany(s => s.ExampleSentences)) example.Translations = [.. example.Translations.OrderBy(t => t.Id)];
             return entry;
         }
 
-        static string Headword(string? text) => text ?? Entry.UnknownHeadword;
+        string? Headword(string? text, Guid entry) => withoutText.Contains(entry) && text == (isFlex ? Entry.UnknownHeadword : null) ? "no headword" : text;
     }
 
     /// <summary>What plans made in one part of the project, without what is empty, and with the names that the plan uses</summary>
