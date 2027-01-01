@@ -54,6 +54,14 @@ public static class SendReceiveHelpers
         private const string SUCCESS_INDICATOR = "Clone success";
 
         /// <summary>
+        /// Chorus reports success too if it couldn't reach the server and sent nothing: that is only an error in the progress.
+        /// It writes this right before it sends, and if sending fails, there is no "Sync success".
+        /// </summary>
+        private const string SendIndicator = "Sending changes to ";
+        private bool SyncedAndSent => Output.Contains("Sync success", StringComparison.Ordinal)
+                && _progress?.ToString()?.Contains(SendIndicator, StringComparison.Ordinal) is true;
+
+        /// <summary>
         /// Indicates if the operation succeeded.
         ///
         /// Not all errors are fatal. E.g. This logged exception:
@@ -63,7 +71,7 @@ public static class SendReceiveHelpers
         /// ...even though the exception does not prevent success.
         /// </summary>
         public bool Success => !InternalServerError && (!ErrorEncountered ||
-            Output.Contains(SUCCESS_INDICATOR, StringComparison.Ordinal));
+            Output.Contains(SUCCESS_INDICATOR, StringComparison.Ordinal) || SyncedAndSent);
 
         public LfMergeBridgeResult(string output, IProgress progress) : this(output)
         {
