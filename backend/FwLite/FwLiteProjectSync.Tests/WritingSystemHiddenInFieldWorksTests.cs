@@ -96,8 +96,17 @@ public class WritingSystemHiddenInFieldWorksTests : IAsyncLifetime
         await Sync();
         await Sync();
         (await Sync()).Should().Be(new SyncResult(0, 0));
-        // Both sides agree on the text, whatever they show
-        (await _fixture.CrdtApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be((await _fixture.FwDataApi.GetEntry(_entryId))!.LexemeForm["fr"]);
+
+        // FW Lite can't delete one, so it goes on offering it. What people write there must not stop the sync
+        var before = (await _fixture.CrdtApi.GetEntry(_entryId))!;
+        before.LexemeForm["fr"].Should().BeEmpty();
+        var after = before.Copy();
+        after.LexemeForm["fr"] = "nouvelle";
+        await _fixture.CrdtApi.UpdateEntry(before, after);
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+        (await _fixture.FwDataApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be("nouvelle");
+        ShownInFieldWorks.Should().Be("en fr", "otherwise nobody there could see that text");
     }
 
     /// <summary>Hidden as an analysis writing system only, while the same one stays a vernacular one</summary>
