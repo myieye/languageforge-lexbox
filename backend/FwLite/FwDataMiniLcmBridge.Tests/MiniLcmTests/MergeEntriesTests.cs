@@ -1,5 +1,6 @@
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
+using MiniLcm.Media;
 using MiniLcm.Models;
 using SIL.LCModel;
 using SIL.LCModel.Application;
@@ -282,6 +283,39 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
             CellarPropertyType.ReferenceAtomic => data.get_ObjectProp(o.Hvo, field) == item.Hvo,
             _ => data.VecProp(o.Hvo, field).Contains(item.Hvo),
         };
+    }
+
+    /// <summary>FieldWorks joins them. What the user changed in the result wins, as for the other texts. If the user saw them all, nothing else is added</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task ACustomText_CanBeChosen(bool sawAll, bool knowsSource)
+    {
+        FwDataApi.ReadCustomFieldValues = true;
+        var metaData = Create<IFwMetaDataCacheManaged>();
+        foreach (var name in new[] { "chosen", "joined" }) metaData.AddCustomField("LexEntry", name, CellarPropertyType.String, 0);
+        metaData.AddCustomField("LexSense", "chosen", CellarPropertyType.String, 0);
+        Guid Field(string @class, string name) => CustomFieldDefinition.MakeId(@class, CustomFieldType.SingleText, name);
+        var (chosen, joined, ofSense) = (Field(CustomFieldClass.Entry, "chosen"), Field(CustomFieldClass.Entry, "joined"), Field(CustomFieldClass.Sense, "chosen"));
+        foreach (var (entry, text) in new[] { (Source, "one"), (Target, "two") })
+        {
+            var value = new RichString(text, "en");
+            await Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, [new(chosen, "en", value), new(joined, "en", value)]);
+            await Api.SetCustomFieldTexts<Sense>(entry.Id, entry.Senses[0].Id, [new(ofSense, "en", value)]);
+        }
+        await Reload();
+
+        var result = Target.Copy();
+        result.CustomFields!.Texts[chosen]["en"] = new RichString("three", "en");
+        result.Senses[0].CustomFields!.Texts.Remove(ofSense);
+        // Then the user didn't see its texts, whatever the caller says
+        if (!knowsSource) Source.CustomFields = null;
+        var merged = await Api.MergeEntries(Source, Target, result, new Dictionary<Guid, Guid> { [Source.Senses[0].Id] = Target.Senses[0].Id }, sawAll);
+
+        merged.CustomFields!.Texts.ToDictionary(t => t.Key, t => t.Value["en"].GetPlainText()).Should()
+            .Equal(new Dictionary<Guid, string> { [chosen] = "three", [joined] = sawAll && knowsSource ? "two" : "two one" });
+        merged.Senses[0].CustomFields!.Texts.Should().BeEmpty();
     }
 
     [Fact]
