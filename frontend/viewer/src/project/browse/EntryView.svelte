@@ -6,6 +6,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
@@ -202,7 +203,9 @@
   let entry = $derived(entryResource.current ?? undefined);
   const bestHeadword = $derived(entry ? writingSystemService.viewBestHeadword(entry, viewService.currentView) : '');
   // Plain text for the title tooltip; the heading itself renders the homograph number as a <sub>
-  const headwordTitle = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
+  const headwordTitle = $derived(entry
+    ? writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular)
+    : $t`Untitled`);
   // An edit typed into the outgoing entry after its commit can't be saved once the next entry arrives
   const switchingEntry = $derived(entry?.id !== entryId && !entryResource.error);
   const dictionaryPreview: DictionaryPreviewMode = $derived(

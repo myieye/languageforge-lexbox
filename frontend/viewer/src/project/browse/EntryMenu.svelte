@@ -3,6 +3,7 @@
   import {useMultiWindowService} from '$lib/services/multi-window-service';
   import type {IEntry} from '$lib/dotnet-types';
   import type {Snippet} from 'svelte';
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import {useWritingSystemService} from '$project/data';
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {useProjectEventBus} from '$lib/services/event-bus';
@@ -32,7 +33,9 @@
   } = $props();
 
   // Display only (the delete prompt): the subscript tells homographs apart
-  const headword = $derived((entry && writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView)) || $t`Untitled`);
+  const headword = $derived(entry
+    ? writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || unwrittenName(entry, writingSystemService.vernacular)
+    : $t`Untitled`);
 
   let open = $state(false);
 
