@@ -47,6 +47,8 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
         var allomorphs = record.Allomorphs.ToHashSet();
         var changes = await crdt.GetEntryChanges(words);
         var snapshotEntries = snapshot.Entries.ToDictionary(e => e.Id);
+        // Where FieldWorks still has the words that were merged in Lite, and with that their headwords
+        var headwords = (await crdt.Merges.GetMergedInto(current.Keys)).ToLookup(m => m.Value, m => fwdata.GetFormText(current[m.Key]));
         foreach (var entryId in words)
         {
             // Not in Lite any more: the sync deletes it in FieldWorks
@@ -74,7 +76,7 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
             if (was != now) texts[was] = before.LexemeForm;
             foreach (var formId in texts.Keys.ToArray())
             {
-                var (delivered, changesInForm) = Deliver(entryId, formId, texts[formId], history.LexemeForm(formId));
+                var (delivered, changesInForm) = Deliver(entryId, formId, texts[formId], history.LexemeForm(formId), [.. headwords[entryId].OfType<MultiString>()]);
                 texts[formId] = delivered;
                 result = result with { FwdataChanges = result.FwdataChanges + changesInForm };
             }
@@ -103,8 +105,9 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
         return ([.. snapshot.Entries.Select(e => snapshotEntries[e.Id])], result);
     }
 
+    /// <param name="mergedHeadwords">of what was merged into the entry. FieldWorks takes these along as forms of their own, so one that was chosen for the merge mustn't replace this one</param>
     /// <returns>What Lite wanted the form to be, and the number of changes</returns>
-    private (MultiString Texts, int Changes) Deliver(Guid entryId, Guid formId, MultiString before, MultiString after)
+    private (MultiString Texts, int Changes) Deliver(Guid entryId, Guid formId, MultiString before, MultiString after, MultiString[] mergedHeadwords)
     {
         var (texts, changes) = (before.Copy(), 0);
         var fwTexts = fwdata.GetFormText(formId);
@@ -113,6 +116,7 @@ internal class LexemeFormSwaps(CrdtMiniLcmApi crdt, IMiniLcmApi crdtApi, FwDataM
             // Nobody can see an empty text, or that it was meant for this form, so it isn't cleared
             if (LexemeFormHistory.AreEqual(text, before[ws]) || text == "") continue;
             texts[ws] = text;
+            if (mergedHeadwords.Any(headword => LexemeFormHistory.AreEqual(headword[ws], text))) continue;
             if (fwTexts is null || !LexemeFormHistory.AreEqual(fwTexts[ws], before[ws]))
             {
                 logger.LogInformation("Correction of a former lexeme form of entry {EntryId} stays in the history, because FieldWorks has changed or deleted form {FormId}", entryId, formId);

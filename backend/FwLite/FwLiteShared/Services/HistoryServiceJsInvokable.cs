@@ -108,9 +108,10 @@ public class HistoryServiceJsInvokable(
     [JSInvokable]
     public async Task<bool> RestoreVersion(Guid commitId, Guid objectId, bool undo, Guid currentSnapshotId)
     {
-        var restored = await Task.Run(() => versionRestoreService.RestoreVersion(commitId, objectId, undo, currentSnapshotId));
+        var changedEntryIds = new HashSet<Guid>();
+        var restored = await Task.Run(() => versionRestoreService.RestoreVersion(commitId, objectId, undo, currentSnapshotId, changedEntryIds));
         if (!restored) return false;
-        if (await Task.Run(() => historyService.GetOwningEntryId(objectId)) is { } entryId) eventBus.PublishEntriesChanged(project, [entryId], []);
+        if (await Task.Run(() => historyService.GetOwningEntryId(objectId)) is { } entryId) eventBus.PublishEntriesChanged(project, [.. changedEntryIds, entryId], []);
         backgroundSyncService.TriggerSync(project);
         return true;
     }

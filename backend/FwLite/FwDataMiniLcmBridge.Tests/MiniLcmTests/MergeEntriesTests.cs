@@ -988,6 +988,44 @@ public class MergeEntriesTests(ProjectLoaderFixture fixture) : MergeEntriesTests
         wordOfOther!.MsaRA.Should().Be(Lex(other).MorphoSyntaxAnalysisRA);
     }
 
+    /// <summary>A known limit, as in FieldWorks itself. The merge page says so</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CombiningMeanings_KeepsOneStatusAndTypeAndInflectionClass(bool bothHaveOne)
+    {
+        var into = await Api.CreateSense(Target.Id, Sense("into", bothHaveOne ? Noun : null));
+        var from = await Api.CreateSense(Source.Id, Sense("from", Noun));
+        ICmObject[] before = [];
+        FwDataApi.Do(() =>
+        {
+            foreach (var sense in bothHaveOne ? new[] { from, into } : [from])
+            {
+                var info = (IMoStemMsa)Lex(sense).MorphoSyntaxAnalysisRA;
+                var inflectionClass = Create<IMoInflClassFactory>().Create();
+                info.PartOfSpeechRA.InflectionClassesOC.Add(inflectionClass);
+                info.InflectionClassRA = inflectionClass;
+                Lex(sense).StatusRA = NewItem(Cache.LangProject.StatusOA ??= Create<ICmPossibilityListFactory>().Create());
+                Lex(sense).SenseTypeRA = NewItem(Cache.LangProject.LexDbOA.SenseTypesOA ??= Create<ICmPossibilityListFactory>().Create());
+                before = NotShown(sense);
+            }
+        });
+        await Reload();
+
+        // As the merge page fills a gap
+        await Merge(result => result.Senses.Single(s => s.Id == into.Id).PartOfSpeechId = Noun.Id, (from, into));
+
+        NotShown(into).Should().Equal(before);
+
+        ICmObject[] NotShown(Sense sense) => [Lex(sense).StatusRA, Lex(sense).SenseTypeRA, ((IMoStemMsa)Lex(sense).MorphoSyntaxAnalysisRA).InflectionClassRA];
+        ICmPossibility NewItem(ICmPossibilityList list)
+        {
+            var item = Create<ICmPossibilityFactory>().Create();
+            list.PossibilitiesOS.Add(item);
+            return item;
+        }
+    }
+
     [Fact]
     public async Task CombiningMeanings_LeavesGrammaticalInfoThatAnotherSenseHas()
     {

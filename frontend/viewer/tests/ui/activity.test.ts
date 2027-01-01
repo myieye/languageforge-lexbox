@@ -112,14 +112,50 @@ test('a meaning without a text is called as in the word list', async ({page}) =>
   await expect(page.getByTestId('diff-anchor').first()).toHaveText('No gloss');
 });
 
-test('a word that nobody has written yet is described in the words of the view', async ({page}) => {
+test('a word that nobody has written yet is called as in the word list', async ({page}) => {
   await openDemoWithHistory(page);
-  await page.evaluate(() => (window as unknown as {activityCommits: {info: object}[]}).activityCommits[0].info = {});
+  await page.evaluate(() => {
+    const {activityCommits} = window as unknown as {activityCommits: {type: string, change: {change: {$type: string}}, info: object}[]};
+    const word = {id: 'word', homographNumber: 0};
+    for (const [index, entry] of [{...word, hasRecording: true}, {...word, hasPhoto: true}, word].entries()) {
+      activityCommits[index].change.change.$type = activityCommits[0].type;
+      activityCommits[index].info = {entry};
+    }
+  });
   await page.getByRole('button', {name: 'Activity', exact: true}).click();
-  await expect(rows(page).first()).toContainText(/Created word\s*\(no text\)/);
-  await page.locator('main').getByRole('button', {name: 'View options'}).first().click();
-  await page.getByRole('radio', {name: 'FieldWorks Classic'}).click();
-  await expect(rows(page).first()).toContainText(/Created entry\s*\(no headword\)/);
+  await expect(rows(page).nth(0)).toContainText(/Created word\s*Recorded word/);
+  await expect(rows(page).nth(1)).toContainText(/Created word\s*Photo without a word/);
+  await expect(rows(page).nth(2)).toContainText(/Created word\s*Untitled/);
+});
+
+test('ticking an author shows only the changes of that person', async ({page}) => {
+  await openDemoWithHistory(page);
+  await page.evaluate(() => {
+    const queries: unknown[] = [];
+    Object.assign(window, {authorQueries: queries});
+    window.__PLAYWRIGHT_UTILS__.setHistoryService({
+      listActivityAuthors: () => Promise.resolve([{authorId: 'ann', authorName: 'Ann', commitCount: 2}, {authorId: 'ben', authorName: 'Ben', commitCount: 1}]),
+      listActivityChangeTypes: () => Promise.resolve([]),
+      projectActivity: (_skip: number, _take: number, authors?: string[]) => { queries.push(authors ?? 'all'); return Promise.resolve([]); },
+    } as unknown as IHistoryServiceJsInvokable);
+  });
+  const lastQuery = () => page.evaluate(() => (window as unknown as {authorQueries: unknown[]}).authorQueries.at(-1));
+  await page.getByRole('button', {name: 'Activity', exact: true}).click();
+  await expect.poll(lastQuery).toBe('all');
+  await page.getByRole('button', {name: 'All authors'}).click();
+  const options = page.getByRole('listbox');
+  await expect(options.getByRole('option', {selected: true})).toHaveCount(0);
+
+  await options.getByRole('option', {name: 'Ann'}).click();
+  await expect.poll(lastQuery).toEqual(['ann']);
+  await options.getByRole('option', {name: 'Ben'}).click();
+  await expect.poll(lastQuery).toEqual(['ann', 'ben']);
+  await options.getByRole('option', {name: 'All authors'}).click();
+  await expect.poll(lastQuery).toBe('all');
+  // It was ticked already
+  await options.getByRole('option', {name: 'All authors'}).click();
+  await options.getByRole('option', {name: 'Ben'}).click();
+  await expect.poll(lastQuery).toEqual(['ben']);
 });
 
 test('the filter narrows the list by group or type, and pages within it', async ({page}) => {

@@ -18,3 +18,12 @@ test('the sidebar stays closed or open after a reload', async ({page}) => {
   await projectPage.goto();
   await expect(sidebar).toHaveAttribute('data-state', 'expanded');
 });
+
+test('what Help & more opens is on the screen of a phone', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 560});
+  await new DemoProjectPage(page).goto();
+  await page.getByRole('button', {name: 'Toggle sidebar'}).first().click();
+  const sidebar = page.getByRole('dialog', {name: 'Sidebar'});
+  await sidebar.getByRole('button', {name: 'Help & more'}).click();
+  await expect(sidebar.getByRole('link', {name: 'User guide'})).toBeInViewport({ratio: 1});
+});

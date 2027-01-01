@@ -215,6 +215,41 @@ public class EntryCommentTests : IAsyncLifetime
         await ShouldBeOn(_entry, onEntry, onSense, onExample);
     }
 
+    /// <summary>A merge only moves comments on what was there. In each case the comment was written before the delete</summary>
+    [Theory]
+    [InlineData(SubjectType.Sense, false, false)]
+    [InlineData(SubjectType.Sense, false, true)]
+    [InlineData(SubjectType.ExampleSentence, false, false)]
+    [InlineData(SubjectType.ExampleSentence, false, true)]
+    [InlineData(SubjectType.ExampleSentence, true, false)]
+    [InlineData(SubjectType.ExampleSentence, true, true)]
+    public async Task CommentsOnADeletedPartGoWithItsEntryIntoAnother(SubjectType deleted, bool isSenseCombined, bool isChain)
+    {
+        var thread = await Comment(deleted, deleted == SubjectType.Sense ? SenseId : ExampleId);
+        await (deleted == SubjectType.Sense ? Api.DeleteSense(_entry.Id, SenseId) : Api.DeleteExampleSentence(_entry.Id, SenseId, ExampleId));
+        var into = _other;
+        var combined = isSenseCombined ? new Dictionary<Guid, Guid> { [SenseId] = _other.Senses[0].Id } : [];
+        await Api.MergeEntries((await Api.GetEntry(_entry.Id))!, _other, _other, combined);
+        if (isChain)
+        {
+            into = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "third" } } });
+            await Api.MergeEntries((await Api.GetEntry(_other.Id))!, into, into, new Dictionary<Guid, Guid>());
+        }
+        await ShouldBeOn(into, thread);
+
+        if (isSenseCombined)
+        {
+            // The sense that it became part of can go elsewhere
+            var elsewhere = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "elsewhere" } } });
+            await Api.MoveSense(elsewhere.Id, _other.Senses[0].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+            await ShouldBeOn(elsewhere, thread);
+        }
+
+        if (isChain) await Api.UndoMergeEntries(_other.Id);
+        await Api.UndoMergeEntries(_entry.Id);
+        await ShouldBeOn(_entry, thread);
+    }
+
     [Fact]
     public async Task ACommentWrittenAfterItsSenseWasMergedGoesToTheOtherSense()
     {

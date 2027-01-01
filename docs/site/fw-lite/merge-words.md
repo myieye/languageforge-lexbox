@@ -66,6 +66,8 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
   In a FieldWorks project, the other spelling is kept as an allomorph. The page says so before you merge, and you can see it with the [**FieldWorks Classic** view](./allomorphs.md).
 - **Custom fields with text** are joined too. For the other custom fields, such as dates and numbers, the page only names them: if both
   words have a value, that of the word that stays is kept.
+- **Status, sense type and grammatical details**, such as the inflection class, are only in FieldWorks. If you join two meanings that both
+  have one, that of the first is kept. In a FieldWorks project the page says so.
 - **Will be lost** at the end of the page lists everything else that isn't kept. A link between
   the two words is always lost, because they become one. If both words have the same text with different
   formatting, such as bold or color, only one formatting is kept, and the list says so.
@@ -85,7 +87,8 @@ add the word again and move its meanings to it in FieldWorks Classic.
 
 **In a project from Lexbox,** someone merged the words in FieldWorks Classic, and then somebody pressed **Sync**. The page
 says **This word was deleted**. Its meanings are in the other word now, so don't choose **Restore**: search for the other word instead. What
-you added before the sync is there too, except comments. If something you had typed wasn't saved yet, a message shows it,
+you added is there too, also if you were offline and it arrived later. Three things don't go along: comments, a new
+spelling of the word, and the part of speech of a meaning that was merged too. Add those in the other word again. If something you had typed wasn't saved yet, a message shows it,
 so that you can copy it.
 
 **In a FieldWorks project on your computer,** the words were merged in another window. The page says which word it was

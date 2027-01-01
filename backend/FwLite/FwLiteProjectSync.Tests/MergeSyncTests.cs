@@ -131,6 +131,52 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         reversal.SensesRS.Should().BeEquivalentTo([LexSense("b1"), LexSense("a2")]);
     }
 
+    /// <summary>
+    /// Lite keeps the link of the merged meaning for an undo, and shows it as one to the meaning that stays. So FieldWorks' changes have to apply to both.
+    /// The letters are the meanings that FieldWorks links in the end, and what is left after an undo
+    /// </summary>
+    [Theory]
+    [InlineData("a1", "b1", "a1")]
+    [InlineData("a1", "", "")]
+    [InlineData("a1 a2", "a2", "a2")]
+    [InlineData("a1 b1", "b1", "a1 b1")]
+    [InlineData("a1 b1", "", "")]
+    [InlineData("a1 a2", "a2 b1 b2", "a1 a2 b2")]
+    public async Task ReversalLinks_AreAsInFieldWorks(string before, string after, string undone)
+    {
+        IReversalIndexEntry reversal = null!;
+        FwData.Do(() =>
+        {
+            var index = Create<IReversalIndexRepository>().FindOrCreateIndexForWs(FwData.Cache.DefaultAnalWs);
+            reversal = Create<IReversalIndexEntryFactory>().Create();
+            index.EntriesOC.Add(reversal);
+            foreach (var name in Names(before)) reversal.SensesRS.Add(LexSense(name));
+        });
+        await Sync();
+        await MergeInLite("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        FwData.Do(() =>
+        {
+            reversal.SensesRS.Clear();
+            foreach (var name in Names(after)) reversal.SensesRS.Add(LexSense(name));
+        });
+
+        await SyncTwice();
+        (await Shown()).Should().BeEquivalentTo(Names(after));
+
+        await Crdt.UndoMergeEntries(Id("A"));
+        await SyncTwice();
+        Names(undone).Except(await Shown()).Should().BeEmpty();
+        if (!Names(after).Contains("b1")) (await Shown()).Should().NotContain("a1");
+
+        string[] Names(string names) => names.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        async Task<IEnumerable<string>> Shown()
+        {
+            var rows = await Crdt.GetReversalIndexRows("en", [reversal.Guid]);
+            return rows.SelectMany(r => r.Words).Select(w => base.Names[w.SenseId]);
+        }
+    }
+
     [Fact]
     public async Task ChosenValues_Win_AlsoBlank()
     {
@@ -375,6 +421,25 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         (await SyncTwice()).Should().Be("A(a1:ea+p a2) C(c1:ec) C~a1");
         (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
+    }
+
+    /// <summary>The sync puts it into what stays, because that is where FieldWorks gets it with the merge</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoneAfterFieldWorksAddedSomethingToTheMergedWord(bool chain)
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        if (chain) await MergeInLite("B", "C");
+        await AddSense(FwData, "A", Sense("new", "enew"));
+        await AddSense(FwData, "B", Sense("newb"));
+        await FwData.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("late"), Sentence = { { "en", new RichString("late", "en") } } });
+        (await SyncTwice()).Should().NotContain("A(").And.ContainAll("new:enew", ":late", "newb");
+
+        if (chain) await Crdt.UndoMergeEntries(Id("B"));
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea:late a2 new:enew) B(b1:eb b2 newb) C(c1:ec)");
     }
 
     [Fact]

@@ -305,6 +305,44 @@ public class VersionRestoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AWordThatGetsItsOldNameBack_ChangesTheNumbersOfOthers()
+    {
+        var other = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bank" } });
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bank" } });
+        var version = (await Commits(entry.Id))[^1];
+        await Edit(entry.Id, e => e.LexemeForm["en"] = "shore");
+        (await Get(other.Id)).HomographNumber.Should().Be(0);
+        HashSet<Guid> changed = [];
+
+        var shown = await GetRestore(version, entry.Id);
+        (await Service.RestoreVersion(version, entry.Id, shown!.Undo, shown.CurrentSnapshotId, changed)).Should().BeTrue();
+
+        (await Get(other.Id)).HomographNumber.Should().NotBe(0);
+        changed.Should().Equal(other.Id);
+    }
+
+    /// <summary>They come back with new ids then, because the other sense can come back with them too</summary>
+    [Theory]
+    [InlineData(new int[0])]
+    [InlineData(new[] { 0 })]
+    [InlineData(new[] { 1 })]
+    [InlineData(new[] { 2 })]
+    [InlineData(new[] { 0, 2 })]
+    public async Task PicturesMovedToASenseThatWasDeleted_ComeBackInTheirPlace(int[] stay)
+    {
+        var entry = await CreateFullEntry("first");
+        var before = await Edit(entry.Id, e => e.Senses[0].Pictures.AddRange([NewPicture("second"), NewPicture("third")]));
+        var version = (await Commits(before.Senses[0].Id))[^1];
+        var other = await Api.CreateSense(entry.Id, new Sense());
+        foreach (var i in new[] { 0, 1, 2 }.Except(stay)) await Api.MovePicture(entry.Id, other.Id, before.Senses[0].Pictures[i].Id, new BetweenPosition(null, null), MoveKind.Reparent);
+        await Api.DeleteSense(entry.Id, other.Id);
+
+        await Restore(version, before.Senses[0].Id);
+
+        (await Get(entry.Id)).Senses[0].Pictures.Select(p => p.Caption["en"].GetPlainText()).Should().Equal("first", "second", "third");
+    }
+
+    [Fact]
     public async Task PicturesRemovedSince_GetPlacesOfTheirOwn_WhenANewerOneHasTheirs()
     {
         var entry = await CreateFullEntry("first");

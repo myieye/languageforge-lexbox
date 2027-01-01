@@ -5,6 +5,7 @@ using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Merging;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Models;
 using SIL.Harmony;
@@ -188,6 +189,14 @@ public class SyncResultsProcessor(
                 if ((await dataModel.GetLatest<Entry>(entryId))?.DeletedAt is null) continue;
                 affected.Remove(entryId);
                 if (merged.Any(m => m.EntityId == entryId)) deletedEntryIds.Add(entryId);
+            }
+
+            // Somebody restored these since, here or with another change that arrives. The tables only have what isn't deleted
+            var ids = deletedEntryIds.ToArray();
+            await foreach (var restoredId in dataModel.QueryLatest<Entry, Guid>(entries => entries.Where(e => EF.Parameter(ids).Contains(e.Id)).Select(e => e.Id)))
+            {
+                deletedEntryIds.Remove(restoredId);
+                affected.Add(restoredId);
             }
 
             var changedEntryIds = new List<Guid>();

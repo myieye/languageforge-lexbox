@@ -136,6 +136,11 @@
   ]);
 
   const helpOpen = new PersistedState('fw-lite-sidebar-help-open', false);
+  let helpGroup = $state<HTMLElement | null>(null);
+  /** It is at the bottom: on a phone, what it opens would be below the screen */
+  function showHelp(open: boolean) {
+    if (open) helpGroup?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  }
 </script>
 
 {#snippet ViewButton(view: View, icon: IconClass, label: string, stat?: string)}
@@ -272,7 +277,7 @@
       </Sidebar.Group>
     {/if}
 
-    <Collapsible.Root bind:open={helpOpen.current} class="group/help">
+    <Collapsible.Root bind:ref={helpGroup} bind:open={helpOpen.current} onOpenChangeComplete={showHelp} class="group/help">
       <Sidebar.Group>
         <Sidebar.GroupLabel>
           {#snippet child({props})}
