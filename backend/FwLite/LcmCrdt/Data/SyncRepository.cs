@@ -69,13 +69,12 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
     /// The start of the project's history. Commits without changes don't count, because the server can add one
     /// dated before all others later on, to make every client rebuild its snapshots.
     /// </summary>
-    public async Task<Guid?> GetFirstCommitWithChanges()
+    public async Task<Commit?> GetFirstCommitWithChanges()
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         return await ((ICrdtDbContext)dbContext).Commits
             .Where(c => c.ChangeEntities.Any())
             .DefaultOrder()
-            .Select(c => (Guid?)c.Id)
             .FirstOrDefaultAsync();
     }
 
