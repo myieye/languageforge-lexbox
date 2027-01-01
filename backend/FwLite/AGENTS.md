@@ -230,8 +230,11 @@ This orchestrates the bidirectional sync:
 
 2. **Order of sync operations matters**
    - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → VariantTypes → MorphTypes → Entries
+   - Entries depend on the others; sync them after those
+   - Reversal entries go one way, FieldWorks → CRDT, and come last: the entry sync still deletes senses they link to.
+     An index that can't be read keeps its entries in the CRDT (`FwDataMiniLcmApi.ReadReversalEntries`)
    - CustomFieldDefinitions → WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
-   - Entries depend on the others; sync them last
+   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries → ReversalEntries
 
 3. **Complex forms and variants sync is two-phase**
    - `SyncWithoutComplexFormsAndComponents` first
@@ -379,6 +382,7 @@ linq2db wraps every SQLite timestamp comparison in `strftime('...%f', ...)` — 
 `LcmCrdtDbContext` DbSets (`Entries`, `Senses`, etc.) are Harmony's **projected snapshot tables**. They contain only the latest, **un-deleted** state.
 
 - ❌ **Do NOT** add `DeletedAt is null` filters when querying these DbSets — soft-deleted rows are never present. The `DeletedAt` column exists on the entity types (it's used inside Change classes during change application — see above), but the projection drops deleted rows entirely, so filtering on it is dead code that misleads readers.
+- ⚠️ SQLite triggers on the `ReversalEntry` table fill `ReversalEntrySense` (sense → its reversal entries). EF rebuilds a table for many alterations, which drops its triggers without a word: a migration that does this to `ReversalEntry` must create them again (`20261225063426_AddReversalEntries`).
 - ✅ If you need deleted history, query the change/commit tables directly (see `HistoryService.cs`, `SnapshotAtCommitService.cs`).
 
 ⚠️ A link to a sense (`ComplexFormComponent`, `Variant`) always names the entry the sense is in: `CopiedDataReactions` moves it when the sense moves, on every device. Never write a change to move a link, and find a link by its sense, because FwData or a project snapshot can still have it under the old entry.

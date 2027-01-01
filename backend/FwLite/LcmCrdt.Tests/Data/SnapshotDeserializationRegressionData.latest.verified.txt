@@ -3208,6 +3208,7 @@
       "$type": "Entry",
       "LexemeForm": {
       "CitationForm": {
+        "aed": "human-resource"
       "LiteralMeaning": {
         "gzn": {
       "Variants": [
@@ -3309,10 +3310,24 @@
               "Text": "Rustic Rubber Ball",
                   "FontSize": 384915888,
               "FontSize": -524510547,
+  },
+  {
+    "$type": "MiniLcmCrdtAdapter",
+    "Obj": {
+      "$type": "ReversalEntry",
+      "DeletedAt": null,
+      "WritingSystem": "nem",
+      "Order": 0,
+      "Form": {
+      },
+      "SenseIds": [
+      ]
+    }
       "Class": "Strategist",
       "WsSelector": -1333950367,
       "DestinationClass": "Moroccan Dirham",
       "ValuesAreSynced": true
+    }
       "Id": "dcbcecee-24ef-ceb5-375f-4f8577554f1c",
         "ssl": "Hryvnia"
                 "f4effdf9-7497-c0ec-9223-112ce7029828"
@@ -3369,6 +3384,11 @@
             "xud": "Minnesota"
       "Name": "Ergonomic Cotton Fish",
       "ListId": "bcdef1a8-5128-dd87-317d-34c4e38c2e9d",
-    }
+      "Id": "125bb578-44b9-3d14-f795-4976fed9e97a",
+      "ParentId": "b0fac403-d1fb-7b11-5ddf-324232015375",
+        "bgj": "USB",
+        "kwr": "Licensed Cotton Pants",
+      "PartOfSpeechId": "de808eca-ca71-2932-bc5d-5f5403ee4013",
+        "98f1f2ea-66f3-4347-c008-bffe19e7c2a9"
   }
 ]

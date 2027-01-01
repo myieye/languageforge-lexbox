@@ -21,5 +21,6 @@ public static class MiniLcmExtensions
             await api.GetWritingSystems(),
             await api.GetVariantTypes().ToArrayAsync());
             await api.GetCustomFieldDefinitions().ToArrayAsync());
+            await api.GetReversalEntries().ToArrayAsync());
     }
 }

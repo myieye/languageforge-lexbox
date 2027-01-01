@@ -181680,11 +181680,6 @@
       "ValuesAreSynced": true
     },
     {
-      "DestinationClass": null,
-      "ListId": null,
-      "ValuesAreSynced": true
-    },
-    {
       "Id": "ec8dfb88-d631-517b-b4dc-1f6cad4cf2f3",
       "DeletedAt": null,
       "Class": "LexSense",
@@ -181698,6 +181693,7 @@
       "ValuesAreSynced": true
     }
   ],
+  "ReversalEntries": [],
   "VariantTypes": [
     {
       "Id": "01d4fbc1-3b0c-4f52-9163-7ab0d4f4711c",

@@ -15,6 +15,7 @@ namespace MiniLcm.Models;
 [JsonDerivedType(typeof(VariantType), nameof(VariantType))]
 [JsonDerivedType(typeof(Variant), nameof(Variant))]
 [JsonDerivedType(typeof(CustomFieldDefinition), nameof(CustomFieldDefinition))]
+[JsonDerivedType(typeof(ReversalEntry), nameof(ReversalEntry))]
 [JsonDerivedType(typeof(CustomView), nameof(CustomView))]
 [JsonDerivedType(typeof(Plugin), nameof(Plugin))]
 [JsonDerivedType(typeof(CommentThread), nameof(CommentThread))]

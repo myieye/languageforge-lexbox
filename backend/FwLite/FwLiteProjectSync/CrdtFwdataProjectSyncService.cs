@@ -237,6 +237,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
         await RemoveDeletedReferences(crdtEntries, crdtApi);
         customFields.KeepTextsThatCrdtDidNotTake(currentFwDataEntries, currentCrdtEntries);
+        var reversalLinks = new ReversalLinks(crdt, fwdata, currentFwDataEntries, currentCrdtEntries);
         var merged = await mergeSync.RepeatInFwData(syncedEntries, currentFwDataEntries, crdtEntries);
         fwdataChanges += merged.Changes;
         UnresolvedMedia.UseFwDataValues(currentCrdtEntries, currentFwDataEntries, fwdata);
@@ -250,6 +251,11 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
             crdtChanges += numbers.CrdtChanges;
             fwdataChanges += numbers.FwDataChanges;
         }
+
+        // Last and one way, FieldWorks to FW Lite, except for the links of restored senses
+        var (fwDataReversalEntries, unreadIds, relinked) = await reversalLinks.Restore(currentCrdtEntries, fwdataApi as RecordingMiniLcmApi);
+        fwdataChanges += relinked;
+        crdtChanges += await ReversalEntrySync.Sync(fwDataReversalEntries, unreadIds, crdtApi, reversalLinks.ReadCrdt);
 
         return new SyncResult(crdtChanges, fwdataChanges, merged.Refused);
     }

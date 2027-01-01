@@ -162,6 +162,15 @@ FieldWorks Lite doesn't read the glosses, features and slots of irregularly infl
 references without a main entry, a variant or component link from an entry to one of its own senses, loops of entries, or the
 order of references. The merge leaves them as they are.
 
+Reversal entries are the exception to all of this: they only go from FieldWorks to Harmony, because FieldWorks Lite
+can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
+says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
+its writing system code isn't valid, is logged and left as it is in Harmony.
+
+One thing does go back to FwData: the links of a restored word or meaning. When a deleted meaning is removed from FwData,
+its reversal entries there lose their link to it, but Harmony keeps the link, as it was in FwData just before that. When the meaning is restored in FieldWorks Lite, the
+merge creates it in FwData again and links it to those reversal entries again. A reversal entry that was deleted in FieldWorks meanwhile stays deleted.
+
 comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
 **Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label,
 type and, for list fields, which list, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types

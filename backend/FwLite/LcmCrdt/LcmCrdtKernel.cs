@@ -60,7 +60,9 @@ public static class LcmCrdtKernel
     public const int HomographsModelVersion = LinksModelVersion;
 
     public const int CustomFieldsModelVersion = 4;
+    public const int ReversalEntriesModelVersion = 4;
     /// <summary>The next free number on this branch. Planned to be released as 5, after the links between entries.</summary>
+    /// <summary>The next free number on this branch. Planned to be released as 6, after the links between entries and custom fields.</summary>
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -125,6 +127,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
         services.AddScoped<CrdtCustomFieldApi>();
+        services.AddScoped<CrdtReversalEntryApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -393,6 +396,15 @@ public static class LcmCrdtKernel
                 builder.Property(p => p.Contexts).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
                 builder.Property(p => p.Requires).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
             })
+            .Add<ReversalEntry>(builder =>
+            {
+                // No foreign keys: the stored parent and senses may be deleted
+                builder.Property(r => r.WritingSystem).UseCollation("NOCASE");
+                builder.Property(r => r.SenseIds)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new());
+            })
             .Add<CommentThread>(builder =>
             {
                 builder.HasIndex(t => new { t.SubjectType, t.SubjectId });
@@ -564,6 +576,14 @@ public static class LcmCrdtKernel
                 .Change<SetCustomFieldTextChange<Entry>>()
                 .Change<SetCustomFieldTextChange<Sense>>()
                 .Change<SetCustomFieldTextChange<ExampleSentence>>())
+            .Add(ReversalEntriesModelVersion, "Reversal entries", v => v
+                .Change<CreateReversalEntryChange>()
+                .Change<JsonPatchChange<ReversalEntry>>()
+                .Change<DeleteChange<ReversalEntry>>()
+                .Change<SetReversalEntryParentChange>()
+                .Change<Changes.SetOrderChange<ReversalEntry>>()
+                .Change<AddReversalSenseChange>()
+                .Change<RemoveReversalSenseChange>())
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);
