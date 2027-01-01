@@ -81,6 +81,17 @@ The differences in the product code of the backend were gone through (not those 
 ## Taken in afterwards (January 1, 15:10 UTC)
 From `claude/lab-batch40`: afb976b5a (pictures in merged meanings; part of version 4, so it can't come later), c1bc9fd04, 60965d047 with aa677c4fe, 23e635175, 9b93c2ace, and of be62991cc the line in `MergeSync`. Not needed: 610207d2c, 40ace1d69, df4684806.
 
+**Taken in on the evening of January 1** (from `claude/lab-batch40` at 9d1439a89 and from #288 and #298):
+- dcc07e406: what FieldWorks took out of a word stays when FW Lite deletes that word, also when it had come there with a merge (#385 with #288). `MovedIntoDeleted.cs` is as there, without the part for #143, which is out.
+- 255dd1767: the reversal index no longer shows the link of a merged meaning that FieldWorks removed (#233 with #288).
+- cc6f1d74c (773ddec50 on #288): what FieldWorks adds to a word that FW Lite merged goes back with it when the merge is undone. It can't be reached yet, because merging in Lite projects is off.
+- 4f95df57d and c941bb600 of #298: the history of a meaning has the merge that joined another one to it, and Activity says when a link was not made and where a meaning came from.
+- Tests that this release has the code for, but had lost, because they are in files that only the combined branch had: `MergeCustomTextsTests`, `MergeCustomFieldTests`, `RandomCustomTextMergeTests`, `NewFieldsInMergesTests` and the part of `PictureInTwoMeaningsTests` without restoring. They found nothing.
+
+Not needed: c852efc67 (#354 is out), a95d60b89 (#302 is out), 044e73b6d (#308 is out).
+
+**Worth a decision: #369 is out, and in release 1 and develop too.** When a FieldWorks user deletes an example while somebody in FW Lite moves its meaning to another word, Send/Receive can leave an example with a new id and its translation with the old one. Then the sync of that project stops at every try. Its tests fail here. It brings no change type.
+
 ## Still to do
 1. A merge in the real app. A custom field, a reversal entry and a variant were tried in Chromium at both sizes: in a FieldWorks project, in a new FW Lite project, and in one made with release 1's app.
 2. The rest of the sync simulator. `SyncChecks` isn't on this branch. With small changes, in a worktree that isn't pushed, its 36 tests of merged words, killed merges and late work of two FieldWorks users passed with the real Send/Receive, before the last commits about citation forms were merged.

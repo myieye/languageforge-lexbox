@@ -32,7 +32,7 @@ The commands are for Tim, with `K` and `$P` from [release 1's page](../groundwor
 4. FwHeadless has no variable `FwLiteProjectSync__RepeatFieldWorksMergesInCrdt`. Its default is off, and it stays off in this release.
 
 ## Checks after it
-1. Sync a project that has variants, custom fields and a reversal index. In FieldWorks nothing may change. In FW Lite many changes are normal the first time: Sena-3 had 625.
+1. Sync a project that has variants, custom fields and a reversal index. In FieldWorks nothing may change. In FW Lite many changes are normal the first time: Sena-3 had 625 to 627.
 2. Sync it again: 0 changes on both sides.
 3. In FwHeadless's log, search for "has the custom fields" and "doesn't have the custom fields". Such a project stops until somebody has looked at it, and nothing of it was changed.
 4. What release 1's page says about the first days, too. The first opening rebuilds every project once more.
@@ -52,6 +52,10 @@ The commands are for Tim, with `K` and `$P` from [release 1's page](../groundwor
 ## The rehearsal
 In a throwaway kind cluster inside GitHub Actions, like for release 1, with the real Lexbox, FwHeadless, Mercurial and Postgres and copies of Sena-3: release 1, this release, release 1, this release. One app stayed on release 1, one on develop, one was updated on its old folder, and one new app was there before the server. The workflow and the tests are on `claude/lab-release2-rehearsal`, which is never merged.
 
-After each step every object was compared between FieldWorks' file, FwHeadless's database, a fresh download and the apps, and every text that had been written was looked for. Run 53147787468: no product fault. It was red because of differences that are meant to be, and of mistakes in the checks: older apps still show the descriptions of semantic domains inside a meaning, which this release doesn't copy there any more. It ran before the last fixes (338fd1701 and later), which change how late edits of pictures are replayed.
+After each step every object was compared between FieldWorks' file, FwHeadless's database, a fresh download and the apps, and every text that had been written was looked for.
+
+- **Run 53158275091: all checks passed,** with the fixes up to 2335bb622 (`claude/lab-release2-rehearsal`, 28c5d866f). What differed is meant to differ and has two causes, looked at line by line: older apps still show the descriptions of semantic domains inside a meaning, which this release doesn't copy there any more (about 180 lines), and in develop's app examples disappear after a merge in FieldWorks (#123, up to 3 lines).
+- The run before it, 53147787468, was red only from mistakes in the checks and these differences.
+- **Not rehearsed:** the fixes after that, see "Taken in on the evening" in [contents.md](contents.md). They change nothing that is stored, and the sync tests of them passed.
 
 **Not covered:** Windows, Mac and phones; FieldWorks itself opening the result; merges were made in its files as FieldWorks leaves them, not by FieldWorks; large projects; December 1's app; custom fields in examples; comments of users on words; the release pipeline. The web pages stayed release 1's. The cluster has no keyring, so apps had to log in again after a restart.
