@@ -17,7 +17,7 @@ declare global {
       /** Change a custom view, as another device syncing an edit of it would. */
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
-      setProjectRole: (role: UserProjectRole) => void;
+      setProjectRole: (role: UserProjectRole, lastUserId?: string) => void;
       /** Turns the demo into a project that was set up without audio. */
       removeAudio: () => Promise<void>;
       /** Turns on audio as a teammate would, and announces it like a sync does. */

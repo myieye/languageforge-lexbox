@@ -1459,6 +1459,26 @@ describe('on a device with several users', () => {
       await page.current.start();
       await vi.waitFor(() => expect(entries.size).toBe(0));
     });
+
+    it('with a word on the way to the bin whose search is not answered yet: it is not added when its user comes back', async () => {
+      let answer!: () => void;
+      searches.set('kali', () => new Promise(resolve => (answer = () => resolve([]))));
+      const first = page.current;
+      await first.start();
+      const word = first.begin('kali');
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      first.remove(word);
+      signIn('two');
+      first.commitRemoval();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      answer();
+      await word.answer;
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      signIn('one');
+      await page.current.start();
+      await vi.waitFor(() => expect(stored.size).toBe(0));
+      expect(entries.size).toBe(0);
+    });
   });
 
   it('the first who signs in on the open page goes on with what is there', () => {
