@@ -918,6 +918,90 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await _ann.Api.GetSense(words.Into, words.IntoSense))!.Gloss["en"].Should().Be("own");
     }
 
+    /// <summary>The sync says that it worked, and the commits get their date. The next one has nothing new to send or receive</summary>
+    [Theory]
+    [InlineData("Commits")]
+    [InlineData("Snapshots")]
+    public async Task WhenTakingAlongFails_TheNextSyncDoesIt(string table)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await Sync(_ann, _server);
+        await SetNote(_ben, words.Merged, Late);
+        var results = await _ben.DataModel.SyncWith(_server.DataModel);
+        await using var db = await _ben.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+#pragma warning disable EF1002, EF1003 // a fixed name
+        await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER Fails BEFORE INSERT ON " + table + " BEGIN SELECT RAISE(FAIL, 'test'); END");
+#pragma warning restore EF1002, EF1003
+        try
+        {
+            await _ben.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: true);
+        }
+        catch (DbUpdateException)
+        {
+            // The app goes on, too
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TRIGGER Fails");
+            await _ben.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        }
+        (await Note(_ben, words.Into)).Should().NotContain(Late);
+
+        (await Sync(_ben, _server)).Should().ContainSingle();
+        (await Note(_ben, words.Into)).Should().Be(Late);
+        (await Sync(_ben, _server)).Should().BeEmpty("it is done");
+    }
+
+    /// <summary>She merged them and never syncs again, or the server did. His app shows both words until it is updated</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatAnOldAppWrote_IsTakenAlongOnceItIsUpdated(bool sheStillSyncs)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await Merge(_ann.Api, words);
+        await Sync(_ann, _server);
+        await WriteWithOldApp(_ben, words.Merged, Late);
+        await Sync(_ben, _server, isOldApp: true);
+        if (sheStillSyncs) await Sync(_ann, _server);
+        (await Note(_server, words.Into) == Late).Should().Be(sheStillSyncs);
+        // His app has never done this before
+        await _ben.DataModel.RemoveLocalState("lateEditsOfMerged");
+
+        (await Sync(_ben, _server)).Length.Should().Be(sheStillSyncs ? 0 : 1);
+        (await Note(_server, words.Into)).Should().Be(Late);
+
+        // Only once
+        await SetNote(_ben, words.Into, "");
+        await Sync(_ben, _server);
+        (await Note(_ben, words.Into)).Should().Be("");
+    }
+
+    /// <summary>It went to the end of a chain, and was left out when that was merged again. None of the words before had it</summary>
+    [Fact]
+    public async Task WhatAnOldAppWrote_DoesNotComeBack_WhenALaterMergeLeftItOut()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        var last = await _ann.Api.CreateEntry(new() { LexemeForm = { ["en"] = "last" } });
+        await Merge(_ann.Api, words);
+        await MergeIntoThird(words);
+        await Sync(_ann, _server);
+        await WriteWithOldApp(_ben, words.Merged, Late);
+        await Sync(_ben, _server, isOldApp: true);
+        await Sync(_ann, _server);
+        (await Note(_ann, words.Third)).Should().Be(Late);
+        await _ann.Api.MergeEntries((await _ann.Api.GetEntry(words.Third))!, last, last, new Dictionary<Guid, Guid>());
+        await Sync(_ann, _server);
+        await _ben.DataModel.RemoveLocalState("lateEditsOfMerged");
+
+        (await Sync(_ben, _server)).Should().BeEmpty();
+        (await Note(_ben, last.Id)).Should().Be("");
+    }
+
     /// <summary>Her app can't read a text when she merges, and is updated before the merge is sent</summary>
     [Fact]
     public async Task ATextThatHerAppCouldNotReadYet_IsTakenAlongAfterTheUpdate()
@@ -949,7 +1033,7 @@ public class LateWorkOnMergedTests : IAsyncLifetime
 
     private static async Task WriteWithOldApp(MiniLcmApiFixture device, Guid id, string note)
     {
-        var commit = await device.DataModel.AddChanges(Guid.NewGuid(), [new JsonPatchChange<Entry>(id, (JsonPatchDocument<Entry>)new UpdateObjectInput<Entry>().Set(e => e.Note["en"], Text(note)).Patch)]);
+        var commit = await device.DataModel.AddChanges(device.GetService<CurrentProjectService>().ProjectData.ClientId, [new JsonPatchChange<Entry>(id, (JsonPatchDocument<Entry>)new UpdateObjectInput<Entry>().Set(e => e.Note["en"], Text(note)).Patch)]);
         await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         await db.Set<ChangeEntity<IChange>>().Where(c => c.CommitId == commit.Id).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
     }
