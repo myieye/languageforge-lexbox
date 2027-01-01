@@ -33,6 +33,8 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         if (source.LexemeFormOA is { } form && target.LexemeFormOA is { } other && form.ClassID != other.ClassID) target.AlternateFormsOS.Add(form);
         TakeChosenRecordings(source.CitationForm, target.CitationForm, result.CitationForm);
         if (source.LexemeFormOA is { } sourceForm && target.LexemeFormOA is { } targetForm) TakeChosenRecordings(sourceForm.Form, targetForm.Form, result.LexemeForm);
+        // MergeObject would join them. Until the chosen text is written, the target would have another headword, and come back as the last of its homographs
+        source.CitationForm.VernacularDefaultWritingSystem = target.CitationForm.VernacularDefaultWritingSystem;
         RemoveSecondRecordings(source, target);
         MoveCustomFields(source, target);
         PrepareFormsThatAreMerged(source, target);
