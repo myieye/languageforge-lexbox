@@ -1,11 +1,12 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
   import {WritingSystemType, type IMultiString, type IRichMultiString, type IViewField, type IViewWritingSystem} from '$lib/dotnet-types';
-  import {useWritingSystemService} from '$project/data';
+  import {useCustomFieldService, useWritingSystemService} from '$project/data';
+  import {isCustomFieldId} from '$lib/views/custom-fields';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {FW_CLASSIC_VIEW, FW_LITE_VIEW} from '$lib/views/view-data';
-  import {getEntityConfig, type EntityType} from '$lib/views/entity-config';
-  import {pt, tvt, type ViewText} from '$lib/views/view-text';
+  import {findField, type EntityType} from '$lib/views/entity-config';
+  import {pt, tvt} from '$lib/views/view-text';
   import {t} from 'svelte-i18n-lingui';
   import DiffMultiString from './DiffMultiString.svelte';
   import DiffRichText from './DiffRichText.svelte';
@@ -31,6 +32,7 @@
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
   const analysisWss = $derived(writingSystemService.viewAnalysis(viewService.currentView));
 
   const b = $derived(before as Record<string, unknown> | undefined);
@@ -71,7 +73,8 @@
 
   // The label the entry editor shows for a custom view's field, or the raw id for a field entityConfig doesn't know.
   function viewFieldLabel(entity: EntityType, fieldId: string): string {
-    const field = fieldId === '$label' ? undefined : (getEntityConfig(entity)[fieldId] as {label: ViewText} | undefined);
+    if (isCustomFieldId(fieldId)) return customFieldService.find(fieldId)?.label ?? $t`Deleted custom field`;
+    const field = findField(entity, fieldId);
     return field ? pt($tvt(field.label), viewService.currentView) : fieldId;
   }
 </script>

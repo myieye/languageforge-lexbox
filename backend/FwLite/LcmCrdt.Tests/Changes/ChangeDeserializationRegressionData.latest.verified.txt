@@ -2444,25 +2444,6 @@
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
   },
   {
-    "$type": "CreateCustomFieldDefinitionChange",
-    "Class": "networks",
-    "Type": "purple",
-    "Name": "leverage",
-    "Label": "Hollow",
-    "Help": "Spring",
-    "WsSelector": -589603055,
-    "ValuesAreSynced": true,
-    "EntityId": "bcbb0f50-809b-043a-6f86-669c734148d2"
-  },
-  {
-    "$type": "EditCustomFieldDefinitionChange",
-    "Label": "Usability",
-    "Help": "3rd generation",
-    "WsSelector": 1801105310,
-    "ValuesAreSynced": true,
-    "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
-  },
-  {
     "$type": "delete:CustomFieldDefinition",
     "EntityId": "fe13bb0e-b2c8-fd99-4dce-deee552b9797"
   },
@@ -2555,5 +2536,28 @@
       ]
     },
     "EntityId": "591f6de6-8f95-e8b4-5174-4cbcf862fd5f"
+  },
+  {
+    "$type": "CreateCustomFieldDefinitionChange",
+    "Class": "TCP",
+    "Type": "hacking",
+    "Name": "parse",
+    "Label": "Road",
+    "Help": "auxiliary",
+    "WsSelector": 364575210,
+    "DestinationClass": "Mountain",
+    "ListId": "9e459586-24e2-ff70-1646-aebfd245c8fb",
+    "ValuesAreSynced": false,
+    "EntityId": "623e55bc-b002-e494-053b-c07cc59bb9c9"
+  },
+  {
+    "$type": "EditCustomFieldDefinitionChange",
+    "Label": "Colorado",
+    "Help": "background",
+    "WsSelector": -1013576228,
+    "DestinationClass": "Switchable",
+    "ListId": "4e825181-b738-481a-7a9f-7f8a81f6d115",
+    "ValuesAreSynced": true,
+    "EntityId": "26d0d3fe-e46f-6a77-ac0e-8915da94b73d"
   }
 ]

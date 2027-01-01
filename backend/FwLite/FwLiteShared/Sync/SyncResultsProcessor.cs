@@ -23,10 +23,12 @@ public class SyncResultsProcessor(
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
-    /// Tells the UI which entries changed, and whether any user comments or comment threads did.
+    /// Tells the UI which entries changed, and whether any custom fields, user comments or comment threads did.
     /// </summary>
     public async Task SendNotifications(SyncResults syncResults)
     {
+        // First, so that the UI knows the fields when it gets the texts in them
+        SendCustomFieldNotifications(syncResults);
         await SendEntryNotifications(syncResults);
         SendCommentNotifications(syncResults);
     }
@@ -60,6 +62,19 @@ public class SyncResultsProcessor(
         {
             logger.LogError(e, "Failed to send notifications, continuing");
         }
+    }
+
+    private void SendCustomFieldNotifications(SyncResults syncResults)
+    {
+        if (SyncResultsHaveCustomFieldChanges(syncResults))
+            changeEventBus.PublishCustomFieldsChanged(currentProjectService.Project);
+    }
+
+    public static bool SyncResultsHaveCustomFieldChanges(SyncResults syncResults)
+    {
+        return syncResults.MissingFromLocal
+            .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
+            .Any(change => change.EntityType == typeof(CustomFieldDefinition));
     }
 
     private void SendCommentNotifications(SyncResults syncResults)

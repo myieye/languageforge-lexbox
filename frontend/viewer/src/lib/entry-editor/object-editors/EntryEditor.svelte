@@ -36,6 +36,9 @@
   import AddSenseButton from './AddSenseButton.svelte';
   import AddObjectDialog from './AddObjectDialog.svelte';
   import OverrideFields from '$lib/views/OverrideFields.svelte';
+  import {isCustomFieldId, type WithCustomFields} from '$lib/views/custom-fields';
+  import type {FieldId} from '$lib/views/entity-config';
+  import type {TypedViewField} from '$lib/views/view-data';
   import {senseDialogDescription, senseLabelInEntry} from '../sense-ref';
 
   let {
@@ -110,14 +113,21 @@
     return fields.some(f => f.show && fieldIds.includes(f.fieldId));
   }
 
+  function hasShownCustomFields(fields: TypedViewField<FieldId>[]): boolean {
+    return fields.some(f => f.show && !f.onlyWithText && isCustomFieldId(f.fieldId));
+  }
+  function hasCustomTexts(object: WithCustomFields): boolean {
+    return Object.keys(object.customFields?.texts ?? {}).length > 0;
+  }
+
   function validateSense(): string[] {
     if (!draftSense) return [];
     const fields = viewService.currentView.senseFields;
     if (shown(fields, 'gloss', 'definition')) {
       return writingSystemService.firstGloss(draftSense) || writingSystemService.firstDef(draftSense) ? [] : [$t`Gloss or Definition is required`];
     }
-    if (shown(fields, 'partOfSpeechId', 'semanticDomains')) {
-      return draftSense.partOfSpeechId || draftSense.semanticDomains.length ? [] : [$t`Fill in at least one field`];
+    if (shown(fields, 'partOfSpeechId', 'semanticDomains') || hasShownCustomFields(fields)) {
+      return draftSense.partOfSpeechId || draftSense.semanticDomains.length || hasCustomTexts(draftSense) ? [] : [$t`Fill in at least one field`];
     }
     return [];
   }
@@ -128,8 +138,9 @@
     if (shown(fields, 'sentence')) {
       return writingSystemService.first(draftExample.sentence, writingSystemService.vernacular) ? [] : [$t`Sentence is required`];
     }
-    if (shown(fields, 'translations', 'reference')) {
-      const filled = draftExample.translations.some(t => writingSystemService.first(t.text)) || asString(draftExample.reference);
+    if (shown(fields, 'translations', 'reference') || hasShownCustomFields(fields)) {
+      const filled = draftExample.translations.some(t => writingSystemService.first(t.text)) || asString(draftExample.reference)
+        || hasCustomTexts(draftExample);
       return filled ? [] : [$t`Fill in at least one field`];
     }
     return [];

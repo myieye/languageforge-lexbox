@@ -9,6 +9,7 @@ import type {IPartOfSpeech} from '../../MiniLcm/Models/IPartOfSpeech';
 import type {IPublication} from '../../MiniLcm/Models/IPublication';
 import type {ISemanticDomain} from '../../MiniLcm/Models/ISemanticDomain';
 import type {IComplexFormType} from '../../MiniLcm/Models/IComplexFormType';
+import type {ICustomFieldDefinition} from '../../MiniLcm/Models/ICustomFieldDefinition';
 import type {ICustomView} from '../../MiniLcm/Models/ICustomView';
 import type {IMorphTypeWithEntryCount} from '../../MiniLcm/Models/IMorphTypeWithEntryCount';
 import type {IFilterQueryOptions} from '../../MiniLcm/IFilterQueryOptions';
@@ -39,6 +40,7 @@ export interface IMiniLcmJsInvokable
 	getPublications() : Promise<IPublication[]>;
 	getSemanticDomains() : Promise<ISemanticDomain[]>;
 	getComplexFormTypes() : Promise<IComplexFormType[]>;
+	getCustomFieldDefinitions() : Promise<ICustomFieldDefinition[]>;
 	getCustomViews() : Promise<ICustomView[]>;
 	getCustomView(id: string) : Promise<ICustomView | undefined>;
 	getComplexFormType(id: string) : Promise<IComplexFormType | undefined>;

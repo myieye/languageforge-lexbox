@@ -1,3 +1,4 @@
+import {addDemoCustomFields} from './demo-custom-fields';
 import {type IEntry, type IMorphType, type IWritingSystems, MorphTypeKind, WritingSystemType} from '$lib/dotnet-types';
 
 export const projectName = 'Sena 3';
@@ -403,3 +404,4 @@ export const entries: IEntry[] = JSON.parse(
 // Keep the array the same length and don't shift entries down,
 // so that tests keep passing
 entries.splice(0, 1, allWsEntry);
+addDemoCustomFields(entries);

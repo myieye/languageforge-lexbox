@@ -4,6 +4,7 @@
   import ListItem, {type ListItemProps} from '$lib/components/ListItem.svelte';
   import Badge from '$lib/components/ui/badge/badge.svelte';
   import type {IEntry} from '$lib/dotnet-types';
+  import {showsField} from '$lib/views/view-data';
   import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import type {WithoutChildrenOrChild} from 'bits-ui';
   import type {Snippet} from 'svelte';
@@ -31,7 +32,7 @@
   const partOfSpeechService = usePartsOfSpeech();
   const viewService = useViewService();
   const sensePreview = $derived(writingSystemService.viewFirstDefOrGlossVal(entry?.senses?.[0], viewService.currentView));
-  const partOfSpeech = $derived(entry?.senses?.[0]?.partOfSpeech);
+  const partOfSpeech = $derived(showsField(viewService.currentView, 'partOfSpeechId') ? entry?.senses?.[0]?.partOfSpeech : undefined);
 
   // Generate random widths for skeleton UI elements
   function randomWidth(min: number, max: number): string {

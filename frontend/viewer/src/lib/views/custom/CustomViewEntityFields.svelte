@@ -5,6 +5,7 @@
   import {type EntityType, getEntityConfig, entityFieldIds, isBorrowedField} from '$lib/views/entity-config';
   import type {IViewField, ViewBase} from '$lib/dotnet-types';
   import {pt, tvt} from '../view-text';
+  import CustomViewCustomFields from './CustomViewCustomFields.svelte';
 
   interface Props {
     entityType: T;
@@ -42,7 +43,7 @@
   <div class="pb-1 md:pb-3 text-xs font-medium text-muted-foreground">
     {pt($tvt(entity.$label), baseView)}
   </div>
-  <!-- If view-level field ordering is desired, an explicit flag should be introduced on the view. -->
+  <!-- If an order of the built-in fields is desired, an explicit flag should be introduced on the view. -->
   <Checkbox.Group>
     {#each fieldIds as fieldId (fieldId)}
       {@const checkboxId = `field-${entityType}-${fieldId as string}`}
@@ -58,4 +59,5 @@
       />
     {/each}
   </Checkbox.Group>
+  <CustomViewCustomFields {entityType} bind:items />
 </div>

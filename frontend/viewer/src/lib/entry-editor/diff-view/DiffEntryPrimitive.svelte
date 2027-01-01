@@ -16,6 +16,7 @@
   import DiffNoVisibleChanges from './DiffNoVisibleChanges.svelte';
   import {entryAnchor} from './anchor-text';
   import DiffCollapsed from './DiffCollapsed.svelte';
+  import DiffCustomFields from './DiffCustomFields.svelte';
   import {provideDiffFocus} from './diff-focus.svelte';
   import {changedFieldIds, changesOnly, showChangedFields, type DiffMode} from './changed-fields';
   import {entryCompareAs} from './compare-as';
@@ -116,5 +117,7 @@
                        labelSelector={(pub) => publications.getLabel(pub)} />
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <DiffCustomFields fields={entryFields} {before} {after} />
 </Editor.SubGrid>
 <DiffCollapsed focus={diffFocus} unchanged={focus.unchanged} />

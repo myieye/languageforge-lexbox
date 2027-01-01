@@ -16,6 +16,7 @@
   import DiffNoVisibleChanges from './DiffNoVisibleChanges.svelte';
   import {senseAnchor} from './anchor-text';
   import DiffCollapsed from './DiffCollapsed.svelte';
+  import DiffCustomFields from './DiffCustomFields.svelte';
   import {provideDiffFocus} from './diff-focus.svelte';
   import {changedFieldIds, changesOnly, showChangedFields, type DiffMode} from './changed-fields';
   import {senseCompareAs} from './compare-as';
@@ -97,5 +98,7 @@
       <DiffPictures before={before?.pictures} after={after?.pictures} />
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <DiffCustomFields fields={senseFields} {before} {after} />
 </Editor.SubGrid>
 <DiffCollapsed focus={diffFocus} unchanged={focus.unchanged} />
