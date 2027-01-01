@@ -1,6 +1,6 @@
 <script lang="ts">
   import {AppNotification} from './notifications';
-  import {notificationOffset} from './notification-offset.svelte';
+  import {notificationOffset, watchNotifications} from './notification-offset.svelte';
   import {giveFocusBack} from './give-focus-back';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IAppUpdateEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IAppUpdateEvent';
@@ -29,6 +29,9 @@
     [UserNotificationDuration.Long]: 'long',
     [UserNotificationDuration.Infinite]: 'infinite',
   } as const;
+
+  let outlet = $state<HTMLElement>();
+  $effect(() => outlet && watchNotifications(outlet));
 
   const eventBus = useEventBus();
   // A pile only opens under a mouse, and shows three. Spread out, they would lie over the buttons of a dialog.
@@ -100,20 +103,22 @@ and prevent those clicks from dismissing the dialog.
 Error notifications stay until they are closed, so they must not lie over a dialog's buttons,
 which are at its bottom and top right. Phones show them in full width, so there they start below the close button.
 -->
-<Toaster
-  position={isDialogOpen() ? 'top-left' : 'bottom-right'}
-  offset={{bottom: 24 + notificationOffset.bottom}}
-  mobileOffset={isDialogOpen() ? {top: '4rem'} : {bottom: 16 + notificationOffset.bottom}}
-  class="pointer-events-auto"
-  expand={isSpread}
-  visibleToasts={isSpread ? 6 : 3}
-  onpointerdown={e => {e.stopPropagation();}}
-  pauseWhenPageIsHidden
-  onfocusin={e => {
-    giveFocusBack(e);
-    if ((e.target as Element).matches(':focus-visible')) e.currentTarget.dispatchEvent(new MouseEvent('mouseenter'));
-  }}
-  onfocusout={e => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.dispatchEvent(new MouseEvent('mouseleave', {clientX: -9}));
-  }}
-/>
+<div class="contents" bind:this={outlet}>
+  <Toaster
+    position={isDialogOpen() ? 'top-left' : 'bottom-right'}
+    offset={{bottom: 24 + notificationOffset.bottom}}
+    mobileOffset={isDialogOpen() ? {top: '4rem'} : {bottom: 16 + notificationOffset.bottom}}
+    class="pointer-events-auto"
+    expand={isSpread}
+    visibleToasts={isSpread ? 6 : 3}
+    onpointerdown={e => {e.stopPropagation();}}
+    pauseWhenPageIsHidden
+    onfocusin={e => {
+      giveFocusBack(e);
+      if ((e.target as Element).matches(':focus-visible')) e.currentTarget.dispatchEvent(new MouseEvent('mouseenter'));
+    }}
+    onfocusout={e => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.dispatchEvent(new MouseEvent('mouseleave', {clientX: -9}));
+    }}
+  />
+</div>
