@@ -105,6 +105,20 @@ public class OpenFromFolderTests : IAsyncLifetime
         projects.ProjectExists("sena-3").Should().BeTrue();
     }
 
+    [Fact]
+    public async Task AnEmptyProjectThatAnEarlierVersionLeftIsFilled()
+    {
+        var apple = await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        // that version was stopped after this, before it stored the commits
+        await _otherDevice.GetService<CrdtProjectsService>().CreateProject(new("Sena 3", "sena-3", ProjectId));
+
+        var result = await OpenOnOtherDevice();
+
+        result.Outcome.Should().Be(OpenFromFolderOutcome.Downloaded);
+        (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
+    }
+
     // Working out which entry each of a whole dictionary's senses and examples belongs to took longer than the download
     [Fact]
     public async Task ADownloadDoesNotAnnounceEveryEntryAsChanged()

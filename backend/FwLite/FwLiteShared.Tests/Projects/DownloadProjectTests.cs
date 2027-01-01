@@ -133,7 +133,13 @@ public class DownloadProjectTests : IAsyncLifetime
         {
             CrdtProjects.ListProjects().Should().BeEmpty("it isn't complete yet");
             // what is on the disk if the app stops here; SQLite makes the -shm file again, and Windows may lock it
-            foreach (var file in Directory.GetFiles(_projectPath).Where(f => !f.EndsWith("-shm"))) File.Copy(file, Path.Join(killed, Path.GetFileName(file)), overwrite: true);
+            foreach (var file in Directory.GetFiles(_projectPath).Where(f => !f.EndsWith("-shm")))
+            {
+                var copy = Path.Join(killed, Path.GetFileName(file));
+                // can't be read during the download
+                if (file.EndsWith(".unfinished")) File.WriteAllText(copy, "");
+                else File.Copy(file, copy, overwrite: true);
+            }
         };
         await CombinedProjects.DownloadProject(Project);
         _lexbox.OnChanges = null;
