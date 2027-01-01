@@ -28,6 +28,8 @@ const SESSION = 'drafts-session';
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Opening a project waits for it, and a broken browser database may never answer */
 const MAX_WAIT_MS = 2000;
+/** Less than that */
+const ENDING_MS = 1500;
 
 function warn(error: unknown): void {
   console.warn('Drafts cannot be kept on this device', error);
@@ -101,14 +103,14 @@ async function beginSession(): Promise<string> {
   return id;
 }
 
-/** Until this window ends. Whether it was free. */
-function hold(id: string): Promise<boolean> {
-  if (!navigator.locks) return Promise.resolve(true);
-  return new Promise((resolve, reject) => {
-    navigator.locks.request(lockName(id), {ifAvailable: true}, (lock) => {
-      resolve(!!lock);
-      return lock ? new Promise<void>(() => {}) : undefined;
-    }).catch(reject);
+/** Until this window ends. Whether nobody else has it: the page from before a reload gives it up in a moment. */
+async function hold(id: string): Promise<boolean> {
+  if (!navigator.locks) return true;
+  return new Promise((resolve) => {
+    navigator.locks.request(lockName(id), {signal: AbortSignal.timeout(ENDING_MS)}, () => {
+      resolve(true);
+      return new Promise<void>(() => {});
+    }).catch(() => resolve(false));
   });
 }
 
@@ -116,48 +118,30 @@ function lockName(id: string): string {
   return `drafts:${id}`;
 }
 
-const waiting = new Map<string, string>();
-let writing: Promise<void> | undefined;
+/** Until the last transaction began. The database does them in that order. */
+let begun: Promise<unknown> = Promise.resolve();
 
-/** `drafts` is the list that the session storage has under this key now. */
-export function keepDrafts(key: string, drafts: string): void {
+/** `changes` are the lists that the session storage has under these keys now. */
+export function keepDrafts(changes: Record<string, string>): void {
   if (!isSupported()) return;
-  waiting.set(key, drafts);
-  writing ??= writeAll();
+  // Doesn't wait for the one before to end, as the page can be closing
+  const beginning = begun.then(() => write(changes));
+  begun = beginning.catch(() => {});
+  beginning.then(({ended}) => ended).catch(warn);
 }
 
-/** One after the other, and of fast typing only the latest */
-async function writeAll(): Promise<void> {
-  while (waiting.size) {
-    try {
-      await write();
-    } catch (error) {
-      warn(error);
-    }
-  }
-  writing = undefined;
-}
-
-async function write(): Promise<void> {
-  let own: string;
-  let transaction: IDBTransaction;
-  try {
-    own = await ownSession();
-    transaction = await begin('readwrite');
-  } catch (error) {
-    waiting.clear();
-    throw error;
-  }
+async function write(changes: Record<string, string>): Promise<{ended: Promise<void>}> {
+  const own = await ownSession();
+  const transaction = await begin('readwrite');
   const ended = endOf(transaction);
   const table = transaction.objectStore(TABLE);
-  for (const [key, drafts] of waiting) {
+  for (const [key, drafts] of Object.entries(changes)) {
     const id = `${own}:${key}`;
     if (drafts === '[]') table.delete(id);
     else table.put({id, session: own, key, keptAt: Date.now(), drafts} satisfies KeptDrafts);
   }
-  waiting.clear();
-  transaction.commit(); // the page can be closing
-  await ended;
+  transaction.commit();
+  return {ended};
 }
 
 /** Before the first draft of a project is read. `project` is its type and code. What others typed waits until they are back. */
@@ -208,7 +192,7 @@ export async function hasKeptDrafts(project: string): Promise<boolean> {
   if (!isSupported()) return false;
   let found = false;
   try {
-    await writing;
+    await begun;
     await withRows('readonly', (rows) => (found = rows.some(({key}) => isDraftOf(key, project) && !key.startsWith('draft-sent-picture:'))));
   } catch (error) {
     warn(error);
@@ -219,7 +203,7 @@ export async function hasKeptDrafts(project: string): Promise<boolean> {
 export async function forgetKeptDrafts(project: string): Promise<void> {
   if (!isSupported()) return;
   try {
-    await writing;
+    await begun;
     await withRows('readwrite', (rows, table) => rows.filter(({key}) => isDraftOf(key, project)).forEach(({id}) => table.delete(id)));
   } catch (error) {
     warn(error);

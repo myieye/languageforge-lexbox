@@ -164,6 +164,23 @@ test('a discarded word stays away after an immediate reload', async ({page}) => 
   await expect((await openNewWord(page)).form).toHaveValue('');
 });
 
+test('a discarded word stays away although the page from before a reload ended late', async ({context}) => {
+  const page = await openProject(context);
+  await typeWord(page);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => stored(page)).toContain('zzunfinished');
+  const other = await context.newPage();
+  await other.goto('/');
+  const session = await page.evaluate(() => sessionStorage.getItem('drafts-session'));
+  await other.evaluate((name) => void navigator.locks.request(name, () => new Promise((resolve) => setTimeout(resolve, 1000))), `drafts:${session}`);
+
+  await page.reload();
+  await openNewWord(page);
+  await newWord(page).dialog.getByRole('button', {name: 'Cancel'}).click();
+  await page.reload();
+  await expect((await openNewWord(page)).form).toHaveValue('');
+});
+
 test('a word waits for the user who typed it', async ({context}) => {
   const first = await openProject(context, 'one');
   await typeWord(first);

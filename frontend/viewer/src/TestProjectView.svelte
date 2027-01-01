@@ -1,17 +1,17 @@
 <script lang="ts">
-import ProjectView from './ProjectView.svelte';
-import {InMemoryDemoApi} from '$project/demo/in-memory-demo-api';
 import {bringBackDrafts} from '$lib/entry-editor/kept-drafts';
-import {useProjectContext} from '$project/project-context.svelte';
+import DemoProjectView from '$project/demo/DemoProjectView.svelte';
+import {projectName} from '$project/demo/demo-project-name';
+import {demoProjectData} from '$project/demo/in-memory-demo-api';
 import ProjectLoader from './ProjectLoader.svelte';
 
-const projectName = InMemoryDemoApi.setup().projectName;
 let loading = $state(true);
-const draftsReady = bringBackDrafts(`crdt:${projectName}`, useProjectContext().projectData?.lastUserId);
+// Before the demo is set up, as with a real project
+const draftsReady = bringBackDrafts(`crdt:${projectName}`, demoProjectData()?.lastUserId);
 </script>
 
 <ProjectLoader {projectName} {loading}>
   {#await draftsReady then}
-    <ProjectView onloaded={() => loading = false}></ProjectView>
+    <DemoProjectView onloaded={() => loading = false} />
   {/await}
 </ProjectLoader>

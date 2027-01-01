@@ -68,8 +68,7 @@ export class Drafts<T> {
     this.#changed.set(this.#keyOf(user), drafts);
     if (user) this.#changed.set(this.#keyOf(), []);
     const json = JSON.stringify(drafts);
-    keepDrafts(this.#keyOf(user), json);
-    if (user) keepDrafts(this.#keyOf(), '[]');
+    keepDrafts({[this.#keyOf()]: '[]', [this.#keyOf(user)]: json});
     tryStorage((storage) => {
       storage.setItem(this.#keyOf(user), json);
       if (user) storage.removeItem(this.#keyOf());
