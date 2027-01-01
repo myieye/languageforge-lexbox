@@ -201,7 +201,7 @@
       {#if problem}
         <Alert.Root variant="destructive" class="mx-auto mb-4 max-w-3xl" data-testid="merge-problem"><Icon icon="i-mdi-alert-circle" /><Alert.Description>{problem}</Alert.Description></Alert.Root>
       {/if}
-      <MergeResult {merge} announce={(message) => announcement = message} />
+      <MergeResult {merge} {isFieldWorksProject} announce={(message) => announcement = message} />
     {:else}
       <div class="mx-auto max-w-3xl space-y-3" aria-busy="true">
         <Skeleton class="h-24 w-full" /><Skeleton class="h-32 w-full" /><Skeleton class="h-32 w-full" />
