@@ -33,6 +33,9 @@ press the keyboard button first.
 If the word is already in the dictionary with the same meaning, it isn't added again. A word with
 another meaning is added as a word of its own.
 
+A word that has its own photo or recording is always added, so that you don't lose them. FieldWorks
+Lite tells you when the dictionary had that word already.
+
 ## Choose a topic
 
 You don't have to. Press the pictures at the top to choose a topic, like animals or food. The words you
@@ -40,7 +43,9 @@ add next belong to it. The arrow goes to the next topic, and the cross takes the
 
 ## Something went wrong
 
-- **Wrong word:** press the bin. The round arrow puts the word back.
+- **Wrong word:** press the bin. The round arrow puts the word back, until you do something else or close the app. If
+  somebody has changed the word in the dictionary or added something to it, like a note or a second meaning, the
+  word stays there and the app says so.
 - **A phone call while you record:** what you said so far is kept.
 - **A red mark on a word:** it isn't saved yet. Press the word, then the red button with the arrow.
   The recording or photo stays on this device until it is saved.

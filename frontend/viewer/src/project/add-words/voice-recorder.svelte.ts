@@ -23,7 +23,7 @@ export class VoiceRecorder {
   }
 
   toggle(): void {
-    if (this.state === 'idle') void this.#start();
+    if (this.state === 'idle') void this.words.capture(() => this.#start());
     else this.stop();
   }
 
@@ -51,7 +51,7 @@ export class VoiceRecorder {
       return;
     }
     try {
-      this.#record(stream, release);
+      await this.#record(stream, release);
     } catch (error) {
       release();
       this.#recorder = undefined;
@@ -60,11 +60,14 @@ export class VoiceRecorder {
     }
   }
 
-  #record(stream: MediaStream, release: () => void): void {
+  /** Ends when the recording does */
+  #record(stream: MediaStream, release: () => void): Promise<void> {
     const recorder = this.#recorder = new MediaRecorder(stream);
     const meter = levelMeter(stream);
     let startedAt = Date.now();
     const recording = this.words.beginRecording(recorder.mimeType || 'audio/webm');
+    let end!: () => void;
+    const ended = new Promise<void>(resolve => (end = resolve));
     recorder.onstart = () => {
       startedAt = Date.now();
       this.seconds = 0;
@@ -81,6 +84,7 @@ export class VoiceRecorder {
       this.state = 'idle';
       this.level = 0;
       const word = recording.end(milliseconds);
+      end();
       if (word) this.onRecorded(word);
     };
     recorder.start(1000);
@@ -89,6 +93,7 @@ export class VoiceRecorder {
       this.seconds = (Date.now() - startedAt) / 1000;
       if (this.seconds >= MAX_SECONDS) this.stop();
     }, 80);
+    return ended;
   }
 }
 

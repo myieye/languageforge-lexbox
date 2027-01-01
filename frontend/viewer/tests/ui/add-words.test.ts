@@ -84,6 +84,33 @@ async function say(ui: Awaited<ReturnType<typeof openPage>>, page: Page) {
   await expect(ui.record).toBeVisible();
 }
 
+/** Until answerSearch, nobody knows whether a typed word is in the dictionary already */
+async function stallSearch(page: Page) {
+  await page.evaluate(() => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const search = demoApi.searchEntries.bind(demoApi);
+    const answer = new Promise<void>(resolve => ((window as {answerSearch?: () => void}).answerSearch = resolve));
+    demoApi.searchEntries = (...args) => answer.then(() => search(...args));
+  });
+}
+
+const answerSearch = (page: Page) => page.evaluate(() => (window as {answerSearch?: () => void}).answerSearch!());
+
+async function enter({word, gloss}: Awaited<ReturnType<typeof openPage>>, text: string, meaning: string) {
+  await word.fill(text);
+  await word.press('Enter');
+  await gloss.fill(meaning);
+  await gloss.press('Enter');
+  await expect(word).toHaveValue('');
+}
+
+/** Of the words that a test added: the text, the meanings, how many photos, and whether it has a sound */
+async function withFiles(page: Page) {
+  return (await find(page, ({lexemeForm, senses}) => !!lexemeForm.seh?.startsWith('zz') || !lexemeForm.seh && senses.some(({pictures}) => pictures.length)))
+    .map(({lexemeForm, senses}) => [lexemeForm.seh, senses.map(({gloss}) => gloss.en), senses.flatMap(({pictures}) => pictures).length, !!lexemeForm['seh-Zxxx-x-audio']])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+}
+
 test.describe('on a phone', () => {
   test.use({viewport: phone});
 
@@ -297,6 +324,30 @@ test.describe('on a computer', () => {
     });
   }
 
+  test('a meaning typed after the page was left goes to the own word, not to the one that somebody else wrote for the photo', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.getByTestId('photo-file').setInputFiles({name: 'goat.png', mimeType: 'image/png', buffer: redDot});
+    await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    const [entry] = await find(page, ({lexemeForm, senses}) => !lexemeForm.seh && senses.some(({pictures}) => pictures.length));
+    await page.evaluate(async (entry) => {
+      const after = structuredClone(entry);
+      after.lexemeForm.seh = 'zzbuzi';
+      after.senses[0].gloss.en = 'goat';
+      await window.__PLAYWRIGHT_UTILS__.demoApi.updateEntry(entry, after);
+    }, entry);
+    await ui.word.fill('zzmbuzi');
+    await ui.word.press('Enter');
+    await expect.poll(() => withFiles(page)).toHaveLength(2);
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await expect(ui.word).toBeHidden();
+    await page.getByRole('button', {name: 'Add words'}).click();
+    await expect(ui.word).toHaveValue('zzmbuzi');
+    await ui.gloss.fill('billy goat');
+    await ui.gloss.press('Enter');
+    await expect.poll(() => withFiles(page)).toEqual([['zzbuzi', ['goat'], 1, false], ['zzmbuzi', ['billy goat'], 1, false]]);
+  });
+
   test('an emptied field starts another word, and corrected text does not', async ({page}) => {
     const ui = await openPage(page, true);
     for (const word of ['zzkal', 'zzkali', '', 'zzmwezi']) {
@@ -355,6 +406,54 @@ test.describe('on a computer', () => {
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
   });
 
+  test('Enter adds a removed word again while the field still has it', async ({page}) => {
+    const ui = await openPage(page, true);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.card.getByRole('button', {name: 'Remove this word'}).click();
+    await expect(ui.card).toBeHidden();
+    await ui.word.press('Enter');
+    await expect(ui.card).toContainText('zzkali');
+    await expect.poll(async () => (await typed(page)).map(([word]) => word)).toEqual(['zzkali']);
+  });
+
+  test('a word removed before the backend answered does not come back with its text in the field', async ({page}) => {
+    const ui = await openPage(page, true);
+    await stallSearch(page);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.card.getByRole('button', {name: 'Remove this word'}).click();
+    await expect(ui.card).toBeHidden();
+    const photo = {name: 'photo.png', mimeType: 'image/png', buffer: redDot};
+    await page.getByTestId('photo-file').setInputFiles(photo);
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect(ui.word).toHaveValue('zzkali');
+    await page.waitForTimeout(500); // or it would come back after this
+    await page.getByTestId('photo-file').setInputFiles(photo);
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    expect(await typed(page)).toEqual([]);
+    await ui.word.press('Enter');
+    await expect.poll(async () => (await typed(page)).map(([word]) => word)).toEqual(['zzkali']);
+  });
+
+  test('a meaning goes to a word that was put back, also after the page was left', async ({page}) => {
+    const ui = await openPage(page, true);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await ui.card.getByRole('button', {name: 'Remove this word'}).click();
+    await page.getByRole('button', {name: 'Put the word back'}).click();
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await page.getByRole('button', {name: 'Add words'}).click();
+    await expect(ui.word).toHaveValue('zzkali');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
+  });
+
   test('the app closes while looking for the word: it is saved at the next start', async ({page}) => {
     const ui = await openPage(page, true);
     await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
@@ -371,15 +470,148 @@ test.describe('on a computer', () => {
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce'], ['zzmwezi', 'moon']]);
   });
 
+  test('the app closes while looking for a word that the dictionary has: it is not added again, and that is told', async ({page}) => {
+    const ui = await openPage(page, true);
+    // The demo forgets what a test added
+    const [{id, lexemeForm, senses}] = await find(page, ({lexemeForm, senses}) => /^\w+$/.test(lexemeForm.seh ?? '') && !!senses[0]?.gloss.en);
+    const same = () => find(page, entry => entry.lexemeForm.seh === lexemeForm.seh).then(entries => entries.map(entry => entry.id));
+    const before = await same();
+    expect(before).toContain(id);
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    await enter(ui, lexemeForm.seh, senses[0].gloss.en);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect(page.getByRole('status').filter({hasText: `"${lexemeForm.seh}"`})).toContainText('is already in the dictionary.');
+    await expect(page.getByRole('button', {name: 'Add anyway'})).toBeVisible();
+    await expect(ui.list).toHaveCount(0);
+    expect(await same()).toEqual(before);
+  });
+
+  test('the app closes before a word that the dictionary has gets its new meaning: that is one more word', async ({page}) => {
+    const ui = await openPage(page, true);
+    const [{lexemeForm}] = await find(page, ({lexemeForm, senses}) => /^\w+$/.test(lexemeForm.seh ?? '') && !!senses[0]?.gloss.en);
+    const meanings = () => find(page, entry => entry.lexemeForm.seh === lexemeForm.seh).then(entries => entries.map(({senses}) => senses[0].gloss.en));
+    const before = await meanings();
+    await stallSearch(page);
+    await ui.word.fill(lexemeForm.seh);
+    await ui.word.press('Enter');
+    await expect(ui.card).toBeVisible();
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect(page.getByRole('button', {name: 'Add anyway'})).toBeVisible();
+    await ui.gloss.fill('zzriver');
+    await ui.gloss.press('Enter');
+    await expect(page.getByRole('button', {name: 'Add anyway'})).toBeHidden();
+    await expect.poll(meanings).toEqual([...before, 'zzriver']);
+  });
+
+  test('the app closes before a word with a topic is saved: it is saved at the next start', async ({page}) => {
+    const ui = await openPage(page, true);
+    await page.getByRole('button', {name: /^(Choose|Select) a topic$/}).click();
+    await page.locator('[data-topic]').first().click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.createEntry = () => new Promise(() => {}); });
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await expect(ui.card).toContainText('fierce');
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect.poll(() => find(page, ({lexemeForm}) => Object.values(lexemeForm).includes('zzkali'))).toMatchObject(
+      [{senses: [{gloss: {en: 'fierce'}, semanticDomains: [{}]}]}]);
+  });
+
+  test('a photo taken while the backend does not answer goes to the last word typed', async ({page}) => {
+    const ui = await openPage(page, true);
+    await stallSearch(page);
+    await enter(ui, 'zzkali', 'fierce');
+    await enter(ui, 'zzmwezi', 'moon');
+    await page.getByTestId('photo-file').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: redDot});
+    await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
+    await answerSearch(page);
+    await expect.poll(() => withFiles(page)).toEqual([['zzkali', ['fierce'], 0, false], ['zzmwezi', ['moon'], 1, false]]);
+  });
+
+  test('a recording made while the backend does not answer goes to the last word typed', async ({page}) => {
+    const ui = await openPage(page, true);
+    await stallSearch(page);
+    await enter(ui, 'zzkali', 'fierce');
+    await enter(ui, 'zzmwezi', 'moon');
+    await say(ui, page);
+    await answerSearch(page);
+    await expect.poll(() => withFiles(page), {timeout: 20_000}).toEqual([['zzkali', ['fierce'], 0, false], ['zzmwezi', ['moon'], 0, true]]);
+  });
+
+  test('a word with a photo is added, although the dictionary turns out to have it', async ({page}) => {
+    const ui = await openPage(page, true);
+    await enter(ui, 'zzkali', 'fierce');
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await stallSearch(page);
+    await enter(ui, 'zzkali', 'fierce');
+    await enter(ui, 'zzkali', 'fierce');
+    await page.getByTestId('photo-file').setInputFiles({name: 'photo.png', mimeType: 'image/png', buffer: redDot});
+    await expect(ui.card.getByRole('img', {name: 'Photo of the word'})).toBeVisible();
+    await answerSearch(page);
+    await expect(page.getByText('"zzkali" (fierce) is already in the dictionary. This one was added too.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Add anyway'})).toBeHidden();
+    await expect.poll(async () => (await withFiles(page)).sort((a, b) => Number(a[2]) - Number(b[2]))).toEqual([['zzkali', ['fierce'], 0, false], ['zzkali', ['fierce'], 1, false]]);
+    await expect(ui.list).toHaveCount(1);
+  });
+
+  test('a word whose field is emptied is saved at the next start, although the backend never answered', async ({page}) => {
+    const ui = await openPage(page, true);
+    await stallSearch(page);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await expect(ui.card).toContainText('zzkali');
+    await ui.word.fill('');
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+    await expect.poll(() => withFiles(page)).toEqual([['zzkali', [], 0, false]]);
+  });
+
+  test('a saved word that is corrected to one that the dictionary has says so', async ({page}) => {
+    const ui = await openPage(page, true);
+    await enter(ui, 'zzkali', 'fierce');
+    await ui.word.fill('zzkal');
+    await ui.word.press('Enter');
+    await expect(ui.card).toHaveAttribute('data-status', 'saved');
+    await ui.word.fill('zzkali');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await expect(page.getByText('"zzkali" (fierce) is already in the dictionary. This one was added too.')).toBeVisible();
+    await expect.poll(() => withFiles(page)).toEqual([['zzkali', ['fierce'], 0, false], ['zzkali', ['fierce'], 0, false]]);
+  });
+
+  test('a meaning typed after the page was left and opened again while the backend does not answer', async ({page}) => {
+    const ui = await openPage(page, true);
+    await stallSearch(page);
+    await ui.word.fill('zzkali');
+    await ui.word.press('Enter');
+    await page.getByRole('button', {name: 'Browse'}).click();
+    await page.getByRole('button', {name: 'Add words'}).click();
+    await expect(ui.word).toHaveValue('zzkali');
+    await ui.gloss.fill('fierce');
+    await ui.gloss.press('Enter');
+    await answerSearch(page);
+    await expect.poll(() => withFiles(page)).toEqual([['zzkali', ['fierce'], 0, false]]);
+  });
+
   test('a lost connection while looking for the word keeps it', async ({page}) => {
     const ui = await openPage(page, true);
-    await page.evaluate(() => { window.__PLAYWRIGHT_UTILS__.demoApi.searchEntries = () => new Promise(() => {}); });
+    await stallSearch(page);
     await ui.word.fill('zzkali');
     await ui.word.press('Enter');
     await ui.gloss.fill('fierce');
     await ui.gloss.press('Enter');
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-lost')));
     await expect(ui.card).toHaveAttribute('data-status', 'failed');
+    await answerSearch(page); // only a call from before the connection was lost never gets an answer
     await page.evaluate(() => window.dispatchEvent(new Event('fwlite-connection-restored')));
     await expect.poll(() => typed(page)).toEqual([['zzkali', 'fierce']]);
   });
