@@ -77,13 +77,6 @@ public partial class TwinSide
                 entries.Remove(source);
                 entries[entries.IndexOf(target)] = MergeResult(source, target);
                 target = With(target.Id);
-                // The screen can't show custom fields, so those of the other word are added
-                foreach (var (field, texts) in source.CustomFields?.Texts ?? [])
-                {
-                    var own = (target.CustomFields ??= new()).Texts;
-                    if (!own.TryGetValue(field, out var value)) own[field] = texts.Copy();
-                    else foreach (var (ws, text) in texts) value.TryAdd(ws, text);
-                }
                 // What was linked to the word that is gone is linked to the one that stays, once, and not to itself
                 target.Components.AddRange(source.Components);
                 target.VariantOf.AddRange(source.VariantOf);
@@ -161,8 +154,21 @@ public partial class TwinSide
         }
         // A variant without a type is an unspecified one
         foreach (var link in entries.Where(_ => !parts[0].Has("as given") && parts[0] is not ["merge", ..]).SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0 && !withoutType.Contains((v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)))) link.Types.Add(new() { Id = UnspecifiedVariant });
+        foreach (var entry in entries) LeaveOutWhatHasNoText(entry);
         return entries;
 
         Entry With(Guid id) => entries.Single(e => e.Id == id);
+    }
+
+    /// <summary>FieldWorks doesn't keep these, so FwLite doesn't store them. A formatted text of only a space is kept, but not in a custom field.</summary>
+    private static void LeaveOutWhatHasNoText(Entry entry)
+    {
+        foreach (var texts in entry.Senses.Select(s => s.Gloss).Append(entry.LexemeForm).Append(entry.CitationForm))
+            foreach (var (ws, _) in texts.Values.Where(t => t.Value.Trim(' ') == "").ToArray()) texts.Remove(ws);
+        foreach (var text in entry.Senses.SelectMany(s => s.ExampleSentences.SelectMany(x => x.Translations.Select(t => t.Text).Append(x.Sentence)).Append(s.Definition).Concat(s.Pictures.Select(c => c.Caption)))
+            .Append(entry.Note).Append(entry.LiteralMeaning).SelectMany(t => t.Values))
+            text.Spans.RemoveAll(s => s.Text == "");
+        foreach (var texts in entry.Senses.SelectMany(s => s.ExampleSentences.Cast<IHasCustomFields>().Append(s)).Append(entry).SelectMany(o => o.CustomFields?.Texts.Values ?? Enumerable.Empty<RichMultiString>()))
+            foreach (var (ws, _) in texts.Where(t => t.Value.GetPlainText().Trim(' ') == "").ToArray()) texts.Remove(ws);
     }
 }

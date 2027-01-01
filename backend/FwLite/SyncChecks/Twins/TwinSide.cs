@@ -174,7 +174,7 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
                 if (isFlex && await api.GetNewAllomorphType(Id(entry)) is { MorphType: { } newType }) await api.AddAllomorph(Id(entry), Guid.NewGuid(), new() { [ws] = TwinTexts.Text(text) }, newType);
                 return true;
             case ["merge", var source, "into", var target]:
-                await api.MergeEntries(EntryWith(Id(source)), EntryWith(Id(target)), MergeResult(EntryWith(Id(source)), EntryWith(Id(target))));
+                await api.MergeEntries(EntryWith(Id(source)), EntryWith(Id(target)), MergeResult(EntryWith(Id(source)), EntryWith(Id(target))), customTextsChosen: true);
                 return true;
         }
         if (!step.Has(Alone)) return false;
@@ -396,10 +396,23 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
     private static Entry MergeResult(Entry source, Entry target)
     {
         var result = target.Copy();
+        if (result.MorphType == MorphTypeKind.Unknown) result.MorphType = source.MorphType;
         foreach (var (ws, text) in source.LexemeForm.Values) result.LexemeForm.Values.TryAdd(ws, text);
         foreach (var (ws, text) in source.CitationForm.Values) result.CitationForm.Values.TryAdd(ws, text);
         foreach (var (ws, text) in source.Note) if (!result.Note.ContainsKey(ws)) result.Note[ws] = text;
         foreach (var (ws, text) in source.LiteralMeaning) if (!result.LiteralMeaning.ContainsKey(ws)) result.LiteralMeaning[ws] = text;
+        foreach (var (field, texts) in source.CustomFields?.Texts ?? [])
+        {
+            // There is room for only one text, whatever its language
+            var single = field == TwinProjects.CustomField(CustomFieldClass.Entry, "single").Id;
+            var own = (result.CustomFields ??= new()).Texts.TryGetValue(field, out var there) ? there : result.CustomFields.Texts[field] = [];
+            foreach (var (ws, text) in texts)
+            {
+                var into = single && own.Count > 0 ? own.Single().Key : ws;
+                if (!own.TryGetValue(into, out var ownText)) own[into] = text;
+                else if (ownText.GetPlainText() != text.GetPlainText()) own[into] = new RichString([.. ownText.Spans, new RichSpan { Text = "; ", Ws = ownText.Spans[^1].Ws }, .. text.Spans]);
+            }
+        }
         foreach (var sense in source.Copy().Senses)
         {
             sense.EntryId = target.Id;

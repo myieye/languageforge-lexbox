@@ -53,11 +53,7 @@ public static class TwinTexts
     /// <summary>The ordinary ones, so that words, glosses and searches collide</summary>
     public static readonly string[] Common = ["a", "b", "ab", "Ab", "abc", "ba"];
     public static readonly string[] Nasty = [.. Plain.Keys.Except(Common)];
-    /// <summary>Without what always fails, see <see cref="TwinKnownFailures"/></summary>
-    public static readonly string[] NastyRich = [.. Rich.Keys.Except(["emptyspan"])];
-
-    /// <summary>Not in the headwords of random plans, because most would stop at a known failure: see <see cref="TwinKnownFailures"/></summary>
-    public static readonly string[] NotTrimmedInLinks = ["nbsp", "rtlmark"];
+    public static readonly string[] NastyRich = [.. Rich.Keys];
 
     public static string Text(string name) => Plain.TryGetValue(name, out var text) ? text : Rich[name]("en").GetPlainText();
 

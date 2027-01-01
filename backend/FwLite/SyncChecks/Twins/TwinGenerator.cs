@@ -136,16 +136,14 @@ public class TwinGenerator
         return null;
     }
 
-    private string[] InHeadwords => [.. _texts.Except(TwinTexts.NotTrimmedInLinks)];
-
     private string AddEntry()
     {
-        var step = $"add {New('e')}, lexeme {Vernacular()} {Pick(InHeadwords)}";
+        var step = $"add {New('e')}, lexeme {Vernacular()} {Pick(_texts)}";
         if (Chance(0.5)) step += $", sense {New('s')}";
         if (!_withExtras) return step;
         if (Chance(0.3)) step += $", sense {New('s')}";
         if (Chance(0.3)) step += $", morph {Pick(MorphTypes)}";
-        if (Chance(0.2)) step += $", citation {Vernacular()} {Pick(InHeadwords)}";
+        if (Chance(0.2)) step += $", citation {Vernacular()} {Pick(_texts)}";
         if (Chance(0.1)) step += $", note {Analysis()} {Pick(_richTexts)}";
         if (Chance(0.1) && PickOf('e') is { } part) step += $", component {part}";
         if (Chance(0.1) && PickOf('e') is { } whole) step += $", in {whole}";
@@ -183,7 +181,7 @@ public class TwinGenerator
         if (own.Length == 0) return null;
         var field = Pick(own);
         var ws = field is "lexeme" or "citation" or "sentence" ? Vernacular() : field == "reference" ? "en" : Analysis();
-        var text = Chance(0.2) ? TwinTexts.None : Pick(field is "lexeme" or "citation" ? InHeadwords : field == "gloss" ? _texts : _richTexts);
+        var text = Chance(0.2) ? TwinTexts.None : Pick(field is "lexeme" or "citation" or "gloss" ? _texts : _richTexts);
         if (field == "reference" && text == "empty") text = TwinTexts.None;
         return $"set {field} {ws} of {target} to {text}";
     }
