@@ -80,8 +80,8 @@ public class AddEntryComponentChange : CreateChange<ComplexFormComponent>, ISelf
         if (isRepeated || await WouldCreateLoop(component, useOldRules, context))
         {
             component.DeletedAt = commit.DateTime;
-            // One of the two can be here because of a merge. When that is undone, this one is needed
-            component.DroppedByMerge = isRepeated;
+            // One of the two can be here because of a merge, or this one links other words because of it. When that is undone, this one is needed
+            component.DroppedByMerge = isRepeated || complexFormEntryId != ComplexFormEntryId || targetId != (ComponentSenseId ?? ComponentEntryId);
             return component;
         }
         foreach (var replaced in sameLinks) context.Emit(new DeleteChange<ComplexFormComponent>(replaced.Id));
