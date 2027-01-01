@@ -5,25 +5,27 @@ import {keepDrafts} from './kept-drafts';
 import {tryStorage} from '$lib/utils/try-storage';
 import {useProjectContext} from '$project/project-context.svelte';
 
+type Stored<T> = [id: string, draft: T, keptAt: number];
+
 /**
  * What was typed but not handed in, by the id of what it is about. Only on this device, where it survives a reload and,
  * by `bringBackDrafts`, closing the tab or app.
  */
 export class Drafts<T> {
-  readonly #changed = new SvelteMap<string, [string, T][]>();
+  readonly #changed = new SvelteMap<string, Stored<T>[]>();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- what was stored; can be read in a $derived, where nothing reactive may be written
-  readonly #stored = new Map<string, [string, T][]>();
+  readonly #stored = new Map<string, Stored<T>[]>();
 
   /** `user` can be known later than this is created. Each has drafts of their own, and gets those from before anybody was signed in. */
   constructor(private readonly storageKey: string, private readonly user: () => string | undefined = () => undefined) {}
 
   /** Oldest first */
-  get #drafts(): [string, T][] {
+  get #drafts(): Stored<T>[] {
     const user = this.user();
     return [...(user ? this.#draftsOf('') : []), ...this.#draftsOf(user)];
   }
 
-  #draftsOf(user: string | undefined): [string, T][] {
+  #draftsOf(user: string | undefined): Stored<T>[] {
     const key = this.#keyOf(user);
     return this.#changed.get(key) ?? this.#read(key);
   }
@@ -32,10 +34,10 @@ export class Drafts<T> {
     return `${this.storageKey}:${user}`;
   }
 
-  #read(key: string): [string, T][] {
+  #read(key: string): Stored<T>[] {
     let drafts = this.#stored.get(key);
     if (!drafts) {
-      drafts = tryStorage((storage) => JSON.parse(storage.getItem(key) ?? '[]') as [string, T][]) ?? [];
+      drafts = tryStorage((storage) => JSON.parse(storage.getItem(key) ?? '[]') as Stored<T>[]) ?? [];
       this.#stored.set(key, drafts);
     }
     return drafts;
@@ -50,7 +52,7 @@ export class Drafts<T> {
   }
 
   set(id: string, draft: T): void {
-    this.#store([...this.#without(id), [id, draft]]);
+    this.#store([...this.#without(id), [id, draft, Date.now()]]);
   }
 
   delete(id: string): void {
@@ -58,12 +60,12 @@ export class Drafts<T> {
     if (others.length < untrack(() => this.#drafts.length)) this.#store(others);
   }
 
-  #without(id: string): [string, T][] {
+  #without(id: string): Stored<T>[] {
     return untrack(() => this.#drafts.filter(([key]) => key !== id));
   }
 
   /** From now on they belong to this user. */
-  #store(drafts: [string, T][]): void {
+  #store(drafts: Stored<T>[]): void {
     const user = untrack(this.user);
     this.#changed.set(this.#keyOf(user), drafts);
     if (user) this.#changed.set(this.#keyOf(), []);

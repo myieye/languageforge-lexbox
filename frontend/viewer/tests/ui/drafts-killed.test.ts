@@ -60,6 +60,24 @@ async function typeWord(page: Page, word = 'zzunfinished') {
   await gloss.fill('half');
 }
 
+/** The dialog for a new meaning of one of the first words */
+async function openNewMeaning(page: Page, word = 0) {
+  const project = new DemoProjectPage(page);
+  await project.selectEntryByFilter((await project.api.getEntryAtIndex(word)).headword);
+  await project.entryView.addSenseButton.click();
+  const {dialog, gloss} = newWord(page);
+  await expect(gloss).toBeVisible();
+  return {dialog, gloss};
+}
+
+async function typeMeaning(page: Page, text: string, word = 0) {
+  const {dialog, gloss} = await openNewMeaning(page, word);
+  await gloss.fill(text);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => stored(page)).toContain(text);
+}
+
 function hide(page: Page) {
   return page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
@@ -193,6 +211,50 @@ test('a word waits for the user who typed it', async ({context}) => {
   await expect((await openNewWord(await openProject(context, 'one'))).form).toHaveValue('zzunfinished');
 });
 
+test('a word from before somebody signed in is only theirs after that', async ({context}) => {
+  const first = await openProject(context);
+  await typeWord(first);
+  await first.evaluate(() => sessionStorage.setItem('demo-user', 'one'));
+  await first.reload();
+  await expect((await openNewWord(first)).form).toHaveValue('zzunfinished');
+  await first.keyboard.press('Escape');
+  await expect.poll(() => stored(first)).toContain(':one');
+  await first.close();
+  await expect((await openNewWord(await openProject(context, 'two'))).form).toHaveValue('');
+});
+
+test('of two texts for the same meaning the later one is there', async ({context}) => {
+  const [first, second] = [await openProject(context), await openProject(context)];
+  await typeMeaning(first, 'zzearlier');
+  await typeMeaning(second, 'zzlater');
+  await second.close();
+  await first.close();
+  const third = await openProject(context);
+  await expect((await openNewMeaning(third)).gloss).toHaveValue('zzlater');
+});
+
+test('the text of an open window stays when another one left some too', async ({context}) => {
+  const [first, second] = [await openProject(context), await openProject(context)];
+  await typeMeaning(second, 'zzother');
+  await typeMeaning(first, 'zzown');
+  await second.close();
+  await first.reload();
+  await first.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+  await expect((await openNewMeaning(first)).gloss).toHaveValue('zzown');
+});
+
+test('a meaning that is brought back says so', async ({context}) => {
+  const first = await openProject(context);
+  const {dialog} = await openNewMeaning(first);
+  await expect(dialog.getByRole('status')).toBeHidden();
+  await first.keyboard.press('Escape');
+  await typeMeaning(first, 'zzhalf');
+  await first.close();
+  const brought = await openNewMeaning(await openProject(context));
+  await expect(brought.gloss).toHaveValue('zzhalf');
+  await expect(brought.dialog.getByRole('status')).toHaveText('Continuing your unfinished meaning.');
+});
+
 test('a word that is about to be lost with its project is told, and then gone', async ({context}) => {
   const first = await openProject(context, 'one');
   await typeWord(first);
@@ -227,6 +289,29 @@ test('a word nobody came back to for a month is dropped', async ({context}) => {
   expect(await stored(later)).toBe('[]');
 });
 
+test('a text is dropped after a month although others were typed since', async ({context}) => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const start = Date.now();
+  async function openAfter(days: number) {
+    const page = await context.newPage();
+    await page.clock.install({time: start + days * DAY});
+    await new DemoProjectPage(page).goto();
+    return page;
+  }
+  const first = await openProject(context);
+  await typeMeaning(first, 'zzold');
+  await first.close();
+  const second = await openAfter(20);
+  await typeMeaning(second, 'zzrecent', 1);
+  expect(await stored(second)).toContain('zzold');
+  await second.close();
+  const third = await openAfter(40);
+  await expect((await openNewMeaning(third, 1)).gloss).toHaveValue('zzrecent');
+  await third.keyboard.press('Escape');
+  await expect((await openNewMeaning(third)).gloss).toHaveValue('');
+  expect(await stored(third)).not.toContain('zzold');
+});
+
 const broken: Record<string, () => void> = {
   missing: () => { Reflect.deleteProperty(window, 'indexedDB'); Reflect.deleteProperty(Window.prototype, 'indexedDB'); },
   refusing: () => { IDBFactory.prototype.open = () => { throw new DOMException('refused', 'SecurityError'); }; },
@@ -240,6 +325,36 @@ for (const [how, prepare] of Object.entries(broken)) {
     await expect((await openNewWord(page)).form).toHaveValue('zzunfinished');
   });
 }
+
+test('what a slow database gives too late is there the next time', async ({context}) => {
+  const first = await openProject(context);
+  await typeMeaning(first, 'zzlate');
+  await first.close();
+  const slow = await openProject(context, undefined, () => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args);
+      const late = {get result() { return request.result; }} as IDBOpenDBRequest;
+      request.onsuccess = (event) => setTimeout(() => {
+        late.onsuccess!.call(late, event);
+        setTimeout(() => (document.body.dataset.databaseOpen = 'true'), 500);
+      }, 12_000);
+      return late;
+    };
+  });
+  const {dialog, gloss} = await openNewMeaning(slow, 1);
+  await expect(slow.locator('body')).not.toHaveAttribute('data-database-open');
+  await gloss.fill('zztyped');
+  await expect(slow.locator('body')).toHaveAttribute('data-database-open', 'true', {timeout: 20_000});
+  await slow.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await slow.waitForTimeout(500);
+  await slow.close();
+  const third = await openProject(context);
+  await expect((await openNewMeaning(third)).gloss).toHaveValue('zzlate');
+  await third.keyboard.press('Escape');
+  await expect((await openNewMeaning(third, 1)).gloss).toHaveValue('zztyped');
+});
 
 test('on a full device a word still survives a reload, and the next one that fits is kept', async ({context, browserName}) => {
   test.skip(browserName !== 'chromium');

@@ -2176,6 +2176,18 @@ msgstr ""
 msgid "Continuing your unfinished entry."
 msgstr ""
 
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished example."
+msgstr ""
+
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished meaning."
+msgstr ""
+
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished sense."
+msgstr ""
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Continuing your unfinished word."
 msgstr ""

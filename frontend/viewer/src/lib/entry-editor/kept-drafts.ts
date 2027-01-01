@@ -17,7 +17,7 @@ interface KeptDrafts {
   drafts: string;
 }
 
-type Entries = [string, unknown][];
+type Entries = [id: string, draft: unknown, keptAt: number][];
 
 const DATABASE = 'fw-lite-drafts';
 /** Raise it when a dialog can't read its older drafts any more. Those are dropped then. */
@@ -118,6 +118,10 @@ function lockName(id: string): string {
   return `drafts:${id}`;
 }
 
+function isOld(keptAt: number): boolean {
+  return Date.now() - keptAt > MAX_AGE_MS;
+}
+
 /** Until the last transaction began. The database does them in that order. */
 let begun: Promise<unknown> = Promise.resolve();
 
@@ -169,13 +173,15 @@ async function takeOver(isWanted: (key: string) => boolean, tooLate: AbortSignal
     if (tooLate.aborted) return;
     const found = new Map<string, KeptDrafts[]>();
     for (const row of rows.filter((row) => ended.has(row.session)).sort((a, b) => a.keptAt - b.keptAt)) {
-      const isOld = Date.now() - row.keptAt > MAX_AGE_MS;
-      if (isOld || isWanted(row.key)) table.delete(row.id);
-      if (!isOld && isWanted(row.key)) found.set(row.key, [...found.get(row.key) ?? [], row]);
+      if (isOld(row.keptAt) || isWanted(row.key)) table.delete(row.id);
+      if (isWanted(row.key)) found.set(row.key, [...found.get(row.key) ?? [], row]);
     }
     for (const [key, left] of found) {
-      const here = sessionStorage.getItem(key) ?? '[]';
-      const drafts = JSON.stringify(latestOfEach([...left.map((row) => row.drafts), here].flatMap((list) => JSON.parse(list) as Entries)));
+      // Each by its own age, as typing another one stores them all again
+      const brought = left.flatMap((row) => JSON.parse(row.drafts) as Entries).filter(([, , keptAt]) => !isOld(keptAt));
+      if (!brought.length) continue;
+      const here = JSON.parse(sessionStorage.getItem(key) ?? '[]') as Entries;
+      const drafts = JSON.stringify(latestOfEach([...brought, ...here]));
       sessionStorage.setItem(key, drafts); // if it fails, the others stay stored as they are
       table.put({id: `${own}:${key}`, session: own, key, keptAt: left.at(-1)!.keptAt, drafts} satisfies KeptDrafts);
     }
