@@ -21,7 +21,8 @@ public class ProjectServicesProvider(
     LexboxProjectService lexboxProjectService,
     IEnumerable<IProjectProvider> projectProviders,
     IAnalyticsService analytics,
-    StartupProjectWarmup startupProjectWarmup
+    StartupProjectWarmup startupProjectWarmup,
+    ProjectSaveQueue saveQueue
 ): IAsyncDisposable
 {
     private IProjectProvider? FwDataProjectProvider =>
@@ -30,10 +31,8 @@ public class ProjectServicesProvider(
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var projectScope in _projectScopes.Values)
-        {
-            await projectScope.CleanupAsync();
-        }
+        // Side by side, so a project whose saves have to wait doesn't keep the others open
+        await Task.WhenAll(_projectScopes.Values.Select(projectScope => projectScope.CleanupAsync().AsTask()));
     }
 
     [JSInvokable]
@@ -58,6 +57,7 @@ public class ProjectServicesProvider(
             await startupProjectWarmup.WaitFor(code);
             var project = crdtProjectsService.GetProject(code);
             if (project is null) return null;
+            await saveQueue.WaitBrieflyForSentSaves(project);
             var serviceScope = serviceProvider.CreateAsyncScope();
             ProjectScope? scope = null;
             try
@@ -99,6 +99,7 @@ public class ProjectServicesProvider(
                                   throw new InvalidOperationException("FwData Project provider is not available");
             var project = projectProvider.GetProject(projectName);
             if (project is null) return null;
+            await saveQueue.WaitBrieflyForSentSaves(project);
             var serviceScope = serviceProvider.CreateAsyncScope();
             ProjectScope? scope = null;
             IMiniLcmApi? api = null;
@@ -167,33 +168,42 @@ public class ProjectScope
     {
         ProjectName = projectName;
         MiniLcm = DotNetObjectReference.Create(miniLcm);
-        Cleanup = DotNetObjectReference.Create(Defer.Async(async () =>
+        // Only once: a page can close while the project it just left is still finishing a save.
+        Task? cleanup = null;
+        Cleanup = DotNetObjectReference.Create(Defer.Async(() => cleanup ??= DisposeAll()));
+
+        async Task DisposeAll()
         {
             logger.LogInformation("Disposing project scope {ProjectName}", projectName);
-            projectServicesProvider._projectScopes.TryRemove(this, out _);
             HistoryService?.Dispose();
             SyncService?.Dispose();
             MediaFilesService?.Dispose();
 
-            MiniLcm.Value.Dispose();
-            MiniLcm.Dispose();
-            await serviceScope.DisposeAsync();
-            if (AfterCleanup is not null)
+            await miniLcm.WaitForSentSaves();
+            // An error must not skip the rest of this cleanup, or the other scopes' cleanup on shutdown
+            try
             {
-                try
-                {
-                    await AfterCleanup();
-                }
-                catch (Exception e)
-                {
-                    // Don't skip the rest of this cleanup, or the other scopes' cleanup on shutdown
-                    logger.LogError(e, "Error after disposing project scope {ProjectName}", projectName);
-                }
+                MiniLcm.Value.Dispose();
+                MiniLcm.Dispose();
+                await serviceScope.DisposeAsync();
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Error disposing project scope {ProjectName}", projectName);
+            }
+            try
+            {
+                if (AfterCleanup is not null) await AfterCleanup();
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Error after disposing project scope {ProjectName}", projectName);
             }
             //cleanup the dotnet object reference, this will not trigger this callback again
             Cleanup?.Dispose();
             Cleanup = null;
-        }));
+            projectServicesProvider._projectScopes.TryRemove(this, out _);
+        }
     }
 
     public void SetCrdtServices(

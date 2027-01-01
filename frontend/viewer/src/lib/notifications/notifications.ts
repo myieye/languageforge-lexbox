@@ -55,9 +55,10 @@ export class AppNotification {
     });
   }
 
-  public static error(message: string, detail?: string, clipboardText?: string): void {
+  /** @returns a function that closes the message */
+  public static error(message: string, detail?: string, clipboardText?: string): () => void {
     clipboardText ??= `${message}${detail ? `\n\n${detail}` : ''}`;
-    toast.error(message, {
+    const toastId = toast.error(message, {
       duration: INFINITY,
       description: detail,
       action: {
@@ -73,6 +74,7 @@ export class AppNotification {
         },
       },
     });
+    return () => toast.dismiss(toastId);
   }
 
   /** A spinner toast the user can't close: the caller updates it in place and ends it with `dismiss` */

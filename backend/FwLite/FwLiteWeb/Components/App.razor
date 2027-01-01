@@ -10,7 +10,24 @@
 
 <body>
 <Root @rendermode="new InteractiveServerRenderMode(prerender:false)"/>
-<script src="_framework/blazor.web.js"></script>
+<script src="_framework/blazor.web.js" autostart="false"></script>
+<script>
+    // The viewer can't see the connection drop: a call it makes meanwhile never settles (see backend-connection.ts).
+    Blazor.start({
+        circuit: {
+            reconnectionHandler: {
+                onConnectionDown(...args) {
+                    window.dispatchEvent(new Event('fwlite-connection-lost'));
+                    Blazor.defaultReconnectionHandler.onConnectionDown(...args);
+                },
+                onConnectionUp() {
+                    Blazor.defaultReconnectionHandler.onConnectionUp();
+                    window.dispatchEvent(new Event('fwlite-connection-restored'));
+                },
+            },
+        },
+    });
+</script>
 </body>
 
 </html>

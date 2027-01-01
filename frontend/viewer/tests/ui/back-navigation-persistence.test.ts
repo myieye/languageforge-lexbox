@@ -60,6 +60,22 @@ test.describe('Back navigation persistence', () => {
     const savedLexemeC = await projectPage.api.getEntryLexeme(entryCId);
     expect(savedLexemeC).toBe(newValueC);
   });
+  // WebKit and Firefox send no blur when a focused field is removed
+  for (const field of ['lexemeForm', 'gloss', 'definition']) {
+    test(`text typed in ${field} is saved when Back closes the entry`, async ({page}) => {
+      const projectPage = new DemoProjectPage(page);
+      await projectPage.goto();
+      const entryId = await projectPage.api.getEntryIdAtIndex(0);
+      await projectPage.entriesList.selectEntryByIndex(0);
+      await projectPage.entryView.waitForEntryLoaded();
+      await page.locator(`[data-field-id="${field}"]`).first().locator('input, [contenteditable="true"]').first().click();
+      await page.keyboard.type('typed-before-back');
+      await page.goBack();
+      await expect(projectPage.entryView.lexemeFormField).toHaveCount(0);
+      await expect.poll(async () => JSON.stringify(await projectPage.api.getEntry(entryId))).toContain('typed-before-back');
+    });
+  }
+
   test('rich-text edit is saved to the correct entry when navigating back without blurring', async ({page}) => {
     const projectPage = new DemoProjectPage(page);
     await projectPage.goto();
