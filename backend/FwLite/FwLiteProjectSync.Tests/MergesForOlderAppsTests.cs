@@ -1,0 +1,171 @@
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using LcmCrdt.Changes.Merging;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MiniLcm;
+using MiniLcm.Models;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
+
+namespace FwLiteProjectSync.Tests;
+
+/// <summary>
+/// Merges made in FieldWorks while <see cref="FwLiteProjectSyncConfig.RepeatFieldWorksMergesInCrdt"/> is off, and after it was switched.
+/// The words are A(a1:ea a2), B(b1:eb) and C(c1).
+/// </summary>
+[Trait("Category", "Integration")]
+public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
+{
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        IsOn = false;
+        await CreateEntry(FwData, "A", Sense("a1", "ea"), Sense("a2"));
+        await CreateEntry(FwData, "B", Sense("b1", "eb"));
+        await CreateEntry(FwData, "C", Sense("c1"));
+        await Import();
+    }
+
+    private bool IsOn { set => Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = value; }
+
+    [Fact]
+    public void ItIsOffByDefault() => new FwLiteProjectSyncConfig().RepeatFieldWorksMergesInCrdt.Should().BeFalse();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OlderAppsCanReadAMergeFromFieldWorks_UnlessItIsOn(bool isOn)
+    {
+        IsOn = isOn;
+        await Component(Crdt, "C", "A");
+        await Sync();
+        var before = await StoredChanges();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2) C(c1) C>B");
+        (await StoredChanges()).Skip(before.Length).Any(c => c is MergeChange<Entry> or MergeChange<Sense>).Should().Be(isOn);
+        (await MergedInto("A")).Should().Be(isOn ? "B" : null);
+        (await Latest<Entry>("A"))!.DeletedAt.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(false, "B")]
+    [InlineData(true, "B")]
+    [InlineData(false, "C")]
+    [InlineData(true, "C")]
+    public async Task ASecondMerge_AfterItWasSwitched(bool isFirstOn, string into)
+    {
+        IsOn = isFirstOn;
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        IsOn = !isFirstOn;
+        if (into == "B") MergeInFieldWorks("C", "B", ("c1", "a2"));
+        else MergeInFieldWorks("B", "C", ("b1", "c1"));
+
+        (await SyncTwice()).Should().Be(into == "B" ? "B(b1:eb:ea a2)" : "C(c1:eb:ea a2)");
+        await Fixture.Services.GetRequiredService<DataModel>().RegenerateSnapshots();
+        (await ShouldBeInSync()).Should().Be(into == "B" ? "B(b1:eb:ea a2)" : "C(c1:eb:ea a2)");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SwitchedAfterASyncThatDidNotSaveItsSnapshot(bool isFirstOn)
+    {
+        var snapshot = await SavedSnapshot();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        IsOn = isFirstOn;
+        await Fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        IsOn = !isFirstOn;
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2) C(c1)");
+    }
+
+    [Fact]
+    public async Task UndoneAfterItWasSwitchedOff()
+    {
+        IsOn = true;
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await SyncTwice();
+        IsOn = false;
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb) C(c1)");
+    }
+
+    /// <summary>Lite's own merges are repeated in FieldWorks all the same</summary>
+    [Theory]
+    [InlineData("A", "B", "B(b1:eb a1:ea a2) C(c1)")]
+    [InlineData("B", "A", "A(b1:eb a1:ea a2) C(c1)")]
+    public async Task MergedOnBothSides(string source, string into, string expected)
+    {
+        await MergeInLite(source, into);
+        MergeInFieldWorks("A", "B");
+
+        (await SyncTwice()).Should().Be(expected);
+    }
+
+    /// <summary>FieldWorks's own merge keeps the form of the merged word, moves and a delete don't</summary>
+    [Fact]
+    public async Task AMergeMadeInLiteIsRepeatedInFieldWorks()
+    {
+        await MergeInLite("A", "B");
+
+        (await SyncTwice()).Should().Be("B(b1:eb a1:ea a2) C(c1)");
+        Allomorphs(LexEntry("B")).Should().Equal("A");
+    }
+
+    /// <summary>The word stays when Lite put something into it that FieldWorks didn't know when it merged it</summary>
+    [Theory]
+    [InlineData(true, "A(a1) B(b1:eb:ea a2)")]
+    [InlineData(false, "A(a1 c1) B(b1:eb:ea a2) C()")]
+    public async Task LiteMergedOrMovedSomethingIntoTheSource(bool isMerged, string expected)
+    {
+        if (isMerged) await MergeInLite("C", "A", ("c1", "a1"));
+        else await Crdt.MoveSense(Id("A"), Id("c1"), new(null, null), MoveKind.Reparent);
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+
+        (await SyncTwice()).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task UndoOfWhatLiteMergedIntoTheSourceBefore()
+    {
+        await MergeInLite("C", "A", ("c1", "a1"));
+        await SyncTwice();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2)");
+        await Crdt.UndoMergeEntries(Id("C"));
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2) C(c1)");
+    }
+
+    /// <summary>The merge is in the CRDT already, with a comment and a meaning that only Lite has. The delete that the next sync writes doesn't take that along</summary>
+    [Fact]
+    public async Task SwitchedOffAfterASyncThatDidNotSaveItsSnapshot_KeepsWhatWasMerged()
+    {
+        var snapshot = await SavedSnapshot();
+        await Comment("A", "t1");
+        await AddSense(Crdt, "A", Sense("a3", "e3"));
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        IsOn = true;
+        await Fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        IsOn = false;
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea a2 a3:e3) C(c1)");
+        (await SubjectOf("t1")).Should().Be("B");
+        await Crdt.UndoMergeEntries(Id("A"));
+        (await SyncTwice()).Should().Be("A(a1:ea a2 a3:e3) B(b1:eb) C(c1)");
+        (await SubjectOf("t1")).Should().Be("A");
+    }
+
+    private async Task<IChange[]> StoredChanges()
+    {
+        await using var context = await Fixture.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        return [.. (await context.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync())
+            .OrderBy(c => c.HybridDateTime.DateTime).ThenBy(c => c.HybridDateTime.Counter).ThenBy(c => c.Id)
+            .SelectMany(c => c.ChangeEntities.OrderBy(e => e.Index)).Select(e => e.Change)];
+    }
+}

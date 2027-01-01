@@ -6,6 +6,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
@@ -51,7 +52,13 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
     [InlineData(7)]
     public Task WithDeletes_BothSidesAreTheSame(int seed) => Run(seed, withKills: true, withDeletes: true);
 
-    private async Task Run(int seed, bool withKills, bool withDeletes)
+    /// <summary>What only Lite has in a word is deleted with it when its merge isn't repeated, so this doesn't look for what is lost</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(9)]
+    public Task WhenMergesAreRepeatedOnlySometimes_BothSidesAreTheSame(int seed) => Run(seed, withKills: true, withDeletes: true, isSwitched: true);
+
+    private async Task Run(int seed, bool withKills, bool withDeletes, bool isSwitched = false)
     {
         for (var i = 0; i < Histories; i++)
         {
@@ -61,7 +68,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
             Names.Clear();
             try
             {
-                await RunHistory(withKills, withDeletes);
+                await RunHistory(withKills, withDeletes, isSwitched);
             }
             catch (Exception)
             {
@@ -72,7 +79,7 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
         }
     }
 
-    private async Task RunHistory(bool withKills, bool withDeletes)
+    private async Task RunHistory(bool withKills, bool withDeletes, bool isSwitched)
     {
         for (var i = 0; i < 4; i++) await CreateEntry(FwData, NextName("W"), Sense(NextName("s"), NextName("e")), Sense(NextName("s"), NextName("e")));
         await Import();
@@ -84,7 +91,9 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
                 if (_random.Next(2) == 0) await LiteDoesSomething(withDeletes);
                 else await FieldWorksDoesSomething(withDeletes);
             }
+            if (isSwitched) Switch();
             if (withKills && _random.Next(2) == 0) await KilledSync();
+            if (isSwitched) Switch();
             if (withKills && _random.Next(3) == 0)
             {
                 await LiteDoesSomething(withDeletes);
@@ -98,6 +107,12 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
             if (!withDeletes) await ShouldHaveEverything();
             await Synced();
         }
+    }
+
+    private void Switch()
+    {
+        var isOn = Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = _random.Next(2) == 0;
+        Log($"  merges in FieldWorks are {(isOn ? "" : "not ")}repeated");
     }
 
     protected override Guid NewId()
@@ -304,7 +319,8 @@ public class RandomMergeSyncTests(SyncFixture fixture, ITestOutputHelper output)
             services.GetRequiredService<ILogger<CrdtFwdataProjectSyncService>>(),
             new KillingFactory(services.GetRequiredService<MiniLcmValidators>(), () => writes-- <= 0),
             services.GetRequiredService<CrdtProjectsService>(),
-            services.GetRequiredService<FwDataFactory>());
+            services.GetRequiredService<FwDataFactory>(),
+            services.GetRequiredService<IOptions<FwLiteProjectSyncConfig>>());
         try
         {
             await sync.Sync(Crdt, FwData, await SavedSnapshot());
