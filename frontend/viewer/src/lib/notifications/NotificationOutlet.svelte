@@ -71,6 +71,8 @@
         type: notificationTypes[notificationType],
         timeout: notificationDurations[duration],
         description,
+        // A save that fails at every edit says the same each time
+        id: message,
       });
     }
   });

@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.LcmUtils;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
+using MiniLcm.Project;
 using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge.Tests;
@@ -13,6 +15,18 @@ public class FwDataFactorySaveTests : IDisposable
     private readonly ServiceProvider _services;
     private readonly FwDataFactory _factory;
     private readonly FwDataProject _project;
+    private readonly Listener _listener = new();
+
+    private class Listener : ISaveFailureListener
+    {
+        public readonly ConcurrentQueue<string> NotSaved = [];
+
+        public void SaveFailed(MiniLcm.Models.IProjectIdentifier project)
+        {
+            NotSaved.Enqueue(project.Name);
+            throw new InvalidOperationException("must not hang liblcm");
+        }
+    }
     // liblcm writes here first, so a folder with this name makes every save fail
     private string SaveBlocker => Path.ChangeExtension(_project.FilePath, "tmp");
 
@@ -21,6 +35,7 @@ public class FwDataFactorySaveTests : IDisposable
         // The real loader: only a project on disk is written by liblcm
         _services = new ServiceCollection()
             .AddTestFwDataBridge(mockProjectLoader: false)
+            .AddSingleton<ISaveFailureListener>(_listener)
             .PostConfigure<FwDataBridgeConfig>(config => config.TemplatesFolder = Path.GetFullPath("Templates"))
             .BuildServiceProvider();
         var projectsFolder = _services.GetRequiredService<IOptions<FwDataBridgeConfig>>().Value.ProjectsFolder;
@@ -85,6 +100,68 @@ public class FwDataFactorySaveTests : IDisposable
 
         await act.Should().ThrowAsync<FwDataSaveException>();
         (await File.ReadAllTextAsync(_project.FilePath)).Should().NotContain(id.ToString());
+    }
+
+    /// <summary>The edit was answered by then. When a window closes, or the app quits, nobody waits for an answer at all</summary>
+    [Theory]
+    [InlineData("edit")]
+    [InlineData("the window closes")]
+    [InlineData("the app quits")]
+    public async Task TheUserHearsOfAFailedSave(string savedWhen)
+    {
+        using var api = _factory.GetFwDataMiniLcmApi(_project, true);
+        await SaveNewEntry(api, "saved");
+        await _factory.CloseSavedProjectAsync(_project);
+        _listener.NotSaved.Should().BeEmpty();
+        var window = _factory.GetFwDataMiniLcmApi(_project, true);
+        Directory.CreateDirectory(SaveBlocker);
+        await window.CreateEntry(new Entry { LexemeForm = { { "en", "lost" } } });
+
+        if (savedWhen == "edit") window.Save();
+        else if (savedWhen == "the window closes") window.Dispose();
+        else
+        {
+            // As the app does after each edit. The file isn't written by then
+            window.Save();
+            await _factory.StopAsync(default);
+        }
+
+        for (var i = 0; _listener.NotSaved.IsEmpty && i < 300; i++) await Task.Delay(100);
+        _listener.NotSaved.Should().Equal(_project.Name);
+    }
+
+    /// <summary>The words are in the file by then</summary>
+    [Fact]
+    public async Task WhenOnlyTheWritingSystemsCantBeSaved_TheUserIsntToldThatChangesAreLost()
+    {
+        using var api = _factory.GetFwDataMiniLcmApi(_project, true);
+        var id = await SaveNewEntry(api, "saved");
+        BlockWritingSystemSave();
+
+        await _factory.CloseProjectAsync(_project);
+
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(id.ToString());
+        _listener.NotSaved.Should().BeEmpty();
+    }
+
+    /// <summary>What the message says: an edit that couldn't be saved isn't saved with a later one either, unless the project is closed and it is made again</summary>
+    [Fact]
+    public async Task WhenALaterSaveWorks_TheUserHeardOnce_AndTheFirstEditIsLost()
+    {
+        using var api = _factory.GetFwDataMiniLcmApi(_project, true);
+        await SaveNewEntry(api, "first");
+        await _factory.CloseSavedProjectAsync(_project);
+        var window = _factory.GetFwDataMiniLcmApi(_project, true);
+        Directory.CreateDirectory(SaveBlocker);
+        var lost = await SaveNewEntry(window, "lost");
+        await WaitForSaveError(window);
+        Directory.Delete(SaveBlocker);
+        var later = await SaveNewEntry(window, "later");
+        await _factory.CloseProjectAsync(_project);
+
+        var file = await File.ReadAllTextAsync(_project.FilePath);
+        file.Should().Contain(later.ToString()).And.NotContain(lost.ToString());
+        _listener.NotSaved.Should().ContainSingle();
     }
 
     [Fact]

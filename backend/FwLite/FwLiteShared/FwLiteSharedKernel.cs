@@ -109,6 +109,7 @@ public static class FwLiteSharedKernel
         services.AddSingleton<LexboxProjectService>();
         services.AddSingleton<CombinedProjectsService>();
         services.AddSingleton<GlobalEventBus>();
+        services.AddSingleton<ISaveFailureListener, SaveFailureNotifier>();
         services.AddSingleton<ProjectEventBus>();
         services.AddSingleton<MiniLcmApiNotifyWrapperFactory>();
         services.AddScoped<JsEventListener>();

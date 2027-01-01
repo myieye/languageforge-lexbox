@@ -34,6 +34,8 @@ type ToastOptions = {
   type?: NotificationType;
   timeout?: NotificationDuration;
   description?: string;
+  /** Replaces an open notification that has the same one */
+  id?: string;
 }
 
 type PromiseToastOptions<T> = Omit<ToastOptions, 'type'> &

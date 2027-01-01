@@ -14,7 +14,16 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
     /// </summary>
     public string? SaveError { get; private set; }
 
-    /// <summary>The error's own message can contain the project's path, so it's left out</summary>
+    /// <summary>For every save that lost changes, on the thread that saves</summary>
+    public event Action<string>? SaveFailed;
+
+    private void OnSaveFailed(string error)
+    {
+        SaveError ??= error;
+        SaveFailed?.Invoke(error);
+    }
+
+    /// <summary>Not a <see cref="SaveFailed"/>: the words are in another file. The error's own message can contain the project's path, so it's left out</summary>
     public void WritingSystemsNotSaved(Exception error) =>
         SaveError ??= $"The writing systems couldn't be saved ({error.GetType().Name})";
 
@@ -26,7 +35,7 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
     public bool ConflictingSave()
     {
         Console.WriteLine("ConsoleLcmUI.ConflictingSave...");
-        SaveError ??= "The changes conflicted with those of another program and were dropped";
+        OnSaveFailed("The changes conflicted with those of another program and were dropped");
         // Revert to saved state
         return true;
     }
@@ -53,7 +62,7 @@ public class LfLcmUi(ISynchronizeInvoke synchronizeInvoke) : ILcmUI
 
     public void DisplayMessage(MessageType type, string message, string caption, string helpTopic)
     {
-        if (caption == SaveErrorCaption) SaveError ??= message;
+        if (caption == SaveErrorCaption) OnSaveFailed(message);
         Console.WriteLine("{0}: {1}", type, message);
     }
 
