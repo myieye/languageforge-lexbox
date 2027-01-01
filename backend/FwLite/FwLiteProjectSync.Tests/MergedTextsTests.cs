@@ -1,3 +1,4 @@
+using LcmCrdt.Merging;
 using MiniLcm.Models;
 
 namespace FwLiteProjectSync.Tests;

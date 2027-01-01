@@ -225,6 +225,10 @@ msgstr "{0} Server"
 msgid "{0} stays. {1} becomes part of it."
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "{0} was merged into {1}"
+msgstr ""
+
 #. Activity list row footer: how many further changes in this commit were left off the row (# = count). Clicking the row shows them all.
 #: src/lib/activity/ActivityView.svelte
 msgid "{num, plural, one {(+# more change)} other {(+# more changes)}}"
@@ -255,11 +259,23 @@ msgstr ""
 msgid "{num, plural, one {# entry to go} other {# entries to go}}"
 msgstr "{num, plural, one {# sisa entri} other {# sisa entri}}"
 
-#. Added after "Sync complete. ..." when FieldWorks Classic refused merges that someone made in FieldWorks Lite.
-#. Merge: two entries (words) or senses (meanings) combined into one. "What was merged away" is the one that should have disappeared.
-#. # is the number of merges.
-#: src/project/sync/FwClassicSyncView.svelte
-msgid "{num, plural, one {# merge could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.} other {# merges could not be made in FieldWorks Classic, so what was merged away will come back with the next sync. Check it in FieldWorks Classic before you delete it.}}"
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# entry was merged into another} other {# entries were merged into others}}"
+msgstr ""
+
+#. How many example sentences a word or meaning has
+#: src/lib/merge/MeaningSummary.svelte
+#: src/lib/merge/merge-labels.ts
+msgid "{num, plural, one {# example} other {# examples}}"
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "{num, plural, one {# joined} other {# joined}}"
+msgstr ""
+
+#. In the list of words to merge with: how many other words it is linked to
+#: src/lib/merge/merge-labels.ts
+msgid "{num, plural, one {# linked word} other {# linked words}}"
 msgstr ""
 
 msgstr ""
@@ -315,6 +331,10 @@ msgstr ""
 #: src/project/tasks/TasksView.svelte
 msgid "{num, plural, one {# word to go} other {# words to go}}"
 msgstr "{num, plural, one {# sisa kata} other {# sisa kata}}"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "{num, plural, one {# word was merged into another} other {# words were merged into others}}"
+msgstr ""
 
 #. Button revealing the rest of a truncated possible-duplicates list in the New Entry dialog; # is the number of hidden matches
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
@@ -435,6 +455,10 @@ msgstr ""
 
 #: src/lib/plugins/PluginsView.svelte
 msgid "A project manager can add plugins for the team."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "a recording"
 msgstr ""
 
 #. Relevant view: Classic
@@ -2681,6 +2705,10 @@ msgstr ""
 msgid "Go to {0}"
 msgstr "Buka {0}"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Go to activity"
+msgstr ""
+
 #: src/lib/activity/ActivityItemChangePreview.svelte
 msgid "Go to complex form"
 msgstr ""
@@ -2693,6 +2721,7 @@ msgstr ""
 #. Lite view equivalent: "Go to word"
 #. Tooltip on a possible-duplicate result in the New Entry dialog; clicking closes the dialog and opens that entry
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to entry"
 msgstr "Buka entri"
 
@@ -2735,6 +2764,7 @@ msgstr ""
 #. Classic view equivalent: "Go to entry"
 #. Tooltip on a possible-duplicate result in the New Word dialog; clicking closes the dialog and opens that word
 #: src/lib/entry-editor/duplicate-check/DuplicateCheck.svelte
+#: src/lib/merge/late-edits-notice.ts
 msgid "Go to word"
 msgstr "Buka kata"
 
@@ -2758,6 +2788,10 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Grammatical info."
 msgstr "Info tata bahasa."
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "grammatical info. \"{0}\""
+msgstr ""
 
 #. Color theme option
 #: src/lib/components/ThemePicker.svelte
@@ -3069,6 +3103,10 @@ msgstr ""
 msgid "Lexeme form"
 msgstr "Bentuk leksem"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "lexeme form \"{0}\""
+msgstr ""
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Word or Display as is required"
 #. Validation error in the New Entry dialog when neither the Lexeme form nor Citation form field has a value.
@@ -3331,6 +3369,10 @@ msgstr ""
 #. Merge page (two dictionary words become one). Heading. Lite view; the classic view says "Senses"
 #: src/lib/merge/MergeResult.svelte
 msgid "Meanings"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Meanings of {0} were combined"
 msgstr ""
 
 #. Noun for a media resource of non-audio/unknown type, e.g. "Added media file" in the activity log
@@ -3833,6 +3875,14 @@ msgstr "Tidak ada kata yang ditemukan"
 msgid "None"
 msgstr "Tidak ada"
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because {0} has its own: {1}"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Not added, because the other word has its own: {0}"
+msgstr ""
+
 #: src/lib/plugins/PluginConsentCard.svelte
 msgid "Not allowed to use the internet"
 msgstr ""
@@ -4230,6 +4280,10 @@ msgstr ""
 #: src/project/browse/SearchFilter.svelte
 msgid "Part of speech"
 msgstr "Bagian dari pidato"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "part of speech \"{0}\""
+msgstr ""
 
 #. Standalone plural noun interpolated as {1} into "Created {0} {1}" activity-log lines (after a count). Grammatical categories (noun, verb, adjective, etc.). Classic view calls these "Grammatical info."
 #: src/lib/activity/ChangeSummary.svelte
@@ -5164,6 +5218,10 @@ msgstr ""
 msgid "Senses"
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Senses of {0} were combined"
+msgstr ""
+
 #. Field label for example text
 #. The sentence/phrase text for an example (source text in original language)
 #. Paired with "Translation" field for translated version
@@ -5402,6 +5460,18 @@ msgstr ""
 msgid "Some pictures or audio files couldn't be copied. They will be copied the next time you sync."
 msgstr ""
 
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same as other words, while they were still being edited."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same word, while {0} was still being edited."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "Somebody decided that they are the same, while they were still being edited."
+msgstr ""
+
 #: src/lib/layout/ViewErrorBoundary.svelte
 msgid "Something went wrong"
 msgstr "Ada yang tidak beres"
@@ -5620,6 +5690,16 @@ msgstr "Beritahu kami tentang bug atau masalah yang Anda temui."
 msgid "Tell us how you work and what would help most. Your ideas guide what we build."
 msgstr "Ceritakan kepada kami bagaimana cara Anda bekerja dan apa yang paling membantu. Ide-ide Anda menjadi panduan bagi apa yang kami kembangkan."
 
+#. Line under a change in Activity and History. Two words were merged into one, and somebody was still typing in the one that went away. The app put that text into the word that stayed. "Kept": not lost
+#: src/lib/merge/KeptAfterMergeNote.svelte
+msgid "Text kept automatically after a merge"
+msgstr ""
+
+#. The same as "Text kept automatically after a merge", with the word that went away
+#: src/lib/merge/KeptAfterMergeNote.svelte
+msgid "Text kept automatically after merging “{0}”"
+msgstr ""
+
 #. View description
 #: src/project/browse/ViewPicker.svelte
 msgid "The *FieldWorks Classic* view, on the other hand, is designed for users who are familiar with *[FieldWorks Language Explorer](https://software.sil.org/fieldworks/)*."
@@ -5688,6 +5768,14 @@ msgstr ""
 #. Message after "Undo merge" in the history: both words are back
 #: src/lib/merge/UndoMergeButton.svelte
 msgid "The merge was undone"
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in {0} now. Please check them."
+msgstr ""
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "The new texts are in those words now. Please check them."
 msgstr ""
 
 #: src/lib/plugins/studio/panels/VersionReview.svelte
@@ -6659,6 +6747,10 @@ msgstr "kata"
 #: src/project/browse/EntryMenu.svelte
 msgid "Word"
 msgstr "Kata"
+
+#: src/lib/merge/late-edits-notice.ts
+msgid "word \"{0}\""
+msgstr ""
 
 #. Relevant view: Lite
 #. Classic view equivalent: "Entry Only"

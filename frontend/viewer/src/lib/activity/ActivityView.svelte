@@ -29,6 +29,7 @@
     type ActivityLoad,
   } from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import ViewErrorBoundary from '$lib/layout/ViewErrorBoundary.svelte';
@@ -304,6 +305,7 @@
                       <Icon icon={BADGE_ICON[badge.category]} class="size-3.5 {badgeColor(badge)}" />
                     </span>
                   {/if}
+                  <KeptAfterMergeNote metadata={row.metadata} keptFrom={row.changes.find(c => c.info.keptFrom)?.info.keptFrom} />
                   <div class="mt-2 text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between items-center">
                     <AuthorLabel class="min-w-0" authorId={row.metadata.authorId} authorName={row.metadata.authorName} />
                     <span class="flex items-center gap-1">
