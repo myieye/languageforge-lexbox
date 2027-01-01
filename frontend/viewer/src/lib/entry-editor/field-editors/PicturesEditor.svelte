@@ -18,6 +18,8 @@
   import {t} from 'svelte-i18n-lingui';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useDialogsService} from '$lib/services/dialogs-service';
+  import {useFeatures} from '$lib/services/feature-service';
+  import {deletionNote} from '../deletion-note';
   import {AppNotification} from '$lib/notifications/notifications';
   import {randomId} from '$lib/utils';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -32,6 +34,7 @@
   let {pictures = $bindable(), entryId, senseId, readonly = false}: Props = $props();
 
   const api = useMiniLcmApi();
+  const features = useFeatures();
   const dialogsService = useDialogsService();
   const platformFeatures = usePlatformFeaturesService();
   const imageService = useImageService();
@@ -176,7 +179,7 @@
   }
 
   async function deletePicture(pictureId: string): Promise<void> {
-    if (!(await dialogsService.promptDelete($t`Picture`))) return;
+    if (!(await dialogsService.promptDelete($t`Picture`, undefined, {details: deletionNote(features)}))) return;
     busyAction = 'edit';
     try {
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation

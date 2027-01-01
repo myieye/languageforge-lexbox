@@ -5077,6 +5077,10 @@ msgstr ""
 msgid "This {0} was deleted"
 msgstr "Đường dẫn này {0} đã bị xóa."
 
+#: src/lib/entry-editor/deletion-note.ts
+msgid "This can't be undone in this project."
+msgstr ""
+
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
 msgid "This change"
