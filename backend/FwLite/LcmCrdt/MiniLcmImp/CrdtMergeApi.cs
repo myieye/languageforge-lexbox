@@ -27,7 +27,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
         var edits = EntryMerge.ChosenValues(source, target, result, combinedSenses).ToArray();
         Guid[] ids = [source.Id, target.Id, .. combinedSenses?.Keys ?? [], .. combinedSenses?.Values ?? [], .. edits.Select(e => e.EntityId)];
-        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), await MergedInto(ids), edits, await repo.GetCommitsThatEdited(ids)));
+        await harmonyChangeWriter.AddChange(EntryMerge.MergeEntries(source.Id, target.Id, combinedSenses?.OrderBy(c => Array.FindIndex(senses, s => s.Id == c.Key)), await EntryMerge.AllMergedInto(dataModel, ids), edits, await GetSeenCommits(repo, ids, [source, target], current)));
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
@@ -44,7 +44,7 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
         Guid[] ids = [sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)];
-        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto(ids), seenCommits: await repo.GetCommitsThatEdited(ids));
+        var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await EntryMerge.AllMergedInto(dataModel, ids), seenCommits: await repo.GetCommitsThatEdited(ids));
         await harmonyChangeWriter.AddChange(merge);
         if (await repo.GetEntry(sourceId) is null) return true;
         // A link of it would close a loop. FieldWorks merges them all the same, without that link
@@ -60,19 +60,37 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         if (senseId == intoId || await repo.GetSense(senseId) is null || await repo.GetSense(intoId) is null) return false;
-        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await MergedInto([senseId, intoId]), seenCommits: await repo.GetCommitsThatEdited([senseId, intoId])));
+        await harmonyChangeWriter.AddChange(new MergeChange<Sense>(senseId, intoId, included: await EntryMerge.AllMergedInto(dataModel, [senseId, intoId]), seenCommits: await repo.GetCommitsThatEdited([senseId, intoId])));
         return true;
     }
 
-    /// <summary>What is merged into these entries and senses now, for <see cref="MergeChange{T}.Included"/></summary>
-    private async Task<Guid[]> MergedInto(IEnumerable<Guid> ids)
+    /// <summary>
+    /// For <see cref="MergeChange{T}.SeenCommits"/>. An edit can arrive after the user looked at the two. Whatever changed a field that isn't as it
+    /// was then isn't named: otherwise nobody would ever know that the user didn't leave that text out on purpose
+    /// </summary>
+    /// <param name="shown">as the user saw them</param>
+    private async Task<Guid[]> GetSeenCommits(MiniLcmRepository repo, Guid[] ids, Entry[] shown, Entry[] current)
     {
-        List<Guid> merged = [];
-        foreach (var id in ids.Distinct())
+        var commitIds = await repo.GetCommitsThatEdited(ids);
+        HashSet<Guid> unseen = [];
+        foreach (var entry in shown) await FindUnseen(entry, current.First(e => e.Id == entry.Id), EntryMerge.Edits);
+        foreach (var sense in shown.SelectMany(e => e.Senses).Where(s => ids.Contains(s.Id)))
         {
-            if (await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere: { } here }) merged.AddRange(here);
+            if (current.SelectMany(e => e.Senses).FirstOrDefault(s => s.Id == sense.Id) is { } now) await FindUnseen(sense, now, EntryMerge.Edits);
         }
-        return [.. merged];
+        return [.. commitIds.Except(unseen)];
+
+        async Task FindUnseen<T>(T seen, T now, Func<T, T, IEnumerable<IChange>> diff) where T : class, IMergeable
+        {
+            var changed = EntryMerge.FieldsOf(diff(seen, now)).ToHashSet();
+            if (changed.Count == 0) return;
+            foreach (var commitId in commitIds)
+            {
+                if (await dataModel.GetBeforeCommit<T>(commitId, seen.Id) is not { } before) continue;
+                var after = await dataModel.GetAtCommit<T>(commitId, seen.Id);
+                if (changed.Overlaps(EntryMerge.FieldsOf(diff(before, after)))) unseen.Add(commitId);
+            }
+        }
     }
 
     /// <summary>Where each of these entries and senses that was merged is now. That can be deleted too.</summary>
