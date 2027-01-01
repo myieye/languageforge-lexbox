@@ -13,6 +13,8 @@ namespace FwHeadless;
 //will be used to lookup ids from lexbox db based on the MediaUri
 public class LexboxFwDataMediaAdapter(IOptions<FwHeadlessConfig> config, MediaFileService mediaFileService) : IMediaAdapter
 {
+    public string LinkedFilesFolder(LcmCache cache) => MediaFilePath.LinkedFilesFolder(cache.ProjectId.ProjectFolder);
+
     public MediaUri MediaUriFromPath(string path, LcmCache cache)
     {
         if (!Path.IsPathRooted(path)) throw new ArgumentException("Path must be absolute, " + path, nameof(path));

@@ -79,8 +79,9 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
 
     private IEnumerable<string> FilesRelativeToHgRepo(LcmCache cache)
     {
-        if (!Directory.Exists(cache.LangProject.LinkedFilesRootDir)) yield break;
-        foreach (var file in Directory.EnumerateFiles(cache.LangProject.LinkedFilesRootDir, "*", SearchOption.AllDirectories))
+        var folder = MediaFilePath.LinkedFilesFolder(cache.ProjectId.ProjectFolder);
+        if (!Directory.Exists(folder)) yield break;
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
         {
             yield return MediaFilePath.Normalize(Path.GetRelativePath(cache.ProjectId.ProjectFolder, file));
         }
