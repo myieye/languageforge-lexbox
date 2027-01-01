@@ -114,6 +114,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CurrentProjectService>();
         services.AddScoped<HistoryService>();
         services.AddScoped<EntryRestoreService>();
+        services.AddScoped<VersionRestoreService>();
         services.AddScoped<LocalCommentReadStatusService>();
         services.AddScoped<LcmMediaService>();
         services.AddScoped<SyncRepository>();

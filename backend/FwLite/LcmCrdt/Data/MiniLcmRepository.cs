@@ -367,6 +367,14 @@ public class MiniLcmRepository(
         return sense;
     }
 
+    /// <summary>Or was: a sense that is restored since counts too</summary>
+    public async Task<bool> IsPictureInDeletedSense(Guid pictureId)
+    {
+        var id = pictureId.ToString();
+        return await AsyncExtensions.AnyAsync(((ICrdtDbContext)dbContext).Snapshots.ToLinqToDB().Where(s => s.TypeName == nameof(Sense) && s.EntityIsDeleted
+            && Sql.Expr<int>("instr(lower({0}), {1})", s.Entity, id) > 0));
+    }
+
     public async Task<ExampleSentence?> GetExampleSentence(Guid id)
     {
         var exampleSentence = await AsyncExtensions.SingleOrDefaultAsync(ExampleSentences

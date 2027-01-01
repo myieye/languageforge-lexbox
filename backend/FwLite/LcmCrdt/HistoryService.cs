@@ -402,6 +402,10 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
         }
     }
 
+    /// <returns>null when the object doesn't belong to an entry</returns>
+    public async Task<Guid?> GetOwningEntryId(Guid objectId) =>
+        await OwningEntryId((await dataModel.GetLatest<object>(objectId))?.GetType(), objectId);
+
     // Must agree with ActivityChangeInfoResolver's Entry, which the activity list shows for the same change.
     private async Task<Guid?> OwningEntryId(Type? entityType, Guid entityId)
     {
