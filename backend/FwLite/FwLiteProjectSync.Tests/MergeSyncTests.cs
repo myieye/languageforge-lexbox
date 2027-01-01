@@ -376,6 +376,25 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "C")).VariantOf.Single().Comment["en"].GetPlainText().Should().Be("a comment");
     }
 
+    /// <summary>The sync puts it into what stays, because that is where FieldWorks gets it with the merge</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoneAfterFieldWorksAddedSomethingToTheMergedWord(bool chain)
+    {
+        await MergeInLite("A", "B", ("a1", "b1"));
+        if (chain) await MergeInLite("B", "C");
+        await AddSense(FwData, "A", Sense("new", "enew"));
+        await AddSense(FwData, "B", Sense("newb"));
+        await FwData.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("late"), Sentence = { { "en", new RichString("late", "en") } } });
+        (await SyncTwice()).Should().NotContain("A(").And.ContainAll("new:enew", ":late", "newb");
+
+        if (chain) await Crdt.UndoMergeEntries(Id("B"));
+        await Crdt.UndoMergeEntries(Id("A"));
+
+        (await SyncTwice()).Should().Be("A(a1:ea:late a2 new:enew) B(b1:eb b2 newb) C(c1:ec)");
+    }
+
     [Fact]
     public async Task UndoneAfterTheSync_BringsTheWordBack()
     {

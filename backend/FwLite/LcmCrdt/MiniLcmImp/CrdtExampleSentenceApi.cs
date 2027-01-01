@@ -1,6 +1,7 @@
 using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.ExampleSentences;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LinqToDB.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public class CrdtExampleSentenceApi(MiniLcmRepositoryFactory repoFactory, Harmon
         await using var repo = await repoFactory.CreateRepoAsync();
         exampleSentence.Order = await PickExampleOrder(repo, senseId, null, between);
         // first, because it gives a new example its id
-        var createChange = new CreateExampleSentenceChange(exampleSentence, senseId);
+        var createChange = new CreateExampleSentenceChange(exampleSentence, await Merges.ParentToName(dataModel, senseId, exampleSentence.SenseId));
         await harmonyChangeWriter.AddChanges([createChange, .. CrdtCustomFieldApi.NewObjectChanges(createChange.EntityId, exampleSentence, await repo.GetKnownCustomFields(exampleSentence))]);
     }
 
