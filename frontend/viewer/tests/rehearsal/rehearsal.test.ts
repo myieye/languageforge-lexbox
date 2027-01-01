@@ -6,7 +6,7 @@ import {lexboxServer, serverUrl, testPassword} from '../e2e/config';
 import {FieldWorksRepo} from '../e2e/helpers/fieldworks-repo';
 import {Client, type Project} from './client';
 import {editIn, editInFieldWorks, take, type Rehearsed} from './edits';
-import {checksSql, copyProjectFolder, deploy, headlessIsBack, inHeadless, killHeadlessAt, note, pageScript, projectsRoot, readHeadlessLog,
+import {checksSql, copyProjectFolder, deploy, followLogs, headlessIsBack, inHeadless, killHeadlessAt, note, pageScript, projectsRoot, readHeadlessLog,
   root, saveText, kube, shell, sql, stopFollowing, waitFor, type Version} from './cluster';
 import {differences, entriesOf, type Content} from './compare';
 import {Ledger} from './ledger';
@@ -73,9 +73,9 @@ function folderOf(project: Project): string {
 
 /** Everybody syncs until nothing is left to do */
 async function settle(project: Rehearsed, clients: Client[]): Promise<string> {
-  for (const client of clients) await client.sync(project);
+  await Promise.all(clients.map(client => client.sync(project)));
   const first = await syncWithFieldWorks(project);
-  for (const client of clients) await client.sync(project);
+  await Promise.all(clients.map(client => client.sync(project)));
   const second = await syncWithFieldWorks(project);
   expect(second, 'the second sync should find nothing').toMatchObject({fwdataChanges: 0, crdtChanges: 0});
   return `${first.fwdataChanges} changes for FieldWorks, ${first.crdtChanges} for FW Lite`;
@@ -128,6 +128,8 @@ test('A server with projects is updated, goes back, and is updated again', async
   const projects: Record<string, Rehearsed> = {};
   const {old1, old2, freshOld} = await test.step('Old servers and projects with a history', async () => {
     await note(`## 1. The old version`);
+    followLogs('lexbox', 'old');
+    followLogs('fw-headless', 'old');
     await login();
     for (const code of ['r-history', 'r-waiting', 'r-cut', 'r-lock']) {
       const response = await admin.post(`/api/Testing/copyToNewProject?newProjectCode=${code}&existingProjectCode=sena-3`, {timeout: 60_000});
@@ -166,7 +168,7 @@ test('A server with projects is updated, goes back, and is updated again', async
   /** A round of edits from everybody, all synced and compared */
   async function round(what: string, project: Rehearsed, fresh: Client, clients: Client[]): Promise<void> {
     await check(`${what}: ${project.code}, edits from ${clients.map(c => `${c.name} (${c.version})`).join(', ')} and FieldWorks are synced`, async () => {
-      for (const client of clients) await client.sync(project);
+      await Promise.all(clients.map(client => client.sync(project)));
       const shared = take(project);
       for (const client of clients) await editIn(client, project);
       const gloss = project.ledger.text(`${project.code}-${clients[0].name}-shared`);
@@ -272,6 +274,7 @@ test('A server with projects is updated, goes back, and is updated again', async
   }
   await check('the new FwHeadless is killed while it migrates a project', async () => {
     const watcher = shell(`sudo python3 '${join(import.meta.dirname, 'lock-watcher.py')}' '${folderOf(lock)}'`);
+    watcher.catch(() => undefined); // it is awaited below
     await new Promise(r => setTimeout(r, 2000));
     await trigger(lock);
     const result = await watcher;
@@ -313,7 +316,7 @@ test('A server with projects is updated, goes back, and is updated again', async
   if (!await check('deploy the old version', () => deploy({lexbox: 'old', headless: 'old'}))) throw new Error('The old version does not run');
   await login();
   await check('the clients log in again', async () => {
-    for (const client of [old1, old2, freshOld, freshNew]) await client.loginAgain();
+    await Promise.all([old1, old2, freshOld, freshNew].map(client => client.loginAgain()));
   });
   for (const project of all) {
     await check(`back on old: ${project.code} is synced`, () => settle(project, [old1, old2]));
@@ -334,7 +337,7 @@ test('A server with projects is updated, goes back, and is updated again', async
   if (!await check('deploy the new version again', () => deploy({lexbox: 'new', headless: 'new'}))) throw new Error('The new version does not run');
   await login();
   await check('the clients log in again', async () => {
-    for (const client of [old1, old2, freshNew]) await client.loginAgain();
+    await Promise.all([old1, old2, freshNew].map(client => client.loginAgain()));
   });
   for (const project of all) {
     await check(`forward again: ${project.code} is synced`, () => settle(project, [old1, old2]));
@@ -342,6 +345,17 @@ test('A server with projects is updated, goes back, and is updated again', async
   }
   await check('forward again: live updates', () => liveUpdate(history, old2, old1));
   await check('at the end no project is left unfinished or locked', beforeGoingBack);
+
+  await check('a project folder from the backup is put back (only looks what it does, not a requirement)', async () => {
+    const name = folderOf(waiting);
+    await inHeadless('mv', `${projectsRoot}/${name}`, `${projectsRoot}/${name}.replaced`);
+    await shell(`gunzip -c /tmp/backup.tar.gz | kubectl --context kind-lexbox -n languagedepot exec -i deploy/fw-headless -c fw-headless -- tar x -C /var/lib/fw-headless 'projects/${name}'`);
+    await kube('rollout', 'restart', 'deploy/fw-headless');
+    await kube('rollout', 'status', 'deploy/fw-headless', '--timeout=300s');
+    followLogs('fw-headless', 'new-with-backup');
+    const synced = await settle(waiting, [old1, old2]);
+    return `${synced}; ${await compareEverywhere(waiting, freshNew, [old1, old2]).catch(e => String(e))}`;
+  });
 
   await note(`\n${failures.length ? `${failures.length} checks failed` : 'Everything passed'}`);
   for (const client of running) await client.stop();
