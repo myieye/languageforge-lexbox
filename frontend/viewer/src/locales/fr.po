@@ -2330,6 +2330,10 @@ msgstr ""
 msgid "Everything is kept"
 msgstr ""
 
+#: src/lib/merge/MergeView.svelte
+msgid "Everything shown here is kept"
+msgstr ""
+
 #. Standalone noun (an example sentence on a sense), interpolated into a reorder activity-log line, e.g. "<sense> · Reordered example".
 #: src/lib/activity/ChangeSummary.svelte
 #: src/lib/activity/ChangeSummary.svelte
@@ -4072,6 +4076,14 @@ msgstr ""
 
 #: src/lib/merge/MergeResult.svelte
 msgid "Not shown here: {0}. If both have a value, only that of {1} is kept."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: status, sense type and grammatical details of the joined senses, such as the inflection class. If more than one has a value, only that of the first is kept."
+msgstr ""
+
+#: src/lib/merge/MergeResult.svelte
+msgid "Not shown here: status, type and grammatical details of the joined meanings, such as the inflection class. If more than one has a value, only that of the first is kept."
 msgstr ""
 
 #. Badge label on an activity item indicating these local changes have not yet been uploaded to the server.

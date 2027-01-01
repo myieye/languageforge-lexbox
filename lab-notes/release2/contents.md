@@ -1,5 +1,7 @@
 # What release 2 holds
 
+The page for the day of the release is [rollout.md](rollout.md).
+
 State of January 1, 2027. One branch, `claude/lab-release2-together`, on top of release 1 (`claude/lab-groundwork-together`, 61e5da092). Nothing here is merged anywhere else. Solved after `claude/lab-batch38` (9b1c1a336), the combined branch with everything.
 
 ## In, in the order they were merged
@@ -76,10 +78,13 @@ The differences in the product code of the backend were gone through (not those 
 
 **Old and new apps:** develop and release 1 store all 99 kinds of changes that this release can send them in the same way, and reading them back gives the same (`OldBuildTests`). The saved sena-3 project of release 1's branch upgrades to model version 6 and syncs.
 
+## Taken in afterwards (January 1, 15:10 UTC)
+From `claude/lab-batch40`: afb976b5a (pictures in merged meanings; part of version 4, so it can't come later), c1bc9fd04, 60965d047 with aa677c4fe, 23e635175, 9b93c2ace, and of be62991cc the line in `MergeSync`. Not needed: 610207d2c, 40ace1d69, df4684806.
+
 ## Still to do
-1. A run of the real app in a browser with a FieldWorks project: a custom field, a reversal entry, a variant and a merge, at both sizes. Only the browser tests with the demo project ran.
+1. A merge in the real app. A custom field, a reversal entry and a variant were tried in Chromium at both sizes: in a FieldWorks project, in a new FW Lite project, and in one made with release 1's app.
 2. The rest of the sync simulator. `SyncChecks` isn't on this branch. With small changes, in a worktree that isn't pushed, its 36 tests of merged words, killed merges and late work of two FieldWorks users passed with the real Send/Receive, before the last commits about citation forms were merged.
 3. Random merge histories over many seeds (`MERGE_SYNC_HISTORIES`). 120 histories with subsenses, merges on both sides, undo and deletes passed.
-4. The app beside one of release 1 over a real sync. Only their stored changes were compared.
+4. Done: the app beside older ones over a real sync, see [the rollout page](rollout.md).
 5. In the sync results, 20746451 and 1aead441 say which words changed after late edits and with new custom fields. Here it is done as on #407 and #303.
 6. When another device merges a word while it is open in the "Edit word" dialog, what was typed stays on the screen but can't be saved or copied with a button (80bc41fb on the combined branch).

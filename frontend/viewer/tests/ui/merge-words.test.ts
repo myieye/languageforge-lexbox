@@ -33,6 +33,12 @@ async function start(page: Page, entries = words()): Promise<void> {
   }, entries);
 }
 
+/** The demo has a custom field that isn't shown, and a merge says so */
+async function startWithoutCustomFields(page: Page, entries = words()): Promise<void> {
+  await start(page, entries);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setCustomFields([]));
+}
+
 async function openEntry(page: Page, id: string) {
   // Within the app: a reload would start a new demo project
   await page.evaluate((id) => {
@@ -83,7 +89,7 @@ test('counts only examples with a sentence', async ({page}) => {
 });
 
 test('merges a duplicate, combines the same meaning, and undoes it', async ({page}) => {
-  await start(page);
+  await startWithoutCustomFields(page);
   const before = [await getEntry(page, STAYS), await getEntry(page, GOES)];
   await openEntry(page, GOES);
   await openPicker(page);
@@ -110,6 +116,19 @@ test('merges a duplicate, combines the same meaning, and undoes it', async ({pag
   await page.getByRole('button', {name: 'Undo'}).click();
   await expect.poll(async () => [await getEntry(page, STAYS), await getEntry(page, GOES)]).toEqual(before);
   await expect(openWord(page)).toHaveAttribute('title', 'kalumba₂');
+});
+
+test('joined meanings of a FieldWorks project can lose what FieldWorks Lite does not show', async ({page}) => {
+  await startWithoutCustomFields(page);
+  await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setHistoryService({} as never, {name: 'p', code: 'p', id: 'p', clientId: 'p', role: 'Editor', fwProjectId: 'fw'} as never));
+  await openEntry(page, GOES);
+  await openPicker(page);
+  await candidates(page).filter({hasText: 'beginner'}).click();
+  await expect(summary(page)).toContainText('Everything is kept');
+  await expect(page.getByTestId('merge-not-shown')).toBeHidden();
+  await page.getByRole('button', {name: 'Join them'}).click();
+  await expect(summary(page)).toContainText('Everything shown here is kept');
+  await expect(page.getByTestId('merge-not-shown')).toContainText('only that of the first is kept');
 });
 
 test('words that cannot be merged come last, however many there are', async ({page}) => {
@@ -188,7 +207,7 @@ test('lists what is lost, and swaps the two', async ({page}) => {
 
 test('in a FieldWorks project, the other lexeme form is kept as an allomorph', async ({page}) => {
   const [stays, goes] = words();
-  await start(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
+  await startWithoutCustomFields(page, [stays, {...goes, lexemeForm: {seh: 'karumba'}}]);
   await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.setMerging(true, false));
   await openEntry(page, STAYS);
   await openPicker(page);

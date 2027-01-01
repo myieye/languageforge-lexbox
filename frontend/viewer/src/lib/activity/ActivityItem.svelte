@@ -191,8 +191,7 @@
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
                         <ChangeOutcome {context} {change} {hideEntryActions}>
-                          <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} isMerged={isMerge(change)}
-                                                     synced={!!activity.metadata.extraMetadata['SyncDate']} />
+                          <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} isMerged={isMerge(change)} />
                         </ChangeOutcome>
                       </Tabs.Content>
                       {#if sinceOpen}
