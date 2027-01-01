@@ -3,9 +3,13 @@ using LcmCrdt.Utils;
 using LexCore.Sync;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Media;
 using MiniLcm.Models;
+using SIL.Harmony;
+using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace Testing.FwHeadless.Services;
 
@@ -116,6 +120,37 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         (await after.GetAllEntries().ToArrayAsync()).SelectMany(e => e.Senses).Select(s => s.Id).Should().BeEquivalentTo(expected, "seen: {0}", hasSeenTheMove);
         await simulation.CloseInFieldWorks();
     }
+
+    /// <summary>A device that was offline adds to a word that FieldWorks has merged, and syncs when the server is done with that merge. The server has to know of it by then</summary>
+    /// <param name="crash">at the sync that brings the merge</param>
+    [Theory]
+    [InlineData(null)]
+    [MemberData(nameof(CrashPoints))]
+    public async Task WhatComesLateForAWordThatFieldWorksMerged_GoesIntoTheOther(CrashPoint? crash)
+    {
+        await using var simulation = await template.StartSimulation();
+        var (merged, into) = (simulation.FieldWorksWord.EntryId, simulation.LiteWord.EntryId);
+        await using var device = await simulation.AddDevice();
+        var late = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late" } } });
+        await simulation.EditInLite("lite");
+        var fieldWorks = simulation.OpenInFieldWorks();
+        var words = fieldWorks.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+        NonUndoableUnitOfWorkHelper.Do(fieldWorks.Cache.ActionHandlerAccessor, () => words.GetObject(into).MergeObject(words.GetObject(merged), true));
+        await simulation.SendFromFieldWorks(fieldWorks);
+        simulation.NextCrash = crash;
+        (await simulation.SyncUnlessKilled())?.Status.Should().Be(SyncJobStatusEnum.Success);
+        simulation.NextCrash.Should().BeNull("the crash should have happened");
+        await simulation.InLexbox(async (_, lexbox) => (await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox)).IsSynced.Should().BeTrue());
+
+        for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        Guid[] expected = [simulation.LiteWord.SenseId, simulation.FieldWorksWord.SenseId, late.Id];
+        (await simulation.InLite(api => api.GetEntry(into)))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected);
+        (await simulation.OpenInFieldWorks().GetEntry(into))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected);
+        await simulation.CloseInFieldWorks();
+    }
+
+    public static TheoryData<CrashPoint?> CrashPoints => [.. Enum.GetValues<CrashPoint>()];
 
     /// <summary>The snapshot has to say that FieldWorks doesn't have it, also if it waits in a pending merge</summary>
     [Theory]
