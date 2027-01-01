@@ -255,14 +255,57 @@ test('a jump while words are being added still ends at its letter', async () => 
       await api.createEntry({...first, id: crypto.randomUUID(), citationForm: {}, lexemeForm: {seh: `baaa${i}`}, senses: []}, {} as never);
     }
   });
-  await page.waitForFunction(() => (window as unknown as {asked: boolean}).asked);
   // the rows are the new ones, the letters still the old ones
-  await goTo('N');
+  await page.waitForTimeout(1500);
+  await openGrid();
+  await page.waitForFunction(() => (window as unknown as {asked: boolean}).asked);
+  await letter('N').click();
+  await expect(grid()).toHaveCount(0);
   await projectPage.entriesList.waitForSkeletonsToResolve();
   expect((await firstRow()).headword).not.toMatch(/^n/i);
 
   await page.evaluate(() => (window as unknown as {release: () => void}).release());
   await expectAtFirstWordOf('N');
+});
+
+test('an edit loads no letters, moving the list or opening the grid does, and the grid has a new letter at once', async () => {
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntryLetters = api.getEntryLetters.bind(api);
+    Object.assign(window, {lettersLoaded: 0});
+    api.getEntryLetters = (...args) => {
+      (window as unknown as {lettersLoaded: number}).lettersLoaded++;
+      return getEntryLetters(...args);
+    };
+  });
+  const loaded = () => page.evaluate(() => (window as unknown as {lettersLoaded: number}).lettersLoaded);
+  const addWord = (headword: string) => page.evaluate(async headword => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const [first] = await api.getEntries({offset: 0, count: 1, order: {field: 'Headword' as never, writingSystem: 'default', ascending: true}});
+    await api.createEntry({...first, id: crypto.randomUUID(), citationForm: {}, lexemeForm: {seh: headword}, senses: []}, {} as never);
+  }, headword);
+  const showsWord = (headword: string) =>
+    expect(projectPage.entriesList.entryRows.filter({hasText: headword}).first()).toBeVisible();
+
+  await addWord('aaaa');
+  await showsWord('aaaa');
+  await addWord('xaxa');
+  await page.waitForTimeout(1000);
+  expect(await loaded()).toBe(0);
+
+  await openGrid();
+  await expect(letter('X')).toBeVisible();
+  await expect(grid().locator('[aria-current]')).toBeFocused();
+  expect(await loaded()).toBe(1);
+  await letter('X').click();
+  await expectAtFirstWordOf('X');
+  expect(await loaded()).toBe(1);
+
+  await addWord('aaab');
+  await page.waitForTimeout(1000);
+  await projectPage.entriesList.scrollToPixels(0);
+  await showsWord('aaab');
+  await expect.poll(loaded).toBe(2);
 });
 
 test('goes when its letters fail to load, and the list stays', async () => {
@@ -273,6 +316,8 @@ test('goes when its letters fail to load, and the list stays', async () => {
     api.getEntryLetters = () => Promise.reject(new Error('no letters'));
     await api.updateEntry({} as IEntry, api._entries[0]);
   });
+  await page.waitForTimeout(1000);
+  await projectPage.entriesList.scrollToPercent(0.5);
   await expect(finder()).toHaveCount(0);
   await expect(projectPage.entriesList.entryRows.first()).toBeVisible();
   await expect(page.getByText('no letters')).toHaveCount(0);
@@ -292,10 +337,17 @@ async function useAlphabet(letters: string[], perLetter: number): Promise<void> 
       ...template, id: crypto.randomUUID(), initial, homographNumber: 0, citationForm: {}, lexemeForm: {seh: `${letter}${i}`},
     })));
     api.getFilteredSortedEntries = (_, options) => options?.order.ascending === false ? [...api._entries].reverse() : [...api._entries];
-    api.getEntryLetters = (query, options) => Promise.resolve(api.getFilteredSortedEntries(query, options)
+    Object.assign(window, {askedForAlphabet: false});
+    api.getEntryLetters = (query, options) => Promise.resolve(Object.assign(window, {askedForAlphabet: true}) && api.getFilteredSortedEntries(query, options)
       .flatMap(({initial}, index, words) => words[index - 1]?.initial === initial ? [] : [{letter: letters[initial], index}]));
     await api.updateEntry(api._entries[0], api._entries[0]);
   }, {letters, perLetter});
+  await expect.poll(async () => (await firstRow()).headword).toBe(`${letters[0]}0`);
+  // moving the list loads the letters that changed meanwhile
+  await projectPage.entriesList.scrollToPixels(300);
+  await projectPage.entriesList.waitForSkeletonsToResolve();
+  await page.waitForFunction(() => (window as unknown as {askedForAlphabet: boolean}).askedForAlphabet);
+  await projectPage.entriesList.scrollToPixels(0);
   await expect.poll(async () => (await firstRow()).headword).toBe(`${letters[0]}0`);
 }
 
