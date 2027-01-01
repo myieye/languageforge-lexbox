@@ -5,7 +5,7 @@ Rehearsal, never merged. Branch `claude/lab-groundwork-together` = #267 at 8adbb
 + #269 at fd68cbde0 (links to senses that an app can't read; since December 27, after the results below unless they say so). Develop is a4187395b.
 + #271 at 6e4c8b4da (the sync status doesn't wait for a rebuild; since December 27, after the results below unless they say so).
 
-**State of January 1, 2027:** the release is on `claude/lab-groundwork-faults`. Its page is [../groundwork.md](../groundwork.md), and [contents.md](contents.md) lists what it holds. Everything below is older, and where it differs on the order of releases or of Harmony's pull requests, the page counts.
+**State of January 1, 2027:** the release is on `claude/lab-groundwork-together`. Its page is [../groundwork.md](../groundwork.md), and [contents.md](contents.md) lists what it holds. Everything below is older, and where it differs on the order of releases or of Harmony's pull requests, the page counts.
 
 **Result: the set works as one piece. No fault was found that comes from the combination, and no product code had to change.**
 
