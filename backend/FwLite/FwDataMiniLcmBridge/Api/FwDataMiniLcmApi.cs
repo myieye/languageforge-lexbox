@@ -895,6 +895,7 @@ public partial class FwDataMiniLcmApi(
                 Variants = ToVariants(entry),
                 // ILexEntry.PublishIn is a virtual property that inverts DoNotPublishInRC against all publications
                 PublishIn = entry.PublishIn.Select(FromLcmPossibility).ToList(),
+                CustomFields = ReadCustomFields(entry),
             };
             result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
@@ -1063,7 +1064,8 @@ public partial class FwDataMiniLcmApi(
             PartOfSpeechId = pos?.Guid,
             Pictures = [.. sense.PicturesOS.Select(picture => FromLcmPicture(sense.Guid, picture))],
             SemanticDomains = [.. sense.SemanticDomainsRC.Select(SemanticDomainReference)],
-            ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))]
+            ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))],
+            CustomFields = ReadCustomFields(sense)
         };
         return s;
     }
@@ -1080,7 +1082,8 @@ public partial class FwDataMiniLcmApi(
             {
                 Id = t.Guid,
                 Text = t.Translation is null ? [] : FromLcmMultiString(t.Translation),
-            }).ToList()
+            }).ToList(),
+            CustomFields = ReadCustomFields(sentence)
         };
     }
 
@@ -1140,15 +1143,20 @@ public partial class FwDataMiniLcmApi(
             var richString = ToRichString(tsString);
             if (richString is null) continue;
             var wsId = GetWritingSystemId(ws);
-            if (wsId.IsAudio && richString.Spans.Count == 1)
-            {
-                var span = richString.Spans[0];
-                richString.Spans[0] = span with { Text = ToMediaUri(span.Text) };
-            }
-            result.Add(wsId, richString);
+            result.Add(wsId, WithMediaUri(richString, wsId));
         }
 
         return result;
+    }
+
+    private RichString WithMediaUri(RichString richString, WritingSystemId wsId)
+    {
+        if (wsId.IsAudio && richString.Spans.Count == 1)
+        {
+            var span = richString.Spans[0];
+            richString.Spans[0] = span with { Text = ToMediaUri(span.Text) };
+        }
+        return richString;
     }
 
     internal string ToMediaUri(string tsString)
@@ -1418,6 +1426,7 @@ public partial class FwDataMiniLcmApi(
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
+                    WriteCustomFieldTexts(lexEntry, CustomFieldValues.All(entry.CustomFields));
                     lexEntry.HomographNumber = entry.HomographNumber;
                     EntriesRepository.CorrectHomographNumbers(lexEntry);
 
@@ -2234,6 +2243,7 @@ public partial class FwDataMiniLcmApi(
         SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
         UpdateLcmMultiString(lexSense.Gloss, sense.Gloss);
         UpdateLcmMultiString(lexSense.Definition, sense.Definition);
+        WriteCustomFieldTexts(lexSense, CustomFieldValues.All(sense.CustomFields));
         foreach (var senseSemanticDomain in sense.SemanticDomains)
         {
             var lcmSemanticDomain = GetLcmSemanticDomain(senseSemanticDomain.Id);
@@ -2459,6 +2469,7 @@ public partial class FwDataMiniLcmApi(
         var lexExampleSentence = LexExampleSentenceFactory.Create(exampleSentence.Id);
         InsertExampleSentence(lexSense, lexExampleSentence, between);
         UpdateLcmMultiString(lexExampleSentence.Example, exampleSentence.Sentence);
+        WriteCustomFieldTexts(lexExampleSentence, CustomFieldValues.All(exampleSentence.CustomFields));
         foreach (var translation in exampleSentence.Translations)
         {
             CreateExampleSentenceTranslation(lexExampleSentence, translation);
