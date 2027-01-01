@@ -19,6 +19,9 @@ public sealed class ChainCommits
 
     private readonly ILookup<Guid, ChainCommit> _byObject;
 
+    /// <summary>The state of the chain that the commits are from</summary>
+    public static string Source { get; private set; } = "";
+
     public IReadOnlyList<ChainCommit> All { get; }
     public IReadOnlyList<ChainCommit> FromSyncs { get; }
 
@@ -29,16 +32,20 @@ public sealed class ChainCommits
         _byObject = commits.SelectMany(c => c.Objects.Select(o => (o, c))).ToLookup(x => x.o, x => x.c);
     }
 
+    /// <summary>Uses the whole chain as it was after this step. A seed gives the same plan only with the same step.</summary>
+    public const string StepVariable = "SYNC_CHECKS_DEVICE_CHAIN_STEP";
+
     private static Task<ChainCommits>? _loaded;
 
     public static Task<ChainCommits> Get() => _loaded ??= Load();
 
     private static async Task<ChainCommits> Load()
     {
-        var saved = await ChainRun.LastSaved(ChainTests.WholeChainFolder);
+        var saved = await ChainRun.LastSaved(ChainTests.WholeChainFolder, Environment.GetEnvironmentVariable(StepVariable) is { Length: > 0 } step ? int.Parse(step) : int.MaxValue);
         // Enough for a normal run, and made in a minute
         if (saved is null || saved.Value.Steps.Count == 0) saved = await MakeShortOne();
         var (folder, steps) = saved.Value;
+        Source = Path.GetFileName(folder);
         var fromSyncs = steps.SelectMany(s => s.NewCommits).ToHashSet();
         var stored = await StoredHistory.Read(Path.Combine(folder, ChainRun.DatabaseFile));
         var known = stored.SelectMany(c => c.Changes).Select(change => Guid.Parse(change["EntityId"]!.ToString())).ToHashSet();

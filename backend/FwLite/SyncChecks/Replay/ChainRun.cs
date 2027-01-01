@@ -220,13 +220,12 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
         : Directory.GetDirectories(chainFolder, "at-*").Where(f => File.Exists(Path.Combine(f, StateFile))).ToDictionary(f => int.Parse(Path.GetFileName(f)[3..]));
 
     /// <summary>The newest state of a chain that was kept, and the steps that led to it.</summary>
-    public static async Task<(string Folder, IReadOnlyList<ChainStep> Steps)?> LastSaved(string chainFolder) =>
-        await LastSavedState(chainFolder) is { } saved ? (saved.Folder, saved.State.Steps) : null;
+    public static async Task<(string Folder, IReadOnlyList<ChainStep> Steps)?> LastSaved(string chainFolder, int atMost = int.MaxValue) =>
+        await LastSavedState(chainFolder, atMost) is { } saved ? (saved.Folder, saved.State.Steps) : null;
 
-    private static async Task<(string Folder, State State)?> LastSavedState(string? chainFolder)
+    private static async Task<(string Folder, State State)?> LastSavedState(string? chainFolder, int atMost = int.MaxValue)
     {
-        if (!Directory.Exists(chainFolder)) return null;
-        var folder = Directory.GetDirectories(chainFolder, "at-*").Order(StringComparer.Ordinal).LastOrDefault(f => File.Exists(Path.Combine(f, StateFile)));
-        return folder is null ? null : (folder, JsonSerializer.Deserialize<State>(await File.ReadAllTextAsync(Path.Combine(folder, StateFile)))!);
+        if (chainFolder is null || AllSaved(chainFolder).Where(s => s.Key <= atMost).MaxBy(s => s.Key).Value is not { } folder) return null;
+        return (folder, JsonSerializer.Deserialize<State>(await File.ReadAllTextAsync(Path.Combine(folder, StateFile)))!);
     }
 }

@@ -6,6 +6,9 @@ namespace SyncChecks.Checks;
 /// <summary>Turns logged errors into findings, because the code under test often logs a problem and carries on.</summary>
 public sealed class ErrorRecorder : ILoggerProvider
 {
+    /// <summary>Set it to a file that gets the messages too. They can quote the project.</summary>
+    public const string MessagesVariable = "SYNC_CHECKS_ERROR_MESSAGES";
+
     private readonly ConcurrentQueue<string> _errors = [];
 
     public IReadOnlyList<Finding> TakeErrors()
@@ -30,7 +33,9 @@ public sealed class ErrorRecorder : ILoggerProvider
         // The message can quote project content, so only say who logged it
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(logLevel)) errors.Enqueue(exception is null ? category : $"{category}: {exception.GetType().Name}");
+            if (!IsEnabled(logLevel)) return;
+            if (Environment.GetEnvironmentVariable(MessagesVariable) is { Length: > 0 } file) File.AppendAllText(file, $"{category}: {formatter(state, exception)}\n{exception}\n\n");
+            errors.Enqueue(exception is null ? category : $"{category}: {exception.GetType().Name}");
         }
     }
 }

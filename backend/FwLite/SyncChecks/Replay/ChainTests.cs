@@ -63,7 +63,9 @@ public class ChainTests(ITestOutputHelper output)
         var detours = new ChainDetours(history, history.LongestLine(), WholeChainFolder);
         var last = (await ChainRun.LastSaved(WholeChainFolder))!.Value.Steps.Count;
         int[] ends = wanted.Split(' ') is ["every", var number] ? [.. Enumerable.Range(1, last).Where(i => i % int.Parse(number) == 0 || i == last)] : [.. wanted.Split(',').Select(int.Parse)];
-        await detours.TurnRound(0, ends, Report(Path.Combine(WholeChainFolder, $"back-{wanted.Replace(' ', '-')}.txt"), startAnew: true));
+        // Not from the first commit: the next one has a merge, which the server never brings back to FLEx, see ReplayPart1Tests.EntriesMergedInFlex
+        var from = detours.Saved.First(i => i >= 20);
+        await detours.TurnRound(from, [.. ends.Where(i => i > from)], Report(Path.Combine(WholeChainFolder, $"back-{wanted.Replace(' ', '-')}.txt"), startAnew: true));
     }
 
     /// <summary>Set it to seeds, such as 1-20, to skip a random part of the whole chain with each.</summary>
