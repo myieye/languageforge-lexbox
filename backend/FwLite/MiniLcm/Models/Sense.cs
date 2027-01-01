@@ -4,12 +4,30 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public class Sense : IObjectWithId<Sense>, IOrderable
+public class Sense : IObjectWithId<Sense>, IOrderable, IMergeable
 {
     public virtual Guid Id { get; set; }
     [MiniLcmInternal]
     public double Order { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
+    public DateTimeOffset? DeletedAt
+    {
+        get;
+        set
+        {
+            field = value is null ? null : field ?? value;
+            if (value is null) Merged = null;
+        }
+    }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MergedInto? Merged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? MergedHere { get; set; }
     public Guid EntryId { get; set; }
     public virtual RichMultiString Definition { get; set; } = new();
     public virtual MultiString Gloss { get; set; } = new();
@@ -51,6 +69,9 @@ public class Sense : IObjectWithId<Sense>, IOrderable
             EntryId = EntryId,
             Order = Order,
             DeletedAt = DeletedAt,
+            Merged = Merged,
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
+            MergedHere = MergedHere,
             Definition = Definition.Copy(),
             Gloss = Gloss.Copy(),
             PartOfSpeech = PartOfSpeech?.Copy(),

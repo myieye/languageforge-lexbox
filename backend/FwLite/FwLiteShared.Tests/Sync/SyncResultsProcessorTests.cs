@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using FwLiteShared.Sync;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Merging;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
@@ -190,6 +191,13 @@ public class SyncResultsProcessorTests
         var change = new DeleteChange<CommentThread>(Guid.NewGuid());
 
         SyncResultsProcessor.SyncResultsHaveCommentChanges(ResultsWith(change)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void SyncResultsHaveCommentChanges_TrueForMerges()
+    {
+        SyncResultsProcessor.SyncResultsHaveCommentChanges(ResultsWith(new MergeChange<Entry>(Guid.NewGuid(), Guid.NewGuid()))).Should().BeTrue();
+        SyncResultsProcessor.SyncResultsHaveCommentChanges(ResultsWith(new UndoMergeChange<Entry>(Guid.NewGuid()))).Should().BeTrue();
     }
 
     [Fact]

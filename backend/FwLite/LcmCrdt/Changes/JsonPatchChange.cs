@@ -24,9 +24,23 @@ public class JsonPatchChange<T> : EditChange<T>, IPolyType where T : class
 
     public override ValueTask ApplyChange(T entity, IChangeContext context)
     {
-        PatchDocument.ApplyTo(entity);
+        ApplyTo(entity);
         return ValueTask.CompletedTask;
     }
+
+    /// <summary>Leaves out what has changes of its own</summary>
+    public void ApplyTo(T entity)
+    {
+        var operations = PatchDocument.Operations.Where(o => !IsForAnotherChange(o.Path) && !IsForAnotherChange(o.From)).ToList();
+        (operations.Count == PatchDocument.Operations.Count ? PatchDocument : new JsonPatchDocument<T>(operations, PatchDocument.Options)).ApplyTo(entity);
+    }
+
+    private static readonly string[] FieldsOfOtherChanges =
+        typeof(IMergeable).IsAssignableFrom(typeof(T)) ? [nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere)] : [];
+
+    // The patch library ignores the case of a name too
+    private static bool IsForAnotherChange(string? path) =>
+        FieldsOfOtherChanges.Length > 0 && path is not null && new ParsedPath(path).Segments.Any(s => FieldsOfOtherChanges.Contains(s, StringComparer.OrdinalIgnoreCase));
 }
 
 internal static class JsonPatchValidator

@@ -40,6 +40,13 @@ public static class MorphoSyntaxExtensions
         MergeIntoEqualMsa(sense);
     }
 
+    /// <summary>For before a delete or merge in this entry, which would otherwise break the MSAs that it shares with other entries</summary>
+    public static void KeepMsasWithinTheirEntries(this ILexEntry entry)
+    {
+        var used = entry.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>();
+        foreach (var msa in entry.MorphoSyntaxAnalysesOC.Union(used).ToArray()) KeepMsaWithinItsEntry(msa);
+    }
+
     /// <summary>
     /// Moves the sense to another entry and gives it and its subsenses MSAs there.
     /// liblcm only does that when a top level sense stays one, and then a subsense that shares the MSA loses it.

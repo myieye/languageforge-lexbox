@@ -283,6 +283,11 @@ describe('describeChange', () => {
   const INTENTIONALLY_GENERIC = new Set<string>([
     'create:pendingUpload',
     'set:remote-resource-metadata',
+    // Nothing merges words yet
+    'Merge:Entry',
+    'Merge:Sense',
+    'UndoMerge:Entry',
+    'UndoMerge:Sense',
   ]);
 
   it('handles every backend change type (generated list) or allows it as intentionally generic', () => {

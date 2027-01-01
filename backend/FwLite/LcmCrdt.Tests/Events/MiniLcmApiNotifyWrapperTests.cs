@@ -130,6 +130,31 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MergeEntries_AndItsUndo_ReportBothAndTheLinkedEntries()
+    {
+        var (complexForm, component, _) = await CreateLinkedEntries(toSense: true);
+        var main = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "clothes" } } });
+        var target = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coats" } } });
+        await _fixture.Api.CreateVariant(Variant.FromEntries(target, main));
+        var comments = 0;
+        using var subscription = _bus.OnCommentsChanged(_project).Subscribe(_ => comments++);
+
+        var changes = await PublishedBy(() => _api.MergeEntries(component, target, target));
+
+        var change = changes.Should().ContainSingle().Subject;
+        change.DeletedEntryIds.Should().Equal(component.Id);
+        change.ChangedEntryIds.Should().BeEquivalentTo([target.Id, complexForm.Id, main.Id]);
+        comments.Should().Be(1);
+
+        changes = await PublishedBy(() => _api.UndoMergeEntries(component.Id));
+
+        change = changes.Should().ContainSingle().Subject;
+        change.DeletedEntryIds.Should().BeEmpty();
+        change.ChangedEntryIds.Should().BeEquivalentTo([component.Id, target.Id, complexForm.Id, main.Id]);
+        comments.Should().Be(2);
+    }
+
+    [Fact]
     public async Task DeleteEntry_ReportsItsComponents()
     {
         var (complexForm, component, other) = await CreateLinkedEntries();

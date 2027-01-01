@@ -2560,5 +2560,91 @@
     "$type": "RemoveVariantTypeChange",
     "VariantTypeId": "e05fe15d-2efe-b26f-cd5f-362a8a1cd186",
     "EntityId": "e2b7d5b8-9e16-4c41-964b-9ade5b990951"
+  },
+  {
+    "$type": "Merge:Sense",
+    "IntoId": "e54fd88a-2c3e-074e-f6be-9bc818f3f021",
+    "EntityId": "551b381d-71cd-65f3-5058-e71e305bc948"
+  },
+  {
+    "$type": "UndoMerge:Entry",
+    "IntoId": "7c2f3d0a-51c4-4e3b-9a5e-2f0d6c1b8e11",
+    "Included": [
+      "a80d5b3e-27c9-4b16-9f64-5e1c72d8b3f0"
+    ],
+    "Edits": [
+      {
+        "$type": "jsonPatch:Sense",
+        "PatchDocument": [
+          {
+            "op": "replace",
+            "path": "/Gloss/en",
+            "value": "house; home"
+          }
+        ],
+        "EntityId": "9b3e8c14-7f52-4a06-b1d8-e62c0f9a4d75"
+      },
+      {
+        "$type": "SetPartOfSpeechChange",
+        "PartOfSpeechId": "1f6a4d3c-90be-4c27-a5f1-38d7c2e6b094",
+        "EntityId": "9b3e8c14-7f52-4a06-b1d8-e62c0f9a4d75"
+      }
+    ],
+    "EntityId": "0d4d7394-e0d9-b9a0-68bb-c68ff636611c"
+  },
+  {
+    "$type": "UndoMerge:Sense",
+    "IntoId": "b90f7f6e-3a52-4d0c-8a67-0d6a4c5e7f22",
+    "EntityId": "10e42e55-bb6b-f908-5dbf-7f14e08064c2"
+  },
+  {
+    "$type": "Merge:Entry",
+    "IntoId": "5e19b91a-9f80-82bf-2ca8-1478b8680fae",
+    "CombinedSenses": [
+      {
+        "SenseId": "18c6cdf9-efe4-ee41-eaf9-dd5bffedfdcd",
+        "IntoId": "3f4d2731-2bbd-9342-4cb7-0edac4c04b88"
+      }
+    ],
+    "Included": [
+      "4be0643f-1d98-4f0f-a3ae-62d7e1f0c4b7"
+    ],
+    "Edits": [
+      {
+        "$type": "jsonPatch:Sense",
+        "PatchDocument": [
+          {
+            "op": "replace",
+            "path": "/Gloss/en",
+            "value": "house; home"
+          }
+        ],
+        "EntityId": "3f4d2731-2bbd-9342-4cb7-0edac4c04b88"
+      },
+      {
+        "$type": "SetPartOfSpeechChange",
+        "PartOfSpeechId": "c5d7a9e2-6b1f-4f3e-8d20-7a94be51c633",
+        "EntityId": "3f4d2731-2bbd-9342-4cb7-0edac4c04b88"
+      }
+    ],
+    "SeenCommits": [
+      "c1b7e0d4-6a52-4f3e-8d19-0b5f7a2c9e63",
+      "27f4a9c8-3e1d-4b70-95a6-d8c0e4b1f752"
+    ],
+    "EntityId": "90e9d301-f739-c9bf-d826-2533bee1b9b3"
+  },
+  {
+    "$type": "DeleteWithMerged:Entry",
+    "Included": [
+      "d3a1f6b8-4c27-4e95-8a0b-61f2c9e7d540"
+    ],
+    "EntityId": "2b7c9d4e-8f13-4a60-b5d2-0e9a6c3f7185"
+  },
+  {
+    "$type": "DeleteWithMerged:Sense",
+    "Included": [
+      "6e0f8a52-b9d4-4173-9c3e-f7a2d1b05c68"
+    ],
+    "EntityId": "f41d2c7a-3e96-4b08-a7f5-85c0b9e6d213"
   }
 ]

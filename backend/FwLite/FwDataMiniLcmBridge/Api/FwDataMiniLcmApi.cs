@@ -944,7 +944,7 @@ public class FwDataMiniLcmApi(
             .Order(Variant.VariantsOrder)];
     }
 
-    private static IEnumerable<ILexEntryRef> VariantBackRefs(ICmObject target) => target switch
+    internal static IEnumerable<ILexEntryRef> VariantBackRefs(ICmObject target) => target switch
     {
         ILexEntry entry => entry.VariantFormEntryBackRefs,
         ILexSense sense => sense.VariantFormEntryBackRefs,
@@ -996,7 +996,7 @@ public class FwDataMiniLcmApi(
     /// The LexEntryRef that holds the fields of a link. FLEx can have several with the same target: always the same one must be
     /// used, or an edit is never seen and the sync never settles. The first stays the first when another target leaves its ref.
     /// </summary>
-    private static ILexEntryRef? VariantRefFor(ILexEntry variantEntry, ICmObject target)
+    internal static ILexEntryRef? VariantRefFor(ILexEntry variantEntry, ICmObject target)
     {
         return variantEntry.VariantEntryRefs.FirstOrDefault(r => r.ComponentLexemesRS.Contains(target));
     }
@@ -1147,7 +1147,7 @@ public class FwDataMiniLcmApi(
         return result;
     }
 
-    private string ToMediaUri(string tsString)
+    internal string ToMediaUri(string tsString)
     {
         var audioVisualRoot = Path.Join(Cache.LangProject.LinkedFilesRootDir, AudioVisualFolder);
         string fullFilePath;
@@ -1327,6 +1327,20 @@ public class FwDataMiniLcmApi(
         return entry => entry.SearchHeadWord(query, matchDiacritics) || // CitationForm.SearchValue would be redundant
                         entry.LexemeFormOA?.Form.SearchValue(entry.Cache, query, matchDiacritics) is true ||
                         entry.AllSenses.Any(s => s.Gloss.SearchValue(entry.Cache, query, matchDiacritics));
+    }
+
+    /// <summary>All senses below this one, at any depth</summary>
+    public IReadOnlySet<Guid> GetSubsenseIds(Guid senseId) =>
+        SenseRepository.TryGetObject(senseId, out var sense) ? sense.AllSenses.Where(s => s != sense).Select(s => s.Guid).ToHashSet() : new HashSet<Guid>();
+
+    public Guid[] GetSenseIds(Guid entryId) =>
+        EntriesRepository.TryGetObject(entryId, out var entry) ? [.. entry.AllSenses.Select(s => s.Guid)] : [];
+
+    /// <summary>The headword form and all allomorphs of an entry</summary>
+    public MultiString[] GetForms(Guid entryId)
+    {
+        var entry = EntriesRepository.GetObject(entryId);
+        return [.. entry.AlternateFormsOS.Prepend(entry.LexemeFormOA).Where(f => f is not null).Select(f => FromLcmMultiString(f.Form))];
     }
 
     public Task<Entry?> GetEntry(Guid id)
@@ -1579,7 +1593,7 @@ public class FwDataMiniLcmApi(
     /// The rule liblcm applies when a component or a variant's main entry is added: it refuses loops, and some loops through
     /// a sense depending on the order the links are added. It also applies when putting back an existing link to reorder it.
     /// </summary>
-    private static bool FieldWorksRefusesLink(ILexEntry owner, ICmObject target)
+    internal static bool FieldWorksRefusesLink(ILexEntry owner, ICmObject target)
     {
         var targetEntry = target as ILexEntry ?? ((ILexSense)target).Entry;
         return targetEntry == owner || targetEntry.IsComponent(owner);
@@ -1736,12 +1750,12 @@ public class FwDataMiniLcmApi(
     }
 
     // FLEx data can hold the same object twice
-    private static void RemoveAll<T>(IList<T> list, T item)
+    internal static void RemoveAll<T>(IList<T> list, T item)
     {
         while (list.Remove(item)) { }
     }
 
-    private static void DeleteIfEmpty(ILexEntryRef entryRef)
+    internal static void DeleteIfEmpty(ILexEntryRef entryRef)
     {
         if (entryRef.IsValidObject && entryRef.ComponentLexemesRS.Count == 0) entryRef.Delete();
     }
@@ -1775,7 +1789,7 @@ public class FwDataMiniLcmApi(
             });
     }
 
-    private ILexEntryRef MoveToOwnRef(ILexEntry variantEntry, ILexEntryRef sharedRef, ICmObject target)
+    internal ILexEntryRef MoveToOwnRef(ILexEntry variantEntry, ILexEntryRef sharedRef, ICmObject target)
     {
         var newRef = CreateVariantRef(variantEntry, variantEntry.EntryRefsOS.IndexOf(sharedRef) + 1);
         newRef.HideMinorEntry = sharedRef.HideMinorEntry;
@@ -1951,6 +1965,95 @@ public class FwDataMiniLcmApi(
         var variantRefs = senses.Prepend(lexObject).SelectMany(VariantBackRefs).ToHashSet();
         lexObject.Delete();
         foreach (var variantRef in variantRefs) DeleteIfNothingIsLeft(variantRef);
+    }
+
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null)
+    {
+        if (source.Id == target.Id) throw new ArgumentException("An entry can't be merged into itself", nameof(source));
+        var (lexSource, lexTarget) = (FindEntry(source.Id), FindEntry(target.Id));
+        var lexSenses = (combinedSenses ?? new Dictionary<Guid, Guid>()).ToDictionary(c => FindSense(c.Key), c => FindSense(c.Value));
+        // Only what differs from what the user saw, so that an edit since then stays
+        var chosen = FromLexEntry(lexTarget);
+        EntrySync.EntryDiffToUpdate(target, result)?.Apply(chosen);
+        chosen.Senses.AddRange(lexSource.AllSenses.Select(FromLexSense));
+        foreach (var sense in result.Senses)
+        {
+            var before = target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id);
+            if (before is null || chosen.Senses.Find(s => s.Id == sense.Id) is not { } chosenSense) continue;
+            SenseSync.SenseDiffToUpdate(before, sense)?.Apply(chosenSense);
+            if (before.PartOfSpeechId != sense.PartOfSpeechId) chosenSense.PartOfSpeechId = sense.PartOfSpeechId;
+        }
+        try
+        {
+            UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Merge Entries",
+                "Revert merge",
+                Cache.ServiceLocator.ActionHandler,
+                () => new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen));
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
+        return Task.FromResult(FromLexEntry(lexTarget));
+
+        ILexEntry FindEntry(Guid id) => EntriesRepository.TryGetObject(id, out var entry) ? entry : throw NotFoundException.ForType<Entry>(id);
+        ILexSense FindSense(Guid id) => SenseRepository.TryGetObject(id, out var sense) && (sense.Entry == lexSource || sense.Entry == lexTarget)
+            ? sense
+            : throw NotFoundException.ForType<Sense>(id);
+    }
+
+    /// <param name="result">the texts and part of speech that the remaining sense gets</param>
+    public async Task CombineSenses(Guid senseId, Guid intoId, Sense result)
+    {
+        var (sense, into) = (SenseRepository.GetObject(senseId), SenseRepository.GetObject(intoId));
+        try
+        {
+            await Cache.DoUsingNewOrCurrentUOW("Merge Senses",
+                "Revert merge",
+                async () =>
+                {
+                    sense.Entry.KeepMsasWithinTheirEntries();
+                    if (sense.Entry != into.Entry) await MoveSense(into.Entry.Guid, senseId, new BetweenPosition(null, null), MoveKind.Reparent);
+                    // liblcm only takes it along when neither is a subsense
+                    into.Entry.KeepMsasWithinTheirEntries();
+                    new LexEntryMerge(this).CombineSenses(sense, into, result);
+                    WriteTexts(into, result);
+                });
+        }
+        catch
+        {
+            LexEntryMerge.ForgetEmptiedFields(Cache);
+            throw;
+        }
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        throw new NotSupportedException("Undoing a merge is only supported by CRDT projects");
+    }
+
+    /// <summary>
+    /// must be called as part of an lcm action
+    /// </summary>
+    internal void WriteTexts(ILexEntry lexEntry, Entry entry)
+    {
+        var now = FromLexEntry(lexEntry);
+        if (now.MorphType != entry.MorphType && lexEntry.LexemeFormOA is { } form && LcmHelpers.ToLcmMorphTypeId(entry.MorphType) is { } morphTypeId)
+            form.MorphTypeRA = MorphTypeRepository.GetObject(morphTypeId);
+        EntrySync.EntryDiffToUpdate(now, entry with { MorphType = now.MorphType, HomographNumber = now.HomographNumber })
+            ?.Apply(new UpdateEntryProxy(lexEntry, this));
+        foreach (var lexSense in lexEntry.AllSenses)
+        {
+            if (entry.Senses.Find(s => s.Id == lexSense.Guid) is { } sense) WriteTexts(lexSense, sense);
+        }
+    }
+
+    private void WriteTexts(ILexSense lexSense, Sense sense)
+    {
+        var now = FromLexSense(lexSense);
+        SenseSync.SenseDiffToUpdate(now, sense)?.Apply(new UpdateSenseProxy(lexSense, this));
+        if (now.PartOfSpeechId != sense.PartOfSpeechId) SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
     }
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)

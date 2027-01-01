@@ -26,9 +26,13 @@ export type ChangeType =
   | 'CreateUserCommentChange'
   | 'CreateVariantTypeChange'
   | 'CreateWritingSystemChange'
+  | 'DeleteWithMerged:Entry'
+  | 'DeleteWithMerged:Sense'
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'Merge:Entry'
+  | 'Merge:Sense'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
@@ -48,6 +52,8 @@ export type ChangeType =
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
   | 'SetPartOfSpeechChange'
+  | 'UndoMerge:Entry'
+  | 'UndoMerge:Sense'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -105,9 +111,13 @@ export const knownChangeTypes = [
   'CreateUserCommentChange',
   'CreateVariantTypeChange',
   'CreateWritingSystemChange',
+  'DeleteWithMerged:Entry',
+  'DeleteWithMerged:Sense',
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'Merge:Entry',
+  'Merge:Sense',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
@@ -127,6 +137,8 @@ export const knownChangeTypes = [
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
   'SetPartOfSpeechChange',
+  'UndoMerge:Entry',
+  'UndoMerge:Sense',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',

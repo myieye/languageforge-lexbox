@@ -53,6 +53,23 @@ public static class OlderApp
         return unknown;
     }
 
+    /// <summary>
+    /// A change as the server returns it. That keeps changes in a jsonb column, which sorts the properties at every level by length and then name.
+    /// Only $type of the change itself comes first again
+    /// </summary>
+    public static string FromServer(IChange change)
+    {
+        var stored = Sorted(JsonSerializer.SerializeToNode(change, TestJsonOptions.Sync()))!;
+        return JsonSerializer.Serialize(stored.Deserialize<ServerJsonChange>());
+
+        static JsonNode? Sorted(JsonNode? node) => node switch
+        {
+            JsonObject o => new JsonObject(o.OrderBy(p => p.Key.Length).ThenBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key, Sorted(p.Value)))),
+            JsonArray a => new JsonArray([.. a.Select(Sorted)]),
+            _ => node?.DeepClone()
+        };
+    }
+
     /// <returns>what an app at this version stores for a change it receives and doesn't know, or null if it knows it</returns>
     public static Func<IChange, string?> UnknownChanges(HarmonyConfig config, int version)
     {
@@ -60,7 +77,7 @@ public static class OlderApp
         var knowsNoChanges = new HarmonyConfig { UnknownChangeHandling = UnknownChangeHandling.Fallback }.JsonSerializerOptions;
         return change =>
         {
-            var received = JsonSerializer.Serialize(change, TestJsonOptions.Sync());
+            var received = FromServer(change);
             if (known.Contains(TypeName(received))) return null;
             var stored = JsonSerializer.Serialize(JsonSerializer.Deserialize<IChange>(received, knowsNoChanges), knowsNoChanges);
             stored.Should().Contain("\"entityId\"");
