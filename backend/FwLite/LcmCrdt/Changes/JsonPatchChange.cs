@@ -36,7 +36,9 @@ public class JsonPatchChange<T> : EditChange<T>, IPolyType where T : class
     }
 
     private static readonly string[] FieldsOfOtherChanges =
-        typeof(IMergeable).IsAssignableFrom(typeof(T)) ? [nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere)] : [];
+        typeof(IMergeable).IsAssignableFrom(typeof(T)) ? [nameof(IMergeable.Merged), nameof(IMergeable.FromMerged), nameof(IMergeable.MergedHere)]
+        : typeof(T) == typeof(ReversalEntry) ? [nameof(ReversalEntry.ParentId), nameof(ReversalEntry.SenseIds)]
+        : [];
 
     // The patch library ignores the case of a name too
     private static bool IsForAnotherChange(string? path) =>
@@ -57,9 +59,6 @@ internal static class JsonPatchValidator
         foreach (var operation in patchDocument.GetOperations())
         {
             var path = new ParsedPath(operation.Path);
-            // These have changes of their own, which check for loops and keep what another device linked
-            if (patchDocument is JsonPatchDocument<ReversalEntry> && path.Segments is [nameof(ReversalEntry.ParentId) or nameof(ReversalEntry.SenseIds), ..])
-                throw new NotSupportedException($"{operation.Path} of a reversal entry can't be changed with a JSON patch");
             // int.TryParse is how the patch library recognizes an index, so this also catches signed ones like "-0".
             // A key that only ends in a digit is fine, e.g. the writing system in /LexemeForm/es-419.
             if (operation.OperationType == OperationType.Remove && path.Segments.Any(s => int.TryParse(s, out _)))
