@@ -57,6 +57,8 @@ A sync that can't run never throws away local work; the commits stay queued for 
 - **Not logged in:** no account for that server. The user can fix this, so it's reported ahead of offline.
 - **Offline:** the server is unreachable, the connection dropped, or the login can't be refreshed.
 - **Unknown error:** the exchange didn't complete, e.g. the server refused the upload. The app shows "Sync failed".
+  It also shows that, and syncs with nobody, when the project couldn't be updated for a new version of the app: what it shows is then
+  older than what it has stored. The next start of the app tries the update again.
 - **No access:** the user can't open the project on the server: they left or were removed, or it was deleted. The app can't tell
   which. When a download is refused, it renews the login and asks again. It only reports this if the project is still refused
   and the server lists the user's projects without it; anything less certain is an unknown error. If the user turns out to have access, e.g. because they

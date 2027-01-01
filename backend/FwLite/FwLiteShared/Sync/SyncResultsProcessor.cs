@@ -36,6 +36,7 @@ public class SyncResultsProcessor(
     /// </summary>
     public async Task<SyncResults> SyncWith(ISyncable remote, bool skipNotifications = false)
     {
+        currentProjectService.ThrowIfUpgradeFailed();
         var recorder = new SyncRecorder(remote, syncRepository, MarkCommentsUnreadAhead);
         try
         {

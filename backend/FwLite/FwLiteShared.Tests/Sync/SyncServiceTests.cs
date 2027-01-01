@@ -622,6 +622,86 @@ public class SyncServiceTests : IAsyncLifetime
         (await local.Sync.CountUnsentChanges()).Should().BeNull("there is nowhere to send it");
     }
 
+    // A merge that came while the app was too old to know merges only shows after the upgrade
+    [Fact]
+    public async Task AFailedUpgrade_DoesNotSync_AndNothingTypedMeanwhileIsLost()
+    {
+        foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
+            await _otherDevice.Api.CreateWritingSystem(new() { Id = Guid.NewGuid(), Type = type, WsId = "en", Name = "English", Abbreviation = "en", Font = "Arial" });
+        var (merged, into) = (await _otherDevice.Api.CreateEntry(Word("merged")), await _otherDevice.Api.CreateEntry(Word("into")));
+        await _otherDevice.Sync.ExecuteSync();
+        await _device.Sync.ExecuteSync();
+        var beforeMerge = await CopyProject(_device);
+        await _otherDevice.Api.MergeEntries(merged, into, into.Copy());
+        await _otherDevice.Sync.ExecuteSync();
+        await _device.Sync.ExecuteSync();
+        await ReceiveAsOldApp(beforeMerge, receivedBy: _device);
+
+        await Execute(beforeMerge, "CREATE TRIGGER DiskFull BEFORE UPDATE ON LocalState WHEN NEW.Key = 'harmony:modelVersions' BEGIN SELECT RAISE(ABORT, 'disk full'); END;");
+        var failed = await StartApp(beforeMerge);
+        var stillThere = (await failed.Api.GetEntry(merged.Id))!;
+        stillThere.DeletedAt.Should().BeNull("it opens on what the older app stored");
+        var edited = stillThere.Copy();
+        edited.Note["en"] = new RichString("typed after the update", "en");
+        await failed.Api.UpdateEntry(stillThere, edited);
+        var onServer = _lexbox.Commits.Count;
+
+        await failed.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<ProjectUpgradeFailedException>();
+
+        failed.LastStatus.Should().Be(SyncStatus.UnknownError);
+        _lexbox.Commits.Count.Should().Be(onServer);
+        (await failed.Sync.CountUnsentChanges()).Should().Be(1);
+
+        var afterRestart = await CopyProject(failed);
+        await failed.Scope.DisposeAsync();
+        await Execute(afterRestart, "DROP TRIGGER DiskFull;");
+        var upgraded = await StartApp(afterRestart);
+        (await upgraded.Api.GetEntry(merged.Id)).Should().BeNull();
+
+        (await upgraded.Sync.ExecuteSync()).IsSynced.Should().BeTrue();
+
+        (await upgraded.Api.GetEntry(into.Id))!.Note["en"].GetPlainText().Should().Be("typed after the update");
+        await _otherDevice.Sync.ExecuteSync();
+        (await _otherDevice.Api.GetEntry(into.Id))!.Note["en"].GetPlainText().Should().Be("typed after the update");
+        await upgraded.Scope.DisposeAsync();
+    }
+
+    private static Entry Word(string form) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form } };
+
+    private async Task<string> CopyProject(Device device)
+    {
+        var path = Path.Combine(_projectPath, $"{Guid.NewGuid():N}.sqlite");
+        await Execute(device.DbPath, $"VACUUM INTO '{path}'");
+        return path;
+    }
+
+    /// <summary>An app that doesn't know a change stores it, and nothing of what it does</summary>
+    private static Task ReceiveAsOldApp(string path, Device receivedBy) => Execute(path, $"""
+        ATTACH '{receivedBy.DbPath}' AS other;
+        INSERT INTO Commits SELECT * FROM other.Commits WHERE Id NOT IN (SELECT Id FROM Commits);
+        INSERT INTO ChangeEntities SELECT * FROM other.ChangeEntities c WHERE NOT EXISTS (SELECT 1 FROM ChangeEntities o WHERE o.CommitId = c.CommitId);
+        UPDATE LocalState SET Value = json_set(Value, '$.Version', 3, '$.Versions', json((SELECT json_group_array(json(v.value)) FROM json_each(Value, '$.Versions') v WHERE v.key <= 3)))
+            WHERE Key = 'harmony:modelVersions';
+        """);
+
+    private static async Task Execute(string dbPath, string sql)
+    {
+        await using var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>A project is only upgraded once in a process, so a restart needs a copy of it</summary>
+    private async Task<Device> StartApp(string dbPath)
+    {
+        var project = new CrdtProject(Path.GetFileNameWithoutExtension(dbPath), dbPath);
+        var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        return new Device(scope, project);
+    }
+
     private async Task<Device> CreateDevice(string code, LexboxServer? server)
     {
         var project = await _services.GetRequiredService<CrdtProjectsService>()
@@ -643,6 +723,8 @@ public class SyncServiceTests : IAsyncLifetime
         }
 
         public AsyncServiceScope Scope { get; }
+        public string DbPath => _project.DbPath;
+        public IMiniLcmApi Api => Scope.ServiceProvider.GetRequiredService<IMiniLcmApi>();
         public SyncStatus? LastStatus { get; private set; }
         public SyncService Sync => Scope.ServiceProvider.GetRequiredService<SyncService>();
 
