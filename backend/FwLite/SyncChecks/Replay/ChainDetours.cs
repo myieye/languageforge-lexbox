@@ -50,6 +50,7 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
             IReadOnlyList<string> details = [];
             try
             {
+                var target = await ReadFiles(end);
                 await fwLite.ReceiveCommits(StoredHistory.ToJson(portion));
                 var received = await fwLite.Read();
                 var back = await SyncStep.Run(fwLite, flex);
@@ -57,7 +58,7 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
                 findings.AddRange(back.StoredChanges.Where(c => c.Key != FwLiteProject.SortingRulesChange).Select(c => new Finding(FindingKind.Echo, $"Backward, {c.Key}", c.Value)));
                 findings.AddRange(SortingRules.Judge(received, back, out _));
                 // From the first commit on, so that an object that the sync made under another id stays one that is new
-                var comparison = RawComparison.Compare(origin, await ReadFiles(end), back.FlexAfter);
+                var comparison = RawComparison.Compare(origin, target, back.FlexAfter);
                 findings.AddRange(comparison.Findings);
                 details = comparison.Details;
                 var again = await SyncStep.Run(fwLite, flex);
@@ -84,6 +85,9 @@ public sealed class ChainDetours(ProjectHistory history, IReadOnlyList<string> c
         {
             var real = await CheckOut(workspace, step, "real");
             var files = real.ReadFiles();
+            // Tells this workspace which files the recordings and pictures are, as the server's table of files does. Without that, sync can't bring them to FLEx.
+            using (var flexApi = real.Open()) await flexApi.TakeProjectSnapshot();
+            await real.CloseAndWaitUntilWritten();
             Directory.Delete(real.Project.ProjectFolder, true);
             return files;
         }
