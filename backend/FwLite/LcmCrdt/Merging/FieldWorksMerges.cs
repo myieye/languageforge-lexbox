@@ -99,7 +99,8 @@ public class FieldWorksMergeStore(DataModel dataModel, IDbContextFactory<LcmCrdt
                 if (await dataModel.GetLatest<IObjectWithId>(id) is { DeletedAt: not null } part and not IMergeable { Merged: not null }
                     && ParentsOf(part).Any(parentIds.Contains)) parts.Add(part);
             }
-            return [.. parts];
+            // They are added one after the other, so this is the order that they get in the other word
+            return [.. parts.OrderBy(part => ParentsOf(part).First()).ThenBy(part => (part as IOrderable)?.Order)];
         }
 
         static Guid[] ParentsOf(IObjectWithId part) => part switch

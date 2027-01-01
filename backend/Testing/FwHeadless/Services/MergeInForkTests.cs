@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless.Services;
@@ -110,6 +111,64 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         Guid[] expected = [simulation.LiteWord.SenseId, simulation.FieldWorksWord.SenseId, late.Id];
         await simulation.InLexbox(async (api, _) => (await api.GetEntry(into))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected));
         simulation.Hub.ServerFwData.Should().Contain(late.Id.ToString());
+    }
+
+    /// <summary>Everything that can come late, through the server's own sync. The record of the merge is all that it knows from the sync before</summary>
+    /// <param name="writtenAfterTheMerge">The device was still offline when the merge was synced, and somebody writes only then</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EverythingThatComesLateForAWordThatFieldWorksMerged_GoesIntoTheOther(bool writtenAfterTheMerge)
+    {
+        await using var simulation = await template.StartSimulation();
+        var (merged, into) = (simulation.FieldWorksWord.EntryId, simulation.LiteWord.EntryId);
+        var complexForm = Guid.NewGuid();
+        await simulation.InLite(api => api.CreateEntry(new Entry { Id = complexForm, LexemeForm = { { "en", "complex form" } } }));
+        await using var device = await simulation.AddDevice();
+        if (!writtenAfterTheMerge) await WriteLate();
+        var mergedFwData = await MergeInFieldWorks(simulation.Hub.ServerFwData, merged, into);
+        simulation.Hub.EditInFieldWorks(_ => mergedFwData);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        if (writtenAfterTheMerge) await WriteLate();
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        // FieldWorks's type for a new complex form comes with the next one
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.Sync()).SyncResult.Should().Be(new SyncResult(0, 0));
+        await simulation.InLexbox(async (api, _) => Check((await api.GetEntry(into))!, (await api.GetEntry(complexForm))!));
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
+        Check((await device.Api.GetEntry(into))!, (await device.Api.GetEntry(complexForm))!);
+        foreach (var text in new[] { "late meaning", "late speaker", "late example", "late translation", "late note" })
+            Regex.Count(simulation.Hub.ServerFwData, text).Should().Be(1, $"FieldWorks has '{text}' once");
+
+        async Task WriteLate()
+        {
+            var sense = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late meaning" } } });
+            await SyncSimulation.SetCustomText(device.Api, new(merged, sense.Id), "late speaker");
+            await device.Api.CreateExampleSentence(merged, sense.Id, new ExampleSentence
+            {
+                Sentence = { { "en", new RichString("late example", "en") } },
+                Translations = [new Translation { Id = Guid.NewGuid(), Text = { { "en", new RichString("late translation", "en") } } }]
+            });
+            var before = (await device.Api.GetEntry(merged))!;
+            var after = before.Copy();
+            after.Note["en"] = new RichString("late note", "en");
+            await device.Api.UpdateEntry(before, after);
+            await device.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries((await device.Api.GetEntry(complexForm))!, after));
+        }
+
+        void Check(Entry word, Entry owner)
+        {
+            word.Senses.Select(s => s.Gloss["en"]).Should().Equal(SyncSimulation.InitialGloss, SyncSimulation.InitialGloss, "late meaning");
+            word.Senses[2].CustomFields!.Texts[SyncSimulation.CustomFieldId].Single().Value.GetPlainText().Should().Be("late speaker");
+            var example = word.Senses[2].ExampleSentences.Should().ContainSingle().Subject;
+            example.Sentence["en"].GetPlainText().Should().Be("late example");
+            example.Translations.Should().ContainSingle().Which.Text["en"].GetPlainText().Should().Be("late translation");
+            word.Note["en"].GetPlainText().Should().Be("late note");
+            owner.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(into);
+        }
     }
 
     private static async Task<string> MergeInFieldWorks(string fwdata, Guid merged, Guid into)
