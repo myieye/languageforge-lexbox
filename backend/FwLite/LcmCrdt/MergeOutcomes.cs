@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Utils;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -41,7 +42,7 @@ internal static class MergeOutcomes
     {
         // Not what it is now: a later undo can have brought it back. An app that never had it can't tell
         if (await dataModel.GetLatest<T>(change.EntityId) is null) return false;
-        return (await dataModel.GetAtCommit<T>(change.CommitId, change.EntityId)).DeletedAt is not null;
+        return await dataModel.FindAtCommit(change.CommitId, change.EntityId) is T { DeletedAt: not null };
     }
 
     /// <summary>
