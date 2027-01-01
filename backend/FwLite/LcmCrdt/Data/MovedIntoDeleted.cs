@@ -87,6 +87,9 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
             }
         }
 
+        bool IsOrWentInto(Guid id, Guid intoId, HashSet<Guid> visited) =>
+            id == intoId || (visited.Add(id) && merges.TryGetValue(id, out var merge) && IsOrWentInto(merge.IntoId, intoId, visited));
+
         // Applied or not, and maybe undone since
         async Task<HashSet<Guid>> GetMergeSources()
         {
@@ -127,9 +130,8 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
                 var deletes = Deletes(parentId, next?.Time ?? until, inside);
                 // Maybe after FW Lite moved it on. Whoever moved it in FieldWorks hadn't heard of a delete before that, or it wouldn't have been there
                 var wasTakenOutByFieldWorks = history[id].Any(later => later.ByFieldWorks && later.Time.CompareTo(move.Item.Time) > 0 && NewParent(later.Change) is not null)
-                    || (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
-                // Not when a merge in FW Lite moved this too: somebody can have deleted it there
-                return wasTakenOutByFieldWorks && !merges.ContainsKey(parentId) ? deletes.Select(d => d with { ByFieldWorks = true }) : deletes;
+                    || (leftInFieldWorks.TryGetValue(id, out var leftId) && IsOrWentInto(parentId, leftId, []));
+                return wasTakenOutByFieldWorks ? deletes.Select(d => d with { ByFieldWorks = true }) : deletes;
             }));
         }
     }
