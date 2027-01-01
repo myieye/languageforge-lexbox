@@ -103,7 +103,7 @@ test.describe('on a phone', () => {
 
   test('the topic is still chosen after the app was closed, until it is taken off', async ({page}) => {
     await openPage(page);
-    await page.getByRole('button', {name: 'Select a topic'}).click();
+    await page.getByRole('button', {name: 'Choose a topic'}).click();
     const topic = page.locator('[data-topic]').first();
     const code = await topic.getAttribute('data-topic');
     await topic.click();
@@ -119,7 +119,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', {name: 'No topic'}).click();
     await openPage(page);
     await expect(ui.record).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Select a topic'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Choose a topic'})).toBeVisible();
   });
 
   test('typing starts with the keyboard button', async ({page}) => {
