@@ -37,7 +37,7 @@ internal class LexEntryMerge(FwDataMiniLcmApi api)
         MoveCustomFields(source, target);
         PrepareFormsThatAreMerged(source, target);
         MergeAllomorphIntoHeadword(source, target);
-        var complexFormTypes = source.ComplexFormEntryRefs.Concat(target.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
+        var complexFormTypes = target.ComplexFormEntryRefs.Concat(source.ComplexFormEntryRefs).SelectMany(r => r.ComplexEntryTypesRS).Distinct().ToArray();
         RemoveLinksThatCloseALoop(source, target);
         RemoveRepeatedComponents(source, target);
         KeepInfoOfWords([.. source.MorphoSyntaxAnalysesOC, .. target.MorphoSyntaxAnalysesOC], () => target.MergeObject(source, true));

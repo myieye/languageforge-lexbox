@@ -21,8 +21,6 @@ public static class TwinKnownFailures
             [new(TwinsDiffer, "move s: Entries.Components (count)"), new(TwinsDiffer, "move s: Entries.ComplexForms (count)")]),
         .. Bug("Semantic domain added twice", "AddSemanticDomainToSense stores a change even if the sense has the domain. What is shown stays right.",
             [new(WroteNothingNew, "put d alone: in FwLite")]),
-        .. Bug("Complex form types merged", "After a merge, LexEntryMerge puts the types of the word that is gone first, FwLite those of the one that stays. Both have all types.",
-            [new(TwinsDiffer, "merge e: Entries.ComplexFormTypes (order)")]),
     ];
 
     private static IEnumerable<KnownFailure> Bug(string plan, string situation, Finding[] findings) =>
