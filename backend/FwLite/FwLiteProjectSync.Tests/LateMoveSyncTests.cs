@@ -376,6 +376,38 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         (await FwData.GetEntry(Id(into)))!.ComplexForms.Select(c => (c.ComplexFormEntryId, c.ComponentSenseId)).Should().Equal((Id("Complex"), Id("moved")));
     }
 
+    /// <summary>One person deletes the word, another one still writes in its sense, and FieldWorks has moved that. What was written used to be lost</summary>
+    [Theory]
+    [InlineData("Into")]
+    [InlineData("New")]
+    public async Task WhatFwLiteWroteInASenseThatFieldWorksTookOutOfADeletedEntry_Stays(string into)
+    {
+        await Import("From(moved:example)", "Into(own)");
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        if (into == "New") await FwData.CreateEntry(new Entry { Id = Id("New"), LexemeForm = { ["en"] = "New" } });
+        await FwData.MoveSense(Id(into), Id("moved"), new(null, null), MoveKind.Reparent);
+        await FwData.UpdateSense(Id(into), Id("moved"), new UpdateObjectInput<Sense>().Set(s => s.Gloss["fr"], "FieldWorks"));
+
+        var added = new ExampleSentence { Id = Id("added"), SenseId = Id("moved"), Sentence = { ["en"] = new RichString("added", "en") } };
+        await Receive(time,
+            (Id("From"), new DeleteChange<Entry>(Id("From"))),
+            (Id("moved"), new JsonPatchChange<Sense>(Id("moved"), new SystemTextJsonPatch.JsonPatchDocument<Sense>()
+                .Replace(s => s.Definition["en"], new RichString("Lite", "en")).Replace(s => s.Gloss["fr"], "Lite"))),
+            (Id("example"), new LcmCrdt.Changes.CustomJsonPatches.JsonPatchExampleSentenceChange(Id("example"), new SystemTextJsonPatch.JsonPatchDocument<ExampleSentence>()
+                .Replace(e => e.Sentence["en"], new RichString("Lite", "en")))),
+            (Id("added"), new CreateExampleSentenceChange(added, Id("moved"))));
+
+        await Sync();
+        foreach (var api in new IMiniLcmApi[] { FwData, Crdt })
+        {
+            var sense = (await api.GetEntry(Id(into)))!.Senses.Single(s => s.Id == Id("moved"));
+            sense.Definition["en"].GetPlainText().Should().Be("Lite");
+            sense.Gloss["fr"].Should().Be("FieldWorks", "both wrote one");
+            sense.ExampleSentences.Select(e => e.Sentence["en"].GetPlainText()).Should().Contain("Lite");
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
