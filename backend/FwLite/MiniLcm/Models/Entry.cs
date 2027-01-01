@@ -3,6 +3,7 @@ using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
+public record Entry : IObjectWithId<Entry>, IHasCustomFields
 public record Entry : IObjectWithId<Entry>, IMergeable
 {
     public Guid Id { get; set; }
@@ -60,6 +61,8 @@ public record Entry : IObjectWithId<Entry>, IMergeable
     public virtual List<Variant> Variants { get; set; } = [];
 
     public virtual List<Publication> PublishIn { get; set; } = [];
+
+    public virtual CustomFieldValues? CustomFields { get; set; }
 
     public const string UnknownHeadword = "(Unknown)";
 
@@ -136,7 +139,8 @@ public record Entry : IObjectWithId<Entry>, IMergeable
             ],
             VariantOf = [..VariantOf.Select(v => v.Copy())],
             Variants = [..Variants.Select(v => v.Copy())],
-            PublishIn = [ ..PublishIn.Select(p => p.Copy())]
+            PublishIn = [ ..PublishIn.Select(p => p.Copy())],
+            CustomFields = CustomFields?.Copy()
         };
     }
 
@@ -145,11 +149,13 @@ public record Entry : IObjectWithId<Entry>, IMergeable
         // PublishIn and ComplexFormTypes hold copies, so the entry references what they copy:
         // a delete removes the copy, and a rename finds the entries whose copy it must update
         return [..PublishIn.Select(p => p.Id), ..ComplexFormTypes.Select(t => t.Id)];
+        return CustomFields?.GetReferences() ?? [];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
         PublishIn.RemoveAll(p => p.Id == id);
         ComplexFormTypes.RemoveAll(t => t.Id == id);
+        CustomFields?.RemoveReference(id);
     }
 }

@@ -243,6 +243,10 @@ This orchestrates the bidirectional sync:
    - `fwdataApi.Save()` must be called after changes
    - Missing this = data loss
 
+5. **Null `CustomFields` is not empty `CustomFields`**
+   - Null means "not known" (an older record or plugin, or a bridge that doesn't read them): nothing is written. Empty means "no values": the other side's are cleared
+   - So never replace null with an empty map on an object that is on its way in. Stored CRDT objects always have a map
+
 5. **Never merge an incomplete CRDT model**
    - A change that this version can't read or apply is skipped, and looks undone. `ServerNeedsUpdateException.ThrowIfNeeded` stops the merge, before it starts and again before `Save()`
 

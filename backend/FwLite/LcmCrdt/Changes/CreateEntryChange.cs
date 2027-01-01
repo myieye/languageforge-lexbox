@@ -42,11 +42,11 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
     /// </summary>
     public int HomographNumber { get; set; }
 
-    public override ValueTask<Entry> NewEntity(Commit commit, IChangeContext context)
+    public override async ValueTask<Entry> NewEntity(Commit commit, IChangeContext context)
     {
         if (HomographNumber == 0 && context.AuthoredModelVersion() >= LcmCrdtKernel.HomographsModelVersion)
             context.Emit(new NumberHomographChange(EntityId));
-        return new(new Entry
+        return new Entry
         {
             Id = EntityId,
             LexemeForm = LexemeForm ?? new MultiString(),
@@ -55,6 +55,7 @@ public class CreateEntryChange : CreateChange<Entry>, ISelfNamedType<CreateEntry
             Note = Note ?? new(),
             MorphType = MorphType ?? MiniLcm.Models.MorphTypeKind.Stem,
             HomographNumber = HomographNumber,
-        });
+            CustomFields = await context.CustomFieldsBeforeDelete<Entry>(EntityId),
+        };
     }
 }

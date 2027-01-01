@@ -12,6 +12,7 @@ import type {IComplexFormComponent} from './IComplexFormComponent';
 import type {IComplexFormType} from './IComplexFormType';
 import type {IVariant} from './IVariant';
 import type {IPublication} from './IPublication';
+import type {ICustomFieldValues} from './ICustomFieldValues';
 
 export interface IEntry extends IObjectWithId
 {
@@ -30,5 +31,6 @@ export interface IEntry extends IObjectWithId
 	variantOf: IVariant[];
 	variants: IVariant[];
 	publishIn: IPublication[];
+	customFields?: ICustomFieldValues;
 }
 /* eslint-enable */

@@ -13,6 +13,7 @@ export type ChangeType =
   | 'AddVariantTypeChange'
   | 'CreateCommentThreadChange'
   | 'CreateComplexFormType'
+  | 'CreateCustomFieldDefinitionChange'
   | 'CreateCustomViewChange'
   | 'CreateEntryChange'
   | 'CreateExampleSentenceChange'
@@ -28,6 +29,7 @@ export type ChangeType =
   | 'CreateWritingSystemChange'
   | 'DeleteWithMerged:Entry'
   | 'DeleteWithMerged:Sense'
+  | 'EditCustomFieldDefinitionChange'
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
@@ -45,6 +47,9 @@ export type ChangeType =
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
   | 'SetCommentThreadStatusChange'
+  | 'SetCustomFieldText:Entry'
+  | 'SetCustomFieldText:ExampleSentence'
+  | 'SetCustomFieldText:Sense'
   | 'SetFirstTranslationIdChange'
   | 'SetMainPublicationChange'
   | 'SetOrderChange:ComplexFormComponent'
@@ -61,6 +66,7 @@ export type ChangeType =
   | 'delete:CommentThread'
   | 'delete:ComplexFormComponent'
   | 'delete:ComplexFormType'
+  | 'delete:CustomFieldDefinition'
   | 'delete:CustomView'
   | 'delete:Entry'
   | 'delete:ExampleSentence'
@@ -98,6 +104,7 @@ export const knownChangeTypes = [
   'AddVariantTypeChange',
   'CreateCommentThreadChange',
   'CreateComplexFormType',
+  'CreateCustomFieldDefinitionChange',
   'CreateCustomViewChange',
   'CreateEntryChange',
   'CreateExampleSentenceChange',
@@ -113,6 +120,7 @@ export const knownChangeTypes = [
   'CreateWritingSystemChange',
   'DeleteWithMerged:Entry',
   'DeleteWithMerged:Sense',
+  'EditCustomFieldDefinitionChange',
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
@@ -130,6 +138,9 @@ export const knownChangeTypes = [
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
   'SetCommentThreadStatusChange',
+  'SetCustomFieldText:Entry',
+  'SetCustomFieldText:ExampleSentence',
+  'SetCustomFieldText:Sense',
   'SetFirstTranslationIdChange',
   'SetMainPublicationChange',
   'SetOrderChange:ComplexFormComponent',
@@ -146,6 +157,7 @@ export const knownChangeTypes = [
   'delete:CommentThread',
   'delete:ComplexFormComponent',
   'delete:ComplexFormType',
+  'delete:CustomFieldDefinition',
   'delete:CustomView',
   'delete:Entry',
   'delete:ExampleSentence',

@@ -121,7 +121,10 @@
         ],
         "VariantOf": [],
         "Variants": [],
-        "PublishIn": []
+        "PublishIn": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -167,7 +170,10 @@
         "ComplexFormTypes": [],
         "VariantOf": [],
         "Variants": [],
-        "PublishIn": []
+        "PublishIn": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -211,7 +217,10 @@
         "ComplexFormTypes": [],
         "VariantOf": [],
         "Variants": [],
-        "PublishIn": []
+        "PublishIn": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -255,7 +264,10 @@
         "ComplexFormTypes": [],
         "VariantOf": [],
         "Variants": [],
-        "PublishIn": []
+        "PublishIn": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -316,6 +328,9 @@
             }
           ]
         },
+        "CustomFields": {
+          "Texts": {}
+        },
         "SenseId": "Guid_29"
       }
     },
@@ -347,6 +362,9 @@
           }
         },
         "Translations": [],
+        "CustomFields": {
+          "Texts": {}
+        },
         "SenseId": "Guid_33"
       }
     },
@@ -378,6 +396,9 @@
           }
         },
         "Translations": [],
+        "CustomFields": {
+          "Texts": {}
+        },
         "SenseId": "Guid_36"
       }
     },
@@ -409,6 +430,9 @@
           }
         },
         "Translations": [],
+        "CustomFields": {
+          "Texts": {}
+        },
         "SenseId": "Guid_39"
       }
     },
@@ -626,7 +650,10 @@
         },
         "SemanticDomains": [],
         "ExampleSentences": [],
-        "Pictures": []
+        "Pictures": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -662,7 +689,10 @@
         },
         "SemanticDomains": [],
         "ExampleSentences": [],
-        "Pictures": []
+        "Pictures": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -726,7 +756,10 @@
           }
         ],
         "ExampleSentences": [],
-        "Pictures": []
+        "Pictures": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [
@@ -764,7 +797,10 @@
         },
         "SemanticDomains": [],
         "ExampleSentences": [],
-        "Pictures": []
+        "Pictures": [],
+        "CustomFields": {
+          "Texts": {}
+        }
       }
     },
     "References": [

@@ -52,6 +52,7 @@ public class CreateSenseChange: CreateChange<Sense>, ISelfNamedType<CreateSenseC
             Pictures = Pictures ?? [],
             // the domains as they are now, not the author's copies
             SemanticDomains = await context.GetLiveReferences(SemanticDomains ?? []),
+            CustomFields = await context.CustomFieldsBeforeDelete<Sense>(EntityId),
             DeletedAt = await context.IsObjectDeleted(entryId) ? commit.DateTime : (DateTime?)null
         };
     }

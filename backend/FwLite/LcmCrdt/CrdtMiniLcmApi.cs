@@ -5,7 +5,7 @@ using SIL.Harmony;
 
 namespace LcmCrdt;
 
-public class CrdtMiniLcmApi(
+public partial class CrdtMiniLcmApi(
     CurrentProjectService projectService,
     CrdtWritingSystemApi writingSystemApi,
     CrdtSemanticDomainsApi semanticDomainsApi,
@@ -25,6 +25,7 @@ public class CrdtMiniLcmApi(
     CrdtCustomViewApi customViewApi,
     CrdtCommentApi commentApi,
     CrdtPluginApi pluginApi,
+    CrdtCustomFieldApi customFieldApi) : IMiniLcmApi
     DataModel dataModel) : IMiniLcmApi
 {
     public ProjectData ProjectData => projectService.ProjectData;

@@ -54,6 +54,7 @@ public class CreateExampleSentenceChange: CreateChange<ExampleSentence>, ISelfNa
             Sentence = Sentence ?? new(),
             Translations = translations,
             Reference = Reference,
+            CustomFields = await context.CustomFieldsBeforeDelete<ExampleSentence>(EntityId),
             DeletedAt = await context.IsObjectDeleted(senseId) ? commit.DateTime : (DateTime?)null
         };
     }

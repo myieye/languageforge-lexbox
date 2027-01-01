@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm;
 using MiniLcm.Models;
+using SIL.Harmony.Db;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -203,9 +204,22 @@ public class Sena3SyncTests : IAsyncLifetime
         await _snapshotService.RegenerateProjectSnapshot(_crdtApi, _fwDataApi.Project, keepBackup: false);
         var projectSnapshot = await _snapshotService.GetProjectSnapshot(_fwDataApi.Project)
             ?? throw new InvalidOperationException("Expected snapshot to exist after regeneration");
+        _fwDataApi.Save();
+        var fileBefore = await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath);
+        var commitsBefore = await CountCommits();
         var secondSync = await _syncService.Sync(_crdtApi, _fwDataApi, projectSnapshot);
         secondSync.CrdtChanges.Should().Be(0);
         secondSync.FwdataChanges.Should().Be(0);
+        _fwDataApi.Save();
+        // The project has 611 texts in custom fields, which the sync doesn't know yet
+        (await File.ReadAllBytesAsync(_fwDataApi.Project.FilePath)).AsSpan().SequenceEqual(fileBefore).Should().BeTrue("the FieldWorks file is the same");
+        (await CountCommits()).Should().Be(commitsBefore);
+
+        async Task<int> CountCommits()
+        {
+            await using var dbContext = await _project.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            return await ((ICrdtDbContext)dbContext).Commits.CountAsync();
+        }
     }
 
     /// <summary>

@@ -7,6 +7,7 @@ import type {IObjectWithId} from './IObjectWithId';
 import type {IRichMultiString} from '$lib/dotnet-types/i-multi-string';
 import type {ITranslation} from './ITranslation';
 import type {IRichString} from './IRichString';
+import type {ICustomFieldValues} from './ICustomFieldValues';
 
 export interface IExampleSentence extends IObjectWithId
 {
@@ -14,6 +15,7 @@ export interface IExampleSentence extends IObjectWithId
 	sentence: IRichMultiString;
 	translations: ITranslation[];
 	reference?: IRichString;
+	customFields?: ICustomFieldValues;
 	senseId: string;
 	deletedAt?: string;
 }

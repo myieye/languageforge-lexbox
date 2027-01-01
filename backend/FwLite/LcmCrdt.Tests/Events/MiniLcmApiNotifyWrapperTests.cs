@@ -278,6 +278,16 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task SetCustomFieldTexts_ReportsTheEntry()
+    {
+        var entry = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } }, Senses = [new() { Id = Guid.NewGuid() }] });
+
+        var changes = await PublishedBy(() => _api.SetCustomFieldTexts<Sense>(entry.Id, entry.Senses[0].Id, [new(Guid.NewGuid(), "en", new RichString("text"))]));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
+
     /// <summary>The words that link to the sense show its entry, but aren't changed themselves</summary>
     [Theory]
     [InlineData(true)]

@@ -2646,5 +2646,99 @@
       "6e0f8a52-b9d4-4173-9c3e-f7a2d1b05c68"
     ],
     "EntityId": "f41d2c7a-3e96-4b08-a7f5-85c0b9e6d213"
+    "$type": "delete:CustomFieldDefinition",
+    "$type": "SetCustomFieldText:Entry",
+    "Ws": "xsi",
+    "Text": {
+      "Spans": [
+        {
+    "Ws": "pbs",
+          "Bold": "On",
+          "FontSize": 572836594,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+          ]
+        },
+        {
+          "Text": "logistical",
+          "Ws": "gmz",
+          "Bold": "Invert",
+          "FontSize": -295253521,
+          "ForeColor": "#00FFFF",
+          "Tags": [
+          ]
+        }
+      ]
+    },
+    "$type": "SetCustomFieldText:Sense",
+          "Ws": "bvf",
+          "Text": "SMTP",
+          "Text": "JSON",
+          "Ws": "nud",
+          "Bold": "Off",
+          "FontSize": 1423528432,
+          "ForeColor": "#0000FF",
+          "Ws": "zsa",
+          "FontSize": -176966429,
+          "ForeColor": "#A52A2A",
+    "$type": "SetCustomFieldText:ExampleSentence",
+          "Ws": "weu",
+    "Ws": "ddd",
+          "FontSize": -1972816319,
+          "Ws": "kbz",
+    "$type": "CreateCustomFieldDefinitionChange",
+    "$type": "EditCustomFieldDefinitionChange",
+    "Class": "networks",
+    "Type": "purple",
+    "Name": "leverage",
+    "Label": "Usability",
+    "Help": "Spring",
+    "WsSelector": 1801105310,
+    "ValuesAreSynced": true,
+    "Help": "3rd generation",
+    "WsSelector": -589603055,
+    "ValuesAreSynced": true,
+    "Label": "Hollow",
+    "EntityId": "bcbb0f50-809b-043a-6f86-669c734148d2"
+    "EntityId": "94f89d60-d81f-7de0-79c2-614d35133349"
+    "EntityId": "fe13bb0e-b2c8-fd99-4dce-deee552b9797"
+    "FieldId": "38e379d6-4e2e-c5c1-e700-edc8586573d0",
+            "8411020a-cd45-681f-d478-79ba04337754"
+          ]
+        },
+        {
+          "Text": "Generic Cotton Car",
+            "b1cbb976-2117-d41c-deff-1bc751a66425"
+          ]
+        }
+      ]
+    },
+    "EntityId": "847fa9b6-884a-3d8f-3fda-e426294d04dd"
+  },
+  {
+    "FieldId": "784f5e29-ba92-1e47-8e8c-6f060c0d42f7",
+          "Text": "Generic Cotton Chair",
+            "74f08677-4bdd-be00-d73a-f3543bd882a7"
+            "7dcbf07c-aba8-de63-1f28-cc4e07eb7afc"
+          ]
+        }
+      ]
+    },
+    "EntityId": "0f090f7b-e964-71d6-d191-795006777d56"
+  },
+  {
+    "FieldId": "6170d5e8-797d-8877-1420-231c2dfe8b66",
+          "FontSize": -1650164098,
+            "8a05deee-a9de-97f2-cf0c-bc051054f928"
+          ]
+        },
+        {
+          "Text": "Small Soft Chicken",
+            "87e84d02-779f-b0d4-363e-37ab680d2369"
+          ]
+        }
+      ]
+    },
+    "EntityId": "591f6de6-8f95-e8b4-5174-4cbcf862fd5f"
   }
 ]

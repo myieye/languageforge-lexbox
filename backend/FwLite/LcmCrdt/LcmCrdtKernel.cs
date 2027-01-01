@@ -59,6 +59,8 @@ public static class LcmCrdtKernel
     /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
     public const int HomographsModelVersion = LinksModelVersion;
 
+    public const int CustomFieldsModelVersion = 4;
+    /// <summary>The next free number on this branch. Planned to be released as 5, after the links between entries.</summary>
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -122,6 +124,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtCustomFieldApi>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -432,7 +435,8 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
                         json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
-            });
+            })
+            .Add<CustomFieldDefinition>();
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
         // (see model versions below); the default Throw would stop every older client from syncing.
@@ -552,7 +556,14 @@ public static class LcmCrdtKernel
                 .Change<MoveExampleSentenceToSenseChange>()
                 .Change<CreateCommentThreadChange>()
                 //a new entry can leave its homograph number to the replay
-                .Change<CreateEntryChange>());
+                .Change<CreateEntryChange>())
+            .Add(CustomFieldsModelVersion, "Custom fields", v => v
+                .Change<CreateCustomFieldDefinitionChange>()
+                .Change<EditCustomFieldDefinitionChange>()
+                .Change<DeleteChange<CustomFieldDefinition>>()
+                .Change<SetCustomFieldTextChange<Entry>>()
+                .Change<SetCustomFieldTextChange<Sense>>()
+                .Change<SetCustomFieldTextChange<ExampleSentence>>())
 
         // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
         CopiedDataReactions.Register(config.Reactions);

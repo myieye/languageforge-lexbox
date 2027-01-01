@@ -159,6 +159,25 @@ describe('updateEntry compare-and-swap', () => {
       expect.objectContaining({variantOf: [link]}), expect.objectContaining({variantOf: []}));
   });
 
+  it('keeps custom fields a plugin leaves out on every level, but lets it change them', async () => {
+    const values = (text: string) => ({texts: {field: {en: {spans: [{text, ws: 'en'}]}}}});
+    const entryWith = (customFields: (level: string) => unknown) => makeEntry({
+      customFields: customFields('entry'),
+      senses: [{id: 's', entryId: ENTRY_ID, gloss: {}, customFields: customFields('sense'),
+        exampleSentences: [{id: 'x', senseId: 's', sentence: {}, customFields: customFields('example')}]}],
+    } as unknown as Partial<IEntry>);
+    const current = entryWith(values);
+    const api = makeApi({getEntry: vi.fn(() => Promise.resolve(current))});
+    const adapter = makeAdapter({api, confirmWrite: () => Promise.resolve(true)});
+
+    const old = entryWith(() => undefined);
+    await adapter.handle('updateEntry', [old, {...old, lexemeForm: {seh: 'yumba'}}]);
+    expect(api.updateEntry).toHaveBeenLastCalledWith(current, {...current, lexemeForm: {seh: 'yumba'}});
+
+    await adapter.handle('updateEntry', [current, entryWith(() => ({texts: {}}))]);
+    expect(api.updateEntry).toHaveBeenLastCalledWith(current, entryWith(() => ({texts: {}})));
+  });
+
   it('rejects with conflict when before does not match the current entry (fabricated or stale)', async () => {
     // DB actually holds "precious data"; the plugin claims before was "cat" to disguise the overwrite.
     const api = makeApi({getEntry: vi.fn(() => Promise.resolve(makeEntry({citationForm: {seh: 'precious data'}})))});

@@ -1601,6 +1601,11 @@ components:
           type: string
           format: date-time
           nullable: true
+    CustomFieldValues:
+      type: object
+      properties:
+        texts:
+          type: object
     Entry:
       type: object
       properties:
@@ -1655,6 +1660,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Publication'
+        customFields:
+          oneOf:
+            - enum:
+                - null
+              nullable: true
+            - $ref: '#/components/schemas/CustomFieldValues'
     ExampleSentence:
       type: object
       properties:
@@ -1673,6 +1684,12 @@ components:
                 - null
               nullable: true
             - $ref: '#/components/schemas/RichString'
+        customFields:
+          oneOf:
+            - enum:
+                - null
+              nullable: true
+            - $ref: '#/components/schemas/CustomFieldValues'
         senseId:
           type: string
           format: uuid
@@ -2012,6 +2029,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Picture'
+        customFields:
+          oneOf:
+            - enum:
+                - null
+              nullable: true
+            - $ref: '#/components/schemas/CustomFieldValues'
     ServerCommit:
       required:
         - id
