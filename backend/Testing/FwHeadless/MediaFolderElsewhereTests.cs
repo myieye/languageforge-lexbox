@@ -21,6 +21,9 @@ using MiniLcm.Media;
 using MiniLcm.Models;
 using Moq;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 using Testing.Fixtures;
 using MediaFile = LexCore.Entities.MediaFile;
@@ -319,6 +322,40 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         await Sync();
         (await MediaOf(_fwLite, word)).Should().Be(media);
         (await Rows()).Where(r => before.Any(b => b.Id == r.Id && !r.Filename.Contains("plugin"))).Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+    }
+
+    [Fact]
+    public async Task FilesThatVanishWithTheirLinksLeft_KeepThem_InCategoriesPronunciationsAndCustomFields()
+    {
+        foreach (var name in new[] { "noun.wav", "said.wav", "custom.wav", "unused.wav" })
+            await File.WriteAllTextAsync(Path.Combine(LinkedFiles, "AudioVisual", name), name);
+        var word = AddWordInFieldWorks("word");
+        var noun = Guid.NewGuid();
+        var customField = new FieldDescription(Cache) { Class = LexSenseTags.kClassId, Name = "recorded", Type = CellarPropertyType.MultiUnicode, WsSelector = WritingSystemServices.kwsVernAnals };
+        EditInFieldWorks(() =>
+        {
+            customField.UpdateCustomField();
+            var services = Cache.ServiceLocator;
+            services.GetInstance<IPartOfSpeechFactory>().Create(noun, Cache.LangProject.PartsOfSpeechOA).Name.set_String(AudioWsHandle, "noun.wav");
+            var entry = services.GetInstance<ILexEntryRepository>().GetObject(word);
+            Cache.DomainDataByFlid.SetMultiStringAlt(entry.SensesOS[0].Hvo, customField.Id, AudioWsHandle, TsStringUtils.MakeString("custom.wav", AudioWsHandle));
+            var pronunciation = services.GetInstance<ILexPronunciationFactory>().Create();
+            entry.PronunciationsOS.Add(pronunciation);
+            var media = services.GetInstance<ICmMediaFactory>().Create();
+            pronunciation.MediaFilesOS.Add(media);
+            var folder = DomainObjectServices.FindOrCreateFolder(Cache, LangProjectTags.kflidMedia, CmFolderTags.LocalMedia);
+            media.MediaFileRA = DomainObjectServices.FindOrCreateFile(folder, Path.Combine(LinkedFiles, "AudioVisual", "said.wav"));
+        });
+        await Sync();
+        var recording = (await _fwLite.GetPartOfSpeech(noun))!.Name[AudioWs];
+        recording.Should().NotBe(MediaUri.NotFoundString);
+
+        Directory.Delete(Path.Combine(LinkedFiles, "AudioVisual"), true);
+        await Sync();
+
+        (await _fwLite.GetPartOfSpeech(noun))!.Name[AudioWs].Should().Be(recording);
+        (await Rows()).Select(r => Path.GetFileName(r.Filename)).Should()
+            .BeEquivalentTo("word.png", "word.wav", "noun.wav", "said.wav", "custom.wav");
     }
 
     /// <summary>FieldWorks stores every link as NFD, and finds the file under either spelling</summary>
