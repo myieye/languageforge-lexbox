@@ -525,6 +525,22 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Note(_ben, words.Into)).Should().Be("of the merged; LATE");
     }
 
+    /// <summary>He got the merge nearby, and then took a part of its text out. Only the order of arrival says that he knew it</summary>
+    [Fact]
+    public async Task WhatHeTookOutAfterTheMergeCameNearby_DoesNotComeBackWithLexbox()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "of the merged");
+        await SyncAll();
+        await Merge(_ann.Api, words, note: "of the merged");
+        await SyncNearby(_ben, _ann);
+        await Sync(_ann, _server);
+        await SetNote(_ben, words.Into, "his");
+        await Sync(_ben, _server);
+        (await Note(_ben, words.Into)).Should().Be("his");
+    }
+
     /// <param name="isOnLexbox">whether he has uploaded it before she uploads the merge</param>
     [Theory]
     [InlineData(false)]
