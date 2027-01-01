@@ -748,6 +748,23 @@ public abstract class UpdateEntryTestsBase : MiniLcmTestBase
         saved.CitationForm["en"].Should().Be("theirs too");
     }
 
+    /// <summary>Links that go are the first step of a save</summary>
+    [Fact]
+    public async Task UpdateEntry_ThatFailsAfterALinkWasTakenOff_KeepsTheLink()
+    {
+        var complexForm = await Api.CreateEntry(new() { LexemeForm = { ["en"] = "complex form" } });
+        await Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, (await Api.GetEntry(Entry1Id))!));
+        var before = (await Api.GetEntry(complexForm.Id))!;
+        var after = before.Copy();
+        after.Components.Clear();
+        after.LexemeForm["en"] = "changed";
+        after.ComplexFormTypes.Add(new() { Id = Guid.NewGuid(), Name = new() { ["en"] = "not there" } });
+
+        await FluentActions.Awaiting(() => Api.UpdateEntry(before, after)).Should().ThrowAsync<Exception>();
+
+        (await Api.GetEntry(complexForm.Id)).Should().BeEquivalentTo(before);
+    }
+
     /// <summary>FieldWorks loses a text of only a space when the project is opened again</summary>
     [Theory]
     [InlineData("")]
