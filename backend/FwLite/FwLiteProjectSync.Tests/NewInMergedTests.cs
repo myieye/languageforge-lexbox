@@ -249,6 +249,23 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Note.Should().BeEmpty();
     }
 
+    /// <summary>Somebody adds something and deletes only that again, also late</summary>
+    [Fact]
+    public async Task WhatSomebodyAddedAndDeleted_StaysDeleted()
+    {
+        await AddSense(_device.Api, "A", Sense("new", "example"));
+        await _device.Api.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = New("new example"), Sentence = { { "en", new("new", "en") } } });
+        await Component(_device.Api, "C", "A");
+        await _device.Api.DeleteSense(Id("A"), Id("new"));
+        await _device.Api.DeleteExampleSentence(Id("A"), Id("a1"), Id("new example"));
+        await _device.Api.DeleteComplexFormComponent((await Entry(_device.Api, "C")).Components.Single());
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Sync();
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be(Merged);
+    }
+
     /// <summary>Two people made the same link, so only one of the two counted. It was deleted before the merge</summary>
     [Fact]
     public async Task ALinkThatWasDeletedLongAgo_DoesntComeBack()
