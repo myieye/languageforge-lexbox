@@ -18,6 +18,9 @@ const projectView = vi.hoisted(() => vi.fn());
 vi.mock('./ProjectView.svelte', () => ({default: projectView}));
 projectView.mockImplementation(() => useProjectContext());
 
+const bringBackDrafts = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock('$lib/entry-editor/kept-drafts', async (original) => ({...await original<object>(), bringBackDrafts}));
+
 describe('DotnetProjectView', () => {
   let view: ReturnType<typeof mount> | undefined;
   afterEach(async () => {
@@ -53,7 +56,8 @@ describe('DotnetProjectView', () => {
     const invokeMethodAsync = vi.fn(() => Promise.resolve('result'));
     // A class instance like the real one, since $state would wrap a plain object in its own proxy
     const service = new (class { invokeMethodAsync = invokeMethodAsync; })() as unknown as DotNet.DotNetObject;
-    const scope: IProjectScope = {projectName: 'Open project', miniLcm: service, historyService: service, syncService: service, mediaFilesService: service};
+    const scope: IProjectScope = {projectName: 'Open project', miniLcm: service, historyService: service, syncService: service, mediaFilesService: service,
+      projectData: {lastUserId: 'user'} as IProjectScope['projectData']};
     setupServiceProvider();
     setupBrowserAppServices();
     window.lexbox.ServiceProvider.setService(DotnetService.ProjectServicesProvider, {
@@ -84,6 +88,18 @@ describe('DotnetProjectView', () => {
     void context.syncService?.getSyncStatus();
     void context.mediaFilesService?.allResources();
     expect(invokeMethodAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['crdt', 'fwdata'] as const)('has the drafts of its user back before anything of a %s project can be edited', async (type) => {
+    let finish = () => {};
+    bringBackDrafts.mockClear().mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    mountOpenProject(type);
+    const context = projectView.mock.results[0].value as ProjectContext;
+    await vi.waitFor(() => expect(bringBackDrafts).toHaveBeenCalledExactlyOnceWith(`${type}:open-project`, 'user'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(context.maybeApi).toBeUndefined();
+    finish();
+    await vi.waitFor(() => expect(context.maybeApi).toBeDefined());
   });
 
   it('leaves nothing unsaved behind once the open project is deleted in another window', async () => {

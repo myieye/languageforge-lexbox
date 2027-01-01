@@ -1,12 +1,13 @@
 import {untrack} from 'svelte';
 import {SvelteMap} from 'svelte/reactivity';
 
+import {keepDrafts} from './kept-drafts';
 import {tryStorage} from '$lib/utils/try-storage';
 import {useProjectContext} from '$project/project-context.svelte';
 
 /**
- * What was typed but not handed in, by the id of what it is about. Only on this device: it survives a reload, but not
- * closing the tab or app.
+ * What was typed but not handed in, by the id of what it is about. Only on this device, where it survives a reload and,
+ * by `bringBackDrafts`, closing the tab or app.
  */
 export class Drafts<T> {
   readonly #changed = new SvelteMap<string, [string, T][]>();
@@ -66,8 +67,11 @@ export class Drafts<T> {
     const user = untrack(this.user);
     this.#changed.set(this.#keyOf(user), drafts);
     if (user) this.#changed.set(this.#keyOf(), []);
+    const json = JSON.stringify(drafts);
+    keepDrafts(this.#keyOf(user), json);
+    if (user) keepDrafts(this.#keyOf(), '[]');
     tryStorage((storage) => {
-      storage.setItem(this.#keyOf(user), JSON.stringify(drafts));
+      storage.setItem(this.#keyOf(user), json);
       if (user) storage.removeItem(this.#keyOf());
     });
   }
