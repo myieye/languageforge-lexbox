@@ -29,6 +29,8 @@ public static class TwinPlans
         ["Link with its place twice"] = ["add e4", "add e5", "link e4 to e5, alone, with its place", "again"],
         ["Complex form type taken off and undone"] = ["add e4", "put t1 on e4", "put t2 on e4", "take t1 off e4", "undo"],
         ["Order of complex forms"] = ["add e4", "add e5, sense s4", "add e6, sense s5", "link s4 to e4", "add e10, lexeme ar onlymark", "link s4 to e10 & link s5 to e10"],
+        ["Component twice after merges"] = ["add e4", "add e5, in e4", "add e6", "add e7", "put t2 on e7", "add e8, in e7", "merge e8 into e6", "merge e4 into e7", "merge e6 into e5"],
+        ["Homographs in another order after a merge"] = ["add e4, citation seh Ab", "add e5, citation seh abc", "add e6, lexeme seh Ab", "merge e5 into e4"],
         ["Link and its type undone"] = ["add e4", "add e5", "link e4 to e5", "undo"],
         ["Homograph undone"] = ["add e4, lexeme seh ab", "add e5, lexeme seh ab", "set lexeme seh of e5 to b", "undo"],
         ["Homographs without text"] = ["add e5, lexeme seh a", "add e6, lexeme seh ab", "set lexeme seh of e5 to none", "set lexeme seh of e6 to none, as patch"],

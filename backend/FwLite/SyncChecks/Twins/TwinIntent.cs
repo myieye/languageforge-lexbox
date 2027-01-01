@@ -81,7 +81,8 @@ public partial class TwinSide
                 foreach (var (field, texts) in source.CustomFields?.Texts ?? [])
                 {
                     var own = (target.CustomFields ??= new()).Texts;
-                    if (!own.ContainsKey(field)) own[field] = texts.Copy();
+                    if (!own.TryGetValue(field, out var value)) own[field] = texts.Copy();
+                    else foreach (var (ws, text) in texts) value.TryAdd(ws, text);
                 }
                 // What was linked to the word that is gone is linked to the one that stays, once, and not to itself
                 target.Components.AddRange(source.Components);
