@@ -241,7 +241,8 @@ The next job clones whatever is in the repo by then, but only merges it if it ha
 FwHeadless always takes a project's files from `LinkedFiles` in the project's folder, because Send/Receive only carries
 those. In FieldWorks a user can choose another folder for linked files (`LinkedFilesRootDir`), but that folder is on their
 computer. While it is somewhere else, files that are added in FieldWorks don't reach FW Lite, and FieldWorks doesn't see
-files from FW Lite, because those arrive in the project's folder. Existing files and links stay.
+files from FW Lite, because those arrive in the project's folder. Existing files and links stay, also when FieldWorks leaves
+the files where they are and gives the pictures a full path on that computer.
 
 A file that vanished from the repository is only deleted in FW Lite if nothing uses it any more, in FieldWorks or on a device. Otherwise
 its link stays, and a device that has the file is asked to upload it again.

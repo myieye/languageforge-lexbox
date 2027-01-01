@@ -22,7 +22,10 @@ public class LexboxFwDataMediaAdapter(IOptions<FwHeadlessConfig> config, MediaFi
         // not-yet-uploaded binary, so the file may legitimately be absent while the reference is still valid.
         // A path with a row (pending or backed) resolves to its MediaUri; a path with neither row nor file
         // reads back as the not-found sentinel, same as the no-row case did before.
-        var mediaFile = mediaFileService.FindMediaFile(config.Value.LexboxProjectId(cache), path);
+        var projectId = config.Value.LexboxProjectId(cache);
+        var mediaFile = mediaFileService.FindMediaFile(projectId, path);
+        if (mediaFile is null && MediaFilePath.OfFileThatStayed(path, LinkedFilesFolder(cache)) is { } ourPath && ourPath != path)
+            mediaFile = mediaFileService.FindMediaFile(projectId, ourPath);
         return mediaFile is null ? MediaUri.NotFound : MediaUriForMediaFile(mediaFile);
     }
 

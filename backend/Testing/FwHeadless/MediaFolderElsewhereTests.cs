@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using FluentAssertions;
 using FwDataMiniLcmBridge;
@@ -22,6 +23,7 @@ using MiniLcm.Models;
 using Moq;
 using SIL.LCModel;
 using SIL.LCModel.Core.Cellar;
+using SIL.LCModel.Core.KernelInterfaces;
 using SIL.LCModel.Core.Text;
 using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
@@ -142,6 +144,15 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         return entry.Guid;
     }
 
+    private ICmPicture FieldWorksPicture(Guid word) => Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(word).SensesOS[0].PicturesOS.Single();
+
+    /// <summary>On Linux liblcm can't store every Windows path, but it reads them</summary>
+    private void SetPathLikeWindows(Guid word, string path)
+    {
+        var file = FieldWorksPicture(word).PictureFileRA;
+        file.GetType().GetField("m_InternalPath", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(file, path);
+    }
+
     private void RemoveMediaInFieldWorks(Guid word)
     {
         EditInFieldWorks(() =>
@@ -182,6 +193,8 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
     [Theory]
     [InlineData(UserFolder)]
     [InlineData(@"C:\Users\somebody\Media")]
+    [InlineData(@"D:\Media")]
+    [InlineData(@"\\office\media")]
     [InlineData("%MyDocuments%/Media")]
     [InlineData("%proj%/Media")]
     [InlineData("%proj%/linkedfiles/")]
@@ -204,11 +217,15 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         (await Resources()).Should().BeEquivalentTo(rows);
     }
 
-    [Fact]
-    public async Task ARecordingAndAPictureFromFwLite_ReachFieldWorksAndStay()
+    [Theory]
+    [InlineData(UserFolder)]
+    [InlineData(@"C:\Users\somebody\Media")]
+    [InlineData(@"D:\Media")]
+    [InlineData(@"\\office\media")]
+    public async Task ARecordingAndAPictureFromFwLite_ReachFieldWorksAndStay(string folder)
     {
         var word = AddWordInFieldWorks("word");
-        ChooseFolder(UserFolder);
+        ChooseFolder(folder);
         await Sync();
         var setting = Cache.LangProject.LinkedFilesRootDir;
 
@@ -321,6 +338,116 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
         var back = await SyncedMediaOf(word);
         (await MediaOf(_fwData, word)).Should().Be(back);
         (await Rows()).Where(r => back.Recording.EndsWith($"{r.Id}") || back.Picture.EndsWith($"{r.Id}")).Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+    }
+
+    /// <summary>FieldWorks asks what to do with the files. When they stay where they are, pictures get the full path of that computer.</summary>
+    [Theory]
+    [InlineData(@"C:\ProgramData\SIL\FieldWorks\Projects\Our words\LinkedFiles\Pictures\word.png")]
+    [InlineData(@"D:\words\linkedfiles\Pictures\word.png")]
+    [InlineData(@"\\office\projects\words\LinkedFiles\Pictures\word.png")]
+    [InlineData("/home/somebody/words/LinkedFiles/Pictures/word.png")]
+    public async Task APictureThatStaysInTheProjectsFolder_KeepsItsLink(string fullPath)
+    {
+        var word = AddWordInFieldWorks("word");
+        await Sync();
+        var media = await SyncedMediaOf(word);
+
+        ChooseFolder(@"E:\Media");
+        SetPathLikeWindows(word, fullPath);
+        await Sync();
+        var entry = (await _fwLite.GetEntry(word))!;
+        var captioned = entry.Senses[0].Pictures[0].Copy();
+        captioned.Caption["en"] = new RichString("from FW Lite", "en");
+        await _fwLite.UpdatePicture(word, entry.Senses[0].Id, entry.Senses[0].Pictures[0], captioned);
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+        (await MediaOf(_fwData, word)).Should().Be(media);
+        FieldWorksPicture(word).Caption.get_String(Cache.DefaultAnalWs).Text.Should().Be("from FW Lite");
+        FieldWorksPicture(word).PictureFileRA.InternalPath.Should().Be(fullPath.Replace('\\', '/'), "FieldWorks needs it");
+
+        // the folder is the usual one again, the file vanishes, and the picture stays
+        ChooseFolder(LinkedFiles);
+        File.Delete(Path.Combine(LinkedFiles, "Pictures", "word.png"));
+        await Sync();
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+    }
+
+    [Fact]
+    public async Task APictureFromAnyOtherFolder_HasNoFile()
+    {
+        var word = AddWordInFieldWorks("word");
+        SetPathLikeWindows(word, @"C:\Users\somebody\Pictures\word.png");
+
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Picture.Should().Be(MediaUri.NotFoundString);
+    }
+
+    /// <summary>What the server did with a Windows path before it ignored the setting: it deleted the files, and then the merge failed</summary>
+    [Fact]
+    public async Task DeletedFilesWhoseLinksAreLeft_ComeBackWithTheNextSync()
+    {
+        var word = AddWordInFieldWorks("word");
+        await Sync();
+        var before = await SyncedMediaOf(word);
+        ChooseFolder(@"C:\Users\somebody\Media");
+        await Get<LexBoxDbContext>().Files.Where(f => f.ProjectId == _projectId).ExecuteDeleteAsync();
+        foreach (var resource in await Resources()) await Get<LcmMediaService>().DeleteResource(resource);
+
+        await Sync();
+
+        var media = await SyncedMediaOf(word);
+        media.Should().NotBe(before);
+        (await MediaOf(_fwData, word)).Should().Be(media);
+        (await Resources()).Should().BeEquivalentTo([new MediaUri(media.Recording).FileId, new MediaUri(media.Picture).FileId]);
+    }
+
+    /// <summary>Everywhere that FW Lite shows recordings</summary>
+    [Theory]
+    [InlineData("lexeme form")]
+    [InlineData("gloss")]
+    [InlineData("definition")]
+    [InlineData("example")]
+    [InlineData("translation")]
+    [InlineData("caption")]
+    [InlineData("part of speech")]
+    public async Task AVanishedRecording_KeepsItsLink(string field)
+    {
+        var word = AddWordInFieldWorks("word");
+        var recording = Path.Combine(LinkedFiles, "AudioVisual", "other.wav");
+        File.WriteAllText(recording, "other");
+        EditInFieldWorks(() =>
+        {
+            var services = Cache.ServiceLocator;
+            var entry = services.GetInstance<ILexEntryRepository>().GetObject(word);
+            var sense = entry.SensesOS[0];
+            var example = services.GetInstance<ILexExampleSentenceFactory>().Create();
+            sense.ExamplesOS.Add(example);
+            var translation = services.GetInstance<ICmTranslationFactory>().Create(example, services.GetInstance<ICmPossibilityRepository>().GetObject(CmPossibilityTags.kguidTranFreeTranslation));
+            var partOfSpeech = services.GetInstance<IPartOfSpeechFactory>().Create();
+            Cache.LangProject.PartsOfSpeechOA.PossibilitiesOS.Add(partOfSpeech);
+            partOfSpeech.Name.set_String(Cache.DefaultAnalWs, "noun");
+            IMultiAccessorBase text = field switch
+            {
+                "lexeme form" => entry.LexemeFormOA.Form,
+                "gloss" => sense.Gloss,
+                "definition" => sense.Definition,
+                "example" => example.Example,
+                "translation" => translation.Translation,
+                "caption" => sense.PicturesOS[0].Caption,
+                _ => partOfSpeech.Name
+            };
+            text.set_String(AudioWsHandle, "other.wav");
+        });
+        await Sync();
+        var row = (await Rows()).Single(r => r.Filename.EndsWith("other.wav"));
+
+        File.Delete(recording);
+        await Sync();
+
+        (await Rows()).Select(r => r.Id).Should().Contain(row.Id);
+        (await Resources()).Should().Contain(row.Id);
     }
 
     [Fact]
