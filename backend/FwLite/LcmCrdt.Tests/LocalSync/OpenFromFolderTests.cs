@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
+using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using FwLiteShared.Services;
 using LcmCrdt.Changes.Comments;
@@ -102,6 +103,20 @@ public class OpenFromFolderTests : IAsyncLifetime
 
         existsWhileDownloading.Should().BeFalse();
         projects.ProjectExists("sena-3").Should().BeTrue();
+    }
+
+    // Working out which entry each of a whole dictionary's senses and examples belongs to took longer than the download
+    [Fact]
+    public async Task ADownloadDoesNotAnnounceEveryEntryAsChanged()
+    {
+        await _source.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        var events = new List<IFwEvent>();
+        using var _ = _otherDevice.GetService<GlobalEventBus>().OnGlobalEvent.Subscribe(e => events.Add(e is ProjectEvent projectEvent ? projectEvent.Event : e));
+
+        await OpenOnOtherDevice();
+
+        events.OfType<EntriesChangedEvent>().Should().BeEmpty();
     }
 
     [Fact]
