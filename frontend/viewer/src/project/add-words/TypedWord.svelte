@@ -7,7 +7,7 @@
   import {useWritingSystemService} from '$project/data';
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
-  import {onDestroy, onMount} from 'svelte';
+  import {onDestroy, onMount, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import type {AddedWord, AddedWords} from './added-words.svelte';
   import {EMPTY_DRAFT, readDraft, storeDraft, takeOverDraft, type Draft} from './word-draft';
@@ -49,8 +49,6 @@
   let gone = false;
   onDestroy(() => {
     gone = true;
-    // What was removed isn't added again when the page is opened the next time
-    if (entered && !words.words.includes(entered)) setDraft({added: undefined});
     entered = resuming = undefined;
   });
   if (draft.word || draft.gloss) resumeDraft();
@@ -98,16 +96,25 @@
 
   function keepUpWith(word: AddedWord) {
     entered = word;
-    setDraft({added: textsOf(word)});
+    draftEntered();
     void word.answer.then(async () => {
       if (entered !== word) return;
-      setDraft({added: word.existing ? undefined : textsOf(word)});
+      draftEntered();
       if (word.existing?.length === 0) entered = undefined;
       // It becomes a word of its own under another id if somebody else filled in the one it was for
       await word.running;
-      if (entered === word && !word.existing) setDraft({added: textsOf(word)});
+      if (entered === word) draftEntered();
     });
   }
+
+  /** What was removed isn't added again at the next start, and what was put back is the same word */
+  function draftEntered() {
+    if (entered) setDraft({added: words.words.includes(entered) ? textsOf(entered) : undefined});
+  }
+  $effect(() => {
+    void words.words;
+    untrack(draftEntered);
+  });
 
   function textsOf({data}: AddedWord): StoredWord {
     return {...data, recording: undefined, photo: undefined, saved: undefined};

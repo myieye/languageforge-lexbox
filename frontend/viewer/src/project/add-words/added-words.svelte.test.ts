@@ -1095,6 +1095,20 @@ describe('nobody knows yet whether the dictionary has a typed word', () => {
     expect([...stored.values()][0].recording).toBeUndefined();
   });
 
+  it('a slip of the finger or the way back does not take one without a meaning off the device', async () => {
+    const words = open();
+    search('moto');
+    const word = words.begin('moto');
+    record(words, 100);
+    await words.stored;
+    const kept = () => [...stored.values()].map(({word, recording, removed}) => [word, !!recording, !!removed]);
+    expect(kept()).toEqual([['moto', false, false]]);
+    words.remove(word);
+    words.putBack();
+    await words.stored;
+    expect(kept()).toEqual([['moto', false, false]]);
+  });
+
   it('a photo was there first: the word is added, and says that the dictionary has it', async () => {
     const words = open();
     searches.set('ulimi', () => Promise.resolve([ulimi()]));
