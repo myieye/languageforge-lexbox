@@ -466,15 +466,19 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Where(_ben.Api, words)).Should().Be("hidden");
     }
 
-    [Fact]
-    public async Task WithLexbox_ItIsTakenAlongAfterAnInterruptedSync()
+    /// <param name="isTypedFirst">dated earlier than the merge, as if she could have seen it</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithLexbox_ItIsTakenAlongAfterAnInterruptedSync(bool isTypedFirst)
     {
         await CreateDevices();
         var words = await CreateSharedWords();
+        await _ben.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
+        if (isTypedFirst) await SetNote(_ben, words.Merged, Late);
         await Merge(_ann.Api, words);
         await Sync(_ann, _server);
-        await _ben.GetService<CurrentProjectService>().SetProjectSyncOrigin(new Uri("https://localhost"), Guid.NewGuid());
-        await SetNote(_ben, words.Merged, Late);
+        if (!isTypedFirst) await SetNote(_ben, words.Merged, Late);
         // The app is closed after this
         await _ben.DataModel.SyncWith(_server.DataModel);
         await SyncAll();
@@ -517,6 +521,55 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Note(_ann, words.Into)).Should().Be(Late);
     }
 
+    /// <summary>His text has the date of his own sync with Lexbox when it comes to her</summary>
+    [Fact]
+    public async Task WhatWasOnLexboxAlready_IsTakenAlongAfterAnInterruptedSyncNearby()
+    {
+        await CreateDevices();
+        var lexbox = await AddLexbox();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await Sync(_ben, lexbox);
+        await Merge(_ann.Api, words, note: "chosen");
+        // The app is closed after this
+        await _ann.DataModel.SyncWith(_ben.DataModel);
+        await Sync(_ann, lexbox);
+        (await Note(_ann, words.Into)).Should().Be("chosen; LATE");
+    }
+
+    /// <summary>The merge is dated later than what he wrote in the other word, and replaced it. She had not seen that</summary>
+    [Fact]
+    public async Task WhatHeWroteInTheOtherWord_IsKeptAfterAnInterruptedSync()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "of the merged");
+        await SyncAll();
+        await SetNote(_ben, words.Into, Late);
+        await Merge(_ann.Api, words, note: "of the merged");
+        await Sync(_ann, _server);
+        // The app is closed after this
+        await _ben.DataModel.SyncWith(_server.DataModel);
+        await Sync(_ben, _server);
+        (await Note(_ben, words.Into)).Should().Be("of the merged; LATE");
+    }
+
+    /// <summary>He got the merge nearby, and then took a part of its text out. Only the order of arrival says that he knew it</summary>
+    [Fact]
+    public async Task WhatHeTookOutAfterTheMergeCameNearby_DoesNotComeBackWithLexbox()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "of the merged");
+        await SyncAll();
+        await Merge(_ann.Api, words, note: "of the merged");
+        await SyncNearby(_ben, _ann);
+        await Sync(_ann, _server);
+        await SetNote(_ben, words.Into, "his");
+        await Sync(_ben, _server);
+        (await Note(_ben, words.Into)).Should().Be("his");
+    }
+
     /// <param name="isOnLexbox">whether he has uploaded it before she uploads the merge</param>
     [Theory]
     [InlineData(false)]
@@ -536,6 +589,42 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         if (isOnLexbox) await Sync(_ben, lexbox);
         await Sync(_ann, lexbox);
         (await Note(_ann, words.Into)).Should().Be("chosen");
+    }
+
+    /// <summary>He had his own text in the third word. Her merge comes first, so his does nothing and that text isn't there</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatHeMergedIntoAnotherWord_IsTakenAlongToWhereHerMergePutIt(bool sheSyncsFirst)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await Merge(_ann.Api, words, note: "chosen");
+        var (source, target) = ((await _ben.Api.GetEntry(words.Merged))!, (await _ben.Api.GetEntry(words.Third))!);
+        var result = target.Copy();
+        result.Note = new() { ["en"] = Text(Late) };
+        await _ben.Api.MergeEntries(source, target, result);
+        foreach (var device in sheSyncsFirst ? new[] { _ann, _ben, _ann } : [_ben, _ann, _ben]) await Sync(device, _server);
+        (await Note(_ann, words.Into)).Should().Be("chosen; LATE");
+        (await Note(_ben, words.Into)).Should().Be("chosen; LATE");
+    }
+
+    /// <summary>Somebody's later edit can arrive before an earlier one, after an upload that failed halfway</summary>
+    [Fact]
+    public async Task ATextIsTakenAlong_WhenOnlyALaterOneOfTheSameAuthorHadArrivedBeforeTheMerge()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await SetNote(_ben, words.Into, "seen");
+        await using var db = await _ben.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var later = (await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync()).MaxBy(c => c.CompareKey)!;
+        await ((ISyncable)_ann.DataModel).AddRangeFromSync([later]);
+        await Merge(_ann.Api, words);
+        await ((ISyncable)_server.DataModel).AddRangeFromSync([.. await db.Set<Commit>().AsNoTracking().Include(c => c.ChangeEntities).ToArrayAsync()]);
+        await Sync(_ann, _server);
+        (await Note(_ann, words.Into)).Should().Be("seen; LATE");
     }
 
     /// <summary>He has sent both, and neither is his: he can't know what she saw</summary>
@@ -607,6 +696,79 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (await Note(_ann, words.Into)).Should().Be(Late);
     }
 
+    /// <summary>What the app does in a sync with a device nearby</summary>
+    private static async Task<LateEdits[]> SyncNearby(MiniLcmApiFixture device, MiniLcmApiFixture host)
+    {
+        var results = await device.DataModel.SyncWith(host.DataModel);
+        var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
+        if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(host.DataModel);
+        return late.Edits;
+    }
+
+    /// <summary>It gets its sync date after the merge, but was there before</summary>
+    [Fact]
+    public async Task WhatSheLeftOutOfTheMerge_DoesNotComeBackWhenSheSyncsNearbyAfterLexbox()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, Late);
+        await SyncNearby(_ann, _ben);
+        await Merge(_ann.Api, words, note: "chosen");
+        await Task.Delay(1100);
+        await Sync(_ann, _server);
+        var told = await SyncNearby(_ann, _ben);
+        ((await Note(_ann, words.Into)), told.Length).Should().Be(("chosen", 0));
+    }
+
+    /// <summary>Then he sends nothing, and his text without a sync date looks as if his app had been closed after a sync</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatSheLeftOutOfTheMerge_DoesNotComeBackWhenSheUploadsWhatHeGaveHer(bool heStarts)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await (heStarts ? SyncNearby(_ben, _ann) : SyncNearby(_ann, _ben));
+        await Merge(_ann.Api, words, note: "chosen");
+        await Sync(_ann, _server);
+        var told = await Sync(_ben, _server);
+        ((await Note(_ben, words.Into)), told.Length).Should().Be(("chosen", 0));
+    }
+
+    /// <param name="isKnown">whether she had seen what he wrote in the other word</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatSheReplacedInTheOtherWord_DoesNotComeBackWhenSheUploadsWhatHeGaveHer(bool isKnown)
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ann, words.Merged, "of the merged");
+        await SyncAll();
+        await SetNote(_ben, words.Into, Late);
+        if (isKnown) await SyncNearby(_ben, _ann);
+        await Merge(_ann.Api, words, note: "of the merged");
+        await Sync(_ann, _server);
+        await Sync(_ben, _server);
+        // Otherwise nobody chose
+        (await Note(_ben, words.Into)).Should().BeOneOf(isKnown ? ["of the merged"] : ["LATE; of the merged", "of the merged; LATE"]);
+    }
+
+    [Fact]
+    public async Task WhatSheLeftOutOfTheMerge_DoesNotComeBackWhenTheClockWasAhead()
+    {
+        await CreateDevices();
+        var words = await CreateSharedWords();
+        await SetNote(_ben, words.Merged, Late);
+        await Sync(_ben, _server);
+        var received = (await _ann.DataModel.SyncWith(_server.DataModel)).MissingFromLocal;
+        await _ann.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow.AddDays(1), received.Select(c => c.Id));
+        await Merge(_ann.Api, words, note: "chosen");
+        await Sync(_ann, _server);
+        (await Note(_ann, words.Into)).Should().Be("chosen");
+    }
+
     private async Task<MiniLcmApiFixture> AddLexbox()
     {
         var lexbox = MiniLcmApiFixture.Create(seedWs: false);
@@ -651,13 +813,7 @@ public class LateWorkOnMergedTests : IAsyncLifetime
             (await Note(device, words.Into)).Should().Be("");
         }
 
-        async Task<LateEdits[]> SyncNearby(MiniLcmApiFixture device)
-        {
-            var results = await device.DataModel.SyncWith(_server.DataModel);
-            var late = await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote);
-            if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(_server.DataModel);
-            return late.Edits;
-        }
+        Task<LateEdits[]> SyncNearby(MiniLcmApiFixture device) => LateWorkOnMergedTests.SyncNearby(device, _server);
     }
 
     /// <summary>A first download or upload has all words in it</summary>

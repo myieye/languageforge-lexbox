@@ -1539,7 +1539,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         ];
         string[] partOfAMerge =
         [
-            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included", "DeleteWithMerged:Entry.Included", "DeleteWithMerged:Sense.Included",
+            "Merge:Entry.IntoId", "Merge:Sense.IntoId", "Merge:Entry.Included", "Merge:Sense.Included", "Merge:Entry.SeenCommits", "Merge:Sense.SeenCommits", "UndoMerge:Entry.IntoId", "UndoMerge:Sense.IntoId", "UndoMerge:Entry.Included", "UndoMerge:Sense.Included", "DeleteWithMerged:Entry.Included", "DeleteWithMerged:Sense.Included",
         ];
         string[] namesSomethingElse =
         [

@@ -272,7 +272,8 @@
     Edits: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
     Included: left out again,
-    IntoId: "00000000-0000-0000-0000-000000000000"
+    IntoId: "00000000-0000-0000-0000-000000000000",
+    SeenCommits: left out again
   },
   Merge:Sense: {
     $type: needed (JsonException),
@@ -280,7 +281,8 @@
     Edits: left out again,
     EntityId: "00000000-0000-0000-0000-000000000000",
     Included: left out again,
-    IntoId: "00000000-0000-0000-0000-000000000000"
+    IntoId: "00000000-0000-0000-0000-000000000000",
+    SeenCommits: left out again
   },
   MoveExampleSentenceToSenseChange: {
     $type: needed (JsonException),
