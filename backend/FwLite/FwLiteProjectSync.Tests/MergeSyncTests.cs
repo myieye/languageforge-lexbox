@@ -317,9 +317,10 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     /// <summary>Somebody who didn't know of the merge added a picture to a1. That brings a1 back beside b1, without its example, picture, comment and link</summary>
     /// <summary>B is a complex form and a variant of a1, which the merge puts into B itself. Neither side shows such a link, and it is there again when a1 leaves</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ALinkToAMeaningThatComesIntoTheLinkingWord_IsHiddenUntilItLeaves(bool inLite)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ALinkToAMeaningThatComesIntoTheLinkingWord_IsHiddenUntilItLeaves(bool inLite, bool syncedBefore)
     {
         await Component(FwData, "B", "A", "a1");
         await VariantLink(FwData, "B", "A", "a1");
@@ -329,7 +330,7 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
         if (inLite) await MergeInLite("A", "B");
         else MergeInFieldWorks("A", "B");
-        (await SyncTwice()).Should().NotContain("a1 B").And.NotContain("B>").And.NotContain("B~");
+        if (syncedBefore) (await SyncTwice()).Should().NotContain("a1 B").And.NotContain("B>").And.NotContain("B~");
 
         await (inLite ? Crdt : (IMiniLcmApi)FwData).MoveSense(Id("C"), Id("a1"), new BetweenPosition(null, null), MoveKind.Reparent);
         await Sync(); // FieldWorks lost the link when it merged, and gives a new complex form a type
