@@ -171,6 +171,44 @@ test('a word is there again after its window was closed', async ({context}) => {
   await expect((await openNewWord(await openProject(context))).form).toHaveValue('zzunfinished');
 });
 
+/** As WebKit does to what a closing window writes */
+function cutOffWrites(page: Page) {
+  return page.evaluate(() => {
+    const begin = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args: Parameters<typeof begin>) {
+      const transaction = begin.apply(this, args);
+      if (args[1] === 'readwrite') transaction.abort();
+      return transaction;
+    };
+  });
+}
+
+test('what a closing window could not write to the database any more is there again, once', async ({context}) => {
+  const first = await openProject(context);
+  await cutOffWrites(first);
+  await typeWord(first);
+  await first.close({runBeforeUnload: true});
+  await expect.poll(() => context.pages().length).toBe(0);
+
+  const [second, third] = await Promise.all([openProject(context), openProject(context)]);
+  const offered = await Promise.all([second, third].map(async (page) => (await openNewWord(page)).form.inputValue()));
+  expect(offered.sort()).toEqual(['', 'zzunfinished']);
+  expect(await second.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('drafts-closing')))).toEqual([]);
+});
+
+test('a word discarded in a closing window stays away', async ({context}) => {
+  const first = await openProject(context);
+  await typeWord(first);
+  await hide(first);
+  await expect.poll(() => stored(first)).toContain('zzunfinished');
+  await cutOffWrites(first);
+  await newWord(first).dialog.getByRole('button', {name: 'Cancel'}).click();
+  await expect(newWord(first).dialog).toBeHidden();
+  await first.close({runBeforeUnload: true});
+  await expect.poll(() => context.pages().length).toBe(0);
+  await expect((await openNewWord(await openProject(context))).form).toHaveValue('');
+});
+
 test('a word stays in its window while that is open, and goes to one other window after it', async ({context}) => {
   const first = await openProject(context);
   await typeWord(first);
