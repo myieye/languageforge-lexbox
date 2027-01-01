@@ -31,9 +31,12 @@ it has its own [help and documentation](https://software.sil.org/fieldworks/help
 
 The dictionary: words, meanings, definitions, example sentences, [variants](/fw-lite/variants),
 and the pictures and sound files that go with them. Other parts of a FieldWorks Classic project
+[look words up in a reversal index](/fw-lite/meaning-index) made in FieldWorks Classic, but not
+change the index. Other parts of a FieldWorks Classic project are not shown, and
 are not shown, and some dictionary fields, such as custom fields, aren't shown yet.
 files that go with them, and text in [custom fields](/fw-lite/custom-fields). Other parts of a
 FieldWorks Classic project are not shown, and some dictionary fields aren't shown yet.
+files that go with them. You can also
 
 ## Which devices can I use it on?
 

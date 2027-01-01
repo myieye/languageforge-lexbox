@@ -26,6 +26,8 @@ export type WritingSystemSelection =
   | 'first-analysis'
   | 'vernacular-analysis'
   | 'analysis-vernacular';
+type HeadwordSource = ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'morphType'>>;
+
 const symbol = Symbol.for('fw-lite-ws-service');
 export function useWritingSystemService(): WritingSystemService {
   const projectContext = useProjectContext();
@@ -149,6 +151,7 @@ export class WritingSystemService {
     return this.defaultVernacular?.exemplars;
   }
 
+  headword(entry: HeadwordSource, ws: string): string {
   headword(entry: ReadonlyDeep<Pick<IEntry, 'lexemeForm' | 'citationForm' | 'morphType'>>, ws: string): string {
     return this.#decorated(entry, ws) || '';
   }
@@ -172,7 +175,7 @@ export class WritingSystemService {
   }
 
   /** {@link viewBestHeadword} plus the writing system the headword came from, so a fallback can be labelled. */
-  viewBestHeadwordIn(entry: ReadonlyDeep<IEntry>, view: View, wsId?: string): {ws: IWritingSystem, value: string} | undefined {
+  viewBestHeadwordIn(entry: HeadwordSource, view: View, wsId?: string): {ws: IWritingSystem, value: string} | undefined {
     const viewWs = this.viewVernacularNoAudio(view);
     const preferred = wsId ? this.getWritingSystem(wsId, 'vernacular') : viewWs[0];
     const candidates = [...(preferred ? [preferred] : []), ...viewWs, ...this.vernacularNoAudio];
@@ -182,6 +185,7 @@ export class WritingSystemService {
     });
   }
 
+  #decorated(entry: HeadwordSource, ws: string): string | undefined {
   #decorated(entry: Parameters<WritingSystemService['headword']>[0], ws: string): string | undefined {
     // Citation forms should not be decorated with prefix/postfix tokens, only lexeme forms get decorated
     return entry.citationForm[ws] || this.#morphTypesService.decorate(entry.lexemeForm[ws], entry.morphType);
@@ -214,11 +218,11 @@ export class WritingSystemService {
     return writingSystems.find(ws => ws.wsId === wsId);
   }
 
-  firstGloss(sense: ReadonlyDeep<ISense>): string {
+  firstGloss(sense: ReadonlyDeep<Pick<ISense, 'gloss'>>): string {
     return this.first(sense.gloss, this.analysis) || '';
   }
 
-  firstDef(sense: ReadonlyDeep<ISense>): string {
+  firstDef(sense: ReadonlyDeep<Pick<ISense, 'definition'>>): string {
     return this.first(sense.definition, this.analysis) || '';
   }
 
@@ -244,7 +248,7 @@ export class WritingSystemService {
   }
 
   /** Gloss before definition, preferring the view's analysis writing systems. */
-  viewFirstGlossOrDef(sense: ReadonlyDeep<ISense>, view: View): string {
+  viewFirstGlossOrDef(sense: ReadonlyDeep<Pick<ISense, 'gloss' | 'definition'>>, view: View): string {
     const viewAnalysis = this.viewAnalysis(view).filter(ws => !ws.isAudio);
     return this.first(sense.gloss, viewAnalysis)
       || this.first(sense.definition, viewAnalysis)

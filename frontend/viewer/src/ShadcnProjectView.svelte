@@ -2,6 +2,7 @@
   import * as Sidebar from '$lib/components/ui/sidebar';
   import ProjectSidebar from './project/ProjectSidebar.svelte';
   import BrowseView from './project/browse/BrowseView.svelte';
+  import ReversalView from './project/reversal/ReversalView.svelte';
   import TasksView from './project/tasks/TasksView.svelte';
   import DashboardView from './project/dashboard/DashboardView.svelte';
   import {initViewService} from '$lib/views/view-service.svelte';
@@ -70,6 +71,9 @@
     <Sidebar.Inset class="flex-1 relative">
       <Route path="/browse">
         <BrowseView/>
+      </Route>
+      <Route path="/reversal">
+        <ReversalView/>
       </Route>
       <Route path="/tasks">
         {#if features.write}

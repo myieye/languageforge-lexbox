@@ -4,6 +4,7 @@ using LcmCrdt.Harmony;
 using LinqToDB;
 using LinqToDB.Async;
 using LinqToDB.EntityFrameworkCore;
+using MiniLcm.Culture;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony.Changes;
 using SystemTextJsonPatch;
@@ -52,6 +53,65 @@ public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
             join entry in repo.ReversalEntries on link.ReversalEntryId equals entry.Id
             select entry;
         foreach (var entry in await GetVisible(repo, entries)) yield return entry;
+    }
+
+    public async Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var counts = await repo.ReversalEntries
+            .GroupBy(e => e.WritingSystem)
+            .Select(g => new { WritingSystem = g.Key, Count = g.Count() })
+            .ToArrayAsyncLinqToDB();
+        // again in memory, because the codes can differ in case
+        return [.. counts.GroupBy(c => c.WritingSystem)
+            .Select(g => new ReversalIndex(g.Key, g.Sum(c => c.Count)))
+            .OrderBy(i => i.WritingSystem.Code, StringComparer.Ordinal)];
+    }
+
+    public async Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query, bool matchDiacritics)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var nodes = await repo.ReversalEntries
+            .Where(e => e.WritingSystem == writingSystem)
+            .Select(e => new ReversalIndexReader.Node(e.Id, e.ParentId, e.Form))
+            .ToArrayAsyncLinqToDB();
+        var comparer = repo.TextComparer(await repo.FindWritingSystem(writingSystem));
+        return ReversalIndexReader.Find(nodes, writingSystem, comparer, query, matchDiacritics);
+    }
+
+    public async Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, IReadOnlyCollection<Guid> ids)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        var entries = new Dictionary<Guid, ReversalEntry>();
+        var level = await repo.ReversalEntries
+            .Where(e => ids.Contains(e.Id) && e.WritingSystem == writingSystem)
+            .ToArrayAsyncLinqToDB();
+        while (true)
+        {
+            var parentIds = level.Where(e => entries.TryAdd(e.Id, e)).Select(e => (Guid?)e.Id).ToArray();
+            if (parentIds.Length == 0) break;
+            level = await repo.ReversalEntries
+                .Where(e => parentIds.Contains(e.ParentId) && e.WritingSystem == writingSystem)
+                .ToArrayAsyncLinqToDB();
+        }
+
+        var senseIds = entries.Values.SelectMany(e => e.SenseIds).Distinct().ToArray();
+        var words = await (
+            from sense in repo.Senses
+            join entry in repo.Entries on sense.EntryId equals entry.Id
+            where senseIds.Contains(sense.Id)
+            select new ReversalWord
+            {
+                EntryId = entry.Id,
+                SenseId = sense.Id,
+                LexemeForm = entry.LexemeForm,
+                CitationForm = entry.CitationForm,
+                MorphType = entry.MorphType,
+                HomographNumber = entry.HomographNumber,
+                Gloss = sense.Gloss,
+                Definition = sense.Definition,
+            }).ToArrayAsyncLinqToDB();
+        return ReversalIndexReader.ToRows(ids, entries.Values, words.ToDictionary(w => w.SenseId), writingSystem);
     }
 
     private static async Task<ReversalEntry[]> GetVisible(MiniLcmRepository repo, IQueryable<ReversalEntry> query)

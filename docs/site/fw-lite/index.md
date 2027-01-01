@@ -32,6 +32,8 @@ Download it from [lexbox.org/fw-lite](https://lexbox.org/fw-lite). See
 - [Merge two words](/fw-lite/merge-words): what to do when a word is in the
 - [Use custom fields](/fw-lite/custom-fields): see and change the fields your team added in
   FieldWorks Classic.
+- [Find a word by its meaning](/fw-lite/meaning-index): look up the words for something you
+  know in English or another language.
   dictionary twice, and how to find such words.
 - [Questions and answers](/fw-lite/faq): common questions, and how to get help.
 
