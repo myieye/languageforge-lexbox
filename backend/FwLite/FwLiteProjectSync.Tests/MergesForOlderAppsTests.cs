@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MiniLcm;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 
@@ -129,6 +130,52 @@ public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(f
         var result = await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
         result.CrdtChanges.Should().Be(0);
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb)");
+    }
+
+    /// <summary>What Lite moved out of the word before it deleted it still gets what FieldWorks did to it: an edit, a new picture, a deletion</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergedIntoAWordThatLiteDeleted_WhatLiteMovedOutOfItIsStillSynced(bool combined)
+    {
+        await CreateEntry(FwData, "D", Sense("d1", "ed"), Sense("d2", "ee", "ef"), Sense("d3"));
+        await SyncTwice();
+        await Crdt.MoveSense(Id("C"), Id("d2"), new BetweenPosition(Id("c1"), null), MoveKind.Reparent);
+        await Crdt.MoveSense(Id("C"), Id("d3"), new BetweenPosition(Id("d2"), null), MoveKind.Reparent);
+        await Crdt.MoveExampleSentence(Id("C"), Id("c1"), Id("ed"), new BetweenPosition(null, null), MoveKind.Reparent);
+        await Crdt.DeleteEntry(Id("D"));
+        FwData.Do(() =>
+        {
+            LexSense("d2").Gloss.SetAnalysisDefaultWritingSystem("edited");
+            LexSense("d2").ExamplesOS[1].Delete();
+            LexSense("d1").ExamplesOS[0].Example.SetVernacularDefaultWritingSystem("edited");
+        });
+        await AddPicture(FwData, "d2", "p");
+        await FwData.DeleteSense(Id("D"), Id("d3"));
+        MergeInFieldWorks("B", "D", combined ? [("b1", "d1")] : []);
+
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb) C(c1:ed d2:ee+p)");
+        var senses = (await Entry(Crdt, "C")).Senses;
+        senses[1].Gloss["en"].Should().Be("edited");
+        senses[0].ExampleSentences[0].Sentence["en"].GetPlainText().Should().Be("edited");
+    }
+
+    /// <summary>Links and the order of pictures: nothing is written, and what is linked to a word that is still there stays</summary>
+    [Fact]
+    public async Task MergedIntoAWordThatLiteDeleted_WithLinksAndPictures()
+    {
+        await AddPicture(FwData, "b1", "p");
+        await AddPicture(FwData, "c1", "q");
+        await Component(FwData, "A", "B");
+        await SyncTwice();
+        await Crdt.DeleteEntry(Id("C"));
+        MergeInFieldWorks("B", "C", ("b1", "c1"));
+        FwData.Do(() => LexSense("a1").Gloss.SetAnalysisDefaultWritingSystem("edited"));
+
+        var result = await Fixture.SyncService.SyncDryRun(Crdt, FwData, await SavedSnapshot());
+        result.CrdtDryRunRecords.Should().HaveCount(1, string.Join("\n", result.CrdtDryRunRecords));
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb+p) A>B");
+        (await Entry(Crdt, "A")).Senses[0].Gloss["en"].Should().Be("edited");
     }
 
     [Theory]
