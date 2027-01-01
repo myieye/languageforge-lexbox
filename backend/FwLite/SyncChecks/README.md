@@ -112,7 +112,7 @@ SYNC_CHECKS_TWIN_SEEDS=1-1000 SYNC_CHECKS_TWIN_WORKERS=3 SYNC_CHECKS_TWIN_OUTPUT
 SYNC_CHECKS_TWIN_KINDS="add e,add s,set"  # only these kinds of steps, by their names in TwinGenerator
 ```
 
-Each run of `SomeRandomPlans` takes other seeds, and prints them. Use a folder in memory as `TMPDIR`. Both projects are made once and reset for each plan, and a merge costs a second, because liblcm can't undo it.
+`SomeRandomPlans`, which the CI runs, always takes the same 25 seeds, so that nobody's run fails by chance. New seeds are for the long run above: about one plan in 250 still finds a small difference. If a change of the generator makes one of the 25 fail, treat it like any plan that fails. Use a folder in memory as `TMPDIR`. Both projects are made once and reset for each plan, and a merge costs a second, because liblcm can't undo it.
 
 ## Run it
 

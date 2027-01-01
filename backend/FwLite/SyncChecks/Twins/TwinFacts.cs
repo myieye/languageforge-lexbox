@@ -102,7 +102,7 @@ public static class TwinFacts
             Texts(e, "note", entry.Comment);
             facts[$"{e} publications"] = Set(publications.Except(entry.DoNotPublishInRC).Select(p => p.Guid));
             var complexForms = entry.EntryRefsOS.Where(r => r.RefType == LexEntryRefTags.krtComplexForm).ToArray();
-            // Proposed: FLEx can have several refs with the same type, and a merge keeps those of both words. Not one ref with a type twice
+            // FLEx can have several refs with the same type, and a merge keeps those of both words. Not one ref with a type twice
             var types = complexForms.SelectMany(r => r.ComplexEntryTypesRS).Select(t => t.Guid);
             facts[$"{e} types"] = Set(complexForms.Any(r => r.ComplexEntryTypesRS.Distinct().Count() < r.ComplexEntryTypesRS.Count) ? types : types.Distinct());
             // Proposed: a word keeps the link to a sense that was moved into it, and the bridge doesn't show it as long as the sense is there, like FwLite

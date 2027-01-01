@@ -43,21 +43,25 @@ public static class TwinKnownFailures
             [new(TwinsDiffer, "ws rename: WritingSystems.Vernacular.Abbreviation")], s => s.Last is ["ws", "rename", var ws, ..] && s.Flex.WritingSystems.Analysis.Any(w => w.WsId == ws) && s.Flex.WritingSystems.Vernacular.Any(w => w.WsId == ws)),
         new("Link placed twice", "A link that is there, sent again with its place behind another one, stores a new order although it is at that place.",
             [new(WroteNothingNew, "link s alone: FwLite stores SetOrderChange:ComplexFormComponent")], s => s.Steps[^2].Contains("with its place") && s.Before.Entries.Any(e => e.Components.Count > 1)),
-        new("First homograph undone", "Proposed: a word that gets its old headword back is the last of its homographs, and the other one is the first by now. FieldWorks corrects the numbers of both when one is written.",
+        new("First homograph undone", "A word that gets its old headword back is the last of its homographs, and the other one is the first by now. FieldWorks corrects the numbers of both when one is written.",
             [new(NotUndone, "undo set lexeme in FwLite: Entries.HomographNumber", 2)],
             s => s.Last is [TwinRun.Undo] && s.Before.Entries.Select(e => e.HomographNumber).Order().SequenceEqual(s.FwLite.Entries.Select(e => e.HomographNumber).Order())),
-        new("Type beside unspecified undone", "Proposed: meant. The first real type takes the place of \"unspecified\", which only stood beside another one because of a merge.",
+        new("Type beside unspecified undone", "Meant. The first real type takes the place of \"unspecified\", which only stood beside another one because of a merge.",
             [new(NotUndone, "undo take t in FwLite: Entries.ComplexFormTypes (missing)")],
             s => s.Last is [TwinRun.Undo] && s.Had("merge ") && s.Before.Entries.Any(e => e.ComplexFormTypes.Count > 1 && e.ComplexFormTypes.Any(t => t.Id == MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId))),
-        new("Type without components merged", "Proposed: small. MergeObject deletes the list of the word that stays if it has no components, and LexEntryMerge adds its types again, after those of the other word. Both have all types.",
-            [new(TwinsDiffer, "merge e: Entries.ComplexFormTypes (order)")], s => s.Last is ["merge", ..]),
-        new("Component after a merge of two complex forms", "Proposed: small. In FieldWorks the components of the two words stay in two lists, and one that is added without a place goes to the end of the first. Here it is the last of all.",
-            [new(TwinsDiffer, "link e alone: Entries.Components.ComponentEntryId", 2)], s => s.Had("merge ") && s.Last is ["link", ..]),
-        new("Order with a non-breaking space", "Proposed: small. FwLite only trims spaces from the headword that it sorts by, FieldWorks projects also invisible characters, as links do on both sides.",
+        new("Type without components merged", "Small. MergeObject deletes the list of the word that stays if it has no components, and LexEntryMerge adds its types again, after those of the other word. Both have all types.",
+            [new(TwinsDiffer, "merge e: Entries.ComplexFormTypes (order)")],
+            s => s.Last is ["merge", _, "into", var target] && s.Before.Entries.Any(e => e.Id == Id(target) && e is { Components: [], ComplexFormTypes.Count: > 0 })),
+        new("Component after a merge of two complex forms", "Small. In FieldWorks the components of the two words stay in two lists, and one that is added without a place goes to the end of the first. Here it is the last of all.",
+            [new(TwinsDiffer, "link e alone: Entries.Components.ComponentEntryId", 2)],
+            s => s.Had("merge ") && s.Last is ["link", ..] && Components(s.Flex).SetEquals(Components(s.FwLite))),
+        new("Order with a non-breaking space", "Small. FwLite only trims spaces from the headword that it sorts by, FieldWorks projects also invisible characters, as links do on both sides.",
             [new(TwinsDiffer, "list: the order")], s => s.Last is ["list" or "find", ..] && (s.Had(" nbsp") || s.Had(" rtlmark"))),
-        new("Homograph merged into a word without text", "Proposed: small, not traced to its cause. The word that stays gets its first headword, as the first of its homographs in FieldWorks and as the last in FwLite. The sync takes over FieldWorks' numbers.",
+        new("Homograph merged into a word without text", "Small. The word that stays gets its first headword. It is then the last of its homographs, but in FieldWorks the first if the other word had an allomorph of another order of morph types, such as a bound stem. The sync takes over FieldWorks' numbers.",
             [new(TwinsDiffer, "merge e: Entries.HomographNumber", 2)],
-            s => s.Last is ["merge", _, "into", var target] && s.Before.Entries.Any(e => e.Id == Id(target) && e.LexemeForm["seh"] + e.CitationForm["seh"] == "")
+            // A merge makes allomorphs too
+            s => s.Last is ["merge", _, "into", var target] && (s.Had("allomorph ") || s.Steps.Count(step => step.StartsWith("merge ")) > 1)
+                && s.Before.Entries.Any(e => e.Id == Id(target) && e.LexemeForm["seh"] + e.CitationForm["seh"] == "")
                 && s.Flex.Entries.Select(e => e.HomographNumber).Order().SequenceEqual(s.FwLite.Entries.Select(e => e.HomographNumber).Order())),
         new("Homographs without text", "liblcm also numbers words without any text, if their text was taken away. FwLite doesn't.",
             [new(TwinsDiffer, "set lexeme patch: Entries.HomographNumber", 2)], HaveNoText),
@@ -89,6 +93,9 @@ public static class TwinKnownFailures
         return s.Flex.Entries.Where(e => others.GetValueOrDefault(e.Id) != e.HomographNumber)
             .All(e => string.IsNullOrWhiteSpace(e.LexemeForm["seh"]) && string.IsNullOrWhiteSpace(e.CitationForm["seh"]));
     }
+
+    private static HashSet<(Guid, Guid, Guid?)> Components(ProjectSnapshot shown) =>
+        [.. shown.Entries.SelectMany(e => e.Components.Select(c => (e.Id, c.ComponentEntryId, c.ComponentSenseId)))];
 
     private static bool HaveSameComplexForms(TwinSituation s)
     {

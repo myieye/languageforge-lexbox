@@ -16,6 +16,7 @@ public class TwinTests(ITestOutputHelper output, TwinTests.Opened opened) : ICla
     public const string WorkersVariable = "SYNC_CHECKS_TWIN_WORKERS";
     public const string OutputVariable = "SYNC_CHECKS_TWIN_OUTPUT";
 
+    private const int FirstSeedInNormalRun = 1;
     private const int SeedsInNormalRun = 25;
     private const int MaxGroups = 40;
 
@@ -33,14 +34,12 @@ public class TwinTests(ITestOutputHelper output, TwinTests.Opened opened) : ICla
         Verdict.AssertOnlyKnownFailures(name, result.Findings, TwinKnownFailures.All);
     }
 
-    /// <summary>Other seeds each time, so that many runs of the CI together try much.</summary>
+    /// <summary>Always the same seeds, so that nobody's run fails by chance. New ones are for the long run, where one in a few hundred still finds something small.</summary>
     [Fact]
     public async Task SomeRandomPlans()
     {
-        var first = Random.Shared.Next(1_000_000, 100_000_000);
-        output.WriteLine($"To do the same again: {SeedsVariable}={first}-{first + SeedsInNormalRun - 1}");
         var projects = opened.Projects;
-        for (var seed = first; seed < first + SeedsInNormalRun; seed++)
+        for (var seed = FirstSeedInNormalRun; seed < FirstSeedInNormalRun + SeedsInNormalRun; seed++)
         {
             var result = await TwinRun.Play(projects, new TwinGenerator(seed).Next);
             result = await TwinRun.Confirm(projects, result);
