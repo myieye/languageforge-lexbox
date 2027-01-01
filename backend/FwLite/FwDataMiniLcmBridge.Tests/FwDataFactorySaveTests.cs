@@ -130,6 +130,40 @@ public class FwDataFactorySaveTests : IDisposable
         _listener.NotSaved.Should().Equal(_project.Name);
     }
 
+    /// <summary>The words are in the file by then</summary>
+    [Fact]
+    public async Task WhenOnlyTheWritingSystemsCantBeSaved_TheUserIsntToldThatChangesAreLost()
+    {
+        using var api = _factory.GetFwDataMiniLcmApi(_project, true);
+        var id = await SaveNewEntry(api, "saved");
+        BlockWritingSystemSave();
+
+        await _factory.CloseProjectAsync(_project);
+
+        (await File.ReadAllTextAsync(_project.FilePath)).Should().Contain(id.ToString());
+        _listener.NotSaved.Should().BeEmpty();
+    }
+
+    /// <summary>What the message says: an edit that couldn't be saved isn't saved with a later one either, unless the project is closed and it is made again</summary>
+    [Fact]
+    public async Task WhenALaterSaveWorks_TheUserHeardOnce_AndTheFirstEditIsLost()
+    {
+        using var api = _factory.GetFwDataMiniLcmApi(_project, true);
+        await SaveNewEntry(api, "first");
+        await _factory.CloseSavedProjectAsync(_project);
+        var window = _factory.GetFwDataMiniLcmApi(_project, true);
+        Directory.CreateDirectory(SaveBlocker);
+        var lost = await SaveNewEntry(window, "lost");
+        await WaitForSaveError(window);
+        Directory.Delete(SaveBlocker);
+        var later = await SaveNewEntry(window, "later");
+        await _factory.CloseProjectAsync(_project);
+
+        var file = await File.ReadAllTextAsync(_project.FilePath);
+        file.Should().Contain(later.ToString()).And.NotContain(lost.ToString());
+        _listener.NotSaved.Should().ContainSingle();
+    }
+
     [Fact]
     public async Task CloseSavedProject_ThrowsWhenSomeoneElseChangedTheFile()
     {
