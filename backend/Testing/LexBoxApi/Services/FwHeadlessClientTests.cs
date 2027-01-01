@@ -1,6 +1,7 @@
 using System.Net;
 using LexBoxApi.Services;
 using LexCore.Exceptions;
+using LexCore.Sync;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Moq.Contrib.HttpClient;
@@ -30,6 +31,19 @@ public class FwHeadlessClientTests
         exception.StatusCode.Should().Be(HttpStatusCode.NotFound);
         exception.Detail.Should().Be("Commit not found");
         exception.Message.Should().Be("Commit not found");
+    }
+
+    [Theory]
+    [InlineData("""{"crdtChanges":1,"fwdataChanges":2,"refusedMerges":3}""", 3)]
+    // FwHeadless from before refused merges were counted
+    [InlineData("""{"crdtChanges":1,"fwdataChanges":2}""", 0)]
+    public async Task AwaitStatus_PassesRefusedMergesOn(string syncResult, int refusedMerges)
+    {
+        var client = ClientReturning(HttpStatusCode.OK, $$"""{"status":"Success","error":null,"syncResult":{{syncResult}}}""", "application/json");
+
+        var result = await client.AwaitStatus(Guid.NewGuid());
+
+        result.SyncResult.Should().Be(new SyncResult(1, 2, refusedMerges));
     }
 
     [Fact]

@@ -276,6 +276,7 @@ Lexbox is free and [open source](https://github.com/sillsdev/languageforge-lexbo
     "crdt": {
       "sync_fwlite": "Sync FieldWorks Lite",
       "sync_result": "{fwdataChanges} changes synced to FieldWorks. {crdtChanges} changes synced to FieldWorks Lite.",
+      "refused_merges": "{count, plural, one {# merge} other {# merges}} could not be made in FieldWorks, so what was merged away will come back in FieldWorks Lite with the next sync. Check it in FieldWorks before you delete it.",
       "try_fw_lite": "Try FieldWorks Lite?",
       "try_info": "This will make your project available in [FieldWorks Lite](https://lexbox.org/fw-lite). \
 This feature is still in beta and it will affect your FieldWorks project data. \

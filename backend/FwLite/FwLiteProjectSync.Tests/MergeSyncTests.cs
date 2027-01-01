@@ -593,13 +593,35 @@ public class MergeSyncTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await Sync();
         await MergeInLite("X", "Y", ("x1", "y1"));
 
-        // Without the word, its meaning can still be merged
-        (await Sync()).Should().Be(new SyncResult(0, owner == "LexEntry" ? 1 : 0));
+        // Without the word, its meaning can still be merged. When both are refused, it was one merge
+        (await Sync()).Should().Be(new SyncResult(0, owner == "LexEntry" ? 1 : 0, RefusedMerges: 1));
 
         (await Show(FwData)).Should().Be("A(a1:ea a2) B(b1:eb b2) C(c1:ec) " + (owner == "LexEntry" ? "X() Y(y1)" : "X(x1) Y(y1)"));
-        // They come back, which is counted then
+        // They come back, which is counted then, and is in the activity
         (await Sync()).Should().Be(new SyncResult(1, 0));
+        var activity = await Fixture.Services.GetRequiredService<HistoryService>().ProjectActivity(take: 1);
+        activity.SelectMany(a => a.Changes).Should().Contain(c => c.Entity.EntityId == Id("X"));
         await ShouldBeInSync();
+    }
+
+    [Fact]
+    public async Task RefusedMergesOfTwoWords_AreCountedEach()
+    {
+        var field = Create<IFwMetaDataCacheManaged>().AddCustomField("LexEntry", "RefusedWord", CellarPropertyType.OwningAtomic, LexPronunciationTags.kClassId);
+        foreach (var name in new[] { "X", "Y", "Z" }) await CreateEntry(FwData, name);
+        FwData.Do(() =>
+        {
+            foreach (var name in new[] { "X", "Y" })
+                FwData.Cache.DomainDataByFlid.MakeNewObject(LexPronunciationTags.kClassId, LexEntry(name).Hvo, field, -2);
+        });
+        await Sync();
+        await MergeInLite("X", "Z");
+        await MergeInLite("Y", "Z");
+        await MergeInLite("A", "B");
+
+        (await Sync()).RefusedMerges.Should().Be(2);
+
+        (await Sync()).RefusedMerges.Should().Be(0, "it is said once");
     }
 
     /// <summary>Without any change counted, FwHeadless doesn't send the project</summary>
