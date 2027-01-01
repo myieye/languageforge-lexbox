@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Config;
 using System.Collections.Concurrent;
 using System.Net;
@@ -22,6 +23,7 @@ public class LcmMediaService(
     IOptions<LcmCrdtConfig> config,
     IRefitHttpServiceFactory refitFactory,
     IServerHttpClientProvider httpClientProvider,
+    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
     ILogger<LcmMediaService> logger
 ) : IRemoteResourceService<LcmFileMetadata>
 {
@@ -78,7 +80,7 @@ public class LcmMediaService(
     public async Task<ReadFileResponse> GetFileStream(Guid fileId, bool downloadIfMissing = true)
     {
         var localResource = await resourceService.GetLocalResource(fileId);
-        if (localResource is null)
+        if (localResource is null || await IsLostButRemote(localResource))
         {
             if (!downloadIfMissing) return new ReadFileResponse(ReadFileResult.NotFound);
             // nothing to download: deleted or unknown (null), or added on a device that hasn't uploaded it yet
@@ -105,7 +107,6 @@ public class LcmMediaService(
                 }
             }
         }
-        //todo, consider trying to download the file again, maybe the cache was cleared
         if (!File.Exists(localResource.LocalPath))
             throw new FileNotFoundException($"Unable to find the file with Id {fileId}", localResource.LocalPath);
         return new(File.OpenRead(localResource.LocalPath), Path.GetFileName(localResource.LocalPath));
@@ -125,8 +126,13 @@ public class LcmMediaService(
         try
         {
             // Check again if we have it locally in case another thread committed it before we started.
-            var resource = await resourceService.GetLocalResource(fileId)
-                        ?? await resourceService.DownloadResource(fileId, this);
+            var resource = await resourceService.GetLocalResource(fileId);
+            if (resource is not null && await IsLostButRemote(resource))
+            {
+                await ForgetLocalFile(fileId);
+                resource = null;
+            }
+            resource ??= await resourceService.DownloadResource(fileId, this);
             tcs.SetResult(resource);
             return resource;
         }
@@ -143,6 +149,10 @@ public class LcmMediaService(
             DownloadTasks.TryRemove(fileId, out _);
         }
     }
+
+    /// <summary>The recorded file is gone, for example because the cache was cleared, but Lexbox has it.</summary>
+    private async Task<bool> IsLostButRemote(LocalResource local) =>
+        !File.Exists(local.LocalPath) && await resourceService.GetResource(local.Id) is { Remote: true };
 
     // Media files are proxied (lexbox -> FwHeadless). A cold request — e.g. the first one after the
     // backend starts, before its code paths are JIT-warmed — can exceed the proxy's timeout and come
@@ -330,6 +340,16 @@ public class LcmMediaService(
         {
             DeleteIfExists(tempPath);
         }
+    }
+
+    /// <summary>
+    /// Forgets a damaged or lost file, but leaves it on the disk: it can also be the intact file of another resource, which took
+    /// the name while this one's file was missing.
+    /// </summary>
+    private async Task ForgetLocalFile(Guid resourceId)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        await dbContext.Set<LocalResource>().Where(r => r.Id == resourceId).ExecuteDeleteAsync();
     }
 
     private static void DeleteIfExists(string? path)
