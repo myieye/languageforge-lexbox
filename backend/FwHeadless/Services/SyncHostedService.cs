@@ -283,7 +283,7 @@ public class SyncWorker(
         catch (UnreadableFwDataException e)
         {
             logger.LogError(e, "The sync stopped because the FieldWorks project can't be read completely");
-            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, $"{e.Message} Nothing was synced. After the repair, use Send/Receive in FieldWorks and sync again.");
         }
     }
 

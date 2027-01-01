@@ -159,13 +159,13 @@ public class UnreadableObjectTests : IAsyncLifetime
         AddTextOfUndefinedField(_entry.Id);
         var api = Factory.GetFwDataMiniLcmApi(_project, true);
         var read = () => api.ReadWholeLexicon();
-        read.Should().Throw<UnreadableFwDataException>().WithMessage("*create the field again*");
+        read.Should().Throw<UnreadableFwDataException>().WithMessage("*Open another project in FieldWorks*").Which.Message.Should().NotContain("sync");
         // Closing a project saves it, and that must not hide the first error
         var close = () => api.Dispose();
         close.Should().NotThrow();
         await Factory.CloseProjectAsync(_project);
 
-        // What FieldWorks writes when the field is created again
+        // What FieldWorks writes when the field is there again
         var file = XDocument.Load(_project.FilePath);
         file.Root!.Element("AdditionalFields")?.Remove();
         file.Root.AddFirst(XElement.Parse("""<AdditionalFields><CustomField name="Deleted field" class="LexEntry" type="MultiUnicode" wsSelector="-3" /></AdditionalFields>"""));

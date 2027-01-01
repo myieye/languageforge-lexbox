@@ -10,8 +10,8 @@ namespace FwDataMiniLcmBridge;
 /// It has no inner exception, because liblcm's has the whole record in its message, and error reports include that.
 /// </summary>
 public partial class UnreadableFwDataException(Exception error) : Exception(
-    $"The FieldWorks project has a record that can't be read completely, so nothing was synced or saved. {Record(error.Message)}{Reason(error.InnerException ?? error)}\n" +
-    $"{HowToRepair(error.InnerException)} Then use Send/Receive in FieldWorks and sync again.")
+    $"The FieldWorks project has a record that can't be read completely, so FieldWorks Lite can't use it until that is repaired. {Record(error.Message)}{Reason(error.InnerException ?? error)}\n" +
+    HowToRepair(error.InnerException))
 {
     /// <summary>
     /// FW Lite doesn't read these, and they don't refer to anything it can change, so liblcm never writes them because of FW Lite.
@@ -26,9 +26,9 @@ public partial class UnreadableFwDataException(Exception error) : Exception(
         "Scripture", "ScrBook", "ScrSection", "ScrTxtPara", "ScrFootnote", "ScrDraft", "ScrBookRef", "ScrBookAnnotations", "ScrImportSet",
     ];
 
-    // Creating the field again works because liblcm finds a text's field by name. FieldWorks' repair tool only knows this one of the errors.
+    // FieldWorks loads all records when it opens a project, and exits after this error. Its repair tool only lists projects that aren't open, and only knows this one of the errors.
     private static string HowToRepair(Exception? reason) => reason is LcmInvalidFieldException
-        ? "The custom field was deleted while it still had this text. In FieldWorks, create the field again with the same name to keep the text, or use the tool that finds and fixes errors in a project to remove it."
+        ? "The custom field was deleted while it still had this text, and FieldWorks closes when it opens this project. Open another project in FieldWorks, choose Tools > Utilities, and run the tool that finds and fixes errors in a FieldWorks data file on this project. That removes the text, so ask for help first if it has to be kept."
         : "This record has to be repaired in the project file. Please ask for help with that.";
 
     public static bool IsOutsideLexicon(Exception error) => Attribute(error.Message, "class") is { } name && ClassesOutsideLexicon.Contains(name);
