@@ -1,4 +1,5 @@
 using FwLiteShared.Sync;
+using LcmCrdt;
 using LcmCrdt.LocalSync;
 using SIL.Harmony;
 
@@ -19,6 +20,7 @@ public record LocalSyncResult(IdentityComparison Comparison, SyncResults? SyncRe
 /// </summary>
 public class LocalSyncService(
     DataModel dataModel,
+    CurrentProjectService currentProjectService,
     ProjectIdentityService projectIdentityService,
     SyncResultsProcessor syncResultsProcessor)
 {
@@ -26,6 +28,7 @@ public class LocalSyncService(
     /// <param name="remoteIdentity">The other copy's identity, as it reported it (from the host, or a sync folder's manifest).</param>
     public async Task<LocalSyncResult> SyncWith(ISyncable remote, ProjectIdentity remoteIdentity)
     {
+        currentProjectService.ThrowIfUpgradeFailed();
         var comparison = ProjectIdentity.Compare(await projectIdentityService.GetIdentity(), remoteIdentity);
         if (comparison != IdentityComparison.Match) return new LocalSyncResult(comparison, null);
 

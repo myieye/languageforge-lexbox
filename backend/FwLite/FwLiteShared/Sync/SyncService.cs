@@ -83,6 +83,7 @@ public class SyncService(
 
         try
         {
+            currentProjectService.ThrowIfUpgradeFailed();
             var currentUser = await oAuthClient.GetCurrentUser();
             await currentProjectService.UpdateLastUser(currentUser?.Name, currentUser?.Id);
 
@@ -115,6 +116,11 @@ public class SyncService(
             //need to await this, otherwise the database connection will be closed before the notifications are sent
             if (!skipNotifications) await syncResultsProcessor.SendNotifications(syncResults);
             return syncResults;
+        }
+        catch (ProjectUpgradeFailedException)
+        {
+            UpdateSyncStatus(SyncStatus.UnknownError);
+            throw;
         }
         // Connectivity dropped mid-sync, or the device reports online but the server is unreachable (captive
         // portal, or a stale-healthy server-health cache). HttpClient signals a connection failure as
