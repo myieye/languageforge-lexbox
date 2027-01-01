@@ -41,33 +41,34 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
 
     private Task SyncDevice() => _device.DataModel.SyncWith(Fixture.Services.GetRequiredService<DataModel>());
 
-    public static TheoryData<bool, string, string> Cases()
+    /// <summary>What somebody wrote arrives with the merge, after it, or was even written after it</summary>
+    public enum When { WithTheMerge, AfterIt, WrittenAfterIt }
+
+    public static TheoryData<When, string, string> Cases()
     {
-        var cases = new TheoryData<bool, string, string>();
-        foreach (var isLate in new[] { false, true })
+        var cases = new TheoryData<When, string, string>();
+        foreach (var when in Enum.GetValues<When>())
         {
-            cases.Add(isLate, "a meaning", "B(b1:eb:ea a2 new:example+picture) C(c1) D(d1)");
-            cases.Add(isLate, "an example of the meaning that was merged", "B(b1:eb:ea:new a2) C(c1) D(d1)");
-            cases.Add(isLate, "an example of the other meaning", "B(b1:eb:ea a2:new) C(c1) D(d1)");
-            cases.Add(isLate, "a picture of the meaning that was merged", "B(b1:eb:ea+new a2) C(c1) D(d1)");
-            cases.Add(isLate, "a picture of the other meaning", "B(b1:eb:ea a2+new) C(c1) D(d1)");
-            cases.Add(isLate, "a component", Merged + " B>C");
-            cases.Add(isLate, "a complex form", Merged + " C>B");
-            cases.Add(isLate, "a complex form of the meaning that was merged", Merged + " C>b1");
-            cases.Add(isLate, "a variant", Merged + " C~B");
-            cases.Add(isLate, "a variant of the meaning that was merged", Merged + " C~b1");
-            cases.Add(isLate, "a word that it is a variant of", Merged + " B~C");
+            cases.Add(when, "a meaning", "B(b1:eb:ea a2 new:example+picture) C(c1) D(d1)");
+            cases.Add(when, "an example of the meaning that was merged", "B(b1:eb:ea:new a2) C(c1) D(d1)");
+            cases.Add(when, "an example of the other meaning", "B(b1:eb:ea a2:new) C(c1) D(d1)");
+            cases.Add(when, "a picture of the meaning that was merged", "B(b1:eb:ea+new a2) C(c1) D(d1)");
+            cases.Add(when, "a picture of the other meaning", "B(b1:eb:ea a2+new) C(c1) D(d1)");
+            cases.Add(when, "a component", Merged + " B>C");
+            cases.Add(when, "a complex form", Merged + " C>B");
+            cases.Add(when, "a complex form of the meaning that was merged", Merged + " C>b1");
+            cases.Add(when, "a variant", Merged + " C~B");
+            cases.Add(when, "a variant of the meaning that was merged", Merged + " C~b1");
+            cases.Add(when, "a word that it is a variant of", Merged + " B~C");
         }
         return cases;
     }
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task GoesIntoTheRemainingWord(bool isLate, string added, string expected)
+    public async Task GoesIntoTheRemainingWord(When when, string added, string expected)
     {
-        await Add(added);
-        MergeInFieldWorks("A", "B", ("a1", "b1"));
-        if (isLate) await Sync();
+        await WhileMerged(when, () => Add(added));
         await SyncDevice();
         await Sync();
 
@@ -81,24 +82,39 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task ATextGoesIntoTheRemainingWord(bool isLate, bool ofTheMeaning)
+    [InlineData(When.WithTheMerge, false)]
+    [InlineData(When.WithTheMerge, true)]
+    [InlineData(When.AfterIt, false)]
+    [InlineData(When.AfterIt, true)]
+    [InlineData(When.WrittenAfterIt, false)]
+    [InlineData(When.WrittenAfterIt, true)]
+    public async Task ATextGoesIntoTheRemainingWord(When when, bool ofTheMeaning)
     {
-        await Edit(_device.Api, "A", e =>
+        await WhileMerged(when, () => Edit(_device.Api, "A", e =>
         {
             if (ofTheMeaning) e.Senses[0].Definition["en"] = new RichString("typed", "en");
             else e.Note["en"] = new RichString("typed", "en");
-        });
-        MergeInFieldWorks("A", "B", ("a1", "b1"));
-        if (isLate) await Sync();
+        }));
         await SyncDevice();
 
         (await SyncTwice()).Should().Be(Merged);
         var entry = await Entry(FwData, "B");
         (ofTheMeaning ? entry.Senses[0].Definition : entry.Note)["en"].GetPlainText().Should().Be("typed");
+    }
+
+    [Fact]
+    public async Task LateMeaningsAndExamplesKeepTheirOrder()
+    {
+        // The ids are in the other order
+        foreach (var name in new[] { "z3", "z2", "z1", "y3", "y2", "y1" }) New(name);
+        foreach (var name in new[] { "y1", "y2", "y3" }) await _device.Api.CreateSense(Id("A"), new() { Id = Id(name), Gloss = { { "en", name } } });
+        foreach (var name in new[] { "z1", "z2", "z3" })
+            await _device.Api.CreateExampleSentence(Id("A"), Id("a1"), new() { Id = Id(name), Sentence = { { "en", new(name, "en") } } });
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        await Sync();
+        await SyncDevice();
+
+        (await SyncTwice()).Should().Be("B(b1:eb:ea:z1:z2:z3 a2 y1 y2 y3) C(c1) D(d1)");
     }
 
     [Theory]
@@ -372,6 +388,14 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         await SyncDevice();
 
         (await SyncTwice()).Should().Be("A(new:example) B(b1:eb a1:ea a2) C(c1) D(d1)");
+    }
+
+    private async Task WhileMerged(When when, Func<Task> write)
+    {
+        if (when != When.WrittenAfterIt) await write();
+        MergeInFieldWorks("A", "B", ("a1", "b1"));
+        if (when != When.WithTheMerge) await Sync();
+        if (when == When.WrittenAfterIt) await write();
     }
 
     private async Task Add(string added)
