@@ -14,7 +14,7 @@ The page for the day of the release is [../groundwork.md](../groundwork.md).
 | 7 | #271 6e4c8b4da, #275 acb6b320f | The Sync dialog answers at once and says what FieldWorks lacks | 4 files |
 | 8 | #119 5f29ba847 | A publication or complex form type that was added and deleted between two syncs no longer blocks them | `SyncTests.cs` |
 | 9 | #282 263023afc | Faster imports, large saves and deletions | |
-| 10 | #324 0894786f8 | A sync stops and names the record when FieldWorks' library could read a dictionary record only in part. Before, the rest looked deleted and was deleted on both sides | 4 files, keep both |
+| 10 | #324 acabbae25 | A sync stops and names the record when FieldWorks' library could read a dictionary record only in part. Before, the rest looked deleted and was deleted on both sides | 4 files, keep both |
 | 11 | #164 149e53139 | Projects that load or close at the same moment no longer break each other | none |
 | 12 | #118 5b35d0006 | Deleting a meaning in FW Lite no longer deletes its submeanings, and a link to one of them no longer stops every sync. The same for domains and complex form types | `SyncTests.cs` |
 | 13 | #138 95c58c70c, after #118 | A sync no longer hangs when a meaning was moved among its own submeanings. That also held up all other projects, because the server syncs one at a time | none |
