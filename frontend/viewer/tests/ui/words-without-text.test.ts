@@ -22,6 +22,16 @@ test('a word without text says in the list what it has, and can be heard and see
   await expect(page.getByText('Photo without a word')).toBeVisible();
   await expect(page.getByText('Untitled')).toBeHidden();
 
+  for (const name of ['Recorded word', 'Photo without a word']) {
+    await page.getByRole('row', {name}).click();
+    await expect(page.getByTitle(name, {exact: true})).toBeVisible();
+    await expect(page.getByText('Untitled')).toBeHidden();
+  }
+  await page.getByRole('button', {name: 'More options'}).first().click();
+  await page.getByRole('menuitem', {name: 'Delete word'}).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Photo without a word');
+  await page.getByRole('alertdialog').getByRole('button', {name: /^(Cancel|Don't delete)/}).click();
+
   await page.getByRole('button', {name: 'Tasks', exact: true}).click();
   await page.getByRole('button', {name: /^(Word or Display as|Headword)/}).click();
   await page.getByRole('button', {name: /^Sena seh/}).click();
