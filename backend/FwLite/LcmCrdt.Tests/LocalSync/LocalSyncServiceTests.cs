@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Linq;
+using FwLiteShared.Sync;
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.Changes;
@@ -117,6 +118,32 @@ public class LocalSyncServiceTests : IAsyncLifetime
         (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
         events.OfType<EntriesChangedEvent>().Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(onOther.Id);
         events.OfType<CommentsChangedEvent>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task WhenTheAppStopsRightAfterStoring_CommentsAreStillUnread()
+    {
+        await CommentOnANewEntry();
+        var remote = OverJsonFrom(_other);
+
+        await _local.GetService<SyncResultsProcessor>().SyncWith(remote);
+        // The app stops here. Nothing is left for the next sync to bring
+        (await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other))).Synced.Should().BeTrue();
+
+        (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task WhenStoringFails_NoCommentCountsAsUnread()
+    {
+        await CommentOnANewEntry();
+        var remote = new UnreliableCopy(OverJsonFrom(_other)) { HasABrokenCommit = true };
+
+        var sync = async () => await _local.GetService<LocalSyncService>().SyncWith(remote, await IdentityOf(_other));
+
+        await sync.Should().ThrowAsync<Exception>();
+        (await _local.Api.CountUnreadComments()).Should().Be(0);
+        (await _local.Api.GetUnreadComments().ToArrayAsync()).Should().BeEmpty();
     }
 
     [Fact]

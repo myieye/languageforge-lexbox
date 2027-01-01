@@ -31,7 +31,7 @@ public class SyncResultsProcessor(
     /// </summary>
     public async Task<SyncResults> SyncWith(ISyncable remote, bool skipNotifications = false)
     {
-        var recorder = new SyncRecorder(remote, syncRepository);
+        var recorder = new SyncRecorder(remote, syncRepository, MarkCommentsUnreadAhead);
         try
         {
             return await dataModel.SyncWith(recorder);
@@ -53,7 +53,7 @@ public class SyncResultsProcessor(
         }
     }
 
-    private class SyncRecorder(ISyncable remote, SyncRepository syncRepository) : ISyncable
+    private class SyncRecorder(ISyncable remote, SyncRepository syncRepository, Func<Commit[], Task> beforeStoring) : ISyncable
     {
         public Commit[] Received { get; private set; } = [];
         /// <summary>A push that failed is sent again in other ways, and each can fail</summary>
@@ -64,6 +64,7 @@ public class SyncResultsProcessor(
             var changes = await remote.GetChanges(otherHeads);
             // Processing a commit again would mark a comment that has been read as unread
             Received = await syncRepository.WithoutKnownCommits(changes.MissingFromClient);
+            await beforeStoring(Received);
             return changes;
         }
 
@@ -155,14 +156,35 @@ public class SyncResultsProcessor(
 
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
     {
-        var currentUserId = currentAuthorService.GetCurrentAuthor().Id;
-        await commentReadStatusService.MarkCommentsUnread(GetUnreadCommentsFromSyncResults(syncResults, currentUserId));
+        await MarkCommentsUnread(syncResults);
         var (deletedCommentIds, deletedThreadIds) = GetDeletedCommentsFromSyncResults(syncResults);
         await commentReadStatusService.RemoveUnreadComments(deletedCommentIds);
         foreach (var threadId in deletedThreadIds)
         {
             await commentReadStatusService.MarkThreadRead(threadId);
         }
+    }
+
+    /// <summary>
+    /// Call it with commits that are about to be stored. If the app is stopped before <see cref="ApplyCommentReadStatus"/>, no later sync
+    /// brings them again, and nobody would hear of their comments. An unread comment that isn't stored doesn't show up anywhere.
+    /// </summary>
+    public async Task MarkCommentsUnreadAhead(Commit[] received)
+    {
+        try
+        {
+            await MarkCommentsUnread(new SyncResults(received, [], false));
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to mark comments unread before storing them, continuing");
+        }
+    }
+
+    private async Task MarkCommentsUnread(SyncResults syncResults)
+    {
+        var currentUserId = currentAuthorService.GetCurrentAuthor().Id;
+        await commentReadStatusService.MarkCommentsUnread(GetUnreadCommentsFromSyncResults(syncResults, currentUserId));
     }
 
     public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)
