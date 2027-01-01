@@ -91,6 +91,23 @@ public class CustomFieldChangeTests
         await Expect("fr=deux");
     }
 
+    [Fact]
+    public async Task FieldsThatTwoDevicesAddedOffline_HaveTheSameOrder()
+    {
+        await using var devices = await TwoDevices.Create();
+        for (var i = 0; i < 4; i++)
+        {
+            await devices.First.Api.CreateCustomFieldDefinition(Field(name: $"first {i}"));
+            await devices.Second.Api.CreateCustomFieldDefinition(Field(name: $"second {i}"));
+        }
+
+        await devices.Sync();
+
+        var ids = await devices.First.Api.GetCustomFieldDefinitions().Select(f => f.Id).ToArrayAsync();
+        ids.Should().HaveCount(8);
+        (await devices.Second.Api.GetCustomFieldDefinitions().Select(f => f.Id).ToArrayAsync()).Should().Equal(ids);
+    }
+
     [Theory, InlineData(true), InlineData(false)]
     public async Task ASingleText_NeverHasTwoLanguages(bool order)
     {
