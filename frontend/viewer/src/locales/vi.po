@@ -143,6 +143,10 @@ msgstr ""
 msgid "{0} is already on this device, so it was opened without syncing."
 msgstr ""
 
+#: src/lib/entry-editor/NewEntryDialog.svelte
+msgid "{0} is required"
+msgstr ""
+
 #: src/lib/plugins/PluginsView.svelte
 #: src/lib/plugins/studio/panels/SourcePanel.svelte
 msgid "{0} KB"
