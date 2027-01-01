@@ -4880,6 +4880,10 @@ msgstr ""
 msgid "This {0} was deleted"
 msgstr "{0} ini telah dihapus"
 
+#: src/home/OpenFromFolderItem.svelte
+msgid "This can take a few minutes. Please keep the app open."
+msgstr ""
+
 #. Tab that shows what this one change did to the item
 #: src/lib/activity/ActivityItem.svelte
 msgid "This change"
