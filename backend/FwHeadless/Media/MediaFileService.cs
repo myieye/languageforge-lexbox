@@ -28,10 +28,12 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         var projectId = config.Value.LexboxProjectId(cache);
         var existingDbFiles = dbContext.Files.Where(p => p.ProjectId == projectId).AsTracking().AsAsyncEnumerable();
         var existingFwFiles = FilesRelativeToHgRepo(cache).ToHashSet();
+        var existingNfcPaths = existingFwFiles.Select(NfcPath).ToHashSet();
+        var vanished = new List<MediaFile>();
         await foreach (var mediaFile in existingDbFiles)
         {
             var path = MediaFilePath.Normalize(mediaFile.Filename);
-            if (mediaFile.Revision == 0 && existingFwFiles.Contains(path))
+            if (mediaFile.Revision == 0 && existingNfcPaths.Contains(NfcPath(path)))
             {
                 //a file that we waited for can also come back by Send/Receive
                 if (MediaFilePath.IsInOwnFolder(path, mediaFile.Id)) mediaFile.Revision = 1;
@@ -49,10 +51,31 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
             //path for a binary that hasn't been uploaded), so don't mistake it for a hg-side deletion and remove it.
             if (mediaFile.Revision == 0) continue;
 
+            vanished.Add(mediaFile);
+        }
+
+        //links are NFD, files may be named either way (see FindMediaFile)
+        var newFwFiles = existingFwFiles.ToLookup(NfcPath);
+        foreach (var mediaFile in vanished)
+        {
+            //renamed from one spelling to the other: still the same file
+            if (newFwFiles[NfcPath(mediaFile.Filename)].FirstOrDefault(existingFwFiles.Remove) is { } newSpelling)
+            {
+                mediaFile.Filename = newSpelling;
+                continue;
+            }
+
+            result.Removed.Add(mediaFile);
+            //only the other spelling is left, with a row of its own: the links must lead there
+            if (existingNfcPaths.Contains(NfcPath(mediaFile.Filename)))
+            {
+                dbContext.Files.Remove(mediaFile);
+                continue;
+            }
+
             //file has been deleted from hg. Something may still use it, only SyncMediaFiles(projectId, ...) can tell:
             //it either deletes the row, or keeps it for the next upload
             mediaFile.Revision = 0;
-            result.Removed.Add(mediaFile);
         }
         //files not removed are newly created, and we need to record them in the db
         foreach (var newFwFile in existingFwFiles)
@@ -77,10 +100,13 @@ public class MediaFileService(LexBoxDbContext dbContext, IOptions<FwHeadlessConf
         return result;
     }
 
+    private static string NfcPath(string path) => MediaFilePath.Normalize(path).Normalize(NormalizationForm.FormC);
+
     private IEnumerable<string> FilesRelativeToHgRepo(LcmCache cache)
     {
-        if (!Directory.Exists(cache.LangProject.LinkedFilesRootDir)) yield break;
-        foreach (var file in Directory.EnumerateFiles(cache.LangProject.LinkedFilesRootDir, "*", SearchOption.AllDirectories))
+        var folder = MediaFilePath.LinkedFilesFolder(cache.ProjectId.ProjectFolder);
+        if (!Directory.Exists(folder)) yield break;
+        foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
         {
             yield return MediaFilePath.Normalize(Path.GetRelativePath(cache.ProjectId.ProjectFolder, file));
         }
