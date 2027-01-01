@@ -198,13 +198,11 @@ public class CrdtEntryApi(
         }
         if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
         var customFields = await repo.GetKnownCustomFields([entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)]);
-        var createEntryChange = new CreateEntryChange(entry);
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
             new CreateEntryChange(entry) { HomographNumber = 0 },
             ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields),
             // The sync has FieldWorks' number. 0 leaves it to the replay
             ..entry.HomographNumber > 0 ? SetHomographNumber(entry.Id, entry.HomographNumber) : [],
-            createEntryChange,
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
