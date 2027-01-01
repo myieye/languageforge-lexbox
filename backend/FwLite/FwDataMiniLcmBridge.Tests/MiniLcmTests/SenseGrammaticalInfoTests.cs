@@ -608,6 +608,35 @@ public class SenseGrammaticalInfoTests(ProjectLoaderFixture fixture) : IDisposab
         oldEntry.MorphoSyntaxAnalysesOC.Should().BeEquivalentTo(usedByRule ? [nounMsa] : Array.Empty<IMoMorphSynAnalysis>());
     }
 
+    /// <summary>liblcm deletes an MSA that only a stem name uses. Through the wrong entry, so that its own entry still listed it in the file</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AStemNameDoesNotStopASenseFromTakingAnotherEntrysMsaAlong(bool change)
+    {
+        var noun = CreatePartOfSpeech("noun");
+        var verb = CreatePartOfSpeech("verb");
+        var oldEntry = await CreateEntry(MorphTypeKind.Suffix, 1);
+        var newEntry = await CreateEntry(MorphTypeKind.Suffix, 2);
+        var nounMsa = SetMsa<IMoInflAffMsa>(oldEntry, msa => msa.PartOfSpeechRA = noun);
+        var stemName = Edit(() => Create<IMoStemName>(noun.StemNamesOC.Add));
+        Edit(() =>
+        {
+            stemName.DefaultAffixRA = nounMsa;
+            oldEntry.SensesOS[0].MorphoSyntaxAnalysisRA = null;
+            newEntry.SensesOS[0].MorphoSyntaxAnalysisRA = nounMsa;
+        });
+
+        if (change) await SetPartOfSpeech(newEntry, 0, verb);
+        else await _api.DeleteSense(newEntry.Guid, newEntry.SensesOS[1].Guid);
+
+        Msa<IMoInflAffMsa>(newEntry, 0).Should().Be(nounMsa);
+        nounMsa.Owner.Should().Be(newEntry);
+        nounMsa.PartOfSpeechRA.Should().Be(change ? verb : noun);
+        stemName.DefaultAffixRA.Should().Be(nounMsa);
+        oldEntry.MorphoSyntaxAnalysesOC.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
