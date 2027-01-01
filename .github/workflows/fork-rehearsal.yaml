@@ -1,0 +1,75 @@
+name: Fork rehearsal
+# Fork-only, and never to be merged: updates a server that already has projects from develop to release 1,
+# goes back and forward again, all in a throwaway kind cluster on the runner.
+# What happens is in frontend/viewer/tests/rehearsal. Images are only kept in the Actions cache.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/lab-release1-rehearsal
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
+  OLD_COMMIT: a4187395bf1c230049469d3ecf981a69343b864d
+
+jobs:
+  rehearsal:
+    name: Update, go back, update again
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[rehearse]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Look up the versions
+        id: versions
+        run: |
+          echo "old=rehearsal-old-${OLD_COMMIT:0:10}" >> "$GITHUB_OUTPUT"
+          echo "new=rehearsal-new-$( (git rev-parse HEAD:backend HEAD:frontend/viewer/src; cat .github/rehearsal/build.sh) | sha1sum | cut -c1-10)" >> "$GITHUB_OUTPUT"
+      - name: Restore the old version
+        id: old
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/rehearsal/old
+          key: ${{ steps.versions.outputs.old }}
+      - name: Restore the new version
+        id: new
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/rehearsal/new
+          key: ${{ steps.versions.outputs.new }}
+      - uses: ./.github/actions/setup-frontend
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.old.outputs.cache-hit != 'true' || steps.new.outputs.cache-hit != 'true'
+        with:
+          global-json-file: global.json
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.old.outputs.cache-hit != 'true' || steps.new.outputs.cache-hit != 'true'
+      - name: Build the old version
+        if: steps.old.outputs.cache-hit != 'true'
+        run: |
+          git fetch --depth 1 origin "$OLD_COMMIT"
+          git worktree add --detach ../old "$OLD_COMMIT"
+          .github/rehearsal/build.sh old "$(realpath ../old)" "${{ steps.versions.outputs.old }}"
+          rm -rf ../old
+      - name: Keep the old version for the next run
+        if: steps.old.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/rehearsal/old
+          key: ${{ steps.versions.outputs.old }}
+      - name: Build the new version
+        if: steps.new.outputs.cache-hit != 'true'
+        run: .github/rehearsal/build.sh new "$PWD" "${{ steps.versions.outputs.new }}"
+      - name: Keep the new version for the next run
+        if: steps.new.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/rehearsal/new
+          key: ${{ steps.versions.outputs.new }}
