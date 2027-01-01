@@ -1385,8 +1385,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "0711c212-cb3d-4afb-8aff-af75cc8ba2da",
-          "MaybeId": "0711c212-cb3d-4afb-8aff-af75cc8ba2da",
+          "Id": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
+          "MaybeId": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
@@ -28733,8 +28733,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "601862f5-a6db-45ff-84e4-56061c78b93e",
-          "MaybeId": "601862f5-a6db-45ff-84e4-56061c78b93e",
+          "Id": "15480a85-0716-495c-bd06-da8575cdc5f6",
+          "MaybeId": "15480a85-0716-495c-bd06-da8575cdc5f6",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
@@ -36344,6 +36344,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
+          "Id": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
+          "MaybeId": "3680752f-a49c-4d7b-8852-1a261eb5f9df",
           "DeletedAt": null,
           "VariantEntryId": "6485b811-120d-486b-bb97-425faa9008d9",
           "VariantHeadword": "inde",
@@ -77587,11 +77589,13 @@
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
+      "VariantOf": [],
+      "Variants": [],
       "PublishIn": [
         {
           "Id": "70c0a758-5901-4884-b992-94ca31087607",
           "DeletedAt": null,
-          "IsMain": false,
+          "IsMain": true,
           "Name": {
             "en": "Main Dictionary"
           }
@@ -80109,11 +80113,13 @@
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
+      "VariantOf": [],
+      "Variants": [],
       "PublishIn": [
         {
           "Id": "70c0a758-5901-4884-b992-94ca31087607",
           "DeletedAt": null,
-          "IsMain": false,
+          "IsMain": true,
           "Name": {
             "en": "Main Dictionary"
           }
@@ -90165,11 +90171,13 @@
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
+      "VariantOf": [],
+      "Variants": [],
       "PublishIn": [
         {
           "Id": "70c0a758-5901-4884-b992-94ca31087607",
           "DeletedAt": null,
-          "IsMain": false,
+          "IsMain": true,
           "Name": {
             "en": "Main Dictionary"
           }
@@ -109505,11 +109513,13 @@
       "Components": [],
       "ComplexForms": [],
       "ComplexFormTypes": [],
+      "VariantOf": [],
+      "Variants": [],
       "PublishIn": [
         {
           "Id": "70c0a758-5901-4884-b992-94ca31087607",
           "DeletedAt": null,
-          "IsMain": false,
+          "IsMain": true,
           "Name": {
             "en": "Main Dictionary"
           }
@@ -117749,8 +117759,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "7f785d4f-417f-4843-b68f-4e28894b2063",
-          "MaybeId": "7f785d4f-417f-4843-b68f-4e28894b2063",
+          "Id": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
+          "MaybeId": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
@@ -118581,8 +118591,8 @@
       "VariantOf": [],
       "Variants": [
         {
-          "Id": "7f785d4f-417f-4843-b68f-4e28894b2063",
-          "MaybeId": "7f785d4f-417f-4843-b68f-4e28894b2063",
+          "Id": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
+          "MaybeId": "37eb3be6-6ae9-4c33-a3ef-3f6dde480df7",
           "DeletedAt": null,
           "VariantEntryId": "d03f39d0-10ef-4d35-b13b-a965124a9230",
           "VariantHeadword": "sia",
@@ -136440,8 +136450,8 @@
       "ComplexFormTypes": [],
       "VariantOf": [
         {
-          "Id": "601862f5-a6db-45ff-84e4-56061c78b93e",
-          "MaybeId": "601862f5-a6db-45ff-84e4-56061c78b93e",
+          "Id": "15480a85-0716-495c-bd06-da8575cdc5f6",
+          "MaybeId": "15480a85-0716-495c-bd06-da8575cdc5f6",
           "DeletedAt": null,
           "VariantEntryId": "564fffa0-0aec-46ab-8d41-cbd30be82be1",
           "VariantHeadword": "yenda",
@@ -181008,10 +181018,25 @@
   ],
   "ComplexFormTypes": [
     {
+      "Id": "6fcdabd6-a74f-47b1-b36d-bd40eaebed36",
+      "Name": {
+        "en": "Benefactive",
+        "pt": "Aplicativa"
+      },
+      "DeletedAt": null
+    },
+    {
       "Id": "1f6ae209-141a-40db-983c-bee93af0ca3c",
       "Name": {
         "en": "Compound",
         "pt": "Composto"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "73266a3a-48e8-4bd7-8c84-91c730340b7d",
+      "Name": {
+        "en": "Contraction"
       },
       "DeletedAt": null
     },
@@ -181024,42 +181049,10 @@
       "DeletedAt": null
     },
     {
-      "Id": "964f8ac3-3e3b-4628-b766-030b5c009b1d",
+      "Id": "aa8efd98-0f8d-4276-89f5-65e012d6b9d8",
       "Name": {
-        "en": "Nominalized",
-        "pt": "Nominalizado"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "7d3b1116-4489-4cc1-bc17-1734198e044f",
-      "Name": {
-        "en": "Abstract",
-        "pt": "Substantivo Abstrato"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "5cf799f8-e257-4417-898a-ab272a711130",
-      "Name": {
-        "en": "Reflexive",
-        "pt": "Reci\u0301proca"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "6fcdabd6-a74f-47b1-b36d-bd40eaebed36",
-      "Name": {
-        "en": "Benefactive",
-        "pt": "Aplicativa"
-      },
-      "DeletedAt": null
-    },
-    {
-      "Id": "b2276dec-b1a6-4d82-b121-fd114c009c59",
-      "Name": {
-        "en": "Idiom",
-        "pt": "Palavra idioma\u0301tica"
+        "en": "Phrasal Adjective",
+        "pt": "Frase Adjetival"
       },
       "DeletedAt": null
     },
@@ -181072,18 +181065,34 @@
       "DeletedAt": null
     },
     {
-      "Id": "aa8efd98-0f8d-4276-89f5-65e012d6b9d8",
-      "Name": {
-        "en": "Phrasal Adjective",
-        "pt": "Frase Adjetival"
-      },
-      "DeletedAt": null
-    },
-    {
       "Id": "35cee792-74c8-444e-a9b7-ed0461d4d3b7",
       "Name": {
         "en": "Phrasal Verb",
         "pt": "Frase Verbal"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "964f8ac3-3e3b-4628-b766-030b5c009b1d",
+      "Name": {
+        "en": "Nominalized",
+        "pt": "Nominalizado"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "b2276dec-b1a6-4d82-b121-fd114c009c59",
+      "Name": {
+        "en": "Idiom",
+        "pt": "Palavra idioma\u0301tica"
+      },
+      "DeletedAt": null
+    },
+    {
+      "Id": "5cf799f8-e257-4417-898a-ab272a711130",
+      "Name": {
+        "en": "Reflexive",
+        "pt": "Reci\u0301proca"
       },
       "DeletedAt": null
     },
@@ -181096,9 +181105,10 @@
       "DeletedAt": null
     },
     {
-      "Id": "73266a3a-48e8-4bd7-8c84-91c730340b7d",
+      "Id": "7d3b1116-4489-4cc1-bc17-1734198e044f",
       "Name": {
-        "en": "Contraction"
+        "en": "Abstract",
+        "pt": "Substantivo Abstrato"
       },
       "DeletedAt": null
     },
@@ -181662,10 +181672,19 @@
     ]
   },
   "CustomFieldDefinitions": [
+    {
       "Id": "6d94dc7b-fff5-5779-855f-26054e67ed2b",
+      "DeletedAt": null,
+      "Class": "LexEntry",
+      "Type": "String",
       "Name": "Singular",
       "Label": "Singular",
       "Help": "There are a number of words which have no singular or the singular is rare.",
+      "WsSelector": -1,
+      "DestinationClass": null,
+      "ListId": null,
+      "ValuesAreSynced": true
+    },
     {
       "Id": "8610a58c-e2c0-575f-8783-a0491a329d35",
       "DeletedAt": null,

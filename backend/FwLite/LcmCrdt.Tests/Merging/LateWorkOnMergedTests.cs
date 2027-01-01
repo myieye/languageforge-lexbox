@@ -227,9 +227,6 @@ public class LateWorkOnMergedTests : IAsyncLifetime
     [InlineData("own", "old ", "LATE", "own; old", "own; LATE")] // the page that joins texts leaves out the spaces around them
     [InlineData("own", "old", " a;  b ", "own; a; b", "own; a; b")]
     [InlineData("own", "", " ", "own", "own")]
-    [InlineData("own", "old ", "LATE", "own; old", "own; LATE")] // the page that joins texts leaves out the spaces around them
-    [InlineData("own", "old", " a;  b ", "own; a; b", "own; a; b")]
-    [InlineData("own", "", " ", "own", "own")]
     [InlineData("own", "old", "", "own; old", "own; old")] // as with edits of FieldWorks: nobody knows whether it was meant for both
     public async Task ATextGoesWhereTheMergePutTheOldOne(string own, string old, string edited, string chosen, string expected)
     {

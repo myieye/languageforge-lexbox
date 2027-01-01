@@ -44,7 +44,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json.Serialization.Metadata;
 using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
-using MiniLcm.Media;
 
 namespace LcmCrdt;
 

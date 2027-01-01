@@ -149,6 +149,7 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
     }
 
     /// <summary>A merge touches much that its commit doesn't name, and links that it drops have the same entry at both ends</summary>
+    [Fact]
     public async Task AMergeAndItsUndo_CanBeOpened_AndSoCanWhatTheyMoved()
     {
         var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
