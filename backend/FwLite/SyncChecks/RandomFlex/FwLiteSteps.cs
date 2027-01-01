@@ -99,11 +99,12 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
     }
 
     /// <summary>A text may only be gone if the other side typed something in the same place, or what it was in is gone.</summary>
-    public static IEnumerable<Finding> FindLost(IEnumerable<Typed> inFlex, IEnumerable<Typed> inFwLite, RawProject after)
+    public static IEnumerable<Finding> FindLost(IEnumerable<Typed> inFlex, IEnumerable<Typed> inFwLite, IReadOnlySet<(Guid, string, string?)> unsure, RawProject after)
     {
         var typed = Last(inFlex, "FieldWorks").Concat(Last(inFwLite, "FwLite")).GroupBy(t => (t.Typed.Id, t.Typed.Property, t.Typed.Ws));
         foreach (var place in typed)
         {
+            if (unsure.Contains(place.Key)) continue;
             if (!after.Objects.TryGetValue(place.Key.Id.ToString(), out var obj)) continue;
             // LibLCM writes a custom text in one language with its writing system too
             var part = obj.Parts.FirstOrDefault(p => p.Key.Property == place.Key.Property && (place.Key.Ws is null || p.Key.WritingSystem == place.Key.Ws));

@@ -27,13 +27,18 @@ public class FlexSteps(FlexObjects objects, LcmCache cache)
 
     /// <summary>What was typed in FieldWorks since the last sync</summary>
     public List<Typed> Texts { get; } = [];
+    public HashSet<(Guid, string, string?)> Unsure { get; } = [];
 
     public IReadOnlyList<DoneEdit> Do(string step)
     {
         _done.Clear();
         var words = step.Split(' ');
-        // These take typed texts away or join them
-        if (words[0] is "undo" or "redo" or "merge" or "morphtype") Texts.Clear();
+        // These take typed texts away or join them, and then nobody can say which text has to be there
+        if (words[0] is "undo" or "redo" or "merge" or "morphtype")
+        {
+            Unsure.UnionWith(Texts.Select(t => (t.Id, t.Property, t.Ws)));
+            Texts.Clear();
+        }
         var actions = cache.ActionHandlerAccessor;
         if (words[0] == "undo")
         {

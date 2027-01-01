@@ -58,6 +58,7 @@ public static partial class FlexRun
         {
             var done = new List<DoneEdit>();
             var typed = new List<Typed>();
+            var unsure = new HashSet<(Guid, string, string?)>();
             var inFwLite = new FwLiteSteps(objects, fwLite.UserApi);
             try
             {
@@ -91,7 +92,7 @@ public static partial class FlexRun
                                 lock (Refused) Refused[$"{Digits().Replace(step, "")}: {e.GetBaseException().GetType().Name}"] = e.GetBaseException().Message;
                             }
                         }
-                        typed = editor.Texts;
+                        (typed, unsure) = (editor.Texts, editor.Unsure);
                         api.Cache.ServiceLocator.WritingSystemManager.Save();
                         api.Save();
                     }
@@ -112,7 +113,7 @@ public static partial class FlexRun
             // LibLCM itself can leave these, and then a sync isn't to blame for what follows
             if (References(flex.ReadFiles()).Except(References(start)).ToArray() is { Length: > 0 } broken)
                 return Failed(Finding.Sum(broken.Select(b => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {b.Subject} refers to something that is gone"))), "before the sync");
-            var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, inFwLite);
+            var findings = await SyncAndJudge(workspace, fwLite, flex, details, compareWithImport, passKnown, typed, unsure, inFwLite);
             if (findings.Count > 0) return Failed(findings, $"at sync {parts.Count}");
         }
         return new(new(steps, [], "no findings"), parts, Named());
@@ -136,7 +137,7 @@ public static partial class FlexRun
         return result with { Result = result.Result with { Steps = [steps[0], .. result.Result.Steps] } };
     }
 
-    private static async Task<IReadOnlyList<Finding>> SyncAndJudge(Workspace workspace, FwLiteProject fwLite, FlexProject flex, List<string> details, bool compareWithImport, bool passKnown, IReadOnlyList<Typed> typed, FwLiteSteps inFwLite)
+    private static async Task<IReadOnlyList<Finding>> SyncAndJudge(Workspace workspace, FwLiteProject fwLite, FlexProject flex, List<string> details, bool compareWithImport, bool passKnown, IReadOnlyList<Typed> typed, HashSet<(Guid, string, string?)> unsure, FwLiteSteps inFwLite)
     {
         var findings = new List<Finding>();
         var step = "Sync";
@@ -148,7 +149,7 @@ public static partial class FlexRun
             NameUnknownLinks(first.FwLiteRead);
             var differences = SnapshotComparison.Compare(FindingKind.SidesDiffer, first.FlexRead, first.FwLiteRead);
             findings.AddRange(differences);
-            if (inFwLite.Entries.Count > 0) findings.AddRange(JudgeBothSides(first, typed, inFwLite, details));
+            if (inFwLite.Entries.Count > 0) findings.AddRange(JudgeBothSides(first, typed, unsure, inFwLite, details));
             else
             {
                 var damage = RawComparison.FindDamage(first.FlexBefore, first.FlexAfter, details, out var onlyCorrectsHomographNumbers);
@@ -197,9 +198,9 @@ public static partial class FlexRun
     }
 
     /// <summary>What FwLite knows may have changed where somebody edited in FwLite, and everything else has to be as FieldWorks left it.</summary>
-    private static IEnumerable<Finding> JudgeBothSides(SyncStepResult sync, IReadOnlyList<Typed> typed, FwLiteSteps inFwLite, List<string> details)
+    private static IEnumerable<Finding> JudgeBothSides(SyncStepResult sync, IReadOnlyList<Typed> typed, HashSet<(Guid, string, string?)> unsure, FwLiteSteps inFwLite, List<string> details)
     {
-        foreach (var lost in FwLiteSteps.FindLost(typed, inFwLite.Texts, sync.FlexAfter)) yield return lost;
+        foreach (var lost in FwLiteSteps.FindLost(typed, inFwLite.Texts, unsure, sync.FlexAfter)) yield return lost;
         // What was deleted takes links in any other word along, so there is nothing to compare with
         if (inFwLite.Deleted.Count > 0) yield break;
         var comparison = new List<string>();
