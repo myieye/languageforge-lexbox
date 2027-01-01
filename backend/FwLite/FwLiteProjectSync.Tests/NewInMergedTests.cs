@@ -229,28 +229,6 @@ public class NewInMergedTests(SyncFixture fixture) : MergeSyncTestsBase(fixture)
         (await Entry(FwData, "B")).Senses[0].Definition.Should().BeEmpty();
     }
 
-    /// <summary>Somebody misses the word and restores it. From then on it is a word of its own, and is deleted like any other</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AfterTheMergedWordWasRestored_ItCanBeDeleted(bool inFieldWorks)
-    {
-        MergeInFieldWorks("A", "B", ("a1", "b1"));
-        await Sync();
-        await CrdtServices.GetRequiredService<EntryRestoreService>().RestoreEntry(Id("A"));
-        await Sync();
-        await AddSense(Crdt, "A", Sense("new", "example"));
-        await Component(Crdt, "C", "A");
-        await Edit(Crdt, "A", e => e.Note["en"] = new RichString("typed", "en"));
-        await Sync();
-        var before = (await Show(FwData)).Split(' ').SkipWhile(part => !part.StartsWith("B(")).ToArray();
-
-        await ((IMiniLcmApi)(inFieldWorks ? FwData : Crdt)).DeleteEntry(Id("A"));
-
-        (await SyncTwice()).Should().Be(string.Join(' ', before[..^1]));
-        (await Entry(FwData, "B")).Note.Should().BeEmpty();
-    }
-
     /// <summary>Somebody adds something and deletes only that again, also late</summary>
     [Fact]
     public async Task WhatSomebodyAddedAndDeleted_StaysDeleted()

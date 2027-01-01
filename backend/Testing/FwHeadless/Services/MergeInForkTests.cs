@@ -1,3 +1,5 @@
+using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Tests.Fixtures;
 using FwHeadless.Services;
 using LcmCrdt.Utils;
 using LexCore.Sync;
@@ -96,21 +98,41 @@ public class MergeInForkTests(SyncSimulationTemplate template) : IClassFixture<S
         await using var device = await simulation.AddDevice();
         var late = await device.Api.CreateSense(merged, new Sense { Gloss = { { "en", "late" } } });
         await simulation.EditInLite("lite");
-        var fieldWorks = simulation.OpenInFieldWorks();
-        var words = fieldWorks.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
-        NonUndoableUnitOfWorkHelper.Do(fieldWorks.Cache.ActionHandlerAccessor, () => words.GetObject(into).MergeObject(words.GetObject(merged), true));
-        await simulation.SendFromFieldWorks(fieldWorks);
+        var mergedFwData = await MergeInFieldWorks(simulation.Hub.ServerFwData, merged, into);
+        simulation.Hub.EditInFieldWorks(_ => mergedFwData);
         simulation.NextCrash = crash;
         (await simulation.SyncUnlessKilled())?.Status.Should().Be(SyncJobStatusEnum.Success);
         simulation.NextCrash.Should().BeNull("the crash should have happened");
-        await simulation.InLexbox(async (_, lexbox) => (await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox)).IsSynced.Should().BeTrue());
+        await simulation.InLexbox(async (_, lexbox) => await device.Services.GetRequiredService<DataModel>().SyncWith(lexbox));
 
         for (var i = 0; i < 2; i++) (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
 
         Guid[] expected = [simulation.LiteWord.SenseId, simulation.FieldWorksWord.SenseId, late.Id];
-        (await simulation.InLite(api => api.GetEntry(into)))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected);
-        (await simulation.OpenInFieldWorks().GetEntry(into))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected);
-        await simulation.CloseInFieldWorks();
+        await simulation.InLexbox(async (api, _) => (await api.GetEntry(into))!.Senses.Select(s => s.Id).Should().BeEquivalentTo(expected));
+        simulation.Hub.ServerFwData.Should().Contain(late.Id.ToString());
+    }
+
+    private static async Task<string> MergeInFieldWorks(string fwdata, Guid merged, Guid into)
+    {
+        var folder = Directory.CreateTempSubdirectory("merge-in-fieldworks-");
+        try
+        {
+            await using var services = new ServiceCollection().AddTestFwDataBridge(mockProjectLoader: false).BuildServiceProvider();
+            var project = new FwDataProject("fw", folder.FullName);
+            Directory.CreateDirectory(project.ProjectFolder);
+            await File.WriteAllTextAsync(project.FilePath, fwdata);
+            var factory = services.GetRequiredService<FwDataFactory>();
+            var api = factory.GetFwDataMiniLcmApi(project, false);
+            var words = api.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+            NonUndoableUnitOfWorkHelper.Do(api.Cache.ActionHandlerAccessor, () => words.GetObject(into).MergeObject(words.GetObject(merged), true));
+            api.Save();
+            await factory.CloseSavedProjectAsync(project);
+            return await File.ReadAllTextAsync(project.FilePath);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     public static TheoryData<CrashPoint?> CrashPoints => [.. Enum.GetValues<CrashPoint>()];

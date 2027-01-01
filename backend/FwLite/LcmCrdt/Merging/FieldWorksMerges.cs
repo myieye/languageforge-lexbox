@@ -55,7 +55,7 @@ public class FieldWorksMergeStore(DataModel dataModel, IDbContextFactory<LcmCrdt
                 (c, commit) => new { c.EntityId, c.Change, c.Index, commit.HybridDateTime.DateTime, commit.HybridDateTime.Counter, commit.Id, commit.Metadata })
             .ToArrayAsync();
         var deletedInLite = changes.GroupBy(c => c.EntityId).Where(steps => steps.OrderBy(s => (s.DateTime, s.Counter, s.Id, s.Index)).Reverse()
-                .TakeWhile(step => !step.Change.Undeletes())
+                .TakeWhile(step => !step.Change.SupportsNewEntity())
                 .Any(step => step.Change is DeleteChange<Entry> or DeleteChange<Sense> && step.Metadata.AuthorName != CommitHelpers.FieldWorksAuthorName))
             .Select(steps => steps.Key).ToHashSet();
         found.UnionWith(ids.Where(id => deletedInLite.Contains(id) || (entryOf.TryGetValue(id, out var entryId) && deletedInLite.Contains(entryId))));
