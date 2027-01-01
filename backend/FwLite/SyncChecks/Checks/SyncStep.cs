@@ -53,7 +53,11 @@ public static class SyncStep
                 await fwLite.SaveSyncedState(flex);
             }
             fwLiteRead = await fwLite.Read();
-            findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, fwLiteRead, await fwLite.ReadSyncedState(flex)));
+            var savedState = await fwLite.ReadSyncedState(flex);
+            // FwLite's data doesn't have the lexeme forms. They are FLEx's.
+            findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, fwLiteRead with { LexemeForms = savedState.LexemeForms }, savedState));
+            if (beforeSavingState is null && savedState.LexemeForms?.Current.OrderBy(f => f.Key).SequenceEqual(flexApi.GetLexemeFormIds().OrderBy(f => f.Key)) != true)
+                findings.Add(new(FindingKind.SyncedStateNotRestored, "LexemeForms of FLEx"));
             flexInMemory = await flexApi.TakeProjectSnapshot();
         }
         // FwHeadless doesn't wait: its Send/Receive can start while liblcm is still writing. The simulator has to cover that.

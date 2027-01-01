@@ -69,7 +69,7 @@ public static class MergeScenario
             findings.AddRange(judged.Where(f => f.Reason is null).Select(f => new Finding(f.Finding.Kind, f.Finding.Subject)));
             details.AddRange(comparison.Details.Where(d => judged.Any(f => f.Reason is null && d.StartsWith($"{f.Finding.Kind}: {f.Finding.Subject}, ") && d.Contains(f.Finding.Object.Split(' ')[^1]))));
             foreach (var (subject, count) in comparison.Applied) applied.Add(subject, count);
-            findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, sync.FlexRead, sync.FwLiteRead));
+            findings.AddRange(SnapshotComparison.Compare(FindingKind.SidesDiffer, sync.FlexRead, known.WithoutHidden(sync.FwLiteRead, sync.FlexRead)));
 
             var gaveWay = conflicts.Select(c => c.Object).ToHashSet();
             var withReal = RawComparison.Compare(wanted, merged.ReadFiles(), sync.FlexAfter);

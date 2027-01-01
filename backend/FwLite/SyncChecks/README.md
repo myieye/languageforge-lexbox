@@ -63,6 +63,22 @@ SYNC_CHECKS_CHAIN_SKIPS=1-20 dotnet test backend/FwLite/SyncChecks/SyncChecks.cs
 SYNC_CHECKS_DEVICE_CHAIN_STEP=511 SYNC_CHECKS_DEVICE_SEEDS=1000-1999 dotnet test backend/FwLite/SyncChecks/Simulator/SyncChecks.Simulator.csproj --filter "FullyQualifiedName~DevicesWithTheSameCommits"
 ```
 
+### Real merges
+
+Where two users of this project worked at once, its history has a fork and a merge by Chorus: 72 of them, listed in `Replay/merges.tsv`. In 49 both sides changed something that FwLite syncs, in 14 the same entry, and in 7 the same value. `MergeScenario` gives one side to FieldWorks and the other to FwLite, both from the common ancestor, and syncs once.
+
+- **What is right:** `RawMerge` joins the files of both sides itself, by the rules under "Who wins" in the [simulator's README](Simulator/README.md). FLEx must then have exactly that, by the rules of `RawComparison`. Both sides must be equal, and a second sync must write nothing. Whatever gives way is counted.
+- **What Chorus made of it** is only printed ("unlike real"), because Chorus has other rules.
+- **`MergeKnownDifferences`** has what may differ. Each one looks at the object, and has the reason of a known failure of the replay.
+- **Shared-out work:** `SplitWork` takes what users did in 5 to 40 neighbouring commits, and gives each piece of it to one side or the other: whole entries, single objects, or single values. The sides never touch the same, so the later commit is the one right result, and `RawMerge` has to come to the same.
+
+A normal run has a few of both. The others add their results to `merges.txt` in the cache:
+
+```sh
+SYNC_CHECKS_MERGES=all dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~MergeTests.RealMerges"          # both ways round. Or commits of merges, with commas
+SYNC_CHECKS_MERGE_SPLITS=1-100 dotnet test backend/FwLite/SyncChecks/SyncChecks.csproj --filter "FullyQualifiedName~MergeTests.SplitHistory" # about a minute for each seed
+```
+
 ## Footprint
 
 Each test makes one edit, in FW Lite or in FLEx, and states exactly which objects and properties may change on the other side, and to what.

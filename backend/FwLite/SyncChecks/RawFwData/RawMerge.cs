@@ -100,6 +100,8 @@ public class RawMerge
             if (!IsChanged(before, fwLite) || !IsChanged(flex, fwLite)) joined = flex;
             else if (!IsChanged(before, flex)) joined = fwLite;
             else if (IsList(before) && IsList(flex) && IsList(fwLite) && PropertyValue.IsUnordered(a.Class, part.Property) | IsSequence(before, flex, fwLite)) joined = JoinLists(before, flex, fwLite);
+            // A list of codes in one text
+            else if (a.Class == "LangProject" && part.Property.EndsWith("Wss")) joined = JoinCodes(before, flex, fwLite, part.Property is "AnalysisWss" or "VernWss");
             else
             {
                 joined = flex;
@@ -117,7 +119,25 @@ public class RawMerge
 
     private static XElement? JoinLists(XElement? before, XElement? flex, XElement? fwLite)
     {
-        var (o, a, b) = (Ids(before), Ids(flex), Ids(fwLite));
+        var result = JoinItems(Ids(before), Ids(flex), Ids(fwLite));
+        if (result.Count == 0) return null;
+        var items = (flex?.Elements() ?? []).Concat(fwLite?.Elements() ?? []).DistinctBy(Id).ToDictionary(Id);
+        return new XElement((flex ?? fwLite)!.Name, result.Select(id => items[id]));
+
+        static string[] Ids(XElement? list) => [.. list?.Elements().Select(Id) ?? []];
+        static string Id(XElement item) => item.Attribute("guid")!.Value;
+    }
+
+    private static XElement JoinCodes(XElement? before, XElement? flex, XElement? fwLite, bool isSorted)
+    {
+        var codes = JoinItems(Codes(before), Codes(flex), Codes(fwLite));
+        return new XElement((flex ?? fwLite)!.Name, new XElement("Uni", string.Join(' ', isSorted ? codes.Order(StringComparer.Ordinal) : codes)));
+
+        static string[] Codes(XElement? list) => list?.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
+    }
+
+    private static List<string> JoinItems(string[] o, string[] a, string[] b)
+    {
         var common = a.Intersect(b).Intersect(o).ToArray();
         // Only FwLite's order counts where FieldWorks left it alone
         var flexMoved = !common.SequenceEqual(o.Intersect(common));
@@ -129,12 +149,7 @@ public class RawMerge
             var previous = second[..index].LastOrDefault(result.Contains);
             result.Insert(previous is null ? 0 : result.IndexOf(previous) + 1, id);
         }
-        if (result.Count == 0) return null;
-        var items = (flex?.Elements() ?? []).Concat(fwLite?.Elements() ?? []).DistinctBy(Id).ToDictionary(Id);
-        return new XElement((flex ?? fwLite)!.Name, result.Select(id => items[id]));
-
-        static string[] Ids(XElement? list) => [.. list?.Elements().Select(Id) ?? []];
-        static string Id(XElement item) => item.Attribute("guid")!.Value;
+        return result;
     }
 
     private RawObject WithoutGone(RawObject obj, Dictionary<string, RawObject> objects)

@@ -1,0 +1,18 @@
+Made up: a sync that compares FieldWorks with FwLite's present state, not with the synced one, and so takes what is new in FwLite for deleted in FieldWorks.
+Test: FullyQualifiedName~ARealMerge_KeepsBothSides
+Finding: NotApplied: LexEntry.(created)
+diff --git a/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs b/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
+index f6746b8a1..a7521ebc6 100644
+--- a/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
++++ b/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
+@@ -309,8 +309,8 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
+             await WithVariantsAddedOnBothSides(syncedEntries, keptEntries, crdtApi), keptEntries);
+         // CRDT links can have a type nobody knows. FwData can't, so it would be synced again every time
+         var knownVariantTypes = currentFwDataVariantTypes.Concat(currentCrdtVariantTypes).Select(t => t.Id).ToHashSet();
+-        crdtChanges += await crdt.CollectCustomFieldTexts(() => EntrySync.SyncFull(
+-            HomographSync.WithoutNumbers(WithoutOtherVariantTypes(mergedSyncedEntries, knownVariantTypes)),
++        crdtChanges += await crdt.CollectCustomFieldTexts(async () => await EntrySync.SyncFull(
++            HomographSync.WithoutNumbers(WithoutOtherVariantTypes(await crdtApi.GetAllEntries().ToArrayAsync(), knownVariantTypes)),
+             HomographSync.WithoutNumbers(mergedFwDataEntries), crdtApi, treeIsArrangedLater: true));
+         var (crdtEntries, numberChanges) = await HomographSync.ToCrdt(projectSnapshot.Entries, currentFwDataEntries, await crdtApi.GetAllEntries().ToArrayAsync(),
+             fwdata.HomographWritingSystem, crdtApi);
