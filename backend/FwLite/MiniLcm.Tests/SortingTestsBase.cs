@@ -229,6 +229,20 @@ public abstract class SortingTestsBase : MiniLcmTestBase
             .For(e => e.Senses).Exclude(s => s.Order));
     }
 
+    /// <summary>Shorter words come first, and .NET counts such a letter as two</summary>
+    [Theory]
+    [InlineData("bbb")] // FTS
+    [InlineData("b")] // non-FTS
+    public async Task Relevance_ARareLetterIsOneLetter(string searchTerm)
+    {
+        Entry[] expected = [new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "\U0001d504bbb" } }, new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "aabbb" } }];
+        foreach (var entry in expected) await Api.CreateEntry(entry);
+
+        var results = await Api.SearchEntries(searchTerm, new(new(SortField.SearchRelevance))).Select(e => e.Id).ToArrayAsync();
+
+        results.Where(id => expected.Any(e => e.Id == id)).Should().Equal(expected.Select(e => e.Id));
+    }
+
     [Theory]
     [InlineData("baaa")] // FTS rank
     [InlineData("b")] // non-FTS rank
