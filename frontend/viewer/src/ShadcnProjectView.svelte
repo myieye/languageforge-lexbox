@@ -17,6 +17,7 @@
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectContext} from '$project/project-context.svelte';
+  import {watchLateEdits} from '$lib/merge/late-edits-notice';
   import DuplicatesView from '$lib/merge/DuplicatesView.svelte';
   import MergeView from '$lib/merge/MergeView.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
@@ -42,6 +43,7 @@
   onMount(() => {
     onloaded(true);
   });
+  watchLateEdits();
   let open = $state(true);
   const {base} = useRouter();
   const location = useLocation();

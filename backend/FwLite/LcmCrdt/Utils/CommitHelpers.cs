@@ -8,6 +8,8 @@ public static class CommitHelpers
     // Mirrored by SYSTEM_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string SystemAuthorId = "00000000-0000-0000-0000-000000000001";
     public const string TemplateProp = "Template";
+    // On what LateEditsOfMerged wrote: the id of the entry or sense whose text it is. Mirrored by TAKEN_ALONG_KEY in frontend/viewer/src/lib/activity/utils.ts
+    public const string TakenAlongProp = "TakenAlong";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
 
@@ -27,6 +29,17 @@ public static class CommitHelpers
     {
         commit.Metadata[SyncDateProp] = syncDate?.ToString("u");
     }
+
+    /// <summary>Written by <see cref="Merging.LateEditsOfMerged"/>, without a person asking</summary>
+    public static bool IsTakenAlong(this CommitBase commit) => commit.Metadata[TakenAlongProp] is not null;
+
+    /// <summary>
+    /// The entry or sense whose text that is: one that was merged, or the one it was written to, when that only got its own text back
+    /// beside what came from another
+    /// </summary>
+    public static Guid? TakenAlongFrom(this CommitMetadata metadata) => Guid.TryParse(metadata[TakenAlongProp], out var id) ? id : null;
+
+    public static void StampAsTakenAlong(CommitMetadata metadata, Guid fromId) => metadata[TakenAlongProp] = fromId.ToString();
 
     public static void StampAsTemplate(CommitMetadata metadata)
     {

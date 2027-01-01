@@ -38,6 +38,7 @@ using MiniLcm.Culture;
 using LcmCrdt.Culture;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.MediaServer;
+using LcmCrdt.Merging;
 using LcmCrdt.Project;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json.Serialization.Metadata;
@@ -113,6 +114,7 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtVariantApi>();
         services.AddScoped<CrdtEntryApi>();
         services.AddScoped<CrdtMergeApi>();
+        services.AddScoped<LateEditsOfMerged>();
         services.AddScoped<CrdtSenseApi>();
         services.AddScoped<CrdtExampleSentenceApi>();
         services.AddScoped<CrdtPictureApi>();
