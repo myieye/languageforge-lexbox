@@ -9674,8 +9674,6 @@ msgstr ""
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
-#: src/project/browse/EntryView.svelte
-#: src/project/browse/EntryView.svelte
 #: src/project/reversal/ReversalItem.svelte
 msgid "Untitled"
 msgstr "제목 없음"
