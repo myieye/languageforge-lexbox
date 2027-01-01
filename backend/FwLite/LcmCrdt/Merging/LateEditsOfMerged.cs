@@ -439,8 +439,8 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
     {
         switch (old, edited, intoBefore, into, result)
         {
-            case (Entry o, Entry e, Entry b, Entry i, Entry r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(b, i, r, b), withCitationForms: true); break;
-            case (Sense o, Sense e, Sense b, Sense i, Sense r): MergedTexts.CarryOver(new(o, e, IsOnlyInLite: true), new(b, i, r, b)); break;
+            case (Entry o, Entry e, Entry b, Entry i, Entry r): MergedTexts.CarryOver(new MergedTexts.Edit<Entry>(o, e, IsOnlyInLite: true), new(b, i, r, b)); break;
+            case (Sense o, Sense e, Sense b, Sense i, Sense r): MergedTexts.CarryOver(new MergedTexts.Edit<Sense>(o, e, IsOnlyInLite: true), new(b, i, r, b)); break;
         }
     }
 
