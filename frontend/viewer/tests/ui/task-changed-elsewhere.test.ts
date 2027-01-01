@@ -133,3 +133,26 @@ test('an answer from before the own text was saved does not make the next one ge
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect.poll(async () => (await current()).definition).toBe('mine and more');
 });
+
+test('a text that is refused because of somebody else is not called "not saved yet" first', async ({page}) => {
+  const {dialog, field, writeElsewhere} = await openWord(page, 2);
+  await field.pressSequentially('my own text');
+  await writeElsewhere({definition: theirs});
+  await page.evaluate(() => {
+    const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+    const getEntry = api.getEntry.bind(api);
+    api.getEntry = async (id) => {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return getEntry(id);
+    };
+    const seen: string[] = [];
+    Object.assign(window, {seen});
+    new MutationObserver(() => {
+      if (document.body.textContent?.includes('Not saved yet')) seen.push('Not saved yet');
+    }).observe(document.body, {childList: true, subtree: true});
+  });
+  await dialog.getByRole('button', {name: 'Next'}).click();
+  await expect(page.getByText('were not saved')).toBeVisible();
+  await expect(page.getByText('my own text')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as {seen: string[]}).seen)).toEqual([]);
+});

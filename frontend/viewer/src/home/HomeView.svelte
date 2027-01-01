@@ -12,7 +12,7 @@
   import {t} from 'svelte-i18n-lingui';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import type {IProjectModel} from '$lib/dotnet-types';
-  import {deleteProjectAndUnsaved, hasUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
+  import {deleteProjectAndUnsaved, hasUnsavedOnDevice, localProjects as loadLocalProjects} from '$lib/open-project/unsaved-on-device';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
   import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
@@ -98,13 +98,12 @@
     }
   }
 
-  let projectsPromise = $state(projectsService
-    .localProjects()
+  let projectsPromise = $state(loadLocalProjects(projectsService)
     .then((projects) => projects.sort((p1, p2) => p1.name.localeCompare(p2.name)))
     .finally(markFirstScreenReady));
 
   async function refreshProjects() {
-    let promise = projectsService.localProjects().then((p) => p.sort((p1, p2) => p1.name.localeCompare(p2.name)));
+    let promise = loadLocalProjects(projectsService).then((p) => p.sort((p1, p2) => p1.name.localeCompare(p2.name)));
     await promise; //avoids clearing out the list until the new list is fetched
     projectsPromise = promise;
   }
