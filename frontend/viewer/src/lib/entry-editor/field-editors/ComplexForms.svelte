@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import EntryOrSensePicker, {type EntrySenseSelection} from '../EntryOrSensePicker.svelte';
   import {randomId} from '$lib/utils';
   import EntryOrSenseItemList from '../EntryOrSenseItemList.svelte';
@@ -65,7 +66,7 @@
   function complexFormHeadword(cf: IComplexFormComponent): string | undefined {
     const complexForm = linkedEntries.get(cf.complexFormEntryId);
     return complexForm
-      ? writingSystemService.viewBestHeadwordWithHomograph(complexForm, viewService.currentView)
+      ? linkLabelParts(writingSystemService, viewService.currentView, complexForm, undefined).headword
       : cf.complexFormHeadword;
   }
 
@@ -76,7 +77,7 @@
     const parts = linkLabelParts(writingSystemService, view, entry, sense?.id);
     // An only sense without text would look like the whole entry
     if (sense && !parts.number && !parts.partOfSpeech && !parts.text) parts.number = '1';
-    const component = linkLabel(parts) || $t`Untitled`;
+    const component = linkLabel(parts) || unwrittenName(entry, writingSystemService.vernacular);
     return pt($t`${component} becomes a component of the entry you select.`, $t`${component} becomes part of the word you select.`, view);
   });
 

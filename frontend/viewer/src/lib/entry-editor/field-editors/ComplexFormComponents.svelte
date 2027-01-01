@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import EntryOrSensePicker, { type EntrySenseSelection } from '../EntryOrSensePicker.svelte';
   import { randomId } from '$lib/utils';
   import EntryOrSenseItemList from '../EntryOrSenseItemList.svelte';
@@ -71,7 +72,7 @@
   const title = $derived($t`Link a component`);
   const pickerDescription = $derived.by(() => {
     const view = viewService.currentView;
-    const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view) || $t`Untitled`;
+    const headword = writingSystemService.viewBestHeadwordWithHomograph(entry, view) || unwrittenName(entry, writingSystemService.vernacular);
     return pt($t`The entry or sense you select becomes a component of ${headword}.`, $t`The word or meaning you select becomes part of ${headword}.`, view);
   });
 </script>

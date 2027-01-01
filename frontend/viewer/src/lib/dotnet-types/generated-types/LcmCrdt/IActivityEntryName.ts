@@ -8,5 +8,7 @@ export interface IActivityEntryName
 	id: string;
 	headword?: string;
 	homographNumber: number;
+	hasRecording?: boolean;
+	hasPhoto?: boolean;
 }
 /* eslint-enable */

@@ -152,14 +152,9 @@ msgid "(no form)"
 msgstr "(no form)"
 
 #. Activity-log line: placeholder shown in place of a newly created entry's name when it has no headword text yet.
-#: src/lib/activity/ChangeSummary.svelte
 #: src/lib/plugins/studio/StudioPreview.svelte
 msgid "(no headword)"
 msgstr "(no headword)"
-
-#: src/lib/activity/ChangeSummary.svelte
-msgid "(no text)"
-msgstr "(no text)"
 
 #: src/lib/entry-editor/diff-view/DiffFieldRows.svelte
 msgid "(unavailable view)"
@@ -2170,6 +2165,11 @@ msgstr "component"
 #: src/lib/restore/left-out.ts
 msgid "Component"
 msgstr "Component"
+
+#. Somebody added # as a component of a word. That did nothing, because somebody else linked or deleted one of them first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Component not added: #"
+msgstr "Component not added: #"
 
 #. Standalone plural noun used as {0} in "Reordered {0}". Refers to the list of component entries in a compound word.
 #: src/lib/activity/ChangeSummary.svelte
@@ -5364,6 +5364,11 @@ msgstr "Move word to another publication"
 msgid "Moved"
 msgstr "Moved"
 
+#. A line in Activity that begins with the name of a meaning. # is the word that it was in before
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Moved from #"
+msgstr "Moved from #"
+
 #. Relevant view: Classic
 #. Lite view equivalent: "Moved from another word"
 #. Activity-log line, below the name of a meaning
@@ -5594,10 +5599,6 @@ msgstr "No analysis writing systems configured."
 #: src/lib/components/field-editors/audio-input.svelte
 msgid "No audio"
 msgstr "No audio"
-
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "No authors"
 
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
@@ -5875,6 +5876,11 @@ msgstr "Not equal"
 #: src/lib/plugins/PluginsView.svelte
 msgid "Not in this project. Try one on your data, then add it or make it your own."
 msgstr "Not in this project. Try one on your data, then add it or make it your own."
+
+#. A line in Activity that begins with the name of a word. The link did nothing, because somebody else linked or deleted one of the two first
+#: src/lib/activity/ChangeSummary.svelte
+msgid "Not linked as a variant of #"
+msgstr "Not linked as a variant of #"
 
 #. Status text in the project sidebar indicating the user is not authenticated with the sync server.
 #: src/lib/entry-editor/field-editors/PictureImage.svelte
@@ -9059,6 +9065,14 @@ msgstr "This is the end of the list"
 msgid "This lets others see which changes you made."
 msgstr "This lets others see which changes you made."
 
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This link was not added. Somebody else deleted one of the two entries first, or linked them so that this link would make a circle."
+msgstr "This link was not added. Somebody else deleted one of the two entries first, or linked them so that this link would make a circle."
+
+#: src/lib/activity/ChangeOutcome.svelte
+msgid "This link was not added. Somebody else deleted one of the two words first, or linked them so that this link would make a circle."
+msgstr "This link was not added. Somebody else deleted one of the two words first, or linked them so that this link would make a circle."
+
 #. Error in the dialog for choosing a word list
 #. {0} is a number, e.g. 10,000
 #: src/project/add-words/WordListDialog.svelte
@@ -9646,9 +9660,6 @@ msgstr "Unsaved changes"
 #. Displayed when a word/entry/field has no content yet
 #. Used in: entry list, activity changes, change preview, field labels
 #. Short & neutral in tone
-#: src/lib/activity/ActivityChangeHeader.svelte
-#: src/lib/activity/ActivityItemChangePreview.svelte
-#: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
 #: src/lib/activity/ActivityItemChangePreview.svelte
@@ -9658,19 +9669,12 @@ msgstr "Unsaved changes"
 #: src/lib/components/field-editors/multi-select.svelte
 #: src/lib/components/field-editors/select.svelte
 #: src/lib/components/field-editors/select.svelte
-#: src/lib/entry-editor/NewEntryDialog.svelte
 #: src/lib/entry-editor/diff-view/DiffAnchor.svelte
 #: src/lib/entry-editor/diff-view/DiffMultiSelect.svelte
 #: src/lib/entry-editor/diff-view/DiffSelect.svelte
-#: src/lib/entry-editor/field-editors/ComplexFormComponents.svelte
-#: src/lib/entry-editor/field-editors/ComplexForms.svelte
 #: src/lib/entry-editor/field-editors/PartsOfSpeechDialog.svelte
-#: src/lib/entry-editor/field-editors/VariantLinks.svelte
-#: src/lib/entry-editor/link-loops.ts
 #: src/lib/history/PartHistories.svelte
-#: src/lib/merge/DuplicateSetCard.svelte
 #: src/lib/merge/MergeResult.svelte
-#: src/lib/merge/merge-labels.ts
 #: src/lib/restore/left-out.ts
 #: src/project/browse/ActiveFilters.svelte
 #: src/project/browse/ActiveFilters.svelte
@@ -9678,7 +9682,6 @@ msgstr "Unsaved changes"
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryRow.svelte
 #: src/project/browse/EntryView.svelte
-#: src/project/reversal/ReversalItem.svelte
 msgid "Untitled"
 msgstr "Untitled"
 

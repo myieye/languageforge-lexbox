@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import type {ComponentProps, Snippet} from 'svelte';
   import type {IEntry} from '$lib/dotnet-types';
   import {T, t} from 'svelte-i18n-lingui';
@@ -81,7 +82,7 @@
   {#if now}
     <!-- Muted like the crumbs: the current name is context -->
     <p class="text-sm text-muted-foreground" data-testid="change-now">
-      <T msg="Now called: #"><span class="font-medium text-foreground/80 wrap-break-word">{writingSystemService.viewBestHeadwordWithHomograph(now, viewService.currentView) || $t`Untitled`}</span></T>
+      <T msg="Now called: #"><span class="font-medium text-foreground/80 wrap-break-word">{writingSystemService.viewBestHeadwordWithHomograph(now, viewService.currentView) || unwrittenName(now, writingSystemService.vernacular)}</span></T>
     </p>
   {/if}
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import ListItem from '$lib/components/ListItem.svelte';
   import {Button} from '$lib/components/ui/button';
@@ -40,7 +41,7 @@
 
   const words = $derived(entries && [...entries].sort((a, b) => labels.word(a).localeCompare(labels.word(b)) || a.homographNumber - b.homographNumber));
   const shown = $derived(showAll ? words : words?.slice(0, MAX_WORDS));
-  const name = $derived([...new Set(words?.map(word => writingSystemService.viewBestHeadword(word, view) || $t`Untitled`))].slice(0, MAX_WORDS).join(' / '));
+  const name = $derived([...new Set(words?.map(word => writingSystemService.viewBestHeadword(word, view) || unwrittenName(word, writingSystemService.vernacular)))].slice(0, MAX_WORDS).join(' / '));
   const isPair = $derived(set.ids.length === 2);
   // Only what is still there: a word can be merged away while its box is checked
   const chosenIds = $derived(words?.map(({id}) => id).filter(id => chosen.has(id)) ?? []);

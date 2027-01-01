@@ -7,6 +7,7 @@ using SIL.Harmony.Config;
 using SIL.Harmony.Core;
 using SIL.Harmony.Db;
 using LcmCrdt.Utils;
+using LcmCrdt.Changes.Entries;
 using LcmCrdt.Changes.Merging;
 using LcmCrdt.Merging;
 using LinqToDB;
@@ -51,8 +52,8 @@ public static class ActivityFilterKeys
 /// <paramref name="Entry"/> is the entry the change ultimately belongs to (the entry itself, or the owner of a sense/example), for grouping a commit's changes;
 /// <paramref name="Sense"/> is set only when the subject is a sense or an example (its parent sense);
 /// <paramref name="ObjectName"/> names a subject that isn't an entry (part of speech, semantic domain, publication, etc.);
-/// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech), or what this was merged into;
-/// <paramref name="HadNoEffect"/> is true for a merge or its undo that left everything as it was, because of what somebody else did meanwhile;
+/// <paramref name="Target"/> is a referenced item named only by id (e.g. the assigned part of speech), what this was merged into, or the entry that a sense was moved out of;
+/// <paramref name="HadNoEffect"/> is true for a merge, its undo or a new link that left everything as it was, because of what somebody else did meanwhile;
 /// <paramref name="KeptFrom"/> is the merged entry because of which <see cref="LateEditsOfMerged"/> made this change by itself, if it is known which one.
 /// </summary>
 public record ActivityChangeInfo(
@@ -64,7 +65,8 @@ public record ActivityChangeInfo(
     ActivityEntryName? KeptFrom = null);
 
 /// <param name="Headword">Without the homograph subscript. Null when unresolvable (then <paramref name="HomographNumber"/> is 0).</param>
-public record ActivityEntryName(Guid Id, string? Headword, int HomographNumber);
+/// <param name="HasRecording">Only said without a headword: what names the entry instead. The same for <paramref name="HasPhoto"/>.</param>
+public record ActivityEntryName(Guid Id, string? Headword, int HomographNumber, bool? HasRecording = null, bool? HasPhoto = null);
 
 /// <param name="Label">Gloss, else a definition snippet, else null.</param>
 /// <param name="Number">Its current number, like 2 or 1.2, only when the entry currently has more than one sense. Null for a deleted sense.</param>
@@ -214,16 +216,26 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
 
         var activities = await queryable.ToLinqToDB().ToArrayAsyncLinqToDB();
         var writingSystems = await miniLcmApi.GetWritingSystems();
-        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems, await KeptFrom(activities));
-        return await WithOutcomes(resolved);
+        var resolved = await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, writingSystems, await KeptFrom(activities), await MovedFrom(activities));
+        return await WithOutcomes(dbContext, resolved);
     }
 
-    private async Task<ProjectActivity[]> WithOutcomes(ProjectActivity[] activities)
+    private async Task<ProjectActivity[]> WithOutcomes(ICrdtDbContext dbContext, ProjectActivity[] activities)
     {
+        // An import adds thousands of links in a few commits. Those that are still there need no look at the history
+        var linkIds = activities.SelectMany(a => a.Changes).Where(c => IsNewLink(c.Entity)).Select(c => c.Entity.EntityId).ToHashSet();
+        HashSet<Guid> liveLinks = linkIds.Count == 0 ? [] :
+        [
+            .. await dbContext.Set<Variant>().Where(v => linkIds.Contains(v.Id)).Select(v => v.Id).ToArrayAsyncLinqToDB(),
+            .. await dbContext.Set<ComplexFormComponent>().Where(c => linkIds.Contains(c.Id)).Select(c => c.Id).ToArrayAsyncLinqToDB(),
+        ];
         return await Task.WhenAll(activities.Select(async activity => activity with { Changes = await Task.WhenAll(activity.Changes.Select(WithOutcome)) }));
 
         async Task<ActivityChange> WithOutcome(ActivityChange change) =>
-            await MergeOutcomes.HadNoEffect(dataModel, change.Entity) ? change with { Info = change.Info with { HadNoEffect = true } } : change;
+            !(IsNewLink(change.Entity) && liveLinks.Contains(change.Entity.EntityId))
+            && await MergeOutcomes.HadNoEffect(dataModel, change.Entity) ? change with { Info = change.Info with { HadNoEffect = true } } : change;
+
+        static bool IsNewLink(ChangeEntity<IChange> change) => change.Change is AddVariantChange or AddEntryComponentChange;
     }
 
     /// <summary>
@@ -239,7 +251,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             .Select(c => new UnresolvedActivity(c.Id, c.HybridDateTime.DateTime, c.ChangeEntities.ToList(), c.Metadata))
             .ToLinqToDB().ToArrayAsyncLinqToDB();
         activities = [.. activities.Select(a => a with { Changes = [.. a.Changes.Where(c => unseen[a.CommitId].Contains(c.Index))] })];
-        return await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, await miniLcmApi.GetWritingSystems(), await KeptFrom(activities));
+        return await ActivityChangeInfoResolver.ResolveAsync(dbContext, activities, await miniLcmApi.GetWritingSystems(), await KeptFrom(activities), await MovedFrom(activities));
     }
 
     /// <summary>
@@ -261,6 +273,21 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             else if (into is Sense sense && (await dataModel.GetLatest<Sense>(mergedId))?.EntryId is { } entryId && entryId != sense.EntryId) keptFrom[(activity.CommitId, entityId)] = entryId;
         }
         return keptFrom;
+    }
+
+    private const int MaxMovesToName = 100;
+
+    /// <summary>The entry that each moved sense was in before. Each takes a look at the history, so a sync that moved very many only names the first.</summary>
+    private async Task<Dictionary<(Guid CommitId, Guid EntityId), Guid>> MovedFrom(IEnumerable<UnresolvedActivity> activities)
+    {
+        Dictionary<(Guid, Guid), Guid> movedFrom = [];
+        foreach (var (commitId, move) in activities.SelectMany(a => a.Changes, (a, c) => (a.CommitId, Move: c.Change as MoveSenseToEntryChange))
+            .Where(m => m.Move is not null).Take(MaxMovesToName))
+        {
+            if (await dataModel.GetBeforeCommit<Sense>(commitId, move!.EntityId) is { EntryId: var entryId } && entryId != move.EntryId)
+                movedFrom[(commitId, move.EntityId)] = entryId;
+        }
+        return movedFrom;
     }
 
     private static IQueryable<Commit> ApplyActivityFilters(IQueryable<Commit> commits, ActivityQuery query)
@@ -412,7 +439,7 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             .Select(h => new UnresolvedActivity(h.CommitId, h.Timestamp, [h.change], h.Metadata))
             .ToArray();
         var writingSystems = await miniLcmApi.GetWritingSystems();
-        var resolved = await WithOutcomes(await ActivityChangeInfoResolver.ResolveAsync(dbContext, asActivity, writingSystems, await KeptFrom(asActivity)));
+        var resolved = await WithOutcomes(dbContext, await ActivityChangeInfoResolver.ResolveAsync(dbContext, asActivity, writingSystems, await KeptFrom(asActivity), await MovedFrom(asActivity)));
         return [.. history.Zip(resolved, (h, activity) => h with { Info = activity.Changes[0].Info })];
     }
 

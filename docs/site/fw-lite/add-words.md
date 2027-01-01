@@ -85,7 +85,7 @@ list, both add a word for the same meaning, so give each person a part of the li
 ## Choose a topic
 
 You don't have to. Press the pictures at the top to choose a topic, like animals or food. The words you
-add next belong to it, also after you close the app and open it again. The arrow goes to the next topic, and the cross takes the topic off. Words from a list of meanings
+add next belong to it. If you close the app and open it again on the same day, the topic is still chosen. The arrow goes to the next topic, and the cross takes the topic off. Words from a list of meanings
 get no topic.
 
 ## Something went wrong
@@ -108,6 +108,6 @@ A photo from another device shows here once it was downloaded: open the word and
 
 ## Write the words down later
 
-In **Browse**, a word without text is called **Recorded word** or **Photo without a word**.
-Under **Tasks**, choose **Word or Display as** and the language. It shows these words one by one, so that somebody can
+In **Browse** and in **Activity**, a word without text is called **Recorded word** or **Photo without a word**.
+Play the recording in the list to hear which one it is. Under **Tasks**, choose **Word or Display as** and the language. It shows these words one by one, so that somebody can
 listen or look and type the word.
