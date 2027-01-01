@@ -47,3 +47,28 @@ test('a translation task shows the sentence in the preview and starts in the tra
   await expect(popup.getByRole('textbox', {name: 'Chw'})).toHaveCount(0);
   await expect(popup.getByRole('textbox', {name: 'Por'})).toBeFocused();
 });
+
+for (const field of ['partOfSpeechId', 'semanticDomains']) {
+  test(`a task without text starts on its field (${field}), also for the next meaning`, async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const {id: entryId} = await projectPage.api.createEntryWithForms({seh: '0000'});
+    await page.evaluate(async (entryId) => {
+      for (const en of ['one', 'two', 'three']) {
+        await window.__PLAYWRIGHT_UTILS__.demoApi.createSense(entryId,
+          {id: crypto.randomUUID(), entryId, definition: {}, gloss: {en}, semanticDomains: [], exampleSentences: [], pictures: []});
+      }
+    }, entryId);
+
+    await page.getByRole('button', {name: 'Tasks'}).first().click();
+    await page.locator(`[data-field-key="sense:${field}"], [data-task-id="missing-${field === 'semanticDomains' ? 'semantic-domain' : 'part-of-speech'}"]`).first().click();
+    await projectPage.entriesList.entryRows.filter({hasText: '0000'}).click();
+
+    const popup = page.getByRole('dialog');
+    for (const meaning of [1, 2, 3]) {
+      await expect(popup.getByRole('group', {name: `Meaning ${meaning}`})).toBeVisible();
+      await expect(popup.getByRole('combobox')).toBeFocused();
+      if (meaning < 3) await popup.getByRole('button', {name: 'Skip'}).click();
+    }
+  });
+}
