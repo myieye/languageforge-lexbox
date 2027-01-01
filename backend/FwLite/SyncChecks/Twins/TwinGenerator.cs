@@ -1,0 +1,234 @@
+using MiniLcm.Models;
+using static SyncChecks.Twins.TwinObjects;
+
+namespace SyncChecks.Twins;
+
+/// <summary>
+/// Makes up what somebody does in a small project. Only the seed decides, and what the project shows, so nearly every step can be done.
+/// Each plan only has some kinds of steps, and some of those very often (swarm testing): with all kinds in every plan, they hide each other's faults.
+/// </summary>
+public class TwinGenerator
+{
+    private static readonly string[] MorphTypes = ["Stem", "Root", "BoundStem", "Suffix", "Prefix", "Phrase", "Clitic", "Infix", "Particle", "Circumfix", "Unknown"];
+
+    private readonly Random _random;
+    private readonly Dictionary<char, int> _newest = [];
+    private readonly List<(Func<string?> Make, double Weight)> _kinds = [];
+    private readonly string[] _texts;
+    private readonly string[] _richTexts;
+    private readonly string[] _fields;
+    private readonly double _together;
+    private readonly int _length;
+    private readonly int _words;
+    private readonly bool _withExtras;
+    private int _step;
+    private TwinSide _shown = null!;
+
+    /// <param name="only">Only these kinds of steps, by the names in <see cref="AllKinds"/></param>
+    public TwinGenerator(int seed, string[]? only = null)
+    {
+        _random = new(seed);
+        foreach (var (name, make, weight) in AllKinds())
+        {
+            if (only?.Contains(name) ?? (Chance(0.5) || name == "add e")) _kinds.Add((make, weight * (Chance(0.2) ? 10 : 1)));
+        }
+        _texts = Chance(0.5) ? TwinTexts.Common : [.. TwinTexts.Common[..3], .. _random.GetItems(TwinTexts.Nasty, 3)];
+        _richTexts = Chance(0.5) ? _texts : [.. _texts, .. _random.GetItems(TwinTexts.NastyRich, 3)];
+        string[] fields = ["lexeme", "citation", "literal", "note", "gloss", "definition", "sentence", "translation", "reference"];
+        _fields = [.. fields.Where(_ => Chance(0.6)).DefaultIfEmpty("lexeme")];
+        _together = Pick(0, 0, 0.2, 0.6);
+        _length = _random.Next(8, 40);
+        _words = _random.Next(1, 5);
+        _withExtras = Chance(0.7);
+    }
+
+    public static IReadOnlyList<string> KindNames { get; } = [.. new TwinGenerator(0, []).AllKinds().Select(k => k.Name)];
+
+    private IEnumerable<(string Name, Func<string?> Make, double Weight)> AllKinds() =>
+    [
+        ("add e", AddEntry, 1),
+        ("add s", () => PickOf('e') is { } entry ? AddSense(entry) : null, 3),
+        ("add x", () => PickOf('s') is { } sense ? AddExample(sense) : null, 3),
+        ("set", () => PickOf('e', 's', 's', 'x') is { } target ? SetText(target) : null, 10),
+        ("set morph", () => PickOf('e') is { } entry ? $"set morph of {entry} to {Pick(MorphTypes)}" : null, 2),
+        ("set pos", () => PickOf('s') is { } sense ? $"set pos of {sense} to {(Chance(0.3) ? TwinTexts.None : PickOf('p') ?? TwinTexts.None)}" : null, 3),
+        ("domain", () => PickOf('s') is { } sense && PickOf('d') is { } domain ? Toggle(Sense(sense).SemanticDomains.Any(d => d.Id == Id(domain)), domain, sense) : null, 3),
+        ("publication", () => PickOf('e') is { } entry && PickOf('b') is { } publication ? Toggle(Entry(entry).PublishIn.Any(p => p.Id == Id(publication)), publication, entry) : null, 2),
+        ("type", () => PickOf('e') is { } entry && PickOf('t') is { } type ? Toggle(Entry(entry).ComplexFormTypes.Any(t => t.Id == Id(type)), type, entry) : null, 3),
+        ("delete e", () => PickOf('e') is { } entry ? $"delete {entry}" : null, 1),
+        ("delete s", () => PickOf('s') is { } sense ? $"delete {sense}" : null, 1.5),
+        ("delete x", () => PickOf('x') is { } example ? $"delete {example}" : null, 1.5),
+        ("move s", () => PickOf('s') is { } sense ? Move(sense, Chance(0.5) ? NameOf(_shown.EntryWith(Id(sense)).Id) : PickOf('e')) : null, 4),
+        ("move x", () => PickOf('x') is { } example ? Move(example, Chance(0.5) ? NameOf(_shown.SenseWith(Id(example)).Id) : PickOf('s')) : null, 4),
+        ("link", () => PickOf('e', 'e', 's') is { } part && PickOf('e') is { } whole ? ToggleLink(part, whole) : null, 5),
+        ("variant", () => PickOf('e') is { } variant && PickOf('e', 'e', 's') is { } main ? ToggleVariant(variant, main) : null, 4),
+        ("merge", () => PickOf('e') is { } source && PickOf('e') is { } target && source != target ? $"merge {source} into {target}" : null, 1),
+        ("lists", ChangeList, 2),
+    ];
+
+    public string? Next(TwinRun run)
+    {
+        _shown = run.Flex;
+        if (_step++ < _words) return AddEntry();
+        if (_step > _length + _words) return null;
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            if (MakeOne() is not { } step) continue;
+            if (TwinStep.Parse(step) is var parsed && !CanBeTogether(parsed)) return step;
+            if (!Chance(_together)) return step + Pick("", ", alone", AsPatch(parsed));
+            var entry = EntryOf(parsed);
+            List<string> steps = [step];
+            for (var i = 0; i < 12 && steps.Count < 5; i++)
+            {
+                if (MakeOne() is { } other && TwinStep.Parse(other) is var next && CanBeTogether(next) && EntryOf(next) == entry && !Conflicts(steps, next)) steps.Add(other);
+            }
+            return string.Join(" & ", steps);
+        }
+        return AddEntry();
+
+        Guid EntryOf(TwinStep step) => _shown.EntryWith(Id(TwinSide.EntryPart(step))).Id;
+        bool CanBeTogether(TwinStep step) => step switch
+        {
+            ["add" or "delete", ['e', ..], ..] or ["merge", ..] or ["rename", ..] => false,
+            ["add", ['s' or 'x', ..], ..] => true,
+            ["add", ..] => false,
+            ["delete", [var letter, ..]] => letter is 's' or 'x',
+            ["move", ['s', ..] sense, "to", var owner, ..] => _shown.EntryWith(Id(sense)).Id == Id(owner),
+            ["move", ['x', ..] example, "to", var owner, ..] => _shown.SenseWith(Id(example)).Id == Id(owner),
+            _ => true,
+        };
+    }
+
+    // One of them would be about something that the other one deletes
+    private static bool Conflicts(List<string> steps, TwinStep next)
+    {
+        var parsed = steps.Select(TwinStep.Parse).Append(next).ToArray();
+        var deleted = parsed.Where(s => s is ["delete", ..]).Select(s => s[1]).ToArray();
+        return deleted.Length > 1 || (deleted.Length == 1 && parsed.Any(s => s is not ["delete", ..]));
+    }
+
+    private static string AsPatch(TwinStep step) => step is ["set", ..] ? ", as patch" : "";
+
+    private string? MakeOne()
+    {
+        var at = _random.NextDouble() * _kinds.Sum(k => k.Weight);
+        foreach (var (make, weight) in _kinds)
+        {
+            if ((at -= weight) <= 0) return make();
+        }
+        return null;
+    }
+
+    private string AddEntry()
+    {
+        var step = $"add {New('e')}, lexeme {Vernacular()} {Pick(_texts)}";
+        if (Chance(0.5)) step += $", sense {New('s')}";
+        if (!_withExtras) return step;
+        if (Chance(0.3)) step += $", sense {New('s')}";
+        if (Chance(0.3)) step += $", morph {Pick(MorphTypes)}";
+        if (Chance(0.2)) step += $", citation {Vernacular()} {Pick(_texts)}";
+        if (Chance(0.1)) step += $", note {Analysis()} {Pick(_richTexts)}";
+        if (Chance(0.1) && PickOf('e') is { } part) step += $", component {part}";
+        if (Chance(0.1) && PickOf('e') is { } whole) step += $", in {whole}";
+        if (Chance(0.1) && PickOf('e') is { } main) step += $", variant of {main}";
+        if (Chance(0.1) && PickOf('t') is { } type) step += $", type {type}";
+        if (Chance(0.2)) step += ", as given";
+        return step;
+    }
+
+    private string AddSense(string entry)
+    {
+        var step = $"add {New('s')} to {entry}{Before([.. Entry(entry).Senses.Select(s => s.Id)])}";
+        if (Chance(0.7)) step += $", gloss {Analysis()} {Pick(_texts)}";
+        if (!_withExtras) return step;
+        if (Chance(0.2)) step += $", definition {Analysis()} {Pick(_richTexts)}";
+        if (Chance(0.3) && PickOf('p') is { } pos) step += $", pos {pos}";
+        if (Chance(0.2) && PickOf('d') is { } domain) step += $", domain {domain}";
+        if (Chance(0.3)) step += $", example {New('x')}";
+        return step;
+    }
+
+    private string AddExample(string sense)
+    {
+        var step = $"add {New('x')} to {sense}{Before([.. Sense(sense).ExampleSentences.Select(x => x.Id)])}";
+        if (Chance(0.8)) step += $", sentence {Vernacular()} {Pick(_richTexts)}";
+        if (_withExtras && Chance(0.3)) step += $", translation {Analysis()} {Pick(_richTexts)}";
+        if (_withExtras && Chance(0.2)) step += $", reference en {Pick(_richTexts)}";
+        return step;
+    }
+
+    private string? SetText(string target)
+    {
+        string[] own = target[0] switch { 'e' => ["lexeme", "citation", "literal", "note"], 's' => ["gloss", "definition"], _ => ["sentence", "translation", "reference"] };
+        own = [.. own.Intersect(_fields)];
+        if (own.Length == 0) return null;
+        var field = Pick(own);
+        var ws = field is "lexeme" or "citation" or "sentence" ? Vernacular() : field == "reference" ? "en" : Analysis();
+        var text = Chance(0.2) ? TwinTexts.None : Pick(field is "lexeme" or "citation" or "gloss" ? _texts : _richTexts);
+        return $"set {field} {ws} of {target} to {text}";
+    }
+
+    private static string Toggle(bool isThere, string item, string target) => isThere ? $"take {item} off {target}" : $"put {item} on {target}";
+
+    private string? Move(string moved, string? owner)
+    {
+        if (owner is null) return null;
+        var siblings = moved[0] == 's' ? Entry(owner).Senses.Select(s => s.Id) : Sense(owner).ExampleSentences.Select(x => x.Id);
+        return $"move {moved} to {owner}{Before([.. siblings.Where(id => id != Id(moved))])}";
+    }
+
+    private string? ToggleLink(string part, string whole)
+    {
+        var components = Entry(whole).Components;
+        if (components.Any(c => (c.ComponentSenseId ?? c.ComponentEntryId) == Id(part))) return $"unlink {part} from {whole}";
+        return $"link {part} to {whole}{Before([.. components.Select(c => c.ComponentSenseId ?? c.ComponentEntryId)])}";
+    }
+
+    private string ToggleVariant(string variant, string main) =>
+        Entry(variant).VariantOf.Any(v => (v.MainSenseId ?? v.MainEntryId) == Id(main)) ? $"unvariant {variant} of {main}" : $"variant {variant} of {main}{(Chance(0.3) && PickOf('v') is { } type ? $", type {type}" : "")}";
+
+    private string? ChangeList()
+    {
+        var letter = Pick('p', 'd', 't', 'b', 'v');
+        if (Chance(0.3)) return $"add {New(letter)}, name {Analysis()} {Pick(_texts)}";
+        if (PickOf(letter) is not { } item) return null;
+        return Chance(0.4) ? $"delete {item}" : $"rename {item} {Analysis()} to {(Chance(0.15) ? TwinTexts.None : Pick(_texts))}";
+    }
+
+    private string Before(Guid[] siblings)
+    {
+        string[] names = [.. siblings.Select(Name).OfType<string>()];
+        return names.Length == 0 || Chance(0.4) ? "" : $" before {Pick(names)}";
+    }
+
+    private Entry Entry(string name) => _shown.EntryWith(Id(name));
+    private Sense Sense(string name) => _shown.SenseWith(Id(name));
+    private static string NameOf(Guid id) => Name(id)!;
+
+    private string Vernacular() => Chance(0.7) ? "seh" : Pick(TwinProjects.VernacularWritingSystems);
+    private string Analysis() => Chance(0.7) ? "en" : Pick(TwinProjects.AnalysisWritingSystems);
+
+    private string? PickOf(params char[] letters)
+    {
+        var shown = _shown.Shown;
+        var ids = Pick(letters) switch
+        {
+            'e' => shown.Entries.Select(e => e.Id),
+            's' => shown.Entries.SelectMany(e => e.Senses).Select(s => s.Id),
+            'x' => shown.Entries.SelectMany(e => e.Senses).SelectMany(s => s.ExampleSentences).Select(x => x.Id),
+            'p' => shown.PartsOfSpeech.Select(p => p.Id),
+            'd' => shown.SemanticDomains.Select(d => d.Id),
+            't' => shown.ComplexFormTypes.Select(t => t.Id),
+            'v' => shown.VariantTypes.Select(t => t.Id),
+            'b' => shown.Publications.Select(b => b.Id),
+            _ => throw new ArgumentException("No such kind"),
+        };
+        string[] names = [.. ids.Select(Name).OfType<string>().Order(StringComparer.Ordinal)];
+        return names.Length == 0 ? null : Pick(names);
+    }
+
+    // Above those of the project at the start
+    private string New(char letter) => $"{letter}{_newest[letter] = _newest.GetValueOrDefault(letter, 3) + 1}";
+    private bool Chance(double chance) => _random.NextDouble() < chance;
+    private T Pick<T>(params T[] choices) => choices[_random.Next(choices.Length)];
+}

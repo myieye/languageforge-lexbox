@@ -9,9 +9,6 @@ using static SyncChecks.Simulator.RandomRuns.PlanObjects;
 
 namespace SyncChecks.Simulator.RandomRuns;
 
-/// <summary>What went wrong in a plan, and the steps up to there</summary>
-public record PlanResult(IReadOnlyList<string> Steps, IReadOnlyList<Finding> Findings, string When);
-
 /// <summary>
 /// Plays a plan: people edit one small project in FwLite and sync with Lexbox, without FLEx, Mercurial or FwHeadless.
 /// A step is one line, such as <c>a edits Gloss of s1</c>. The README lists them. After each step, the device must show what the log says,

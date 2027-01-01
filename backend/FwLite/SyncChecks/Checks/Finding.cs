@@ -83,6 +83,10 @@ public enum FindingKind
     RejectedByFlex,
     /// <summary>An edit from FwLite left something else in FLEx than the same edit made with FLEx's own code.</summary>
     DiffersFromFlex,
+    /// <summary>The same edit, made in a FieldWorks project and in an FwLite project, left something else.</summary>
+    TwinsDiffer,
+    /// <summary>A FieldWorks project and an FwLite project don't agree on whether an edit can be made, or why not.</summary>
+    RefusedByOne,
 }
 
 /// <param name="Subject">What is affected, usually <c>Class.Property</c>. Never project content, because it ends up in public CI logs.</param>
