@@ -126,6 +126,27 @@ public class ComponentLinksOfBothSidesTests : IAsyncLifetime
             entry.Components.Select(c => c.ComponentEntryId).Should().Equal(first.Id, newOwner.Id, last.Id);
     }
 
+    /// <summary>FieldWorks links the sense itself, so there the old link and the new one are the same</summary>
+    [Fact]
+    public async Task ALinkedSenseThatFwLiteMovesAndLinksAgain_KeepsItsLink()
+    {
+        var senseId = Guid.NewGuid();
+        var complexForm = await CreateInFieldWorks("complex form");
+        var oldOwner = await CreateInFieldWorks("old owner", new Sense { Id = senseId, Gloss = { { "en", "moves" } } });
+        var newOwner = await CreateInFieldWorks("new owner");
+        await _fixture.FwDataApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, oldOwner, senseId));
+        await Import();
+        await _fixture.CrdtApi.DeleteComplexFormComponent((await _fixture.CrdtApi.GetEntry(complexForm.Id))!.Components.Single());
+        await _fixture.CrdtApi.MoveSense(newOwner.Id, senseId, new(null, null), MoveKind.Reparent);
+        await _fixture.CrdtApi.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, newOwner, senseId));
+
+        await Sync();
+        (await Sync()).Should().Be(new SyncResult(0, 0));
+
+        foreach (var entry in await OnBothSides(complexForm))
+            entry.Components.Should().ContainSingle().Which.ComponentEntryId.Should().Be(newOwner.Id);
+    }
+
     private async Task<Entry> CreateInFieldWorks(string headword, params Sense[] senses) =>
         await _fixture.FwDataApi.CreateEntry(new() { LexemeForm = { { "en", headword } }, Senses = [.. senses] });
 
