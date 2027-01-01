@@ -1465,7 +1465,7 @@ describe('on a device with several users', () => {
       searches.set('kali', () => new Promise(resolve => (answer = () => resolve([]))));
       const first = page.current;
       await first.start();
-      const word = first.begin('kali');
+      const word = first.begin(undefined, 'kali');
       await vi.waitFor(() => expect(answer).toBeDefined());
       first.remove(word);
       signIn('two');
