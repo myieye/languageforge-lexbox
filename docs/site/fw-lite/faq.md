@@ -81,6 +81,8 @@ Some things may not come back:
   publication. FieldWorks Lite lists what it left out.
 - Information that only FieldWorks Classic knows, such as pronunciations, if the
   deletion has already reached it. If you notice a mistake, restore the word soon.
+- Meanings that are in another word now, for example because someone merged the two words in FieldWorks
+  Classic. Then don't restore the word: use the other one.
 
 What someone else added to the word, or moved into it, may not be there right away if it hasn't reached
 you yet. It comes back when your device or theirs syncs.
@@ -127,15 +129,15 @@ Yes, if you can edit the project:
 3. Choose **Undo this change**. FieldWorks Lite shows what will change. Nothing has changed yet.
 4. Choose **Undo this change** again.
 
-Only what that change did goes back. Newer changes in other fields stay.
+Only what that change did goes back. Newer changes in other fields stay, but a newer text in the same field is replaced.
 
 To go back further, choose the change after which everything was right, and then **Restore this version**.
 All fields of the word, meaning or example sentence go back to how they were then, so check whether you want
 to lose a newer text in another field. That includes the text in [custom fields](/fw-lite/custom-fields). Only one
 that your project didn't have at that time keeps its text.
 
-Neither of them changes other parts: a word's meanings, example sentences and links to other words have to be
-restored on their own. How to bring back a whole meaning or example sentence is described above. Removed pictures and translations come back, but none is deleted: delete those that you
+Neither of them changes other parts: a word's meanings, example sentences and links to other words stay as they are now.
+How to bring back a whole meaning or example sentence is described above. A link that was removed on its own can't be restored: link the word again. How to bring back a whole meaning or example sentence is described above. Removed pictures and translations come back, but none is deleted: delete those that you
 don't want yourself. If something that should come back no longer exists, such as a deleted publication or custom field,
 FieldWorks Lite lists it.
 
@@ -158,7 +160,7 @@ only partly translated.
 
 For projects on Lexbox, anything that has reached Lexbox is safe. You can install FieldWorks Lite on a new device,
 log in and download the project again. A project that isn't on Lexbox is only on your device, so it isn't safe. Neither are changes
-that haven't been sent yet, so open the app while you are online now and then. Open **Sync changes**
+that haven't been sent yet, so open the project while you are online now and then. Open **Sync changes**
 and check that it says **All changes on this device have been sent**.
 
 ## Something is missing or wrong in my project

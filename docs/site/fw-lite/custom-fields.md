@@ -6,7 +6,7 @@ sidebar_position: 3
 import AppIcon from '@site/src/components/AppIcon';
 
 Custom fields are fields that your team added to its project in FieldWorks Classic, for
-example for a region or a speaker. If they hold text, FieldWorks Lite shows them on words,
+example for a region or a speaker. If they are for text, FieldWorks Lite shows them on words,
 meanings and examples, with the names your team gave them. You can change the text there
 like any other text.
 
@@ -18,7 +18,7 @@ above the word list.
 
 - **FieldWorks Lite** shows a custom field only where it has text. To fill in an empty one,
   select **More fields** below the word, meaning or example, and choose the field.
-- **FieldWorks Classic** shows all custom fields that hold text, empty ones too.
+- **FieldWorks Classic** shows all custom fields for text, also the empty ones.
 - A **custom view** shows the ones that are ticked in it. Views from before custom fields
   were shown have none ticked.
 
@@ -54,7 +54,7 @@ deleted there, the filter goes away and you see all words again.
 ## Which fields can't I change here?
 
 - **Dates, numbers, lists and texts with paragraphs** are only in FieldWorks Classic. The form
-  for custom views lists their names after **Only in FieldWorks**.
+  for custom views lists their names after **Only in FieldWorks Classic**.
 - **The fields themselves**: adding, renaming and deleting a field is done in FieldWorks
   Classic. FieldWorks Lite follows with the next sync.
 - **Text in a language that isn't in the project's lists** can be read, but only changed in

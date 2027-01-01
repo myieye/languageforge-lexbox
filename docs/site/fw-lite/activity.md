@@ -18,7 +18,7 @@ was before and after. If a word, meaning or example sentence was deleted, you ca
 - **All authors** shows only the changes of the people you tick. Changes without a name are listed as
   **Unknown**.
 - **Activity type** shows only some kinds of change. They are in groups, such as **Words**,
-  **Meanings** and **Examples**. Tick a whole group, or open it and tick single kinds, such as
+  **Meanings** and **Example sentences**. Tick a whole group, or open it and tick single kinds, such as
   **Delete word**. With nothing ticked you see everything.
 - The names follow your view: the FieldWorks Lite view says "word" and "meaning", the FieldWorks Classic view
   "entry" and "sense".
@@ -33,5 +33,5 @@ time it was linked to a component, a complex form or a variant, or such a link w
 went away because the other word was deleted, you see when it was added, and the other word is
 marked as deleted.
 
-Each meaning and example has a history of its own, behind its clock button. The first row shows what the
-word or meaning was made with, even if it is called something else today.
+Each meaning and example has a history of its own, behind its clock button. The oldest change is
+at the bottom. It shows what the word or meaning was made with, even if it is called something else today.

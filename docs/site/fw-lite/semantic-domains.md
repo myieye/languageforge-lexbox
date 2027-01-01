@@ -39,8 +39,8 @@ fit anywhere, it is among the general domains.
 
 ## Which languages does it work in?
 
-The example words are in English, and they are used if English is one of your project's
-analysis languages. In other projects you can search by name, in the language the names are
+The example words are in English, and they are used if English is one of the languages that
+your project uses for meanings. In other projects you can search by name, in the language the names are
 shown in, and by number.
 
 The words don't cover domains your team added itself. You can find those by name or number.

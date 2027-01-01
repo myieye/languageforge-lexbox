@@ -33,8 +33,8 @@ dictionary already has.
   keyboard made for it. You can add one in the settings of your phone or computer, or with
   [Keyman](https://keyman.com).
 - **The field is for another language,** such as the meaning in English.
-- **They are hidden.** If you type these letters without the buttons, FieldWorks Lite takes it
-  that you have a keyboard for them and hides the row.
+- **They are hidden.** If you often type these letters without the buttons, FieldWorks Lite
+  thinks that you have a keyboard for them and hides the row.
 
 ## Show or hide the buttons
 

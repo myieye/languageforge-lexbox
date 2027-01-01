@@ -9,7 +9,7 @@ Mark the words you have checked. Your team sees who checked which word and when,
 words still need checking. If a word changes later, FieldWorks Lite says so and shows what
 changed.
 
-Editors and Managers can mark words ([roles](/lexbox/manage-members#roles)). Commenters and
+Everyone who can edit words can mark them ([roles](/lexbox/manage-members#roles)). Commenters and
 Viewers see the marks.
 
 ## Mark a word as reviewed

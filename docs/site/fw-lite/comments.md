@@ -4,13 +4,14 @@ sidebar_position: 4
 ---
 
 Use comments to ask your team about a word, or to leave a note for later. Everyone who has
-the project in FieldWorks Lite can read them. They don't go to FieldWorks Classic.
+the project in FieldWorks Lite can read them. They don't go to FieldWorks Classic, and a FieldWorks
+project that you open directly on your computer has no comments.
 
 ## Write a comment
 
 Open a word, choose **Comments** (the speech bubble) above it, then **Start a conversation**. Write your comment and
 choose **Comment**. Others can reply.
-An Editor or Manager can choose **Resolve** when the question is settled.
+Everyone who can edit words can choose **Resolve** when the question is settled.
 
 If you are only a **Viewer** on the project, you can read comments but not write them.
 

@@ -10,6 +10,10 @@ If everyone on your team uses FieldWorks Lite, there's nothing to do: your chang
 their own while the app is open and online. The rest of this page matters for teams where
 some people also use FieldWorks Classic.
 
+This page is about projects from Lexbox. A project under **Classic FieldWorks projects** on the home screen is the
+FieldWorks project on your computer itself. FieldWorks Lite doesn't sync it: to share your changes, do a **Send/Receive** in
+FieldWorks Classic.
+
 Lexbox keeps your project in **two copies**: a **FieldWorks Lite copy** and a
 **FieldWorks Classic copy**.
 
@@ -24,7 +28,7 @@ Pick a question and step through what happens. Tap any colored label (**automati
 
 Open **Sync changes** in the sidebar (on a phone, tap ☰ first). The dot beside it is green
 when the last sync worked and everything on this device was sent, amber when something hasn't been sent yet, and red
-when the last sync failed or couldn't run. It is grey for a project without a server, and until the first sync has finished. The dialog lists the ways to sync; tap one to open it, and use the back arrow to return to the list. Each row is one step in the diagram:
+when the last sync failed or couldn't run. It is grey for a project without a server, and until the first sync has finished. The dialog lists the ways to sync; tap one to open it, and use the back arrow to return to the list. If there is only one way, it opens at once, for example if your role is Editor Lite, Commenter or Viewer. Each row is one step in the diagram:
 
 <table className="app-map">
   <tbody>
@@ -44,7 +48,7 @@ when the last sync failed or couldn't run. It is grey for a project without a se
           </li>
           <li>
             <strong>Offline</strong>: no connection. Your changes are safe on your device and go
-            out the next time the app is open and online.
+            out the next time the project is open and you are online.
           </li>
           <li>A <strong>Log in</strong> button: you were logged out. Log in and your changes go out.</li>
           <li>
@@ -55,10 +59,10 @@ when the last sync failed or couldn't run. It is grey for a project without a se
           <li>
             <strong>This project isn't on Lexbox</strong>: the project, such as the example project,
             was never on Lexbox. Your changes are saved on your device. To work with others, download a
-            project from Lexbox on the home page.
+            project from Lexbox on the home screen. What you did in this project isn't copied to it.
           </li>
           <li>
-            <strong>You don't have access to this project</strong>: you left the project or were removed from it, or it was deleted
+            <strong>You don't have access to this project on Lexbox</strong>: you left the project or were removed from it, or it was deleted
             on Lexbox. An open word also shows <span className="app-chip">Not syncing</span>. The project and all your changes stay on
             your device, and you can go on working, but nothing is sent or received. Ask a project manager to add you.
             Syncing then continues when you next open or change the project. If you have more than one Lexbox account, check that you're logged in with the right one.
@@ -116,7 +120,7 @@ when the last sync failed or couldn't run. It is grey for a project without a se
     <tr>
       <td>Step 1, "automatic"</td>
       <td>HTTP sync plus a push channel (SignalR)</td>
-      <td>Runs after every edit and when you open a project. While the push channel is connected, other people's changes arrive as they happen, and a check every 5 minutes restarts a dropped channel.</td>
+      <td>Runs after every edit, when you open a project and when the connection to Lexbox comes back. While the push channel is connected, other people's changes arrive as they happen, and a check every 5 minutes restarts a dropped channel.</td>
     </tr>
     <tr>
       <td>Step 2, Sync in FieldWorks Classic (in Lexbox)</td>

@@ -27,8 +27,8 @@ twice.
 
 ## Rename a part of speech
 
-Choose **Add or rename**, then the pencil next to the name. You can enter a name for each of
-the project's analysis languages. The new name shows on every word that uses it.
+Choose **Add or rename**, then the pencil next to the name. You can enter a name in each
+language that your project uses for meanings. The new name replaces the old one everywhere in this project.
 
 ## Who can do this?
 

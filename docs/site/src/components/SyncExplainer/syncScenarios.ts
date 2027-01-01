@@ -179,7 +179,7 @@ export const SCENARIOS: Scenario[] = [
         t1: 'liteCopy',
         legs: ['leg1'],
         badge: 'auto',
-        text: 'Once you’re back online, FieldWorks Lite sends everything to Lexbox at its next sync: after your next edit, when you open the project, or when you press Sync now.',
+        text: 'Once you’re back online, FieldWorks Lite sends everything to Lexbox by itself while the project is open. This can take a few minutes, so press Sync now if you don’t want to wait.',
       },
       {
         t1: 'liteCopy',
@@ -298,11 +298,11 @@ export const LEG_TRIGGERS: Record<LegId, string> & {offline: string} = {
 export const TRIGGER_INFO: Record<LegId, {title: string; body: string}> = {
   leg1: {
     title: 'Automatic',
-    body: 'Runs by itself after every edit and when you open the project. Nothing you have to press (Sync now under Other FieldWorks Lite users just runs it now).',
+    body: 'Runs by itself after every edit, when you open the project and when you’re back online. Nothing you have to press (Sync now under Other FieldWorks Lite users just runs it now).',
   },
   leg2: {
     title: 'Sync in FieldWorks Classic (in Lexbox)',
-    body: 'In FieldWorks Lite: Sync changes → FieldWorks Classic (in Lexbox) → Sync. Not Sync now under Other FieldWorks Lite users, which only moves changes between your device and Lexbox. People in the FieldWorks Lite beta also have “Sync FieldWorks Lite” on the project page on lexbox.org.',
+    body: 'In FieldWorks Lite: Sync changes → FieldWorks Classic (in Lexbox) → Sync. Sync now under Other FieldWorks Lite users is another button: it only moves changes between your device and Lexbox. People in the FieldWorks Lite beta also have “Sync FieldWorks Lite” on the project page on lexbox.org.',
   },
   leg3: {
     title: 'Send/Receive',

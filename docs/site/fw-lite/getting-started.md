@@ -51,7 +51,8 @@ Your project shows up only when all of these are true:
   [does this once on lexbox.org](/lexbox/fw-lite#turn-it-on-for-your-project).
 
 Then press **Refresh projects** (the circular arrow next to your name). Still missing? Choose
-**I don't see my project** below the list.
+**I don't see my project** below the list, or **Where are my projects?** if your account has no projects for
+FieldWorks Lite yet.
 
 If it says **Can't reach Lexbox** instead, check your internet connection and choose **Try
 again**. Projects that are already on your device keep working.
@@ -199,7 +200,7 @@ best match unless you choose another order.
 To see the words by their meaning, for example to find two words for the same thing, choose
 **Gloss A-Z** in the sort menu above the list. A word with three meanings is then listed three times,
 once at each gloss. Each row starts with the gloss, with the word under it, and opens the word at that
-meaning. If your view has several analysis languages, choose the language of the glosses beside the
+meaning. If your view has several languages for meanings, choose the language of the glosses beside the
 sort menu. Meanings and words without a gloss in that language come at the end of the list, under
 their own heading. A filter such as part of speech then goes by the meaning, so it leaves out the
 other meanings of the same word. So does a search, but when it finds the word itself, you see all its
@@ -230,8 +231,9 @@ You don't have to save your work to the server by hand. While the app is open an
 FieldWorks Lite sends your changes to Lexbox and picks up other people's changes.
 
 Each change to a word is saved on its own, also when you close the page or switch apps while
-you're typing. If the connection is lost, a red message above the word says so, and your
-changes are saved when it is back. If a change can't be saved, a message shows the text you
+you're typing. Without internet, your changes are saved on your device. If you use FieldWorks Lite in a browser, a red
+message above the word may say that the connection is lost. Then keep the page open: your changes are
+saved when the connection is back. If a change can't be saved, a message shows the text you
 typed, so you can copy it.
 
 If the text you're typing in is also changed somewhere else, for example by a colleague, a note
@@ -245,7 +247,7 @@ In a task or a dialog, for example for the caption of a picture, it is the other
 the other person stays, and a message shows yours, so you can copy it.
 
 Closing a task saves what you typed too. If you choose **Skip**, your text is kept until that word
-comes up again. A new word, meaning, example or comment that you didn't finish is also kept until
+comes up again or you close the app. A new word, meaning, example or comment that you didn't finish is also kept until
 you add it, choose **Cancel** or close the app. In the app for phones and tablets, it is kept after that too.
 
 See [How sync works](/fw-lite/how-sync-works) for what happens to your changes, what to do

@@ -29,7 +29,8 @@ A manager can choose a view for the whole team. In the view options it says **Pr
 default** behind its name. Choose that view to go back to it. From then on you follow the
 project again: when a manager sets another default, you get that one.
 
-If no view says **Project default**, the default is **FieldWorks Lite**.
+If no view says **Project default**, there is none. You then start with **FieldWorks Lite**, or with the view that
+you chose when the app asked **How should your dictionary look?**
 
 ## A field has a lock {/* #read-only-field */}
 
@@ -64,8 +65,8 @@ Anyone can still choose another view. **Someone doesn't get the default?** Then 
 chosen a view themselves on that device. Ask them to choose the one that says **Project
 default**. If no view says that, their app needs to sync or to be updated first.
 
-If you delete the custom view that is the default, people see **FieldWorks Lite** until you
-choose another default.
+If you delete the custom view that is the default, people see the view that they started
+with, usually **FieldWorks Lite**, until you choose another default.
 
 ## Make a custom view
 

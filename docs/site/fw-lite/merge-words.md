@@ -66,7 +66,7 @@ Yes. If two meanings look the same, there is a **Join them** button. For any oth
   In a FieldWorks project, the other spelling is kept as an allomorph. The page says so before you merge, and you can see it with the [**FieldWorks Classic** view](./allomorphs.md).
 - **Custom fields with text** are joined too. For the other custom fields, such as dates and numbers, the page only names them: if both
   words have a value, that of the word that stays is kept.
-- **Will be lost** at the end of the page lists everything that isn't kept. A link between
+- **Will be lost** at the end of the page lists everything else that isn't kept. A link between
   the two words is always lost, because they become one. If both words have the same text with different
   formatting, such as bold or color, only one formatting is kept, and the list says so.
 

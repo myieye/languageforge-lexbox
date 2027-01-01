@@ -7,7 +7,7 @@ A task takes you through the words that still lack one thing, such as a gloss, a
 or an example sentence. You see one word at a time with only the field to fill in, so you can
 get a lot done in ten minutes, also on a phone.
 
-You need to be an Editor or a Manager ([roles](/lexbox/manage-members#roles)). Viewers and
+You need to be able to edit the project ([roles](/lexbox/manage-members#roles)). Viewers and
 Commenters don't have the **Tasks** page.
 
 ## Do a task
@@ -20,7 +20,7 @@ Commenters don't have the **Tasks** page.
 4. You see the words that lack it. Open the first one. Read what is already known about it, fill in
    the field and press **Next**. That saves it and opens the next word.
 5. Don't know the answer? Press **Skip**. Nothing changes, and the word stays in the task for
-   you or someone else. What you had typed is kept until the word comes up again.
+   you or someone else. What you had typed is kept until the word comes up again or you close the app. In the app for phones and tablets, it is kept after that too.
 
 After ten answers you see what you filled in. Choose **Keep going** for ten more, or
 **Review what you filled in** to look at them again and correct them.
