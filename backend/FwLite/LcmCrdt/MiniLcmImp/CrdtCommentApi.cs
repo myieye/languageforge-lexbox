@@ -152,9 +152,14 @@ public class CrdtCommentApi(
         return commentReadStatusService.MarkThreadRead(threadId);
     }
 
-    public Task MarkAllCommentsRead()
+    public Task<Guid[]> MarkAllCommentsRead()
     {
         return commentReadStatusService.MarkAllRead();
+    }
+
+    public Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        return commentReadStatusService.MarkCommentsUnread(commentIds);
     }
 
     private void StampCommentThreadAuthor(CommentThread thread, DateTimeOffset now)

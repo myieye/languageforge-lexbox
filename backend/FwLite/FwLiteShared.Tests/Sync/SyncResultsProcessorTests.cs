@@ -45,7 +45,7 @@ public class SyncResultsProcessorTests
 
         var results = new SyncResults([commit], [], true);
 
-        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, currentUserId: "current-user").ToArray();
+        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, ownAuthorIds: ["current-user"]).ToArray();
 
         unreadComments.Should().ContainSingle()
             .Which.Should().Be((comment.Id, threadId));
@@ -81,7 +81,7 @@ public class SyncResultsProcessorTests
 
         var results = new SyncResults([commit], [], true);
 
-        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, currentUserId: "current-user").ToArray();
+        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, ownAuthorIds: ["current-user"]).ToArray();
 
         unreadComments.Should().ContainSingle("comments authored by other users are unread, the current user's own are not")
             .Which.Should().Be((theirs.EntityId, threadId));
@@ -109,7 +109,7 @@ public class SyncResultsProcessorTests
 
         var results = new SyncResults([commit], [], true);
 
-        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, currentUserId: null).ToArray();
+        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, ownAuthorIds: []).ToArray();
 
         unreadComments.Should().ContainSingle("with no current user, even an author-less synced comment is unread")
             .Which.Should().Be((comment.Id, threadId));

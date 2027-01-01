@@ -8,6 +8,7 @@ import type {FwEventType} from './FwEventType';
 
 export interface ICommentsChangedEvent extends IFwEvent
 {
+	readStatusOnly: boolean;
 	type: FwEventType;
 	isGlobal: boolean;
 }

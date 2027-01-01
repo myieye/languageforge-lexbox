@@ -20,6 +20,7 @@ public class SyncResultsProcessor(
     CurrentAuthorService currentAuthorService,
     ProjectEventBus changeEventBus,
     LocalCommentReadStatusService commentReadStatusService,
+    SyncRepository syncRepository,
     ILogger<SyncResultsProcessor> logger)
 {
     /// <summary>
@@ -91,8 +92,9 @@ public class SyncResultsProcessor(
 
     public async Task ApplyCommentReadStatus(SyncResults syncResults)
     {
-        var currentUserId = currentAuthorService.GetCurrentAuthor().Id;
-        await commentReadStatusService.MarkCommentsUnread(GetUnreadCommentsFromSyncResults(syncResults, currentUserId));
+        var unreadComments = GetUnreadCommentsFromSyncResults(syncResults, currentAuthorService.CurrentAuthorIds()).ToArray();
+        if (unreadComments.Length > 0 && !await WasDownload(syncResults))
+            await commentReadStatusService.MarkCommentsUnread(unreadComments);
         var (deletedCommentIds, deletedThreadIds) = GetDeletedCommentsFromSyncResults(syncResults);
         await commentReadStatusService.RemoveUnreadComments(deletedCommentIds);
         foreach (var threadId in deletedThreadIds)
@@ -101,13 +103,22 @@ public class SyncResultsProcessor(
         }
     }
 
-    public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string? currentUserId)
+    /// <summary>
+    /// True if this sync brought the project's first commit, so its whole history. Comments from before that aren't news.
+    /// Not told by the caller, because a download that failed is completed by an ordinary sync.
+    /// </summary>
+    private async Task<bool> WasDownload(SyncResults syncResults)
+    {
+        var firstCommitId = await syncRepository.GetFirstCommitWithChanges();
+        return syncResults.MissingFromLocal.Any(c => c.Id == firstCommitId);
+    }
+
+    public static IEnumerable<(Guid CommentId, Guid CommentThreadId)> GetUnreadCommentsFromSyncResults(SyncResults syncResults, string[] ownAuthorIds)
     {
         return syncResults.MissingFromLocal
             .SelectMany(c => c.ChangeEntities, (_, change) => change.Change)
             .OfType<CreateUserCommentChange>()
-            //with no current user (not signed in) nothing is "ours", so every synced comment is unread
-            .Where(change => currentUserId is null || change.AuthorId != currentUserId)
+            .Where(change => !ownAuthorIds.Contains(change.AuthorId))
             .Select(change => (CommentId: change.EntityId, change.CommentThreadId));
     }
 

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SIL.Harmony.Core;
+using SIL.Harmony.Db;
 
 namespace LcmCrdt.Data;
 
@@ -28,6 +30,20 @@ public class SyncRepository(IDbContextFactory<LcmCrdtDbContext> dbContextFactory
         {
             logger.LogError(e, "Failed to update sync date");
         }
+    }
+
+    /// <summary>
+    /// The start of the project's history. Commits without changes don't count, because the server can add one
+    /// dated before all others later on, to make every client rebuild its snapshots.
+    /// </summary>
+    public async Task<Guid?> GetFirstCommitWithChanges()
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        return await ((ICrdtDbContext)dbContext).Commits
+            .Where(c => c.ChangeEntities.Any())
+            .DefaultOrder()
+            .Select(c => (Guid?)c.Id)
+            .FirstOrDefaultAsync();
     }
 
     public async Task<int?> CountPendingCommits()

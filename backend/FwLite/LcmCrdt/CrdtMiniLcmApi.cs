@@ -731,9 +731,14 @@ public class CrdtMiniLcmApi(
         await commentApi.MarkCommentThreadRead(threadId);
     }
 
-    public async Task MarkAllCommentsRead()
+    public async Task<Guid[]> MarkAllCommentsRead()
     {
-        await commentApi.MarkAllCommentsRead();
+        return await commentApi.MarkAllCommentsRead();
+    }
+
+    public async Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        await commentApi.MarkCommentsUnread(commentIds);
     }
     #endregion
 

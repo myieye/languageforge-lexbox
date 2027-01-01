@@ -75,7 +75,7 @@ jobs:
 
   viewer-ui-tests:
     name: Viewer UI tests and build
-    timeout-minutes: 30
+    timeout-minutes: 50
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -118,8 +118,8 @@ jobs:
             exit 1
           fi
           rm -f src/locales/en.po.old
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - name: Restore Playwright browsers
+        uses: actions/cache/restore@v4
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -128,6 +128,13 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend/viewer
         run: pnpm exec playwright install --with-deps chromium webkit
+      # Saved right away: the download can take over 20 minutes, and a failed or cancelled job saves nothing at its end
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Install Playwright system deps
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend/viewer
@@ -161,8 +168,8 @@ jobs:
         run: |
           pnpm install
         # vitest runs browser-based tests on chromium AND firefox (see vitest.config.ts)
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - name: Restore Playwright browsers
+        uses: actions/cache/restore@v4
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -171,6 +178,13 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend/viewer
         run: pnpm exec playwright install --with-deps chromium firefox
+      # Saved right away: the download can take over 20 minutes, and a failed or cancelled job saves nothing at its end
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Install Playwright system deps
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend/viewer

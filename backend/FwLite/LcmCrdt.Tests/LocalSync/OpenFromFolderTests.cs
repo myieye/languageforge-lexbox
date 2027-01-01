@@ -1,5 +1,8 @@
+using System.Text.Json;
+using FwLiteShared.Sync;
 using Microsoft.Data.Sqlite;
 using FwLiteShared.LocalSync;
+using LcmCrdt.Changes.Comments;
 using LcmCrdt.MediaServer;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Media;
@@ -28,6 +31,7 @@ public class OpenFromFolderTests : IAsyncLifetime
         {
             AddLocalSyncServices(services);
             services.Configure<LcmCrdtConfig>(config => config.ProjectPath = _otherDeviceProjects.Path);
+            services.AddSingleton<ILocalAuthorProvider, PreferencesLocalAuthorProvider>();
         });
     }
 
@@ -79,6 +83,90 @@ public class OpenFromFolderTests : IAsyncLifetime
         project.Data!.Id.Should().Be(ProjectId);
         project.Data.OriginDomain.Should().Be("https://lexbox.org", "so the copy can later sync with Lexbox");
         (await GetEntryOnOtherDevice("sena-3", apple.Id)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task CommentsFromBeforeTheDownloadAreRead_AndLaterOnesAreNot()
+    {
+        await AddComment("before");
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await OpenOnOtherDevice();
+        (await UnreadOnOtherDevice()).Should().BeEmpty();
+
+        await AddComment("after");
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadOnOtherDevice()).Should().Equal("after");
+    }
+
+    [Fact]
+    public async Task CommentsThatCompleteAFailedDownloadAreRead_EvenIfThisDeviceWroteSomethingMeanwhile()
+    {
+        await AddComment("before");
+        var project = await _otherDevice.GetService<CrdtProjectsService>().CreateProject(new("Sena 3", "sena-3", ProjectId));
+        await using var scope = _otherDevice.GetService<IServiceProvider>().CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().CreatePublication(new Publication { Id = Guid.NewGuid(), Name = { ["en"] = "Main" } });
+
+        var results = await scope.ServiceProvider.GetRequiredService<DataModel>().SyncWith(_source.DataModel);
+        await scope.ServiceProvider.GetRequiredService<SyncResultsProcessor>().ApplyCommentReadStatus(results);
+
+        results.MissingFromLocal.Should().NotBeEmpty();
+        (await UnreadOnOtherDevice()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CommentsThatComeWithACommitThatForcesARebuildAreUnread()
+    {
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await OpenOnOtherDevice();
+
+        await AddComment("new");
+        // like CrdtCommitService.AddSnapshotRebuildCommit: empty, and dated before every other commit
+        await ((ISyncable)_source.DataModel).AddRangeFromSync([JsonSerializer.Deserialize<Commit>("""
+            {"Id":"5b1f0a52-6d3a-4c0e-9d52-0f6f5f3f6a01","ClientId":"5b1f0a52-6d3a-4c0e-9d52-0f6f5f3f6a02","HybridDateTime":{"DateTime":"2000-01-01T00:00:00+00:00","Counter":0},"Metadata":{},"ChangeEntities":[]}
+            """)!]);
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadOnOtherDevice()).Should().Equal("new");
+    }
+
+    // e.g. after restoring an older copy of the project
+    [Fact]
+    public async Task CommentsThisDeviceWroteBeforeLoggingInAreNotUnreadWhenTheyComeBack()
+    {
+        var thread = await AddComment("before");
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await OpenOnOtherDevice();
+        var projects = _otherDevice.GetService<CrdtProjectsService>();
+        await projects.UpdateProjectServerInfo(projects.GetProject("sena-3")!, "Real Person", "lexbox-user-1", UserProjectRole.Editor);
+
+        foreach (var authorId in new[] { _otherDevice.GetService<ILocalAuthorProvider>().GetLocalAuthor()!.Id, "someone-else" })
+        {
+            await _source.DataModel.AddChange(Guid.NewGuid(), new CreateUserCommentChange(new UserComment
+            {
+                Text = $"by {authorId}", AuthorId = authorId, CommentThreadId = thread.Id
+            }));
+        }
+        await _source.GetService<FolderSyncService>().SyncWithFolder(_folder.Path);
+        await _otherDevice.GetService<FolderProjectOpener>().SyncWithFolder("sena-3", Path.Combine(_folder.Path, "sena-3"));
+
+        (await UnreadOnOtherDevice()).Should().Equal("by someone-else");
+    }
+
+    private Task<CommentThread> AddComment(string text) => _source.Api.CreateCommentThread(
+        new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() },
+        new UserComment { Id = Guid.NewGuid(), Text = text });
+
+    private async Task<string[]> UnreadOnOtherDevice()
+    {
+        var project = _otherDevice.GetService<CrdtProjectsService>().GetProject("sena-3")!;
+        await using var scope = _otherDevice.GetService<IServiceProvider>().CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        var unread = await scope.ServiceProvider.GetRequiredService<IMiniLcmApi>().GetUnreadComments().ToArrayAsync();
+        return [.. unread.Select(c => c.Text)];
     }
 
     [Fact]

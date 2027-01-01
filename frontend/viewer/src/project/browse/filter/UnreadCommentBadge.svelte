@@ -2,32 +2,17 @@
   import {Icon} from '$lib/components/ui/icon';
   import {Toggle} from '$lib/components/ui/toggle';
   import * as Tooltip from '$lib/components/ui/tooltip';
-  import {resource} from 'runed';
   import {plural} from 'svelte-i18n-lingui';
-  import {useProjectContext} from '$project/project-context.svelte';
-  import {useProjectEventBus} from '$lib/services/event-bus';
-
-  const projectContext = useProjectContext();
-  const miniLcmApi = $derived(projectContext.maybeApi);
-  const projectEventBus = useProjectEventBus();
 
   let {
+    count,
     unreadComments = $bindable(false)
-  }: { unreadComments: boolean } = $props();
+  }: { count: number, unreadComments: boolean } = $props();
 
-  let unreadCountResource = resource(() => miniLcmApi, async (api) => {
-    if (!api) return 0;
-    return await api.countUnreadComments(undefined);
-  }, {
-    initialValue: 0,
-    debounce: 500
-  });
-  projectEventBus.onCommentsChanged(() => void unreadCountResource.refetch());
-  const unreadCount = $derived(unreadCountResource.current);
-  const label = $derived($plural(unreadCount, {one: '# unread comment', other: '# unread comments'}));
+  const label = $derived($plural(count, {one: '# unread comment', other: '# unread comments'}));
 </script>
 
-{#if unreadCount > 0 || unreadComments}
+{#if count > 0 || unreadComments}
   <Tooltip.Root>
     <Tooltip.Trigger>
       {#snippet child({props})}
@@ -42,7 +27,7 @@
                  data-[state=on]:hover:bg-primary/15 data-[state=on]:hover:text-primary"
         >
           <Icon icon={unreadComments ? 'i-mdi-comment-text' : 'i-mdi-comment-text-outline'} class="size-3.5" />
-          {unreadCount}
+          {count}
         </Toggle>
       {/snippet}
     </Tooltip.Trigger>

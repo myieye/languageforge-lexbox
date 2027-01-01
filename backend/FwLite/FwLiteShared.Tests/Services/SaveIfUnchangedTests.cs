@@ -122,6 +122,6 @@ public class SaveIfUnchangedTests : IDisposable
         var bus = new ProjectEventBus(new GlobalEventBus(NullLogger<GlobalEventBus>.Instance), NullLogger<ProjectEventBus>.Instance);
         return new(api, Mock.Of<IBackgroundSyncService>(), project ?? new MockProject("mock", ProjectDataFormat.FwData), NullLogger<MiniLcmJsInvokable>.Instance,
             new MiniLcmApiNotifyWrapperFactory(bus), services.GetRequiredService<MiniLcmApiUserFacingWrappers>(),
-            new ProjectSaveQueue(NullLogger<ProjectSaveQueue>.Instance));
+            new ProjectSaveQueue(NullLogger<ProjectSaveQueue>.Instance), services.GetRequiredService<CurrentAuthorService>());
     }
 }

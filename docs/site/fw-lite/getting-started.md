@@ -76,6 +76,11 @@ list, then under **View** choose **FieldWorks Classic**. Some FieldWorks Classic
 <Screenshot name="view-options" width={271} alt="The view options, with FieldWorks Lite and FieldWorks Classic under View" />
 :::
 
+## Comment on a word
+
+Open a word and choose **Comments** to ask a question about it or answer someone else's. See
+[Discuss words with comments](/fw-lite/comments).
+
 ## Your changes sync on their own
 
 You don't have to save your work to the server by hand. While the app is open and online,
