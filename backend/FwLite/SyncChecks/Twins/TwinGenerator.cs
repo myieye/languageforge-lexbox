@@ -62,6 +62,8 @@ public class TwinGenerator
         ("move x", () => PickOf('x') is { } example ? Move(example, Chance(0.5) ? NameOf(_shown.SenseWith(Id(example)).Id) : PickOf('s')) : null, 4),
         ("link", () => PickOf('e', 'e', 's') is { } part && PickOf('e') is { } whole ? ToggleLink(part, whole) : null, 5),
         ("variant", () => PickOf('e') is { } variant && PickOf('e', 'e', 's') is { } main ? ToggleVariant(variant, main) : null, 4),
+        ("variant change", ChangeVariant, 3),
+        ("combine", Combine, 1),
         ("merge", () => PickOf('e') is { } source && PickOf('e') is { } target && source != target ? $"merge {source} into {target}" : null, 1),
         ("lists", ChangeList, 2),
         ("read", Read, 6),
@@ -209,6 +211,29 @@ public class TwinGenerator
     private string? ToggleVariant(string variant, string main) => IsToItself(variant, main) ? null :
         Entry(variant).VariantOf.Any(v => (v.MainSenseId ?? v.MainEntryId) == Id(main)) ? $"unvariant {variant} of {main}" : $"variant {variant} of {main}{(Chance(0.3) && PickOf('v') is { } type ? $", type {type}" : "")}";
 
+    private string? ChangeVariant()
+    {
+        string[] links = [.. from e in _shown.Shown.Entries from v in e.VariantOf where Name(e.Id) is not null && Name(v.Ends().TargetId) is not null select $"{Name(e.Id)} of {Name(v.Ends().TargetId)}"];
+        if (links.Length == 0) return PickOf('e') is { } variant && PickOf('e', 'e', 's') is { } main ? ToggleVariant(variant, main) : null;
+        var link = Pick([.. links.Order(StringComparer.Ordinal)]);
+        var (from, to) = (link.Split(' ')[0], link.Split(' ')[2]);
+        var shown = Entry(from).VariantOf.Single(v => v.Ends().TargetId == Id(to));
+        if (Chance(0.3)) return $"{(shown.HideMinorEntry ? "show" : "hide")} {link}";
+        if (Chance(0.5)) return $"comment {link} {Analysis()} to {(Chance(0.2) ? TwinTexts.None : Pick(_richTexts))}";
+        return PickOf('v') is { } type ? $"{(shown.Types.Any(t => t.Id == Id(type)) ? "unmark" : "mark")} {link} as {type}" : null;
+    }
+
+    /// <summary>A merge in which senses become part of others, also of the same entry</summary>
+    private string? Combine()
+    {
+        if (PickOf('e') is not { } source || PickOf('e') is not { } target || source == target) return null;
+        string[] senses = [.. Entry(source).Senses.Concat(Entry(target).Senses).Select(s => Name(s.Id)).OfType<string>()];
+        if (senses.Length < 2) return null;
+        _random.Shuffle(senses);
+        var staying = senses[.._random.Next(1, senses.Length)];
+        return $"merge {source} into {target}{string.Concat(senses[staying.Length..].Where((_, i) => i == 0 || Chance(0.6)).Select(s => $", combine {s} {Pick(staying)}"))}";
+    }
+
     private string? ChangeList()
     {
         var letter = Pick('p', 'd', 't', 'b', 'v');
@@ -238,7 +263,8 @@ public class TwinGenerator
         if (Chance(0.15)) return step + ", count";
         if (step.StartsWith("find") && Chance(0.4)) step += ", by relevance";
         if (Chance(0.2)) step += $", sorted in {Pick(TwinProjects.VernacularWritingSystems)}";
-        if (Chance(0.2)) step += ", backwards";
+        // The app always has the best match first
+        if (!step.Contains("by relevance") && Chance(0.2)) step += ", backwards";
         if (Chance(0.2) && PickOf('e') is { } entry) return $"{step}, index of {entry}";
         return Chance(0.2) ? $"{step}, from {_random.Next(3)} take {_random.Next(1, 3)}" : step;
     }

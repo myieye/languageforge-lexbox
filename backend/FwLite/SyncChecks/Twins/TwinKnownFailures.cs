@@ -19,6 +19,11 @@ public static class TwinKnownFailures
             "A merge drops the link from a word to its own sense. FwLite only hides it (DroppedByMerge), and shows it again once the sense is in another word. In FieldWorks it is gone.",
             [new(TwinsDiffer, "move s: Entries.Components (count)"), new(TwinsDiffer, "move s: Entries.ComplexForms (count)")],
             s => s.Last is ["move", ['s', ..] sense, ..] && s.Had("merge ") && s.Had($"{sense} to e")),
+        new("Variant link that a merge dropped comes back", "The same for a variant of a sense that became part of an own one.",
+            [new(TwinsDiffer, "move s: Entries.VariantOf (count)"), new(TwinsDiffer, "move s: Entries.Variants (count)")],
+            s => s.Last is ["move", ['s', ..], ..] && s.Had("merge ") && s.Had("variant ")),
+        new("Examples of three combined senses", "Only the order. FieldWorks has the examples in the order in which the senses were combined, FwLite has those of the second one first. The cause isn't known, and MergeChange can't be changed without a model version.",
+            [new(TwinsDiffer, "merge e combined: Entries.Senses.ExampleSentences (order)")], s => s.Steps[^1].Split(", combine ").Length > 2),
         new("Semantic domain added twice", "AddSemanticDomainToSense stores a change even if the sense has the domain. What is shown stays right.",
             [new(WroteNothingNew, "put d alone: FwLite stores AddSemanticDomainChange")], s => s.Last is [TwinRun.Again]),
         new("Part of speech set twice", "SetSensePartOfSpeech stores a change even if the sense has it. What is shown stays right.",
@@ -55,14 +60,25 @@ public static class TwinKnownFailures
         new("Component after a merge of two complex forms", "Small. In FieldWorks the components of the two words stay in two lists, and one that is added without a place goes to the end of the first. Here it is the last of all.",
             [new(TwinsDiffer, "link e alone: Entries.Components.ComponentEntryId", 2)],
             s => s.Had("merge ") && s.Last is ["link", ..] && Components(s.Flex).SetEquals(Components(s.FwLite))),
-        new("Order with a non-breaking space", "Small. FwLite only trims spaces from the headword that it sorts by, FieldWorks projects also invisible characters, as links do on both sides.",
-            [new(TwinsDiffer, "list: the order")], s => s.Last is ["list" or "find", ..] && (s.Had(" nbsp") || s.Had(" rtlmark"))),
         new("Homograph merged into a word without text", "Small. The word that stays gets its first headword. It is then the last of its homographs, but in FieldWorks the first if the other word had an allomorph of another order of morph types, such as a bound stem. The sync takes over FieldWorks' numbers.",
             [new(TwinsDiffer, "merge e: Entries.HomographNumber", 2)],
             // A merge makes allomorphs too
             s => s.Last is ["merge", _, "into", var target] && (s.Had("allomorph ") || s.Steps.Count(step => step.StartsWith("merge ")) > 1)
                 && s.Before.Entries.Any(e => e.Id == Id(target) && e.LexemeForm["seh"] + e.CitationForm["seh"] == "")
                 && s.Flex.Entries.Select(e => e.HomographNumber).Order().SequenceEqual(s.FwLite.Entries.Select(e => e.HomographNumber).Order())),
+        new("Undo of a merge after another default writing system", "As in \"Homographs after another default writing system\": the word that comes back has no text in the new one, so it gets no number again.",
+            [new(NotUndone, "undo merge e in FwLite: Entries.HomographNumber")], s => s.Last is [TwinRun.Undo] && s.Had("ws ") && s.Had(" Vernacular")),
+        new("Homograph through an allomorph", "liblcm compares the morph types of a word's allomorphs too (LexEntryRepository.CollectHomographs), and FwLite doesn't have those. So a stem and a bound stem with a stem as an allomorph are homographs there. The sync takes over FieldWorks' numbers.",
+            [new(TwinsDiffer, "add e: Entries.HomographNumber", 2)], s => (s.Had("allomorph ") || s.Had("merge ")) && IsHomographOfOtherMorphType(s, _ => true)),
+        new("Homograph of a circumfix", "The same: the two parts of a circumfix are its allomorphs, a prefix and a suffix.",
+            [new(TwinsDiffer, "add e: Entries.HomographNumber", 2)], s => IsHomographOfOtherMorphType(s, type => type is MorphTypeKind.Circumfix)),
+        new("Word with an allomorph from a merge, merged", "As in \"Word with an allomorph merged\": a merge keeps the other lexeme form as an allomorph.",
+            [new(TwinsDiffer, "merge e: Entries.HomographNumber")], s => s.Last is ["merge", ..] && s.Steps.Count(step => step.StartsWith("merge ")) > 1),
+        new("Link without a type undone", "Meant. A link that is made again makes an unspecified complex form, as FLEx does. Only an old project or an import has one without a type.",
+            [new(NotUndone, "undo unlink e in FwLite: Entries.ComplexFormTypes (extra)")],
+            s => s.Last is [TwinRun.Undo] && s.FwLite.Entries.Any(e => e.ComplexFormTypes is [var only] && only.Id == MiniLcm.Wrappers.MiniLcmApiComplexFormDefaultsWrapper.UnspecifiedComplexFormTypeId)),
+        new("Reversal entry of a combined sense", "Meant. Reversal entries only go from FieldWorks to FwLite, which doesn't follow a merge of senses there. FieldWorks links the entry to the sense that stays, and the next sync brings that.",
+            [new(TwinsDiffer, "merge e combined: ReversalEntries.SenseIds (count)")], s => s.Last is ["merge", ..] && s.Steps[^1].Contains(", combine ") && s.Had("reversal ")),
         new("Homographs without text", "liblcm also numbers words without any text, if their text was taken away. FwLite doesn't.",
             [new(TwinsDiffer, "set lexeme patch: Entries.HomographNumber", 2)], HaveNoText),
         new("Publication added twice", "AddPublication stores a change even if the word has the publication. What is shown stays right.",
@@ -105,13 +121,21 @@ public static class TwinKnownFailures
             [.. shown.Entries.SelectMany(e => e.ComplexForms.Select(c => (e.Id, c.ComponentEntryId, c.ComponentSenseId, c.ComplexFormEntryId)))];
     }
 
+    /// <summary>All words with another number have the same headword, and not all the same morph type</summary>
+    private static bool IsHomographOfOtherMorphType(TwinSituation s, Func<MorphTypeKind, bool> isOneOfThem)
+    {
+        var others = s.FwLite.Entries.ToDictionary(e => e.Id, e => e.HomographNumber);
+        var different = s.Flex.Entries.Where(e => others.GetValueOrDefault(e.Id) != e.HomographNumber).ToArray();
+        return different.Select(Form).Distinct().Count() == 1 && different.Select(e => e.MorphType).Distinct().Count() > 1 && different.Any(e => isOneOfThem(e.MorphType));
+    }
+
+    private static string Form(Entry entry) => (entry.CitationForm["seh"] is { Length: > 0 } citation ? citation : entry.LexemeForm["seh"]).Trim();
+
     /// <summary>Only words with the form of one without a morph type may have another number.</summary>
     private static bool IsHomographWithoutMorphType(TwinSituation s)
     {
         var others = s.FwLite.Entries.ToDictionary(e => e.Id, e => e.HomographNumber);
         var forms = s.Flex.Entries.Where(e => e.MorphType == MorphTypeKind.Unknown).Select(Form).ToHashSet();
         return s.Flex.Entries.Where(e => others.GetValueOrDefault(e.Id) != e.HomographNumber).All(e => forms.Contains(Form(e)));
-
-        static string Form(Entry entry) => (entry.CitationForm["seh"] is { Length: > 0 } citation ? citation : entry.LexemeForm["seh"]).Trim();
     }
 }

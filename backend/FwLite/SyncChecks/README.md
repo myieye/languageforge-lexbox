@@ -128,8 +128,8 @@ A plan is a list of steps. Ids follow from the names in them: `e4` is an entry, 
 |---|---|
 | Add | `add e4, lexeme seh ab, morph Root, sense s4`, `add s5 to e4 before s4, gloss en a, pos p1`, `add x4 to s4, sentence seh bold` |
 | Edit | `set gloss en of s4 to b`, `set pos of s4 to none`, `set morph of e4 to Suffix` |
-| Move, delete, merge | `move s4 to e5 before s5`, `delete x4`, `merge e4 into e5` |
-| Lists and links | `put d1 on s4`, `take t1 off e4`, `link s4 to e5 before e6`, `unlink s4 from e5`, `variant e4 of s5, type v4` |
+| Move, delete, merge | `move s4 to e5 before s5`, `delete x4`, `merge e4 into e5`, `merge e4 into e5, combine s4 s5` (s4 becomes part of s5) |
+| Lists and links | `put d1 on s4`, `take t1 off e4`, `link s4 to e5 before e6`, `unlink s4 from e5`, `variant e4 of s5, type v4`, `hide e4 of s5`, `show e4 of s5`, `mark e4 of s5 as v4`, `unmark e4 of s5 as v4`, `comment e4 of s5 en to ab` |
 | The lists themselves | `add p4, name en a`, `rename p1 en to b`, `delete p1` |
 | Read | `find ab, everywhere, by relevance`, `list, where no-sense, sorted in ar, backwards, from 1 take 2`, `find a, count`, `list, index of e4` |
 | Translations, pictures, custom fields | `add l101 to x4, text en a`, `set text en of l101 to b`, `add c4 to s4, caption en a`, `move c4 to s5`, `set plain en of s4 to a`, `set single en of e4 to a` |

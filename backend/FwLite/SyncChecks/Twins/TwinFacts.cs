@@ -32,11 +32,14 @@ public static class TwinFacts
             facts[$"{e} types"] = Set(entry.ComplexFormTypes.Select(t => t.Id));
             facts[$"{e} components"] = List(entry.Components.Select(c => c.ComponentSenseId ?? c.ComponentEntryId));
             facts[$"{e} variantof"] = Set(entry.VariantOf.Select(v => v.MainSenseId ?? v.MainEntryId));
-            if (!plain)
+            foreach (var link in entry.VariantOf)
             {
-                foreach (var link in entry.VariantOf) facts[$"{e} variantof {Name(link.MainSenseId ?? link.MainEntryId)}"] = $"{Set(link.Types.Select(t => t.Id))}";
-                Custom(e, entry);
+                var main = Name(link.Ends().TargetId);
+                facts[$"{e} varianttypes {main}"] = Set(link.Types.Select(t => t.Id));
+                facts[$"{e} varianthidden {main}"] = $"{link.HideMinorEntry}";
+                Rich(e, $"variantcomment {main}", link.Comment);
             }
+            if (!plain) Custom(e, entry);
             facts[$"{e} senses"] = List(entry.Senses.Select(s => s.Id));
             foreach (var sense in entry.Senses)
             {
@@ -108,6 +111,17 @@ public static class TwinFacts
             // Proposed: a word keeps the link to a sense that was moved into it, and the bridge doesn't show it as long as the sense is there, like FwLite
             facts[$"{e} components"] = List(complexForms.SelectMany(r => r.ComponentLexemesRS).Where(c => c is not ILexSense own || own.Entry != entry).Select(c => c.Guid));
             facts[$"{e} variantof"] = Set(entry.EntryRefsOS.Where(r => r.RefType == LexEntryRefTags.krtVariant).SelectMany(r => r.ComponentLexemesRS).Where(c => c is not ILexSense own || own.Entry != entry).Select(c => c.Guid));
+            // FieldWorks can have several refs to one word, and the bridge reads the first
+            foreach (var link in entry.EntryRefsOS.Where(r => r.RefType == LexEntryRefTags.krtVariant).Reverse())
+            {
+                foreach (var component in link.ComponentLexemesRS.Where(c => c is not ILexSense own || own.Entry != entry))
+                {
+                    var main = Name(component.Guid);
+                    facts[$"{e} varianttypes {main}"] = Set(link.VariantEntryTypesRS.Select(t => t.Guid));
+                    facts[$"{e} varianthidden {main}"] = $"{link.HideMinorEntry != 0}";
+                    Texts(e, $"variantcomment {main}", link.Summary);
+                }
+            }
             facts[$"{e} senses"] = List(entry.SensesOS.Select(s => s.Guid));
             foreach (var sense in entry.SensesOS)
             {

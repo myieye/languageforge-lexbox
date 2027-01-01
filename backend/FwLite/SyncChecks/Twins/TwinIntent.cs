@@ -9,7 +9,12 @@ public partial class TwinSide
     private static readonly Guid UnspecifiedComplexForm = new("fec038ed-6a8c-4fa5-bc96-a4f515a98c50");
     private static readonly Guid UnspecifiedVariant = new("3942addb-99fd-43e9-ab7d-99025ceb0d4e");
 
-    private readonly Dictionary<Guid, Entry> _hidden = [];
+    /// <summary>Links of a word to its own sense, and all components in their order, for when the sense moves on</summary>
+    private Dictionary<Guid, (Entry Links, List<Guid> Order)> _hidden = [];
+    private Dictionary<Guid, (Entry Links, List<Guid> Order)> _hiddenBefore = [];
+
+    /// <summary>After <see cref="Expect"/>, if the step was refused</summary>
+    public void NothingChanged() => _hidden = _hiddenBefore;
 
     /// <summary>
     /// The entries as they have to be after a step: what it says is done, and nothing else has changed. Both sides could be wrong in the same way.
@@ -17,6 +22,7 @@ public partial class TwinSide
     /// </summary>
     public IReadOnlyList<Entry> Expect(string step)
     {
+        _hiddenBefore = _hidden.ToDictionary();
         var entries = Shown.Entries.Select(e => e.Copy()).ToList();
         var parts = step.Split(" & ").Select(TwinStep.Parse).ToArray();
         var withParts = entries.Where(e => e.Components.Count > 0).Select(e => e.Id).ToHashSet();
@@ -75,17 +81,31 @@ public partial class TwinSide
             {
                 var (source, target) = (With(Id(gone)), With(Id(stays)));
                 entries.Remove(source);
-                entries[entries.IndexOf(target)] = MergeResult(source, target);
+                entries[entries.IndexOf(target)] = MergeResult(source, target, CombinedSenses(parts[0]));
                 target = With(target.Id);
                 // What was linked to the word that is gone is linked to the one that stays, once, and not to itself
-                target.Components.AddRange(source.Components);
-                target.VariantOf.AddRange(source.VariantOf);
+                // One that is repeated stays where it was, with what the other one says too
+                target.Components.AddRange(source.Components.Where(c => target.Components.All(own => TargetOf(own) != TargetOf(c))));
+                foreach (var link in source.VariantOf) AddVariantOf(target, link);
+                var became = CombinedSenses(parts[0]).Append(new(source.Id, target.Id)).ToArray();
                 foreach (var entry in entries)
                 {
+                    foreach (var (from, to) in became)
+                    {
+                        if (entry.Components.Find(c => TargetOf(c) == from) is { } component)
+                        {
+                            if (entry.Components.Any(c => TargetOf(c) == to)) entry.Components.Remove(component);
+                            else if (component.ComponentSenseId is null) component.ComponentEntryId = to;
+                            else component.ComponentSenseId = to;
+                        }
+                        if (entry.VariantOf.Find(v => v.Ends().TargetId == from) is not { } link) continue;
+                        entry.VariantOf.Remove(link);
+                        if (link.MainSenseId is null) link.MainEntryId = to;
+                        else link.MainSenseId = to;
+                        AddVariantOf(entry, link);
+                    }
                     foreach (var link in entry.Components.Where(c => c.ComponentEntryId == source.Id)) link.ComponentEntryId = target.Id;
                     foreach (var link in entry.VariantOf.Where(v => v.MainEntryId == source.Id)) link.MainEntryId = target.Id;
-                    entry.Components = [.. entry.Components.DistinctBy(c => (c.ComponentEntryId, c.ComponentSenseId))];
-                    entry.VariantOf = [.. entry.VariantOf.DistinctBy(v => (v.MainEntryId, v.MainSenseId))];
                 }
                 target.Components.RemoveAll(c => c.ComponentEntryId == target.Id);
                 target.VariantOf.RemoveAll(v => v.MainEntryId == target.Id);
@@ -117,8 +137,12 @@ public partial class TwinSide
                 // It is only not shown as long as the sense is there
                 if (_hidden.Remove(entry.Id, out var hidden))
                 {
-                    entry.Components.AddRange(hidden.Components.Where(c => entry.Components.All(own => own.ComponentSenseId != c.ComponentSenseId)));
-                    entry.VariantOf.AddRange(hidden.VariantOf.Where(v => entry.VariantOf.All(own => own.MainSenseId != v.MainSenseId)));
+                    foreach (var link in hidden.Links.Components.Where(c => entry.Components.All(own => own.ComponentSenseId != c.ComponentSenseId)))
+                    {
+                        var ahead = hidden.Order.TakeWhile(id => id != link.ComponentSenseId).ToHashSet();
+                        entry.Components.Insert(entry.Components.FindLastIndex(c => ahead.Contains(TargetOf(c))) + 1, link);
+                    }
+                    entry.VariantOf.AddRange(hidden.Links.VariantOf.Where(v => entry.VariantOf.All(own => own.MainSenseId != v.MainSenseId)));
                 }
                 Entry toHide = new()
                 {
@@ -126,7 +150,7 @@ public partial class TwinSide
                     Components = [.. entry.Components.Where(c => entry.Senses.Any(s => s.Id == c.ComponentSenseId))],
                     VariantOf = [.. entry.VariantOf.Where(v => entry.Senses.Any(s => s.Id == v.MainSenseId))],
                 };
-                if (toHide.Components.Count + toHide.VariantOf.Count > 0) _hidden[entry.Id] = toHide;
+                if (toHide.Components.Count + toHide.VariantOf.Count > 0) _hidden[entry.Id] = (toHide, [.. entry.Components.Select(TargetOf)]);
             }
             entry.Components.RemoveAll(c => entry.Senses.Any(s => s.Id == c.ComponentSenseId));
             entry.VariantOf.RemoveAll(v => entry.Senses.Any(s => s.Id == v.MainSenseId));
@@ -135,7 +159,7 @@ public partial class TwinSide
         if (parts.Any(p => p is ["delete", ['s', ..] or ['e', ..]]))
         {
             var left = entries.SelectMany(e => e.Senses).Select(s => s.Id).ToHashSet();
-            foreach (var entry in entries)
+            foreach (var entry in entries.Concat(_hidden.Values.Select(h => h.Links)))
             {
                 entry.Components.RemoveAll(c => c.ComponentSenseId is { } sense && !left.Contains(sense));
                 entry.VariantOf.RemoveAll(v => v.MainSenseId is { } sense && !left.Contains(sense));
@@ -154,10 +178,31 @@ public partial class TwinSide
         }
         // A variant without a type is an unspecified one, but not because its type was deleted from the list
         foreach (var link in entries.Where(_ => !parts[0].Has("as given") && parts[0] is not ["merge" or "delete", ..]).SelectMany(e => e.VariantOf).Where(v => v.Types.Count == 0 && !withoutType.Contains((v.VariantEntryId, v.MainSenseId ?? v.MainEntryId)))) link.Types.Add(new() { Id = UnspecifiedVariant });
+        // And the first real type takes the place of "unspecified" here too
+        var unspecified = Shown.Entries.SelectMany(e => e.VariantOf).Where(v => v.Types is [var only] && only.Id == UnspecifiedVariant).Select(v => v.Ends()).ToHashSet();
+        foreach (var link in entries.Where(_ => parts[0] is not ["merge", ..]).SelectMany(e => e.VariantOf).Where(v => v.Types.Count > 1 && unspecified.Contains(v.Ends()))) link.Types.RemoveAll(t => t.Id == UnspecifiedVariant);
         foreach (var entry in entries) LeaveOutWhatHasNoText(entry);
         return entries;
 
         Entry With(Guid id) => entries.Single(e => e.Id == id);
+        static Guid TargetOf(ComplexFormComponent link) => link.ComponentSenseId ?? link.ComponentEntryId;
+    }
+
+    private static void AddVariantOf(Entry entry, Variant link)
+    {
+        if (entry.VariantOf.Find(own => own.Ends().TargetId == link.Ends().TargetId) is not { } own)
+        {
+            entry.VariantOf.Add(link);
+            return;
+        }
+        // "Unspecified" alone stands for no type
+        if (link.Types.Any(t => t.Id != UnspecifiedVariant))
+        {
+            if (own.Types is [var only] && only.Id == UnspecifiedVariant) own.Types = [];
+            own.Types.AddRange(link.Types.Where(t => own.Types.All(o => o.Id != t.Id)).ToArray());
+        }
+        else if (own.Types.Count == 0) own.Types = link.Types;
+        foreach (var (ws, text) in link.Comment) Join(own.Comment, ws, text);
     }
 
     /// <summary>FieldWorks doesn't keep these, so FwLite doesn't store them. A formatted text of only a space is kept, but not in a custom field.</summary>
@@ -166,7 +211,7 @@ public partial class TwinSide
         foreach (var texts in entry.Senses.Select(s => s.Gloss).Append(entry.LexemeForm).Append(entry.CitationForm))
             foreach (var (ws, _) in texts.Values.Where(t => t.Value.Trim(' ') == "").ToArray()) texts.Remove(ws);
         foreach (var text in entry.Senses.SelectMany(s => s.ExampleSentences.SelectMany(x => x.Translations.Select(t => t.Text).Append(x.Sentence)).Append(s.Definition).Concat(s.Pictures.Select(c => c.Caption)))
-            .Append(entry.Note).Append(entry.LiteralMeaning).SelectMany(t => t.Values)
+            .Concat(entry.VariantOf.Select(v => v.Comment)).Append(entry.Note).Append(entry.LiteralMeaning).SelectMany(t => t.Values)
             .Concat(entry.Senses.SelectMany(s => s.ExampleSentences).Select(x => x.Reference).OfType<RichString>()))
             text.Spans.RemoveAll(s => s.Text == "");
         foreach (var texts in entry.Senses.SelectMany(s => s.ExampleSentences.Cast<IHasCustomFields>().Append(s)).Append(entry).SelectMany(o => o.CustomFields?.Texts.Values ?? Enumerable.Empty<RichMultiString>()))
