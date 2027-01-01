@@ -52,4 +52,27 @@ public class ProjectHistory(string repository)
         commits.Reverse();
         return commits;
     }
+
+    /// <summary>The merges that Chorus made when two users had worked at once, oldest first, each with its nearest common ancestor.</summary>
+    public IReadOnlyList<RealMerge> Merges()
+    {
+        var ancestors = new Dictionary<string, HashSet<string>>();
+        var order = new Dictionary<string, int>();
+        var merges = new List<RealMerge>();
+        foreach (var line in MercurialTestHelper.HgLog(repository, "1:tip", "{node|short} {p1node|short} {p2node|short}\\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var ids = line.Split(' ');
+            order.Add(ids[0], order.Count);
+            var parents = ids[1..].Where(ancestors.ContainsKey).ToArray();
+            ancestors.Add(ids[0], [ids[0], .. parents.SelectMany(p => ancestors[p])]);
+            if (parents is not [var first, var second]) continue;
+            merges.Add(new(ids[0], ancestors[first].Intersect(ancestors[second]).MaxBy(id => order[id])!, first, second));
+        }
+        return merges;
+    }
 }
+
+/// <param name="Ancestor">What both sides started from</param>
+/// <param name="First">The commit of whoever merged</param>
+/// <param name="Second">The commit that was there already</param>
+public record RealMerge(string Merge, string Ancestor, string First, string Second);

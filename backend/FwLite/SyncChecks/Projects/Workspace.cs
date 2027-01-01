@@ -114,7 +114,7 @@ public sealed class Workspace : IAsyncDisposable
         var fwLite = await Open(await _services.GetRequiredService<CrdtProjectsService>()
             .CreateProject(new(code, code, FwProjectId: flexApi.ProjectId)));
         await fwLite.Sync(flexApi);
-        await fwLite.SaveSyncedState(flex);
+        await fwLite.SaveSyncedState(flex, new(flexApi.GetLexemeFormIds(), flexApi.GetAllomorphIds(), []));
         await flex.CloseAndWaitUntilWritten();
         return fwLite;
     }

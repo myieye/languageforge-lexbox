@@ -32,7 +32,7 @@ public static class SyncStep
     public const string ReportedButMadeNone = "reported changes, made none";
 
     /// <param name="flex">Must be closed, so that its files are complete</param>
-    /// <param name="beforeSavingState">Something that happens in FwLite after the sync and before its new state is saved</param>
+    /// <param name="beforeSavingState">Something that happens in FwLite after the sync. Then the state is saved only after it, as FwHeadless did before it merged in a copy.</param>
     public static async Task<SyncStepResult> Run(FwLiteProject fwLite, FlexProject flex, Func<Task>? beforeSavingState = null)
     {
         var findings = new List<Finding>();
@@ -45,10 +45,13 @@ public static class SyncStep
         ProjectSnapshot fwLiteRead;
         using (var flexApi = flex.Open())
         {
-            reported = await fwLite.Sync(flexApi);
+            reported = await fwLite.Sync(flexApi, savesState: beforeSavingState is null);
             storedAfter = await fwLite.CountStoredChanges();
-            if (beforeSavingState is not null) await beforeSavingState();
-            await fwLite.SaveSyncedState(flex);
+            if (beforeSavingState is not null)
+            {
+                await beforeSavingState();
+                await fwLite.SaveSyncedState(flex);
+            }
             fwLiteRead = await fwLite.Read();
             findings.AddRange(SnapshotComparison.Compare(FindingKind.SyncedStateNotRestored, fwLiteRead, await fwLite.ReadSyncedState(flex)));
             flexInMemory = await flexApi.TakeProjectSnapshot();

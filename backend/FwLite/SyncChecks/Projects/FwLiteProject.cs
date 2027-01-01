@@ -31,7 +31,9 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
     public Task<ProjectSnapshot> Read() => api.TakeProjectSnapshot();
 
     /// <summary>Saves the current state to the file that the next sync with <paramref name="flex"/> compares FLEx with.</summary>
-    public Task SaveSyncedState(FlexProject flex) => _syncedStates.RegenerateProjectSnapshot(api, flex.Project, keepBackup: false);
+    /// <param name="lexemeForms">As FwHeadless records them after an import</param>
+    public Task SaveSyncedState(FlexProject flex, LexemeFormRecord? lexemeForms = null) =>
+        _syncedStates.RegenerateProjectSnapshot(api, flex.Project, keepBackup: false, lexemeForms);
 
     /// <summary>Makes the synced state again as it was at an earlier commit, like an admin does to repair a project.</summary>
     public async Task RestoreSyncedState(FlexProject flex, Guid commitId)
@@ -44,11 +46,18 @@ public class FwLiteProject(CrdtMiniLcmApi api, IServiceProvider services)
         await _syncedStates.GetProjectSnapshot(flex.Project) ?? throw new InvalidOperationException("The projects have never been synced");
 
     /// <summary>Only the sync itself. Scenarios use <see cref="SyncStep"/>, which also does what belongs before and after it.</summary>
-    public async Task<SyncResult> Sync(FwDataMiniLcmApi flexApi)
+    /// <param name="savesState">Also saves the new synced state, as FwHeadless does (PendingMergeService.Start): taken before the FLEx project is saved,
+    /// with its lexeme forms and with its own values for media files that have no id yet</param>
+    public async Task<SyncResult> Sync(FwDataMiniLcmApi flexApi, bool savesState = false)
     {
         var syncedState = await _syncedStates.GetProjectSnapshot(flexApi.Project);
         var service = services.GetRequiredService<CrdtFwdataProjectSyncService>();
-        return syncedState is null ? await service.Import(api, flexApi) : await service.Sync(api, flexApi, syncedState);
+        if (syncedState is null) return await service.Import(api, flexApi);
+        if (!savesState) return await service.Sync(api, flexApi, syncedState);
+        var newState = ProjectSnapshotService.SnapshotPath(flexApi.Project) + ".new";
+        var result = await service.Sync(api, flexApi, syncedState, beforeSave: lexemeForms => _syncedStates.WriteProjectSnapshot(api, newState, flexApi, lexemeForms));
+        _syncedStates.ReplaceProjectSnapshot(flexApi.Project, newState);
+        return result;
     }
 
     /// <summary>Copies the database as it is now.</summary>

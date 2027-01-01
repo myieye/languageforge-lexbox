@@ -44,7 +44,7 @@ public class HistorySurvey(ITestOutputHelper output)
     // Leaves out most of the list, and nothing that a commit is chosen for
     private static bool IsNotBacklog(string kind) => FwLiteSupport.Of(ChangeKinds.Subject(kind)) != Support.Backlog;
 
-    private static RawProject Read(ProjectHistory history, string revision)
+    public static RawProject Read(ProjectHistory history, string revision)
     {
         var folder = Path.Combine(TestData.WorkspacesFolder, Guid.NewGuid().ToString("N"));
         var project = new FwDataProject("survey", folder);
