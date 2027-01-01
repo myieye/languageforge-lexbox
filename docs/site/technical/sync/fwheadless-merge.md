@@ -99,10 +99,28 @@ Because step 1 runs first, its result is already in Harmony when step 2 reads it
 | In FieldWorks Lite only | Lite value wins (arrives in FwData via step 2) |
 | On both sides | **FieldWorks Classic value wins** |
 
+A move in FieldWorks Lite can arrive late, for example from a device that was offline, when the entry or sense that something was moved into
+has already been deleted in FieldWorks. Harmony then deletes what was moved, but FieldWorks still has it in its old place, and nobody deleted it.
+So [the merge](https://github.com/sillsdev/languageforge-lexbox/blob/develop/backend/FwLite/FwLiteProjectSync/LateMoves.cs) first creates it again in Harmony
+where it was at the last merge, with what FieldWorks Lite changed in it since then and with its links to complex forms.
+It doesn't do that when somebody in FieldWorks Lite deleted it, or what it was in at that time.
+
+The same goes for the opposite: FieldWorks Lite deletes an entry that FieldWorks merged into another one, or took a sense out of. The senses stay where
+FieldWorks put them, as they do between two FieldWorks users, whichever of the two arrives first. A sense or example that was deleted by itself in FieldWorks Lite stays deleted.
+
 Entity order matters. Writing systems, publications, parts of speech, semantic domains, complex form types,
 variant types and morph types are synced before entries, because entries reference them. Complex forms and variants
 are two-phase for the same reason: links between entries come last, and removed links go before new ones. A link to a sense follows the sense to another entry by itself, in FieldWorks and in FieldWorks Lite, so a moved sense needs no change to its links. On the hg side, Chorus does the merging between FwHeadless's copy and other users' commits; FwHeadless
 never resolves those itself.
+
+**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label,
+type and, for list fields, which list, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
+(dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
+texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
+have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
+because an older backup was restored and accepted: FW Lite can't create the field in FieldWorks, and deleting it would delete the texts. The message names the
+fields. Create them again in FieldWorks with the same name and type (`String` is the choice "first analysis" or "first vernacular" writing system,
+`MultiUnicode` any other), do a Send/Receive, and the next job puts the texts back. A snapshot from before custom fields were synced says nothing about their texts, so the first merge after that only adds.
 
 ### Merged entries and senses
 
@@ -167,7 +185,9 @@ FieldWorks Lite doesn't read the glosses, features and slots of irregularly infl
 references without a main entry, a variant or component link from an entry to one of its own senses, loops of entries, or the
 order of references. The merge leaves them as they are.
 
-Reversal entries are the exception to all of this: they only go from FieldWorks to Harmony, because FieldWorks Lite
+### Reversal entries
+
+Reversal entries are the exception to the rules above: they only go from FieldWorks to Harmony, because FieldWorks Lite
 shows them but can't edit them yet. After the entries, Harmony's reversal entries are made equal to FwData's, whatever the snapshot
 says. Reversal indexes with the same writing system count as one, and an index that can't be read, for example because
 its writing system code isn't valid, is logged and left as it is in Harmony.
@@ -176,15 +196,6 @@ One thing does go back to FwData: the links of a restored word or meaning. When 
 its reversal entries there lose their link to it, but Harmony keeps the link, as it was in FwData just before that. When the meaning is restored in FieldWorks Lite, the
 merge creates it in FwData again and links it to those reversal entries again. A reversal entry that was deleted in FieldWorks meanwhile stays deleted.
 
-comments on the merged entry, and what was typed in it or added to it since the last sync, and nobody can undo the merge in FieldWorks Lite.
-**Custom fields** come before all of that, and only from FieldWorks: FW Lite gets the same fields, with their label,
-type and, for list fields, which list, and never adds or deletes one in FieldWorks. Single-line text is synced both ways like any other text. Other types
-(dates, numbers, lists, paragraphs) are only listed by name. Because a field that disappears takes all its
-texts along, a field that FW Lite lost comes back with FieldWorks' texts, and the job fails before it changes anything if FW Lite still doesn't
-have the same fields as FieldWorks. The job also fails if FW Lite has texts in a field that neither FieldWorks nor the snapshot has, for example
-because an older backup was restored and accepted: FW Lite can't create the field in FieldWorks, and deleting it would delete the texts. The message names the
-fields. Create them again in FieldWorks with the same name and type (`String` is the choice "first analysis" or "first vernacular" writing system,
-`MultiUnicode` any other), do a Send/Receive, and the next job puts the texts back. A snapshot from before custom fields were synced says nothing about their texts, so the first merge after that only adds.
 ## Failure modes
 
 A job ends in success (with counts of the changes made on each side) or a failure that names the step: the
