@@ -31,3 +31,6 @@
 - Design held. Commit ids in `SeenCommits` of the change. Plants: 8, all noticed now. Killed before the write: 158 kept, 0 hidden in B. 160 random orders, half interrupted: 0 wrong.
 - Open: an independent reader for the field (permanent). Lab: own edit of the remaining word + merge dated on arrival + app closed right then: that text isn't put back (order of arrival is asked only for undated commits). All 7,036 histories and real FieldWorks/Lexbox not run.
 - 00:55 (clock of the container) CI found a fault in 400bcb699: what the author of ANOTHER merge of the same word had seen counted, so a text stayed hidden (random histories with FieldWorks). Fixed in 44227a821 (only the merge that counts), lab 01f923129. CI 53065102380, 53065099582. All 7,036 histories running -> tableall.md. plantc.out. new407.md must be patched after that
+## REALLY FINAL
+- #407 44227a821 (CI 53065102380 green), #298 82b8c5bcd (green), #288 c2162bd89 (green), lab a1fcb6282 (CI 53071700428 queued; 01f923129 failed only StoredFormatAuditTests.WhatAMissingMemberCountsAs, new field accepted in a1fcb6282). All 7,036 histories on 44227a821: 2,120 kept, 0 gone. 60 histories with FieldWorks: 0 hidden.
+- Limit taken on purpose: two people merge the same pair at once, one leaves out their own text: it comes back, visible, with the message.
