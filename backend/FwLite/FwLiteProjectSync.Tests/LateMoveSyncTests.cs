@@ -516,6 +516,157 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await SyncShouldGive("Into(own moved:example)");
     }
 
+    /// <summary>FieldWorks took it to where it was, and that is synced. Who moved it on and deleted that saw it there</summary>
+    [Fact]
+    public async Task WhatFieldWorksHadMovedEarlier_StaysDeletedWithWhatFwLiteMovedItInto()
+    {
+        await Import("A(s a:e)", "B(b)", "C(c)", "K(k)");
+        await FwData.MoveSense(Id("B"), Id("s"), new(null, null), MoveKind.Reparent);
+        await FwData.MoveExampleSentence(Id("B"), Id("b"), Id("e"), new(null, null), MoveKind.Reparent);
+        await Sync();
+        await Task.Delay(10);
+
+        await Receive(DateTimeOffset.UtcNow,
+            (Id("s"), new MoveSenseToEntryChange(Id("s"), Id("C"), 2)),
+            (Id("e"), new MoveExampleSentenceToSenseChange(Id("e"), Id("c"), 2)),
+            (Id("C"), new DeleteChange<Entry>(Id("C"))));
+
+        await SyncShouldGive("A(a) B(b) K(k)");
+    }
+
+    /// <summary>Nobody did anything on the other side. The examples, pictures and part of speech used to go with the old word</summary>
+    [Theory]
+    [InlineData(true, "From")]
+    [InlineData(true, "A")]
+    [InlineData(false, "From")]
+    [InlineData(false, "A")]
+    public async Task WhatWasTakenOutOfAWordThatIsDeletedInTheSameSync_KeepsAllItHas(bool inFieldWorks, string from)
+    {
+        var partOfSpeech = await FwData.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "noun " + Guid.NewGuid() } });
+        await Import($"{from}(moved:one:two left:out)", "Into(own)");
+        await FwData.SetSensePartOfSpeech(Id("moved"), partOfSpeech.Id);
+        await FwData.CreatePicture(Id(from), Id("moved"), new Picture { Id = Id("picture"), MediaUri = new(Guid.NewGuid(), "localhost") });
+        await Sync();
+
+        var api = inFieldWorks ? FwData : Crdt;
+        await api.MoveSense(Id("Into"), Id("moved"), new(Id("own"), null), MoveKind.Reparent);
+        await api.MoveExampleSentence(Id("Into"), Id("own"), Id("out"), new(null, null), MoveKind.Reparent);
+        await api.DeleteEntry(Id(from));
+
+        await SyncShouldGive("Into(own:out moved:one:two)");
+        await ShouldHaveAll(Id("Into"), partOfSpeech);
+    }
+
+    /// <summary>The same when both took it out, to different words. FieldWorks wins, as always</summary>
+    [Theory]
+    [InlineData("From")]
+    [InlineData("A")]
+    public async Task WhatBothTookOutOfAWordThatFwLiteThenDeletes_KeepsAllItHas(string from)
+    {
+        var partOfSpeech = await FwData.CreatePartOfSpeech(new() { Id = Guid.NewGuid(), Name = { ["en"] = "noun " + Guid.NewGuid() } });
+        await Import($"{from}(moved:one:two last)", "Into(own)", "Third(other)");
+        await FwData.SetSensePartOfSpeech(Id("moved"), partOfSpeech.Id);
+        await FwData.CreatePicture(Id(from), Id("moved"), new Picture { Id = Id("picture"), MediaUri = new(Guid.NewGuid(), "localhost") });
+        await Sync();
+
+        await FwData.MoveSense(Id("Into"), Id("moved"), new(Id("own"), null), MoveKind.Reparent);
+        await Crdt.MoveSense(Id("Third"), Id("moved"), new(Id("other"), null), MoveKind.Reparent);
+        await Crdt.DeleteEntry(Id(from));
+
+        await SyncShouldGive("Into(own moved:one:two) Third(other)");
+        await ShouldHaveAll(Id("Into"), partOfSpeech);
+    }
+
+    private async Task ShouldHaveAll(Guid entryId, PartOfSpeech partOfSpeech)
+    {
+        foreach (var side in new[] { FwData, Crdt })
+        {
+            var moved = (await side.GetSense(entryId, Id("moved")))!;
+            moved.PartOfSpeechId.Should().Be(partOfSpeech.Id);
+            moved.Pictures.Select(p => p.Id).Should().Equal(Id("picture"));
+        }
+    }
+
+    /// <summary>FieldWorks moved it too, but not out of the word that FW Lite deleted</summary>
+    /// <param name="movedOn">by somebody in FW Lite who hadn't heard of the delete</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatFwLiteMovedIntoAWordAndDeletedWithIt_StaysDeletedWhereverFieldWorksMovedIt(bool movedOn)
+    {
+        await Import("A(s a:e)", "B(b)", "C(c)", "D(d)", "K(k)");
+        await Task.Delay(10);
+        await FwData.MoveSense(Id("K"), Id("s"), new(null, null), MoveKind.Reparent);
+        await FwData.MoveExampleSentence(Id("K"), Id("k"), Id("e"), new(null, null), MoveKind.Reparent);
+
+        await Receive(DateTimeOffset.UtcNow,
+            (Id("s"), new MoveSenseToEntryChange(Id("s"), Id("B"), 2)),
+            (Id("e"), new MoveExampleSentenceToSenseChange(Id("e"), Id("c"), 2)),
+            (Id("B"), new DeleteChange<Entry>(Id("B"))),
+            (Id("C"), new DeleteChange<Entry>(Id("C"))));
+        if (movedOn)
+        {
+            await Task.Delay(10);
+            await Receive(DateTimeOffset.UtcNow, (Id("s"), new MoveSenseToEntryChange(Id("s"), Id("D"), 2)), (Id("e"), new MoveExampleSentenceToSenseChange(Id("e"), Id("d"), 2)));
+        }
+
+        await SyncShouldGive("A(a) D(d) K(k)");
+    }
+
+    /// <summary>FieldWorks did nothing with it, so there is nothing to bring back</summary>
+    [Fact]
+    public async Task WhatWasDeletedWithItsWordAndThenMovedInFwLite_StaysDeleted()
+    {
+        await Import("A(s a:e)", "B(b)");
+        await Task.Delay(10);
+
+        await Receive(DateTimeOffset.UtcNow,
+            (Id("A"), new DeleteChange<Entry>(Id("A"))),
+            (Id("s"), new MoveSenseToEntryChange(Id("s"), Id("B"), 2)),
+            (Id("e"), new MoveExampleSentenceToSenseChange(Id("e"), Id("b"), 2)));
+
+        await SyncShouldGive("B(b)");
+    }
+
+    /// <summary>FieldWorks only took it to somewhere else that FW Lite deleted as well</summary>
+    [Theory]
+    [InlineData("", "A", "B(b) K(k)", false)]
+    [InlineData("", "A", "B(b) K(k)", true)]
+    [InlineData("e>s2", "A", "B(b) K(k)", false)]
+    [InlineData("e>s2", "A", "B(b) K(k)", true)]
+    [InlineData("e>s2", "s2", "A(s) B(b) K(k)", false)]
+    [InlineData("e>s2", "s2", "A(s) B(b) K(k)", true)]
+    [InlineData("e>s2", "s s2", "A() B(b) K(k)", false)]
+    [InlineData("e>s2", "s s2", "A() B(b) K(k)", true)]
+    [InlineData("s>B", "A B", "K(k)", false)]
+    [InlineData("s>B", "A B", "K(k)", true)]
+    [InlineData("e>b", "A B", "K(k)", false)]
+    [InlineData("e>b", "A B", "K(k)", true)]
+    [InlineData("e>b", "A b", "B() K(k)", false)]
+    [InlineData("e>b", "A b", "B() K(k)", true)]
+    [InlineData("s>B e>k", "A B", "K(k:e)", false)]
+    [InlineData("s>B e>k", "A B", "K(k:e)", true)]
+    [InlineData("e>s2 s2>B", "A", "B(b s2:e2:e) K(k)", false)]
+    [InlineData("e>s2 s2>B", "A", "B(b s2:e2:e) K(k)", true)]
+    [InlineData("e>s2 s2>B", "A B", "K(k)", false)]
+    [InlineData("e>s2 s2>B", "A B", "K(k)", true)]
+    public async Task WhatFieldWorksTookToAPlaceThatFwLiteDeletedToo_StaysDeleted(string moves, string deletes, string expected, bool isMoveSyncedFirst)
+    {
+        await Import("A(s:e s2:e2)", "B(b)", "K(k)");
+        await Task.Delay(10);
+        var time = DateTimeOffset.UtcNow;
+        await Task.Delay(10);
+        foreach (var move in moves.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(m => m.Split('>')))
+        {
+            if (move[1].Length == 1 && char.IsUpper(move[1][0])) await FwData.MoveSense(Id(move[1]), Id(move[0]), new(null, null), MoveKind.Reparent);
+            else await FwData.MoveExampleSentence((await FwData.GetAllEntries().ToArrayAsync()).Single(e => e.Senses.Any(s => s.Id == Id(move[1]))).Id, Id(move[1]), Id(move[0]), new(null, null), MoveKind.Reparent);
+        }
+        if (isMoveSyncedFirst) await Sync();
+        await Receive(time, [.. deletes.Split(' ').Select(name => (Id(name), (IChange)(char.IsUpper(name[0]) ? new DeleteChange<Entry>(Id(name)) : new DeleteChange<Sense>(Id(name)))))]);
+
+        await SyncShouldGive(expected);
+    }
+
     /// <summary>Whoever deleted the entry in FW Lite saw the sense in it</summary>
     [Theory]
     [InlineData(true)]
