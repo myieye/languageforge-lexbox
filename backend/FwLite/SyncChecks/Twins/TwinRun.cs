@@ -108,9 +108,9 @@ public class TwinRun
     private bool CanDo(string step)
     {
         // Not with a place in a list, because only the sync repeats those. A patch says what to write, so it is written.
-        if (step == Again) return _steps.Count > 0 && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant", ..] and { Before: null } last && !last.Has("as patch");
+        if (step == Again) return _steps.Count > 0 && TwinStep.Parse(_steps[^1]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant" or "hide" or "show" or "mark" or "unmark" or "comment", ..] and { Before: null } last && !last.Has("as patch");
         // What can be taken back by saving the entry as it was. Only FwLite can undo a merge.
-        if (step == Undo) return _steps.Count > 0 && !_wasRefused && TwinStep.Parse(_steps[^1].Split(" & ")[0]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant" or "merge", ..];
+        if (step == Undo) return _steps.Count > 0 && !_wasRefused && TwinStep.Parse(_steps[^1].Split(" & ")[0]) is ["set" or "put" or "take" or "link" or "unlink" or "variant" or "unvariant" or "hide" or "show" or "mark" or "unmark" or "comment" or "merge", ..];
         foreach (var part in step.Split(" & ").Select(TwinStep.Parse))
         {
             var (used, made) = part.Objects();
@@ -209,6 +209,8 @@ public class TwinRun
         if (flexRefusal is not null || fwLiteRefusal is not null)
         {
             // Then nothing may have changed
+            Flex.NothingChanged();
+            FwLite.NothingChanged();
             (flexExpected, fwLiteExpected) = (Flex.Shown.Entries, FwLite.Shown.Entries);
             if (flexRefusal is not null) TwinTimes.AddRefusal($"{kind}: {TwinRules.Message(flexRefusal)}");
             if ((TwinRules.Refused(flexRefusal, fwLiteRefusal) ?? (TwinRules.IsMeant(flexRefusal!) ? null : $"both {TwinRules.Reason(flexRefusal)}")) is { } refused)
@@ -288,7 +290,8 @@ public class TwinRun
     {
         // Without a page, a count or an index, all that are found can be compared
         var all = string.Join(", ", step.Split(", ").Where(e => e != "count" && !e.StartsWith("index of ") && !e.StartsWith("from ")));
-        var query = TwinTexts.Text(TwinStep.Parse(step)[1]);
+        // Both leave out what is invisible around it
+        var query = TwinTexts.Text(TwinStep.Parse(step)[1]).Trim();
         var (flex, fwLite) = ((await Flex.Ask(all)).Split(' ', StringSplitOptions.RemoveEmptyEntries), (await FwLite.Ask(all)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
         string[] more = [.. flex.Except(fwLite)];
         return more.Length > 0 && flex.Except(more).SequenceEqual(fwLite) && more.All(word => HasAllomorph(word, query));

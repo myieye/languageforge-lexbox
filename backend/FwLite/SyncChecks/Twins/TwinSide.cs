@@ -92,7 +92,7 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
         ["delete", var target] => target,
         ["put" or "take", _, "on" or "off", var target, ..] => target,
         ["link" or "unlink", _, "to" or "from", var whole, ..] => whole,
-        ["variant" or "unvariant", var variant, ..] => variant,
+        ["variant" or "unvariant" or "hide" or "show" or "mark" or "unmark" or "comment", var variant, ..] => variant,
         _ => throw new ArgumentException($"Not about one entry: {step}"),
     };
 
@@ -174,7 +174,7 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
                 if (isFlex && await api.GetNewAllomorphType(Id(entry)) is { MorphType: { } newType }) await api.AddAllomorph(Id(entry), Guid.NewGuid(), new() { [ws] = TwinTexts.Text(text) }, newType);
                 return true;
             case ["merge", var source, "into", var target]:
-                await api.MergeEntries(EntryWith(Id(source)), EntryWith(Id(target)), MergeResult(EntryWith(Id(source)), EntryWith(Id(target))), customTextsChosen: true);
+                await api.MergeEntries(EntryWith(Id(source)), EntryWith(Id(target)), MergeResult(EntryWith(Id(source)), EntryWith(Id(target)), CombinedSenses(step)), CombinedSenses(step), customTextsChosen: true);
                 return true;
         }
         if (!step.Has(Alone)) return false;
@@ -273,6 +273,15 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
             case ["unvariant", var variant, "of", var main]:
                 if (EntryWith(Id(variant)).VariantOf.Find(v => IsLinkTo(v, main)) is { } old) await api.DeleteVariant(old);
                 return true;
+            case ["hide" or "show" or "mark" or "unmark" or "comment", var variant, "of", var main, ..]:
+            {
+                var entry = EntryWith(Id(variant)).Copy();
+                if (entry.VariantOf.Find(v => IsLinkTo(v, main)) is not { } changed) return true;
+                var before = changed.Copy();
+                Change(entry, step);
+                await api.UpdateVariant(before, changed);
+                return true;
+            }
         }
         throw new ArgumentException($"Can't be done alone: {step}");
     }
@@ -371,6 +380,26 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
             case ["unvariant", _, "of", var main]:
                 entry.VariantOf.RemoveAll(v => IsLinkTo(v, main));
                 break;
+            case ["hide" or "show" or "mark" or "unmark" or "comment", _, "of", var main, ..]:
+            {
+                if (entry.VariantOf.Find(v => IsLinkTo(v, main)) is not { } link) break;
+                switch (step)
+                {
+                    case ["mark", .., "as", var type]:
+                        if (link.Types.All(t => t.Id != Id(type))) link.Types.Add(new VariantTypeRef { Id = Id(type) });
+                        break;
+                    case ["unmark", .., "as", var type]:
+                        link.Types.RemoveAll(t => t.Id == Id(type));
+                        break;
+                    case ["comment", .., var ws, "to", var text]:
+                        SetText(link.Comment, ws, text);
+                        break;
+                    default:
+                        link.HideMinorEntry = step[0] == "hide";
+                        break;
+                }
+                break;
+            }
             default:
                 throw new ArgumentException($"Can't be saved with an entry: {step}");
         }
@@ -392,8 +421,12 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
         }
     }
 
-    /// <summary>What the merge screen suggests: the target's text wins, and everything else is kept.</summary>
-    private static Entry MergeResult(Entry source, Entry target)
+    /// <summary>Each sense that becomes part of another one when two entries are merged</summary>
+    private static Dictionary<Guid, Guid> CombinedSenses(TwinStep step) =>
+        step.Extras.Select(e => e.Split(' ')).Where(e => e is ["combine", _, _]).ToDictionary(e => Id(e[1]), e => Id(e[2]));
+
+    /// <summary>What the merge screen suggests: the target's text wins, those of two senses are joined, and everything else is kept.</summary>
+    private static Entry MergeResult(Entry source, Entry target, IReadOnlyDictionary<Guid, Guid> combined)
     {
         var result = target.Copy();
         if (result.MorphType == MorphTypeKind.Unknown) result.MorphType = source.MorphType;
@@ -401,26 +434,49 @@ public partial class TwinSide(IMiniLcmApi api, bool isFlex)
         foreach (var (ws, text) in source.CitationForm.Values) result.CitationForm.Values.TryAdd(ws, text);
         foreach (var (ws, text) in source.Note) if (!result.Note.ContainsKey(ws)) result.Note[ws] = text;
         foreach (var (ws, text) in source.LiteralMeaning) if (!result.LiteralMeaning.ContainsKey(ws)) result.LiteralMeaning[ws] = text;
-        foreach (var (field, texts) in source.CustomFields?.Texts ?? [])
-        {
-            // There is room for only one text, whatever its language
-            var single = field == TwinProjects.CustomField(CustomFieldClass.Entry, "single").Id;
-            var own = (result.CustomFields ??= new()).Texts.TryGetValue(field, out var there) ? there : result.CustomFields.Texts[field] = [];
-            foreach (var (ws, text) in texts)
-            {
-                var into = single && own.Count > 0 ? own.Single().Key : ws;
-                if (!own.TryGetValue(into, out var ownText)) own[into] = text;
-                else if (ownText.GetPlainText() != text.GetPlainText()) own[into] = new RichString([.. ownText.Spans, new RichSpan { Text = "; ", Ws = ownText.Spans[^1].Ws }, .. text.Spans]);
-            }
-        }
+        JoinCustomTexts(source, result);
         foreach (var sense in source.Copy().Senses)
         {
             sense.EntryId = target.Id;
             result.Senses.Add(sense);
         }
+        foreach (var (from, to) in combined)
+        {
+            var (sense, into) = (result.Senses.Single(s => s.Id == from), result.Senses.Single(s => s.Id == to));
+            foreach (var (ws, text) in sense.Gloss.Values)
+                into.Gloss[ws] = into.Gloss[ws] is not { Length: > 0 } own || own == text ? text : $"{own}; {text}";
+            foreach (var (ws, text) in sense.Definition) Join(into.Definition, ws, text);
+            JoinCustomTexts(sense, into);
+            if (into.PartOfSpeechId is null) (into.PartOfSpeechId, into.PartOfSpeech) = (sense.PartOfSpeechId, sense.PartOfSpeech);
+            into.SemanticDomains = [.. into.SemanticDomains.UnionBy(sense.SemanticDomains, d => d.Id)];
+            foreach (var example in sense.ExampleSentences)
+            {
+                example.SenseId = into.Id;
+                into.ExampleSentences.Add(example);
+            }
+            into.Pictures.AddRange(sense.Pictures);
+            result.Senses.Remove(sense);
+        }
         result.PublishIn.AddRange(source.PublishIn.Where(p => result.PublishIn.All(own => own.Id != p.Id)));
         result.ComplexFormTypes.AddRange(source.ComplexFormTypes.Where(t => result.ComplexFormTypes.All(own => own.Id != t.Id)));
         return result;
+    }
+
+    private static void JoinCustomTexts<T>(T from, T into) where T : IHasCustomFields
+    {
+        foreach (var (field, texts) in from.CustomFields?.Texts ?? [])
+        {
+            // There is room for only one text, whatever its language
+            var single = field == TwinProjects.CustomField(CustomFieldClass.Of(from), "single").Id;
+            var own = (into.CustomFields ??= new()).Texts.TryGetValue(field, out var there) ? there : into.CustomFields.Texts[field] = [];
+            foreach (var (ws, text) in texts) Join(own, single && own.Count > 0 ? own.Single().Key : ws, text);
+        }
+    }
+
+    private static void Join(RichMultiString own, WritingSystemId ws, RichString text)
+    {
+        if (!own.TryGetValue(ws, out var ownText) || ownText.GetPlainText() == "") own[ws] = text;
+        else if (ownText.GetPlainText() != text.GetPlainText()) own[ws] = new RichString([.. ownText.Spans, new RichSpan { Text = "; ", Ws = ownText.Spans[^1].Ws }, .. text.Spans]);
     }
 
     private async Task Rename(string name, string ws, string text, bool asPatch)
