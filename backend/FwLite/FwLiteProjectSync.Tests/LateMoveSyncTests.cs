@@ -564,10 +564,13 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
     }
 
     /// <summary>FieldWorks moved it too, but not out of the word that FW Lite deleted</summary>
-    [Fact]
-    public async Task WhatFwLiteMovedIntoAWordAndDeletedWithIt_StaysDeletedWhereverFieldWorksMovedIt()
+    /// <param name="movedOn">by somebody in FW Lite who hadn't heard of the delete</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatFwLiteMovedIntoAWordAndDeletedWithIt_StaysDeletedWhereverFieldWorksMovedIt(bool movedOn)
     {
-        await Import("A(s a:e)", "B(b)", "C(c)", "K(k)");
+        await Import("A(s a:e)", "B(b)", "C(c)", "D(d)", "K(k)");
         await Task.Delay(10);
         await FwData.MoveSense(Id("K"), Id("s"), new(null, null), MoveKind.Reparent);
         await FwData.MoveExampleSentence(Id("K"), Id("k"), Id("e"), new(null, null), MoveKind.Reparent);
@@ -577,8 +580,13 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
             (Id("e"), new MoveExampleSentenceToSenseChange(Id("e"), Id("c"), 2)),
             (Id("B"), new DeleteChange<Entry>(Id("B"))),
             (Id("C"), new DeleteChange<Entry>(Id("C"))));
+        if (movedOn)
+        {
+            await Task.Delay(10);
+            await Receive(DateTimeOffset.UtcNow, (Id("s"), new MoveSenseToEntryChange(Id("s"), Id("D"), 2)), (Id("e"), new MoveExampleSentenceToSenseChange(Id("e"), Id("d"), 2)));
+        }
 
-        await SyncShouldGive("A(a) K(k)");
+        await SyncShouldGive("A(a) D(d) K(k)");
     }
 
     /// <summary>FieldWorks did nothing with it, so there is nothing to bring back</summary>
