@@ -8704,6 +8704,10 @@ msgstr ""
 msgid "This {0} was deleted"
 msgstr "Cet {0} a été supprimé"
 
+#: src/home/OpenFromFolderItem.svelte
+msgid "This can take a few minutes. Please keep the app open."
+msgstr ""
+
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
 msgstr ""

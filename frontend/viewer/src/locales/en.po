@@ -8699,6 +8699,10 @@ msgstr "They often look alike without being duplicates."
 msgid "This {0} was deleted"
 msgstr "This {0} was deleted"
 
+#: src/home/OpenFromFolderItem.svelte
+msgid "This can take a few minutes. Please keep the app open."
+msgstr "This can take a few minutes. Please keep the app open."
+
 #: src/lib/components/audio/AudioDialog.svelte
 msgid "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
 msgstr "This can't be changed any more, so the audio can't be saved here. Download it to keep it."
