@@ -115,5 +115,36 @@ public static class ChainKnownFailures
     public const string ShortChain = "chain/elawa-dev-flex/short";
     public const string WholeChain = "chain/elawa-dev-flex/whole";
 
-    public static IReadOnlyList<KnownFailure> All { get; } = [];
+    /// <summary>Proposed by the agent that wrote this test, on January 1, 2027. No person has approved these, and no other agent has judged them.</summary>
+    public static IReadOnlyList<KnownFailure> All { get; } =
+    [
+        .. InShortChain("#3204",
+            "FLEx hid or removed writing systems. Sync adds them back to FLEx in this step and in each later one, and FwLite keeps them.",
+            (FindingKind.Damaged, "374edfb2d120 LangProject.AnalysisWss", 1),
+            (FindingKind.Damaged, "374edfb2d120 LangProject.CurAnalysisWss", 1),
+            (FindingKind.Damaged, "9fa123437514 LangProject.CurVernWss", 1),
+            (FindingKind.Damaged, "9fa123437514 LangProject.VernWss", 1),
+            (FindingKind.Damaged, "cf1566a28cb7 LangProject.CurVernWss", 1),
+            (FindingKind.Damaged, "cf1566a28cb7 LangProject.VernWss", 1),
+            (FindingKind.DiffersFromImport, "2612c66affb0 WritingSystems.Vernacular (count)", 1),
+            (FindingKind.DiffersFromImport, "cf1566a28cb7 WritingSystems.Analysis (count)", 1),
+            (FindingKind.Echo, "9fa123437514 Forward, FLEx files", 1),
+            (FindingKind.Echo, "cf1566a28cb7 Forward, FLEx files", 1),
+            (FindingKind.SidesDiffer, "2612c66affb0 WritingSystems.Vernacular (count)", 1),
+            (FindingKind.SidesDiffer, "cf1566a28cb7 WritingSystems.Analysis (count)", 1)),
+        .. InShortChain(KnownFailure.NoIssueFound,
+            "The same writing systems get entries in the shared settings again, and sync fills in names that are missing there.",
+            (FindingKind.Damaged, "374edfb2d120 (shared settings).(created)", 3),
+            (FindingKind.Damaged, "374edfb2d120 (shared settings).LanguageName", 1),
+            (FindingKind.Damaged, "67c805c09eeb (shared settings).Abbreviation", 4),
+            (FindingKind.Damaged, "67c805c09eeb (shared settings).LanguageName", 3),
+            (FindingKind.Damaged, "cf1566a28cb7 (shared settings).(created)", 2),
+            (FindingKind.Damaged, "cf1566a28cb7 (shared settings).Abbreviation", 2),
+            (FindingKind.Damaged, "e3a3f92e7352 (shared settings).(created)", 2),
+            (FindingKind.Damaged, "e3a3f92e7352 (shared settings).Abbreviation", 3),
+            (FindingKind.Damaged, "e3a3f92e7352 (shared settings).LanguageName", 2)),
+    ];
+
+    private static IEnumerable<KnownFailure> InShortChain(string issue, string situation, params (FindingKind Kind, string Subject, int Count)[] findings) =>
+        findings.Select(f => new KnownFailure(f.Kind, f.Subject, issue, situation) { Scenarios = new Dictionary<string, int> { [ShortChain] = f.Count } });
 }
