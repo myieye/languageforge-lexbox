@@ -10,6 +10,7 @@
   import {untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import type {AddedWords} from './added-words.svelte';
+  import {restoreTopic, storeTopic} from './stored-topic';
   import {pictureTopics, topicPicture} from './topics';
 
   /** An optional topic for the words that come next, chosen by picture. */
@@ -39,14 +40,14 @@
     if (stored.loading || !domains.current.length || restoredFor === words) return;
     restoredFor = words;
     untrack(() => {
-      const [topicId, user] = stored.current.split(' ');
-      if (topicId && user === (words.user ?? '')) words.topic ??= domains.current.find(({id}) => id === topicId);
+      const topicId = restoreTopic(stored.current, words.user);
+      words.topic ??= domains.current.find(({id}) => id === topicId);
     });
   });
 
   function choose(domain?: ISemanticDomain) {
     words.topic = domain;
-    void stored.set(domain ? `${domain.id} ${words.user ?? ''}` : '').catch(logError);
+    void stored.set(domain ? storeTopic(domain.id, words.user) : '').catch(logError);
     words.current = undefined; // the next word is about something else
     open = false;
   }
