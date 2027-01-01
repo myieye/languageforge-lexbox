@@ -134,11 +134,6 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     public bool IsInTransaction => _dbContext.Database.CurrentTransaction is not null;
 
 
-    public async Task<bool> HasCommit(Guid commitId)
-    {
-        return await Commits.AnyAsync(c => c.Id == commitId);
-    }
-
     public async Task<(Commit? oldestChange, Commit[] newCommits)> FilterExistingCommits(ICollection<Commit> commits)
     {
         Commit? oldestChange = null;
@@ -254,6 +249,28 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
+    /// A big transaction leaves a write ahead log of its own size behind, until the last connection to the file closes.
+    /// Best effort like <see cref="CompactDatabase"/>, but it takes no extra space and doesn't rewrite the file.
+    /// </summary>
+    public async Task TruncateWriteAheadLog()
+    {
+        if (_dbContext.Database.ProviderName != FastProjection.SqliteProviderName || IsInTransaction) return;
+        try
+        {
+            await _dbContext.Database.OpenConnectionAsync();
+            await TruncateWal();
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Failed to truncate the write ahead log, the data is intact but the log takes up space until the next checkpoint");
+        }
+        finally
+        {
+            await _dbContext.Database.CloseConnectionAsync();
+        }
+    }
+
+    /// <summary>
     /// In WAL mode VACUUM writes the whole new file through the write ahead log, so the log is now about as big as
     /// the database. The automatic checkpoint after the commit copies it back but never shrinks the file, only a
     /// TRUNCATE checkpoint does. Nothing to do in any other journal mode
@@ -271,7 +288,7 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         await using var reader = await command.ExecuteReaderAsync();
         if (await reader.ReadAsync() && reader.GetInt64(0) == 1)
         {
-            _logger.LogWarning("Could not truncate the write ahead log after compacting because another connection is reading, {LogPages} pages stay in it until the next checkpoint", reader.GetInt64(1));
+            _logger.LogWarning("Could not truncate the write ahead log because another connection is reading, {LogPages} pages stay in it until the next checkpoint", reader.GetInt64(1));
         }
     }
 
@@ -283,15 +300,18 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// The current snapshot of every entity whose current snapshot <see cref="DeleteSnapshotsAfter"/> is about to delete
-    /// when a replay resumes from <paramref name="resumeFrom"/>. Every other entity's current snapshot survives the
-    /// delete, so the replay's baseline still has it.
+    /// Every entity whose current snapshot <see cref="DeleteSnapshotsAfter"/> is about to delete when a replay resumes
+    /// from <paramref name="resumeFrom"/>. Every other entity's current snapshot survives the delete.
     /// </summary>
-    public async Task<Dictionary<Guid, ObjectSnapshot>> CurrentSnapshotsRewoundBy(CheckpointCommit resumeFrom)
+    public async Task<List<Guid>> EntityIdsRewoundBy(CheckpointCommit resumeFrom)
     {
-        var rewoundEntityIds = await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync();
-        if (rewoundEntityIds.Count == 0) return [];
-        return await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(rewoundEntityIds))
+        return await SnapshotsAfter(resumeFrom.Commit).Select(s => s.EntityId).Distinct().ToListAsync();
+    }
+
+    public async Task<Dictionary<Guid, ObjectSnapshot>> CurrentSnapshots(IReadOnlyCollection<Guid> entityIds)
+    {
+        if (entityIds.Count == 0) return [];
+        return await DbSnapshotView.CurrentSnapshotsQuery(_dbContext, upToInclusive: null, CandidateFilter.EntityIds(entityIds))
             .ToDictionaryAsync(s => s.EntityId);
     }
 
@@ -398,9 +418,11 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
     /// <summary>
     /// Saves the snapshots and, with them, which commits a later replay can resume from.
     /// </summary>
+    /// <param name="restoredSnapshots">already saved snapshots that are current again, so their projected rows have to go back to them</param>
     /// <param name="preBatchSnapshots">becomes <see cref="ProjectedEntityChange.Previous"/>; null leaves it null</param>
     public Task AddSnapshots(IEnumerable<ObjectSnapshot> snapshots,
         IReadOnlyList<CheckpointFlag> checkpointFlags,
+        IReadOnlyCollection<ObjectSnapshot>? restoredSnapshots = null,
         IReadOnlyDictionary<Guid, ObjectSnapshot?>? preBatchSnapshots = null)
     {
         //the commits are tracked, so this rides along on the save below
@@ -413,12 +435,15 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return _fastProjection.AddSnapshotsRawAsync(
             _dbContext,
             snapshotList,
+            restoredSnapshots,
             notify ? latest => NotifyProjectedChanges(latest, preBatchSnapshots) : null);
     }
 
+    internal bool ProjectsTables => _crdtConfig.Value.EnableProjectedTables;
+
     internal bool ShouldNotifyProjectedChanges()
     {
-        if (!_crdtConfig.Value.EnableProjectedTables) return false;
+        if (!ProjectsTables) return false;
         if (_interceptors.Length > 0) return true;
         return !ReferenceEquals(
             _crdtConfig.Value.OnProjectedEntitiesChanged,
@@ -510,14 +535,16 @@ internal class CrdtRepository : IDisposable, IAsyncDisposable
         return await ReplayWindowFrom(newCommits.MinBy(c => c.CompareKey)!);
     }
 
-    public HybridDateTime? GetLatestDateTime()
-    {
-        return Commits
-            .DefaultOrderDescending()
-            .AsNoTracking()
-            .Select(c => c.HybridDateTime)
-            .FirstOrDefault();
-    }
+    private IQueryable<HybridDateTime> DateTimesDescending => Commits
+        .DefaultOrderDescending()
+        .AsNoTracking()
+        .Select(c => c.HybridDateTime);
+
+    /// <summary>the time of the newest commit, null when there are none</summary>
+    public HybridDateTime? GetLatestDateTime() => DateTimesDescending.FirstOrDefault();
+
+    /// <inheritdoc cref="GetLatestDateTime"/>
+    public Task<HybridDateTime?> GetLatestDateTimeAsync() => DateTimesDescending.FirstOrDefaultAsync();
 
 
     private DbSet<LocalStateEntry> LocalState => _dbContext.Set<LocalStateEntry>();
