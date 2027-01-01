@@ -15,6 +15,7 @@ import {
   type PluginWriteOperation,
 } from './plugin-api-types';
 import type {PluginStorage} from './plugin-local-data';
+import {applyEdit} from '$lib/entry-editor/merge-edit';
 import {gt} from 'svelte-i18n-lingui';
 
 export interface PluginHostCallbacks {
@@ -260,7 +261,16 @@ export class PluginApiAdapter implements PluginApiMethods {
       }))),
     }, 'The user declined these changes');
     const results: PluginEntry[] = [];
-    for (const p of prepared) results.push(await p.apply());
+    const written = new Map<string, IEntry>();
+    for (const p of prepared) {
+      try {
+        results.push(await p.apply(written));
+      } catch (error) {
+        if (!results.length || !(error instanceof PluginApiException)) throw error;
+        // or a plugin that tries the whole batch again creates entries twice
+        throw new PluginApiException(error.code, `${error.message}. ${results.length} of the ${prepared.length} operations ${results.length === 1 ? 'was' : 'were'} applied before this one`);
+      }
+    }
     return results;
   }
 
@@ -456,8 +466,7 @@ export class PluginApiAdapter implements PluginApiMethods {
       throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
     }
     if (diffSummary(before, current).length > 0) {
-      throw new PluginApiException('conflict',
-        'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
+      throw changedMeanwhile();
     }
     const posNames = await partOfSpeechNames([current, after]);
     const summary = diffSummary(resolvePartsOfSpeech(current, posNames), resolvePartsOfSpeech(after, posNames));
@@ -465,7 +474,15 @@ export class PluginApiAdapter implements PluginApiMethods {
     return {
       operation: {kind: 'updateEntry', before, after, summary},
       identifiedBy: current,
-      apply: async () => (await this.withHeadwords([await this.api.updateEntry(before, after)]))[0],
+      apply: async (written) => {
+        // An earlier operation of the batch isn't somebody else's change
+        const own = written?.get(before.id);
+        const [start, result] = own ? [own, applyEdit(before, after, own)] : [before, after];
+        const saved = await this.api.updateEntryIfUnchanged(start, result);
+        if (!saved) throw changedMeanwhile();
+        written?.set(before.id, result);
+        return (await this.withHeadwords([saved]))[0];
+      },
     };
   }
 }
@@ -479,11 +496,16 @@ function uniquePartOfSpeechNames(partsOfSpeech: IPartOfSpeech[]): ReadonlyMap<st
   return new Map(named.map(([id, name]) => [id, (counts.get(name) ?? 0) > 1 ? `${name} (${id})` : name]));
 }
 
+function changedMeanwhile(): PluginApiException {
+  return new PluginApiException('conflict', 'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
+}
+
 interface PreparedWrite {
   operation: PluginWriteOperation;
   /** Names the entry in a batch summary: the stored entry for updates, so a plugin can't relabel it. */
   identifiedBy: IEntry;
-  apply: () => Promise<PluginEntry>;
+  /** @param written what the plugin made of the entries that it changed earlier in the same batch */
+  apply: (written?: Map<string, IEntry>) => Promise<PluginEntry>;
 }
 
 /** headword = citationForm (undecorated), else lexemeForm with the morph type's affix tokens. */

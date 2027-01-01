@@ -102,7 +102,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
             if (localProject?.Data?.OriginDomain is null) continue;
             var role = serverProject.Role.ToUserProjectRole();
             if (await crdtProjectsService.UpdateProjectServerInfo(localProject, lexboxUser?.Name, lexboxUser?.Id, role))
-                projectEventBus.PublishEvent(localProject, new ProjectRoleChangedEvent(role));
+                projectEventBus.PublishEvent(localProject, new ProjectRoleChangedEvent(role, localProject.Data?.LastUserId));
         }
     }
 
