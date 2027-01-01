@@ -190,27 +190,35 @@ export async function changeFieldsInFieldWorks(project: Rehearsed): Promise<void
   ledger.write(word, `${inRelease2}Dialect`, text);
 }
 
+/** The XML of the word that stays, in the files of FLEx Bridge: an entry's note is called Comment, and what is in an ordered list is an ownseq with a class */
+export function mergeEntries(from: string, into: string): string {
+  const inside = (entry: string, name: string) => new RegExp(`<${name}>([\\s\\S]*)</${name}>`).exec(entry)?.[1] ?? '';
+  const append = (entry: string, name: string, more: string) => {
+    if (!more.trim()) return entry;
+    const end = entry.lastIndexOf(`</${name}>`);
+    return end < 0
+      ? entry.replace('</LexEntry>', () => `<${name}>${more}</${name}></LexEntry>`)
+      : entry.slice(0, end) + more + entry.slice(end);
+  };
+  // FieldWorks keeps the headword as an allomorph, which is the only sign that this was a merge
+  const headword = inside(from, 'LexemeForm').replace(/^\s*<(\w+)(\s[\s\S]*)<\/\1>\s*$/, (_, type: string, rest: string) => `<ownseq class="${type}"${rest}</ownseq>`);
+  if (!headword.startsWith('<ownseq ')) throw new Error('The merged word has no headword');
+  for (const name of ['MorphoSyntaxAnalyses', 'Senses']) into = append(into, name, inside(from, name));
+  into = append(into, 'AlternateForms', headword + inside(from, 'AlternateForms'));
+  const note = /(<Comment>\s*<AStr\s[^>]*>\s*<Run\s[^>]*>)([^<]*)/;
+  const text = note.exec(from)?.[2];
+  if (!text || !note.test(into)) throw new Error('Both words need a note');
+  return into.replace(note, (_, start: string, own: string) => `${start}${own}; ${text}`);
+}
+
 /** FieldWorks merges a word into another, like its "Merge with entry": the meanings go over with their ids, the headword and the note too */
 export async function mergeInFieldWorks(project: Rehearsed, source: string, target: string): Promise<void> {
   const {ledger, fieldWorks} = project;
   await fieldWorks.pull();
   const from = await fieldWorks.getEntry(source);
-  const inside = (name: string) => new RegExp(`<${name}>([\\s\\S]*)</${name}>`).exec(from)?.[1] ?? '';
-  await fieldWorks.changeFiles(content => content
-    .replace(from, '')
-    .replace(new RegExp(`<LexEntry\\s+guid="${target}"[\\s\\S]*?</LexEntry>`), entry => {
-      for (const name of ['MorphoSyntaxAnalyses', 'Senses']) {
-        const end = entry.lastIndexOf(`</${name}>`);
-        if (end < 0) entry = entry.replace('</LexEntry>', () => `<${name}>${inside(name)}</${name}></LexEntry>`);
-        else entry = entry.slice(0, end) + inside(name) + entry.slice(end);
-      }
-      // FieldWorks keeps the headword as an allomorph, which is the only sign that this was a merge
-      const forms = inside('LexemeForm') + inside('AlternateForms');
-      entry = /<AlternateForms>/.test(entry)
-        ? entry.replace('</AlternateForms>', end => forms + end)
-        : entry.replace(/<LexEntry\s[^>]*>/, start => `${start}<AlternateForms>${forms}</AlternateForms>`);
-      return entry.replace(ledger.get(target, 'n'), text => `${text}; ${/<Note>\s*<AStr\s[^>]*>\s*<Run\s[^>]*>([^<]*)</.exec(from)![1]}`);
-    }));
+  const into = await fieldWorks.getEntry(target);
+  const merged = mergeEntries(from, into);
+  await fieldWorks.changeFiles(content => content.replace(from, '').replace(into, () => merged));
   project.made = project.made.filter(id => id !== source);
   ledger.merge(source, target, ['g', 'p', 'd', 's', 'n']);
 }

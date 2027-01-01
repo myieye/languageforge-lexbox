@@ -396,10 +396,15 @@ test('A server with projects is updated, goes back, and is updated again', async
         await syncWithFieldWorks(history);
         await other.sync(history);
       };
-      if (isLater) await merge();
-      const late = await editMergedIn(client, history, source, isLater ? target : source);
-      if (!isLater) await merge();
-      client.network.restore();
+      let late;
+      try {
+        if (isLater) await merge();
+        late = await editMergedIn(client, history, source, isLater ? target : source);
+        if (!isLater) await merge();
+      } finally {
+        // Otherwise a failure here makes everything after it fail too
+        client.network.restore();
+      }
       await client.sync(history);
       const {fwdataChanges, crdtChanges} = await syncWithFieldWorks(history);
       await settle(history, clientsOf(history));
