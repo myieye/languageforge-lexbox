@@ -1,12 +1,38 @@
 # Waves
 
-Inside a wave the order is free, except where "after" says so. L is the lexbox fork, H the Harmony fork. "Skim" means: the reviews of the agents and green tests are probably enough. The tables of conflicts come from `rehearse.py`: git only, nothing was built.
+State of January 1, 2027. L is the lexbox fork, H the Harmony fork. "Skim" means: the reviews of the agents and green tests are probably enough. Inside a wave the order is free, except where "after" says so.
 
-**About the conflicts.** Each table counts what git reports when only this wave is merged into the fork's `develop`. "All waves so far" is the count when every wave before it is in as well, and is an upper limit, because the script keeps both sides of a conflict instead of solving it. "Solved in" names merges below #149 that joined the branch and changed that file by hand. Where it says "final state", take the file from `claude/lab-batch25`. Translation files are not listed: keep both sides, then run `pnpm i18n:extract`.
+**Releases 1 and 2 come first, each as one branch** that was tested and rehearsed as a whole. Don't merge their pull requests one by one: that gives other code than what was tested. Use the pull requests for reading.
 
-**In numbers:** 198 lexbox merges. Wave by wave, 59 of them conflict, in 248 files; more than half of those files are in release 2. All one after another, 105 conflict.
+**Waves A to M and release 3 are what #149 has beyond release 2.** They are listed so that somebody can read and take them in parts. Or let an agent cut such a part from #149, where all conflicts are solved already, and compare it with the pull requests. For big parts I would do that.
 
-**Harmony:** all 19 merge into its `main` with conflicts in 7 of them: H4, H16, H11, H12, H8, H17, H20. The copy in `backend/harmony` of #149 is these pull requests without H20 and H21, solved; take the files from there.
+**About the conflicts.** The tables come from `rehearse.py`: git only, nothing was built. Each counts what git reports when only this wave is merged onto release 2. "All waves so far" is the count when every wave before it is in as well, and is an upper limit, because the script keeps both sides of a conflict instead of solving it. "Solved in" names merges below #149 that joined the branch and changed that file by hand. Where it says "final state", take the file from `claude/lab-batch42`. Translation files are not listed: keep both sides, then run `pnpm i18n:extract`.
+
+## Release 1: groundwork (model version 3)
+
+Branch `claude/lab-release1-media`, which becomes `claude/lab-groundwork-together` once its checks are green. The page for the day is `lab-notes/groundwork.md` there, and `lab-notes/groundwork/contents.md` lists what it holds.
+
+- **Harmony first:** the order is on that page.
+- **Brings:** every project is ready for new kinds of changes. A failed sync no longer undoes newer edits, a FieldWorks file that can be read only in part no longer loses data, and about ten faults that stopped a project's sync for good are gone. Pictures stay when a FieldWorks user keeps them in another folder.
+- **Read closely:** L257, L180, L267, L324, L258, L436, H2, H14, H16. **Stored:** two migrations of the app's database (L123, L269) and one full rebuild of each project.
+- **Before it goes out:** search the server's log for "Project contains a corrupted record". Each hit in the dictionary is a project that will stop until somebody repairs it.
+- **Pull requests in it:** L130, L244, L257, L299, L123, L269, L152, L159, L180, L267, L271, L275, L119, L282, L164, L324, L160, L118, L138, L158, L258, L436, L431.
+
+<!-- conflicts:1 -->
+<!-- end -->
+
+## Release 2: links, variants, merging, custom fields, reversal entries (model versions 4 to 6)
+
+Branch `claude/lab-release2-together`, on top of release 1. The page for the day is `lab-notes/release2/rollout.md` there, and `lab-notes/release2/contents.md` says what is in, what is out and why.
+
+- **Not before release 1 is on the server.** Server first, then the apps.
+- **Brings:** what FieldWorks users miss most in FW Lite. Merging is offered in FieldWorks projects only.
+- **Read closely:** first the stored types, which can't change any more: L281, L284, L288, L202, L314, L233. Then what writes to FieldWorks: L283, L222, L293, L385, L391. Then what writes by itself: L407.
+- **Skim:** L305, L285, L319, L219, L310, L388, L392.
+- **Pull requests in it:** L133, L189, L111, L171, L243, L217, L281, L283, L305, L284, L285, L288, L319, L342, L357, L293, L298, L362, L202, L203, L222, L314, L303, L219, L233, L310, L389, L391, L388, L392, L417, L407, L385, L408, L369.
+
+<!-- conflicts:2 -->
+<!-- end -->
 
 ## A. Steady tests
 
@@ -15,34 +41,10 @@ L139, L237, L179, L264, L364.
 - **Brings:** red runs that mean something. L139 stops two test files that fail at random in WebKit; 22 of the pull requests here are red only because of them. L179 cures a test that fails at random and is the reason why L190 is red.
 - **Read closely:** nothing. L179 and L364 change a few lines of the app.
 - **Skim:** the rest.
+- **New since December 30:** L386, L402, L405: the demo project and test data.
 
 <!-- conflicts:A -->
 **Tried:** 5 merges into `develop`, 0 with conflicts, in 0 files. After all waves so far: 0 with conflicts, in 0 files.
-<!-- end -->
-
-## Release 1: groundwork (model version 3)
-
-**Harmony first:** H13, H14, H15, then H4 and H16, in one Harmony release.
-**Then, in this order:** L257 (holds L130 and L244), L299, L123, L269, L152, L159, L180, L267, L271, L275, L119, L282, L324, L164.
-
-- **Brings:** every project is ready for new kinds of changes. A failed sync no longer undoes newer edits, and a FieldWorks file that can be read only in part no longer loses data. The sync dialog says what FieldWorks lacks.
-- **Read closely:** L257, L180, L267, L324, H14, H16. **Stored:** two migrations of the app's database (L123, L269) and one full rebuild of each project.
-- **Skim:** L299 (a test), L119, L152, L159, L271, L275, L282.
-- **All or nothing:** L267 needs L123 and L180. L269 and L275 need L267. L324 and L164 belong together.
-- **Deploy:** server, a few days, then the apps. `lab-notes/groundwork.md` on `claude/lab-groundwork-together` says what to watch and how to go back. That branch has all of it in one piece with every conflict solved: compare your result with it.
-- **Before it goes out:** search the server's log for "Project contains a corrupted record". Each hit in the dictionary is a project that will stop until somebody repairs it.
-
-<!-- conflicts:1 -->
-**Tried:** 16 merges into `develop`, 6 with conflicts, in 16 files. After all waves so far: 6 with conflicts, in 16 files.
-
-| Merging | Conflicts in this wave alone, and where they are solved | Files, all waves so far |
-| --- | --- | --- |
-| L123 | `SyncTests.cs` (76c8a04ef) | 1 |
-| L267 | `MergeRoutes.cs`, `SyncHostedService.cs`, `CrdtFwdataProjectSyncService.cs` (1369b2aff); `FlexBridgeMetadataCacheTests.cs` (final state) | 4 |
-| L271 | `MergeRoutes.cs` (814900190) | 1 |
-| L275 | `AGENTS.md`, `FwHeadlessConfig.cs`, `MergeRoutes.cs`, `SyncHostedService.cs` (9b0961c73); `SyncWorkerTestHarness.cs` (final state) | 5 |
-| L119 | `SyncTests.cs` (5ecc4ab3c) | 1 |
-| L324 | `FwDataMiniLcmApi.cs`, `LcmUi.cs`, `fwheadless-merge.md` (67b709f22); `CrdtFwdataProjectSyncService.cs` (46b5feefc) | 4 |
 <!-- end -->
 
 ## B. Screens and names
@@ -53,6 +55,7 @@ L134 and L135 first, then L183, L184, L306, L190, L194, L196, L204, L208, L218, 
 - **Read closely:** L157 (writes list items to FieldWorks), L218 (loads the whole home page anew).
 - **Skim:** the rest. A person should see the wording of L327 and L346.
 - **After:** L261 after L174, L306 after L184.
+- **New since December 30:** L366, L377 (right to left), L367, L368, L381, L382, L384, L387, L393 to L396, L401, L404, L412, L413, L421, L424, L426, L428, L429, L432 to L434: small faults, screen readers, large text. L195 and L226 finish the variants of release 2. L376, the standard for button labels, comes at the very end of everything.
 
 <!-- conflicts:B -->
 **Tried:** 27 merges into `develop`, 11 with conflicts, in 26 files. After all waves so far: 11 with conflicts, in 27 files. Only in translations: L218, L261.
@@ -79,6 +82,7 @@ In this order: L124, L125, L126, L127, L192, L162, L191, L301, L352. Any time: L
 - **Brings:** search in definitions and examples, a list that says what a filter hides, jumping to a letter, sorting by gloss, a fast filter for parts of speech, a readable history.
 - **Read closely:** L125 and L192. **Stored:** L125 makes the search index of every project again.
 - **Skim:** L239, L201, L232, L126.
+- **New since December 30:** L321, L325, L397, L398 (custom fields, notes and more in search and filters; L321 makes the search table again), L418, L422.
 
 <!-- conflicts:C -->
 **Tried:** 13 merges into `develop`, 2 with conflicts, in 4 files. After all waves so far: 9 with conflicts, in 34 files. Only in translations: L198.
@@ -97,6 +101,7 @@ In this order: L124, L125, L126, L127, L192, L162, L191, L301, L352. Any time: L
 - **Read closely:** L133, L277, L356, L148, H20.
 - **Skim:** L221, L278, L279, L347, L350, L359.
 - L351, L356 and L358 were still changing on December 30.
+- **New since December 30:** L390, L400, L427 after L167; L399, L419, L435. L133 is in release 2. **Read closely:** L399 and L427. L371 in wave F needs a decision.
 
 <!-- conflicts:D -->
 **Tried:** 18 merges into `develop`, 6 with conflicts, in 12 files. After all waves so far: 9 with conflicts, in 35 files.
@@ -119,6 +124,7 @@ In this order: L124, L125, L126, L127, L192, L162, L191, L301, L352. Any time: L
 - **Brings:** edits that never reached another device now do. The app says whether your work was sent, and why not.
 - **Read closely:** H2, H3, L156, L181. **Server migration:** L266 adds an index on the table of commits. L344 lets servers start together when several migrations wait; have it in the same release.
 - **Skim:** L160, L172, L173, L175, H6, H11, H12.
+- **New since December 30:** L425, L430 (speed), H22. H2, H9 and L160 are in release 1.
 
 <!-- conflicts:E -->
 **Tried:** 19 merges into `develop`, 3 with conflicts, in 5 files. After all waves so far: 9 with conflicts, in 19 files.
@@ -138,6 +144,7 @@ L118, L138, L189, then L111, L117, L171, L243, L287, L292 (a stack). Any time: L
 - **Read closely:** L111, L171, L243, L189, L131. They write data that FW Lite users can't see.
 - **Skim:** L117, L245, L153, L292.
 - L171 and L243 go together.
+- **New since December 30:** L370, L383, L371. L371 makes an exception to "a delete wins": decide that first. L111, L118, L138, L171, L189 and L243 are in the releases.
 
 <!-- conflicts:F -->
 **Tried:** 14 merges into `develop`, 3 with conflicts, in 3 files. After all waves so far: 5 with conflicts, in 7 files.
@@ -156,6 +163,7 @@ L155, L158, L165 then L289, L193 then L290, L291, L294 then L337, L200 then L297
 - **Brings:** new words, affixes and complex forms look like those made in FieldWorks. Syncs stop failing on names, writing systems and pictures that one side knows differently.
 - **Read closely:** L193, L200, L238, L165. **Stored:** L217 stores less on each meaning. That is easy now and hard to change after a release.
 - **Skim:** L155, L291, L294, L337, L235, L263.
+- **New since December 30:** L409, L420. L158 and L217 are in the releases.
 
 <!-- conflicts:G -->
 **Tried:** 16 merges into `develop`, 1 with conflicts, in 1 files. After all waves so far: 8 with conflicts, in 20 files.
@@ -173,6 +181,7 @@ L155, L158, L165 then L289, L193 then L290, L291, L294 then L337, L200 then L297
 - **Read closely:** L143, L214, L258, L272. **Stored:** L259 adds a note to commits; it can't change later, and the server goes first.
 - **Skim:** L231, L207, L144.
 - The warning of L207 still says that newer words are deleted. With L214 the sync is refused instead, so it needs new words.
+- **New since December 30:** L380, L406. L258 is in release 1.
 
 <!-- conflicts:H -->
 **Tried:** 11 merges into `develop`, 4 with conflicts, in 13 files. After all waves so far: 10 with conflicts, in 47 files.
@@ -192,6 +201,7 @@ L240, L248, L262, L265, then L276. L251 after L183 (wave B), then L254. L197 aft
 - **Brings:** turning on audio in the app, recordings inside the field they belong to, sharing media over Wi-Fi.
 - **Read closely:** L197 and L254 (both write to FieldWorks), L276.
 - **Skim:** L240, L248.
+- **New since December 30:** L403, L414, L415, L423. **Read closely:** L415 decides which files the server deletes.
 
 <!-- conflicts:I -->
 **Tried:** 8 merges into `develop`, 4 with conflicts, in 7 files. After all waves so far: 5 with conflicts, in 23 files.
@@ -212,6 +222,7 @@ L181 (wave E), then L227, L228, L230, L229. L220, L336, L331 any time. L328, L32
 - **Read closely:** L227 (a mistake writes to the wrong dictionary, and no test covers the extension), L329 (writes to FieldWorks), L336.
 - **Skim:** L229, L230, L328.
 - L228 refuses requests that were accepted before.
+- **New since December 30:** L410, L416.
 
 <!-- conflicts:J -->
 **Tried:** 10 merges into `develop`, 2 with conflicts, in 5 files. After all waves so far: 5 with conflicts, in 27 files.
@@ -229,46 +240,22 @@ L311, L312, L315, L317, one after another.
 - **Brings:** people come back to the page they started on after registering. L315 and L317 are switched off.
 - **Read closely:** L315 and L317 in full. **Server migration:** L315 adds three tables. L344 has to be in the same release.
 - **Skim:** L311, L312.
+- **New since December 30:** L372, L378.
 
 <!-- conflicts:K -->
 **Tried:** 4 merges into `develop`, 0 with conflicts, in 0 files. After all waves so far: 1 with conflicts, in 1 files.
 <!-- end -->
 
-## Release 2: links, variants, merging, custom fields, reversal entries (model versions 4 to 6)
+## M. The page for adding words
 
-**Not before release 1 is in people's hands.** Server first.
-**Harmony first:** H8, H17, H18, H19, H21, in one release.
+L365, then L373, L374, L375, L379.
 
-| Version | Pull requests, in this order |
-| --- | --- |
-| 4 | L281, L283, L305, L284, L285, L288, L319, L342, L357, L293, L298, L362. Also L195 and L226, which need a new base |
-| 5 | L202, L203, L222, L314, L303, L321, L325 |
-| 6 | L219, L233, L310 |
+- **Brings:** a page for adding words by voice, photo or typing, and going through a word list. With search and restoring, it is what people will see most.
+- **Needs:** L193, L174 and L254 with what is below it. The base branch `claude/add-words-needs` has exactly these.
+- **Read closely:** L365. It must never lose a word.
+- These replace L316, L349 and L355, which contain all of #149. Cures that were made on #149 later (batches thirty-six to forty) may be missing here: compare the folder with #149.
 
-- **Brings:** what FieldWorks users miss most in FW Lite.
-- **Read closely:** nearly all of it, first the stored types: L281, L284, L288, L202, L314, L233. Then what writes to FieldWorks: L283, L222, L293. The list of every stored format is in `lab-notes/formats/README.md` on `claude/lab-batch25`.
-- **Skim:** L305, L285, L319, L219, L310, L195, L226.
-- **All of version 4 goes into one release,** also because a version can't change once it is out. L288 needs L243 and L111 from wave F. L298 needs L133 and L277 from wave D.
-- **Each branch uses the next free number.** Git can leave two `Add(4, ...)` without a conflict: read that block in `LcmCrdtKernel.cs` after every merge.
-- **Don't solve these conflicts again.** The three versions were built side by side and meet for the first time in #149. I would have an agent cut one branch per model version from #149, and use the pull requests for reading.
-
-<!-- conflicts:2 -->
-**Tried:** 24 merges into `develop`, 12 with conflicts, in 136 files. After all waves so far: 20 with conflicts, in 223 files.
-
-| Merging | Conflicts in this wave alone, and where they are solved | Files, all waves so far |
-| --- | --- | --- |
-| L288 | `HistoryServiceChangeContextTests.cs` (d46bc389b); `change-summary.test.ts` (741d989c3) | 9 |
-| L293 | `MergeSync.cs` (30f74964a); `CrdtEntryApi.cs` (cd9d54e90) | 6 |
-| L298 | `HistoryServiceChangeContextTests.cs` (beb0dbb50); `change-summary.test.ts` (62312ef6f); `EntryOrSensePicker.svelte` (6147af013) | 26 |
-| L202 | `AGENTS.md`, `DataModelSnapshotTests.VerifyModelVersions.verified.txt`, `LcmCrdtKernel.cs` (999b6809d); `ReinforcedFwLiteTypingConfig.cs`, `ChangeDeserializationRegressionData.latest.verified.txt`, `TranslationChangeDeserializationTests.cs`, `UseChangesTests.cs`, `MigrationTests_FromScriptedDb.v1.ProjectSnapshot.verified.txt`, `MigrationTests_FromScriptedDb.v1.Snapshots.verified.txt` and 27 more (93b63d1e1); `QueryEntryTests.cs`, `CreateEntryChange.cs` (final state); `MiniLcmRepository.cs`, `CrdtEntryApi.cs` (3b8830ee3) | 43 |
-| L203 | `FwDataMiniLcmApi.cs` (603c62f61) | 1 |
-| L222 | `MergeRoutes.cs` (5fdb1d2cd); `SyncHostedService.cs` (344491814); `AGENTS.md` (999b6809d); `SyncFixture.cs` (97fe8b1cf); `sena-3-live.verified.sqlite` (final state); `sena-3-live_snapshot.verified.txt` (b5f799b5a); `CrdtFwdataProjectSyncService.cs`, `MigrationTests.cs`, `blank-project-template.json`, `ProjectImporter.cs`, `MiniLcmApiExtensions.cs`, `ProjectSnapshot.cs` (72cf9c672); `MigrationTests_FromScriptedDb.v1.ProjectSnapshot.verified.txt`, `MigrationTests_FromScriptedDb.v2.ProjectSnapshot.verified.txt` (93b63d1e1); `fwheadless-merge.md` (f7a2b78ad) | 13 |
-| L314 | `ChangeDeserializationRegressionData.latest.verified.txt`, `SnapshotDeserializationRegressionData.legacy.verified.txt`, `LcmCrdtDbContextModelSnapshot.cs`, `fwheadless-merge.md` (18f9919c4) | 4 |
-| L303 | `MiniLcmJsInvokable.cs`, `IMiniLcmJsInvokable.ts` (final state); `faq.md`, `in-memory-demo-api.ts`, `test.d.ts` (29456297d); `index.md`, `EntryEditor.svelte`, `event-bus.ts`, `demo-entry-data.ts` (1aead4411); `ExampleEditorPrimitive.svelte` (e599c8bba) | 19 |
-| L321 | `EntrySearchService.cs`, `UpdateEntrySearchTableInterceptor.cs`, `LcmCrdtDbContextModelSnapshot.cs`, `BrowseView.svelte`, `EntryRow.svelte`, `in-memory-demo-api.ts` (5bd3b5080); `MasterDetailView.svelte` (final state); `EntryView.svelte` (8c6c10e09) | 9 |
-| L325 | `SyncTests.cs`, `ReinforcedFwLiteTypingConfig.cs`, `MigrationTests.cs`, `HistoryService.cs`, `LcmCrdtDbContextModelSnapshot.cs`, `CrdtEntryApi.cs` and 3 more (29456297d); `MiniLcmRepository.cs`, `CrdtComplexFormComponentApi.cs` (74dfb5982); `HarmonyChangeWriter.cs`, `HomographResolver.cs`, `ActivityItemChangePreview.svelte`, `change-header.test.ts`, `change-header.ts`, `notifications.ts` (final state); `ShadcnProjectView.svelte`, `EntryMenu.svelte` (451491a21); `ActivityItem.svelte` (c8eeb68d3); `EntryView.svelte` (d8dfdaf27) | 7 |
-| L233 | `AGENTS.md`, `SyncTests.cs`, `DataModelSnapshotTests.VerifyModelVersions.verified.txt`, `LcmCrdtKernel.cs` (999b6809d); `sena-3-live_snapshot.verified.txt` (84e9dca59); `CrdtFwdataProjectSyncService.cs` (4ea776e9a); `ChangeDeserializationRegressionData.latest.verified.txt`, `UseChangesTests.cs`, `MigrationTests_FromScriptedDb.v1.ProjectSnapshot.verified.txt`, `MigrationTests_FromScriptedDb.v2.ProjectSnapshot.verified.txt`, `SnapshotDeserializationRegressionData.latest.verified.txt`, `LcmCrdtDbContextModelSnapshot.cs` and 6 more (302daa56e); `CrdtMiniLcmApi.cs`, `fwheadless-merge.md` (7dd84b2de) | 22 |
-| L310 | `MiniLcmJsInvokable.cs`, `ReinforcedFwLiteTypingConfig.cs`, `MiniLcmRepository.cs`, `faq.md`, `index.md`, `IMiniLcmJsInvokable.ts` and 4 more (08c667349) | 11 |
+<!-- conflicts:M -->
 <!-- end -->
 
 ## Release 3: reviewed mark, subsenses, default views (model versions 7 to 10)
@@ -304,12 +291,3 @@ L132, L141, L150, L151, L178, one after another.
 <!-- conflicts:L -->
 **Tried:** 5 merges into `develop`, 0 with conflicts, in 0 files. After all waves so far: 0 with conflicts, in 0 files.
 <!-- end -->
-
-## Last: built on top of #149
-
-L316, then L349 and L355. L332 at the very end.
-
-- **Brings:** a page for adding words by voice, photo or typing, and one standard for button labels.
-- **Can't be merged as they are:** their branches hold all of #149. Take only their own difference to the base branch (see "How to merge one" in README.md; BASE is `claude/add-words-base`, `claude/lab-add-words-on-everything` or `claude/button-labels-base`).
-- **Read closely:** L316.
-- L332 changes labels everywhere, so tests of other branches that look for an old label fail afterwards.

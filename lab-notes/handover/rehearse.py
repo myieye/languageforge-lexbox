@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tries the merges of every wave with git only, after collect.py: no builds, nothing is pushed.
 
-Each wave is tried alone on develop (with what it needs from earlier waves only through its own branches),
+Releases 1 and 2 are tried as whole branches on develop. Each other wave is tried alone on release 2 (with what it
+needs from earlier waves only through its own branches),
 and all waves one after another. A conflict is counted, then solved by keeping both sides ("union"), so that
 the next merge can be tried. The result of such a merge is only good for counting. Writes merges.json.
 """
@@ -22,7 +23,11 @@ PRS = {('L' if p['fork'] == 'lexbox' else 'H') + str(p['number']): p for p in da
 for k, p in PRS.items():
     p['in_copy'] = p['number'] not in (20, 21)  # what backend/harmony of #149 holds; checked by comparing the trees
 CURATED = json.load(open(os.path.join(HERE, 'curated.json')))
-ORDER = ['A', '1', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', '2', '3', 'L']
+ORDER = ['1', '2', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'M', '3', 'L']
+# Releases 1 and 2 are merged as the branches that were tested, not one pull request at a time
+RELEASES = {'1': 'claude/lab-release1-media', '2': 'claude/lab-release2-together'}
+for w, branch in RELEASES.items():
+    PRS['R' + w] = dict(head='refs/lexbox/' + branch, in_copy=True)
 
 
 def git(*a, cwd=REPO, check=True):
@@ -83,7 +88,7 @@ def merge(pr):
     r = git('merge-tree', '--write-tree', '--name-only', '--no-messages', here, head, check=False)
     files = [f for f in r.stdout.strip().splitlines()[1:] if not f.startswith('backend/harmony/')] if r.returncode else []
     git('-c', f'core.attributesFile={UNION}', 'merge', '-q', '--no-commit', '--no-ff', head, cwd=TREE, check=False)
-    if pr[0] == 'L':
+    if pr[0] != 'H':
         git('checkout', '-f', SOLVED, '--', 'backend/harmony', cwd=TREE)
     for f in git('diff', '--name-only', '--diff-filter=U', cwd=TREE).splitlines():
         if git('checkout', '--theirs', '--', f, cwd=TREE, check=False).returncode:
@@ -92,7 +97,7 @@ def merge(pr):
     git('commit', '-q', '--no-verify', '--allow-empty', '-m', f'Try {pr}', cwd=TREE)
     out = dict(pr=pr, state='conflict' if files else 'clean')
     if files:
-        out['files'] = [dict(path=f, kind=kind(f), solved_in=solution(pr, f) if pr[0] == 'L' else []) for f in files]
+        out['files'] = [dict(path=f, kind=kind(f), solved_in=solution(pr, f) if pr[0] != 'H' else []) for f in files]
     return out
 
 
@@ -119,13 +124,14 @@ def main():
     if args.harmony_only:
         print(json.dumps(result['harmony_differs_from_149'], indent=1), [(m['pr'], len(m.get('files', []))) for m in result['harmony']])
         return
+    steps = {w: ['R' + w] if w in RELEASES else [k for k in waves[w] if k[0] == 'L'] for w in ORDER}
     for w in ORDER:
-        start('refs/lexbox/develop', True)
-        result['alone'][w] = [merge(k) for k in waves[w] if k[0] == 'L']
+        start('refs/lexbox/' + ('develop' if w in RELEASES else RELEASES['2']), True)
+        result['alone'][w] = [merge(k) for k in steps[w]]
         report('alone', w, result['alone'][w])
     start('refs/lexbox/develop', True)
     for w in ORDER:
-        result['together'][w] = [merge(k) for k in waves[w] if k[0] == 'L']
+        result['together'][w] = [merge(k) for k in steps[w]]
         report('together', w, result['together'][w])
     result['differs_from_149'] = git('diff', '--shortstat', 'HEAD', SOLVED, cwd=TREE)
     json.dump(result, open(os.path.join(HERE, 'merges.json'), 'w'), indent=1)
@@ -142,7 +148,7 @@ def fill(result):
         hit = [m for m in rows if real(m)]
         only_text = [m['pr'] for m in rows if m.get('files') and not real(m)]
         later = [m for m in result['together'][w] if real(m)]
-        out = [f'**Tried:** {len(rows)} merges into `develop`, {len(hit)} with conflicts, in '
+        out = [f'**Tried:** {len(rows)} merges into ' + ('`develop`' if w in ('1', '2') else 'release 2') + f', {len(hit)} with conflicts, in '
                f'{sum(len(real(m)) for m in rows)} files. After all waves so far: {len(later)} with conflicts, in '
                f'{sum(len(real(m)) for m in later)} files.']
         if only_text:

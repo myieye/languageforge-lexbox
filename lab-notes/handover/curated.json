@@ -147,7 +147,7 @@
   "wave": "D"
  },
  "L133": {
-  "wave": "D"
+  "wave": "2"
  },
  "L277": {
   "wave": "D"
@@ -198,7 +198,7 @@
   "wave": "D"
  },
  "H2": {
-  "wave": "E",
+  "wave": "1",
   "copied": true
  },
  "H3": {
@@ -212,7 +212,7 @@
   "copied": true
  },
  "H9": {
-  "wave": "E",
+  "wave": "1",
   "what": "A server can say how many commits a device still lacks, by the same rule that sends them",
   "needs": "after H2",
   "copied": true
@@ -257,7 +257,7 @@
   "what": "A project download that could not sync fails, instead of leaving an incomplete project"
  },
  "L160": {
-  "wave": "E"
+  "wave": "1"
  },
  "L170": {
   "wave": "E"
@@ -302,19 +302,19 @@
   "wave": "E"
  },
  "L118": {
-  "wave": "F",
+  "wave": "1",
   "what": "Subsenses and list items below a deleted one stay in FieldWorks"
  },
  "L138": {
-  "wave": "F",
+  "wave": "1",
   "needs": "L118 first"
  },
  "L189": {
-  "wave": "F",
+  "wave": "2",
   "needs": "L138, and the links of L283 for a moved component"
  },
  "L111": {
-  "wave": "F",
+  "wave": "2",
   "what": "Changing the part of speech of one meaning no longer changes other meanings of the word in FieldWorks"
  },
  "L117": {
@@ -323,11 +323,11 @@
   "needs": "L111"
  },
  "L171": {
-  "wave": "F",
+  "wave": "2",
   "needs": "L111; never L243 without it"
  },
  "L243": {
-  "wave": "F",
+  "wave": "2",
   "needs": "L171"
  },
  "L287": {
@@ -358,7 +358,7 @@
   "wave": "G"
  },
  "L158": {
-  "wave": "G"
+  "wave": "1"
  },
  "L165": {
   "wave": "G"
@@ -398,7 +398,7 @@
   "wave": "G"
  },
  "L217": {
-  "wave": "G",
+  "wave": "2",
   "what": "A meaning stores only the id, code and name of its semantic domains, not their long descriptions"
  },
  "L296": {
@@ -419,7 +419,7 @@
   "needs": "with L288 the rule KeepTextsOfMerged from L149"
  },
  "L258": {
-  "wave": "H"
+  "wave": "1"
  },
  "L223": {
   "wave": "H",
@@ -579,11 +579,11 @@
   "needs": "after the server runs L284"
  },
  "L195": {
-  "wave": "2",
+  "wave": "B",
   "needs": "needs a new base: L285 instead of L177"
  },
  "L226": {
-  "wave": "2",
+  "wave": "B",
   "needs": "needs a new base: L284 instead of L168"
  },
  "L288": {
@@ -639,11 +639,11 @@
   "needs": "L222"
  },
  "L321": {
-  "wave": "2",
+  "wave": "C",
   "needs": "L303, L127, L162"
  },
  "L325": {
-  "wave": "2",
+  "wave": "C",
   "needs": "L303, L302"
  },
  "L219": {
@@ -693,21 +693,25 @@
   "needs": "L340"
  },
  "L316": {
-  "wave": "Z",
+  "wave": "replaced",
   "what": "A page for adding words by voice, photo or typing",
-  "needs": "nearly everything: L133, L193, L197, L238, L251, L254, L265, L305, L306"
+  "needs": "nearly everything: L133, L193, L197, L238, L251, L254, L265, L305, L306",
+  "replaced_by": "L365 (the same without #149)"
  },
  "L349": {
-  "wave": "Z",
-  "needs": "L316"
+  "wave": "replaced",
+  "needs": "L316",
+  "replaced_by": "L375 (the same without #149)"
  },
  "L355": {
-  "wave": "Z",
-  "needs": "L316"
+  "wave": "replaced",
+  "needs": "L316",
+  "replaced_by": "L374 (the same without #149)"
  },
  "L332": {
-  "wave": "Z",
-  "needs": "last of all: it changes labels of every other branch"
+  "wave": "replaced",
+  "needs": "last of all: it changes labels of every other branch",
+  "replaced_by": "L376 (the same without #149)"
  },
  "L149": {
   "wave": "never",
@@ -1049,5 +1053,225 @@
  },
  "L343": {
   "wave": "B"
+ },
+ "L436": {
+  "wave": "1",
+  "what": "Keeps recordings and pictures when a FieldWorks user keeps the files in another folder"
+ },
+ "L431": {
+  "wave": "1"
+ },
+ "L389": {
+  "wave": "2"
+ },
+ "L391": {
+  "wave": "2"
+ },
+ "L388": {
+  "wave": "2"
+ },
+ "L392": {
+  "wave": "2"
+ },
+ "L417": {
+  "wave": "2"
+ },
+ "L407": {
+  "wave": "2"
+ },
+ "L385": {
+  "wave": "2"
+ },
+ "L408": {
+  "wave": "2"
+ },
+ "L369": {
+  "wave": "2"
+ },
+ "L386": {
+  "wave": "A"
+ },
+ "L402": {
+  "wave": "A"
+ },
+ "L405": {
+  "wave": "A"
+ },
+ "L366": {
+  "wave": "B"
+ },
+ "L377": {
+  "wave": "B"
+ },
+ "L367": {
+  "wave": "B"
+ },
+ "L368": {
+  "wave": "B"
+ },
+ "L381": {
+  "wave": "B"
+ },
+ "L382": {
+  "wave": "B"
+ },
+ "L384": {
+  "wave": "B"
+ },
+ "L387": {
+  "wave": "B"
+ },
+ "L393": {
+  "wave": "B"
+ },
+ "L394": {
+  "wave": "B"
+ },
+ "L395": {
+  "wave": "B"
+ },
+ "L396": {
+  "wave": "B"
+ },
+ "L401": {
+  "wave": "B"
+ },
+ "L404": {
+  "wave": "B"
+ },
+ "L412": {
+  "wave": "B"
+ },
+ "L413": {
+  "wave": "B"
+ },
+ "L421": {
+  "wave": "B"
+ },
+ "L424": {
+  "wave": "B"
+ },
+ "L426": {
+  "wave": "B"
+ },
+ "L428": {
+  "wave": "B"
+ },
+ "L429": {
+  "wave": "B"
+ },
+ "L432": {
+  "wave": "B"
+ },
+ "L433": {
+  "wave": "B"
+ },
+ "L434": {
+  "wave": "B"
+ },
+ "L376": {
+  "wave": "B",
+  "what": "One standard for button labels. Merge it last: every label that came meanwhile has to follow it"
+ },
+ "L397": {
+  "wave": "C"
+ },
+ "L398": {
+  "wave": "C"
+ },
+ "L418": {
+  "wave": "C"
+ },
+ "L422": {
+  "wave": "C"
+ },
+ "L399": {
+  "wave": "D",
+  "what": "A save is refused when somebody else changed the same text meanwhile"
+ },
+ "L390": {
+  "wave": "D"
+ },
+ "L400": {
+  "wave": "D"
+ },
+ "L419": {
+  "wave": "D"
+ },
+ "L427": {
+  "wave": "D"
+ },
+ "L435": {
+  "wave": "D"
+ },
+ "L425": {
+  "wave": "E"
+ },
+ "L430": {
+  "wave": "E"
+ },
+ "H22": {
+  "wave": "E"
+ },
+ "L370": {
+  "wave": "F"
+ },
+ "L383": {
+  "wave": "F"
+ },
+ "L371": {
+  "wave": "F",
+  "what": "When FieldWorks deletes the word that a meaning was moved into, the word is kept. Needs a decision: it makes an exception to \"a delete wins\""
+ },
+ "L409": {
+  "wave": "G"
+ },
+ "L420": {
+  "wave": "G"
+ },
+ "L380": {
+  "wave": "H"
+ },
+ "L406": {
+  "wave": "H"
+ },
+ "L403": {
+  "wave": "I"
+ },
+ "L414": {
+  "wave": "I"
+ },
+ "L415": {
+  "wave": "I"
+ },
+ "L423": {
+  "wave": "I"
+ },
+ "L410": {
+  "wave": "J"
+ },
+ "L416": {
+  "wave": "J"
+ },
+ "L372": {
+  "wave": "K"
+ },
+ "L378": {
+  "wave": "K"
+ },
+ "L365": {
+  "wave": "M"
+ },
+ "L373": {
+  "wave": "M"
+ },
+ "L374": {
+  "wave": "M"
+ },
+ "L375": {
+  "wave": "M"
+ },
+ "L379": {
+  "wave": "M"
  }
 }
