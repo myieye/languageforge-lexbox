@@ -143,12 +143,15 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     /// <summary>The commits that edited them, without those of a newer app that this one leaves out in part until it is updated: nobody here has seen what that part says</summary>
     private async Task<Guid[]> GetReadCommits(MiniLcmRepository repo, Guid[] ids)
     {
+        var commits = await repo.GetCommitsThatEdited(ids);
         HashSet<Guid> unread = [];
-        foreach (var change in await repo.GetEditsByNewerApps(ids, harmonyConfig.Value.CurrentModelVersion))
+        var modelVersion = harmonyConfig.Value.CurrentModelVersion;
+        // Each of these looks through all changes, and there are hardly ever newer ones
+        foreach (var change in commits.Any(c => c.ModelVersion > modelVersion) ? await repo.GetEditsByNewerApps(ids, modelVersion) : [])
         {
             if (!await CanRead(change)) unread.Add(change.CommitId);
         }
-        return [.. (await repo.GetCommitsThatEdited(ids)).Except(unread)];
+        return [.. commits.Select(c => c.CommitId).Distinct().Except(unread)];
 
         async Task<bool> CanRead(ChangeEntity<IChange> change)
         {

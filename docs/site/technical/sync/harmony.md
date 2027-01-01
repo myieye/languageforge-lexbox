@@ -27,6 +27,8 @@ Lexbox project yet (`OfferMergingInCrdtProjects`), so this only happens where it
 Which edits came too late is known exactly: each merge names the commits of those entries and senses that its author had and could read (`SeenCommits`). A text that
 the author saw and left out isn't written again. An ordinary edit of the remaining entry says nothing like that, so whether its author knew the merge
 is told by which of the two was on their device first.
+An app from before merging shows both entries and writes nothing. Its late texts are taken along by the device that merged the two, or else by itself,
+once, at the first sync after its update. If writing a text fails, the sync still counts as done, and the next one tries that entry again.
 
 Nothing is ever overwritten in the log: a sync only adds commits the other side is missing, in both directions.
 
