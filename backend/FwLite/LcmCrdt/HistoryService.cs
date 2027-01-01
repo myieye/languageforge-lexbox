@@ -347,7 +347,9 @@ public class HistoryService(DataModel dataModel, Microsoft.EntityFrameworkCore.I
             from change in changeEntities.InnerJoin(c =>
                 c.CommitId == commit.Id && (c.EntityId == entityId
                     // The history of the one that stays is where people look for a merge and its undo, which are changes of the one that goes
-                    || Sql.Expr<string>("json_extract({0}, '$.IntoId')", c.Change) == mergedInto))
+                    || Sql.Expr<string>("json_extract({0}, '$.IntoId')", c.Change) == mergedInto
+                    // The merge of two entries combines senses too
+                    || Sql.Expr<int>("instr(json_extract({0}, '$.CombinedSenses'), {1})", c.Change, mergedInto) > 0))
             select new HistoryLineItem(commit,
                 entityId,
                 commit.HybridDateTime.DateTime,
