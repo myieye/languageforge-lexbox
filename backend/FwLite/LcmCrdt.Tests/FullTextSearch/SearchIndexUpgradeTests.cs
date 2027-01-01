@@ -65,4 +65,98 @@ public class SearchIndexUpgradeTests : IAsyncLifetime
         // null is how the newer app sees at its next open that it has to fill the table again
         (await db.Database.SqlQueryRaw<string?>("SELECT LiteralMeaning AS Value FROM EntrySearchRecord").ToArrayAsync()).Should().Equal([null]);
     }
+
+    [Fact]
+    public async Task ATableWithAColumnOfANewerAppBeforeTheId_KeepsOneRecordForEachWord()
+    {
+        var entry = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" } });
+        await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        var db = _fixture.DbContext;
+        var columns = await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('EntrySearchRecord')").ToArrayAsync();
+        var known = string.Join(", ", columns);
+        await db.Database.ExecuteSqlRawAsync($"""
+            CREATE TEMP TABLE Known AS SELECT {known} FROM EntrySearchRecord;
+            DROP TABLE EntrySearchRecord;
+            CREATE VIRTUAL TABLE EntrySearchRecord USING fts5({string.Join(", ", columns.Select(c => c == "Id" ? "LiteralMeaning, Id UNINDEXED" : c))}, tokenize="trigram remove_diacritics 1");
+            INSERT INTO EntrySearchRecord({known}) SELECT {known} FROM Known;
+            DROP TABLE Known;
+            """);
+
+        var after = entry.Copy();
+        after.LexemeForm["en"] = "changed";
+        await _fixture.Api.UpdateEntry(entry, after);
+
+        (await db.Database.SqlQueryRaw<string>("SELECT LexemeForm AS Value FROM EntrySearchRecord").ToArrayAsync()).Should().BeEquivalentTo("changed", "other");
+    }
+
+    private async Task<(Guid Id, long Row)[]> Records() =>
+        [.. (await _fixture.DbContext.Database.SqlQueryRaw<Row>("SELECT Id AS EntryId, rowid AS RowId FROM EntrySearchRecord").ToArrayAsync()).Select(r => (r.EntryId, r.RowId))];
+
+    private async Task<(Guid Id, long Row)[]> RememberedRows() =>
+        [.. (await _fixture.DbContext.Database.SqlQueryRaw<Row>("SELECT EntryId, RowId FROM EntrySearchRow").ToArrayAsync()).Select(r => (r.EntryId, r.RowId))];
+
+    private record Row(Guid EntryId, long RowId);
+
+    private async Task Rename(Entry entry, string headword)
+    {
+        var after = entry.Copy();
+        after.LexemeForm["en"] = headword;
+        await _fixture.Api.UpdateEntry(entry, after);
+    }
+
+    private Task<Entry> NewEntry(string headword) => _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = headword } });
+
+    private async Task<string[]> Headwords() =>
+        await _fixture.DbContext.Database.SqlQueryRaw<string>("SELECT LexemeForm AS Value FROM EntrySearchRecord").ToArrayAsync();
+
+    [Fact]
+    public async Task TheRowOfEachRecord_IsKnownAfterEditsDeletesCompactingAndARebuild()
+    {
+        var (house, star) = (await NewEntry("nyumba"), await NewEntry("nyota"));
+        await NewEntry("mti");
+        await Rename(house, "mlima");
+        await _fixture.Api.DeleteEntry(star.Id);
+        (await Headwords()).Should().BeEquivalentTo("mlima", "mti");
+        (await RememberedRows()).Should().BeEquivalentTo(await Records());
+
+        await _fixture.DataModel.CompactDatabase();
+        (await RememberedRows()).Should().BeEquivalentTo(await Records());
+
+        await using (var service = _fixture.GetService<EntrySearchServiceFactory>().CreateSearchService()) await service.RegenerateEntrySearchTable();
+        (await RememberedRows()).Should().BeEquivalentTo(await Records()).And.HaveCount(2);
+        await _fixture.DbContext.Database.ExecuteSqlRawAsync("INSERT INTO EntrySearchRecord(EntrySearchRecord) VALUES ('integrity-check')");
+    }
+
+    [Fact]
+    public async Task AnUpgrade_KnowsTheRowsOfTheRecordsThatAreThere()
+    {
+        await NewEntry("nyumba");
+        await Rename(await NewEntry("nyota"), "mti");
+        var db = _fixture.DbContext;
+        await db.GetService<IMigrator>().MigrateAsync(db.Database.GetMigrations().Single(m => m.EndsWith("_AddExamplesToEntrySearchTable")));
+
+        await db.GetService<IMigrator>().MigrateAsync();
+
+        (await RememberedRows()).Should().BeEquivalentTo(await Records()).And.HaveCount(2);
+    }
+
+    /// <summary>An older app writes the records, but doesn't know that their rows are remembered</summary>
+    [Fact]
+    public async Task ARecordThatAnOlderAppMovedToAnotherRow_IsReplaced_AndTheOneInItsOldRowStays()
+    {
+        var (house, star) = (await NewEntry("nyumba"), await NewEntry("nyota"));
+        var tree = await NewEntry("mti");
+        var db = _fixture.DbContext.Database;
+        await db.ExecuteSqlAsync($"DELETE FROM EntrySearchRecord WHERE Id IN ({house.Id}, {star.Id}, {tree.Id})");
+        foreach (var (id, text) in new[] { (tree.Id, "mti"), (house.Id, "nyumba"), (star.Id, "nyota") })
+            await db.ExecuteSqlAsync($"INSERT INTO EntrySearchRecord(Id, Headword, LexemeForm) VALUES ({id}, {text}, {text})");
+
+        await Rename(house, "mlima");
+        (await Headwords()).Should().BeEquivalentTo("mti", "mlima", "nyota");
+        await _fixture.Api.DeleteEntry(star.Id);
+        (await Headwords()).Should().BeEquivalentTo("mti", "mlima");
+        await Rename(tree, "mto");
+        (await Headwords()).Should().BeEquivalentTo("mto", "mlima");
+        (await RememberedRows()).Should().BeEquivalentTo(await Records());
+    }
 }

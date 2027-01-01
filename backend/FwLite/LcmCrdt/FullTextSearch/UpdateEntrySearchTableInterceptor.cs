@@ -147,7 +147,7 @@ public class UpdateEntrySearchTableInterceptor : ISaveChangesInterceptor, IProje
         return columns > dbContext.Model.FindEntityType(typeof(EntrySearchRecord))!.GetProperties().Count();
     }
 
-    // Replacing a record reads the whole search table (Id isn't indexed), so it's skipped when the text is the same.
+    // Replacing a record splits all its text again, so it's skipped when the text is the same.
     // This compares what the index takes from the entity, so a newly indexed field can't be forgotten here.
     private static bool HasSameIndexedText(ProjectedEntityChange change, WritingSystem[] writingSystems,
         IReadOnlyDictionary<MorphTypeKind, MorphType> morphTypes)
