@@ -104,7 +104,33 @@ public class HiddenWritingSystemSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AudioThatIsHiddenAfterASync_ComesBackWithItsRecordings()
+    public async Task AWritingSystemThatIsHiddenAfterASync_StaysHiddenAndItsTextsAreStillSynced()
+    {
+        await Import();
+        Hide("fr");
+
+        (await Sync()).Should().Be((0, 0));
+        LangProject.CurVernWss.Should().Be("en");
+        (await _fixture.CrdtApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be("pomme");
+
+        var before = (await _fixture.CrdtApi.GetEntry(_entryId))!;
+        var after = before.Copy();
+        after.LexemeForm["fr"] = "pommes";
+        await _fixture.CrdtApi.UpdateEntry(before, after);
+        (await Sync()).Should().Be((0, 1));
+        (await Sync()).Should().Be((0, 0));
+
+        (LangProject.VernWss, LangProject.CurVernWss).Should().Be(("en fr", "en"));
+        (await _fixture.FwDataApi.GetEntry(_entryId))!.LexemeForm["fr"].Should().Be("pommes");
+        (await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("en", "fr");
+
+        InFieldWorks(cache => cache.ServiceLocator.WritingSystems.AddToCurrentVernacularWritingSystems(cache.ServiceLocator.WritingSystemManager.Get("fr")));
+        (await Sync()).Should().Be((0, 0));
+        LangProject.CurVernWss.Should().Be("en fr");
+    }
+
+    [Fact]
+    public async Task AudioThatIsHiddenAfterASync_StaysHiddenAndKeepsItsRecordings()
     {
         await Import();
         await _fixture.CrdtApi.TurnOnAudio(Audio);
@@ -117,7 +143,7 @@ public class HiddenWritingSystemSyncTests : IAsyncLifetime
         await Sync();
         (await Sync()).Should().Be((0, 0));
 
-        LangProject.CurVernWss.Should().Be($"en {Audio} fr");
+        LangProject.CurVernWss.Should().Be("en fr");
         (await Recording(_fixture.CrdtApi)).Should().Be(recording);
         (await Recording(_fixture.FwDataApi)).Should().Be(recording);
         File.ReadAllText(_fixture.FwDataApi.Project.FilePath).Should().Contain($"<AUni ws=\"{Audio}\">apple.wav</AUni>");

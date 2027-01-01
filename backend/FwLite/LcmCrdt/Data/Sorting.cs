@@ -34,6 +34,11 @@ public static class Sorting
         }
     }
 
+    /// <summary>In the order of <see cref="ApplyHeadwordOrder"/>, except among words with the same headword</summary>
+    internal static IQueryable<Entry> ApplyOnlyHeadwordOrder(this IQueryable<Entry> entries, SortOptions order) => order.Ascending
+        ? entries.OrderBy(e => e.Headword(order.WritingSystem).CollateUnicode(order.WritingSystem))
+        : entries.OrderByDescending(e => e.Headword(order.WritingSystem).CollateUnicode(order.WritingSystem));
+
     /// <summary>Rows without a gloss come last, by headword.</summary>
     internal static IQueryable<SenseRow> ApplyGlossOrder(this IQueryable<SenseRow> rows, ITable<MorphType> morphTypes, WritingSystemId glossWs, WritingSystemId headwordWs)
     {

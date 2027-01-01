@@ -176,13 +176,13 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         }
 
         var intoId = (await mergeApi.GetMergedInto([merged.Id])).GetValueOrDefault(merged.Id);
-        foreach (var key in await FindTakenOut<T>(intoId, merge, late)) late.Remove(key);
+        foreach (var key in await FindTakenOut(merged, intoId, merge, late)) late.Remove(key);
         foreach (var (key, text) in late) Set(edited, key, text);
         var intoBefore = await dataModel.GetBeforeCommit<T>(merge.Id, intoId) ?? New<T>();
         List<LeftOutEdit> leftOut = [];
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var writingSystems = await db.WritingSystemsOrdered.ToArrayAsync();
-        var entryId = await Write<T>(intoId, (into, result, singleTexts) =>
+        var entryId = await Write<T>(intoId, merged.Id, (into, result, singleTexts) =>
         {
             CarryOver(old, edited, intoBefore, into, result, singleTexts);
             var (own, texts) = (Texts(into), Texts(result));
@@ -227,18 +227,25 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         return text;
     }
 
-    /// <summary>What was in it since the merge and isn't anymore: nobody needs that again. It can be a text that was taken along before</summary>
-    private async Task<TextKey[]> FindTakenOut<T>(Guid intoId, Commit merge, Dictionary<TextKey, object> late) where T : class, IMergeable
+    /// <summary>
+    /// What was in it since the merge and isn't anymore: nobody needs that again. It can be a text that was taken along before.
+    /// Also what was in between, when that was merged as well and its author left the text out
+    /// </summary>
+    private async Task<TextKey[]> FindTakenOut<T>(T merged, Guid intoId, Commit merge, Dictionary<TextKey, object> late) where T : class, IMergeable
     {
         if (late.Count == 0) return [];
         await using var db = await dbContextFactory.CreateDbContextAsync();
-        var commits = await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == intoId)).ToArrayAsync();
         HashSet<TextKey> found = [];
-        foreach (var commit in commits.Where(c => c.CompareKey.CompareTo(merge.CompareKey) > 0))
+        for (var next = merged.Merged; next is not null; next = (await dataModel.GetLatest<T>(next.IntoId))?.Merged)
         {
-            if (await dataModel.GetAtCommit<T>(commit.Id, intoId) is not { } state) continue;
-            var texts = Texts(state);
-            found.UnionWith(late.Where(e => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(e.Key)), Plain(e.Value))).Select(e => e.Key));
+            var id = next.IntoId;
+            var commits = await db.Set<Commit>().AsNoTracking().Where(c => c.ChangeEntities.Any(e => e.EntityId == id)).ToArrayAsync();
+            foreach (var commit in commits.Where(c => c.CompareKey.CompareTo(merge.CompareKey) > 0))
+            {
+                if (await dataModel.GetAtCommit<T>(commit.Id, id) is not { } state) continue;
+                var texts = Texts(state);
+                found.UnionWith(late.Where(e => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(e.Key)), Plain(e.Value))).Select(e => e.Key));
+            }
         }
         if (found.Count == 0 || await dataModel.GetLatest<T>(intoId) is not { } into) return [];
         var now = Texts(into);
@@ -293,7 +300,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             bool HasPart(Dictionary<TextKey, object> texts, object part) => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(key)), Plain(part));
         }
         if (Texts(edited).Count == 0) return null;
-        var entry = await Write<T>(into.Id, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
+        var entry = await Write<T>(into.Id, into.Id, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
         return entry.IsChanged ? entry.InEntry : null;
     }
 
@@ -332,15 +339,16 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
             }
         }
         if (Texts(edited).Count == 0) return null;
-        var entry = await Write<T>(intoId, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
+        var entry = await Write<T>(intoId, into.Id, (current, result, singleTexts) => CarryOver(old, edited, New<T>(), current, result, singleTexts));
         return entry.IsChanged ? entry.InEntry : null;
 
         static bool HasPart(Dictionary<TextKey, object> texts, KeyValuePair<TextKey, object> text) => MergedTexts.HasPart(Plain(texts.GetValueOrDefault(text.Key)), Plain(text.Value));
     }
 
+    /// <param name="fromId">see <see cref="CommitHelpers.TakenAlongFrom"/></param>
     /// <param name="change">gets it as it is, a copy to change, and the custom fields with room for one text</param>
     /// <returns>the entry it is in, or null when it is gone</returns>
-    private async Task<(Guid? InEntry, bool IsChanged)> Write<T>(Guid id, Action<T, T, IReadOnlySet<Guid>> change) where T : class, IMergeable
+    private async Task<(Guid? InEntry, bool IsChanged)> Write<T>(Guid id, Guid fromId, Action<T, T, IReadOnlySet<Guid>> change) where T : class, IMergeable
     {
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var singleTexts = await db.Set<CustomFieldDefinition>().Where(f => f.Type == CustomFieldType.SingleText).Select(f => f.Id).ToHashSetAsync();
@@ -356,7 +364,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
                 (Sense before, Sense after) => [.. EntryMerge.Edits(before, after), .. CustomTexts(before, after)],
                 _ => []
             };
-            if (edits.Length > 0) await mergeApi.AddEdits(edits);
+            if (edits.Length > 0) await mergeApi.AddEdits(edits, fromId);
             return (now is Sense { EntryId: var entryId } ? entryId : id, edits.Length > 0);
         });
 

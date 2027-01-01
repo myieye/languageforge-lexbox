@@ -220,12 +220,17 @@ public class MiniLcmRepository(
         (queryable, options) = await FilterAndSortEntries(query, options ?? QueryOptions.Default);
 
         queryable = options.ApplyPaging(queryable);
+        // The sort carries what it selects past every row before the page, and complete words are big
+        var sortOnlyIds = options is { Offset: > 0, Count: not QueryOptions.QueryAll };
         var complexFormComparer = TextComparer(await GetWritingSystem(default, WritingSystemType.Vernacular));
         await EnsureConnectionOpen();//sometimes there can be a race condition where the collations arent setup
         //separate statements for the entries and their children, so one snapshot keeps the graph consistent for sync.
         //Held while the caller consumes the stream: in WAL mode that only delays checkpoints
         await using var readTransaction = await dbContext.Database.BeginReadTransaction();
-        await foreach (var chunk in AsyncExtensions.AsAsyncEnumerable(queryable).Chunk(EntryChunkSize))
+        var chunks = sortOnlyIds
+            ? LoadInOrder(await AsyncExtensions.ToListAsync(queryable.Select(e => e.Id)))
+            : AsyncExtensions.AsAsyncEnumerable(queryable).Chunk(EntryChunkSize);
+        await foreach (var chunk in chunks)
         {
             await LoadEntryChildren(chunk);
             foreach (var entry in chunk)
@@ -233,6 +238,15 @@ public class MiniLcmRepository(
                 entry.Finalize(complexFormComparer);
                 yield return entry;
             }
+        }
+    }
+
+    private async IAsyncEnumerable<Entry[]> LoadInOrder(List<Guid> sortedIds)
+    {
+        foreach (var ids in sortedIds.Chunk(EntryChunkSize))
+        {
+            var entries = (await AsyncExtensions.ToListAsync(Entries.Where(e => ids.Contains(e.Id)))).ToDictionary(e => e.Id);
+            yield return [.. ids.Select(id => entries[id])];
         }
     }
 
@@ -252,13 +266,16 @@ public class MiniLcmRepository(
 
     private async Task<(IQueryable<Entry> queryable, QueryOptions options)> FilterAndSortEntries(
         string? query,
-        QueryOptions options)
+        QueryOptions options,
+        bool onlyByHeadword = false)
     {
         options = await EnsureWritingSystemIsPopulated(options);
 
         var queryable = Entries;
         var (filteredQuery, sortingHandled) = await FilterEntries(queryable, query, options, options.Order);
-        if (!sortingHandled)
+        if (onlyByHeadword)
+            filteredQuery = filteredQuery.ApplyOnlyHeadwordOrder(options.Order);
+        else if (!sortingHandled)
             filteredQuery = await ApplySorting(filteredQuery, options, query);
 
         return (filteredQuery, options);
@@ -626,7 +643,8 @@ public class MiniLcmRepository(
     public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
     {
         if (options is not null && options.Order.Field != SortField.Headword) return [];
-        var (queryable, order) = await PrepareIndexQuery(query, options);
+        // Words with the same headword have the same letter, so what else the list sorts by would only cost time
+        var (queryable, order) = await PrepareIndexQuery(query, options, onlyByHeadword: true);
         var writingSystem = await GetWritingSystem(order.WritingSystem, WritingSystemType.Vernacular)
             ?? throw NotFoundException.ForWs(order.WritingSystem, WritingSystemType.Vernacular);
         var headwords = await queryable.Select(e => e.Headword(order.WritingSystem)).ToListAsyncEF();
@@ -754,7 +772,7 @@ public class MiniLcmRepository(
         return (await FilteredSenseRows(query, options)).ApplyGlossOrder(dbContext.GetTable<MorphType>(), glossWs, headwordWs);
     }
 
-    private async Task<(IQueryable<Entry> Queryable, SortOptions Order)> PrepareIndexQuery(string? query, IndexQueryOptions? options)
+    private async Task<(IQueryable<Entry> Queryable, SortOptions Order)> PrepareIndexQuery(string? query, IndexQueryOptions? options, bool onlyByHeadword = false)
     {
         var queryOptions = new QueryOptions(
             options?.Order ?? QueryOptions.Default.Order,
@@ -767,7 +785,7 @@ public class MiniLcmRepository(
         ) { SearchFields = options?.SearchFields ?? ExtraSearchFields.None };
 
         IQueryable<Entry> queryable;
-        (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions);
+        (queryable, queryOptions) = await FilterAndSortEntries(query, queryOptions, onlyByHeadword);
 
         // Register writing-system collations on this connection before the sorted query runs; the
         // connection may have been opened before the writing systems existed (see EnsureConnectionOpen).

@@ -37,7 +37,7 @@ public class SyncWorkerTests
         var result = await h.RunAsync(new SyncResult(CrdtChanges: 1, FwdataChanges: 1));
 
         result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
-        result.Error.Should().Contain("LexEntry b3c1").And.Contain("'Deleted' does not exist");
+        result.Error.Should().Contain("LexEntry b3c1").And.Contain("'Deleted' does not exist").And.Contain("sync again");
         h.Steps.Should().NotContain([Sync, Import, PostSendReceive, RegenerateSnapshot]);
     }
 
@@ -108,6 +108,20 @@ public class SyncWorkerTests
 
         result.Status.Should().Be(SyncJobStatusEnum.SendReceiveFailed);
         h.Steps.Should().NotContain(FinishPendingMerge);
+    }
+
+    /// <summary>For example when Chorus can't reach proxycheck.palaso.org, which it asks before each Send/Receive</summary>
+    [Theory]
+    [InlineData("Sync success: No changes from others", true, true)]
+    [InlineData("Sync success: No changes from others", false, false)]
+    [InlineData("Sync failure: could not push", true, false)]
+    public void SendReceiveWithALoggedError_OnlySucceedsIfEverythingWasSent(string output, bool sent, bool success)
+    {
+        var progress = new SIL.Progress.StringBuilderProgress();
+        progress.WriteException(new Exception("Name or service not known"));
+        if (sent) progress.WriteMessage("Sending changes to {0}", "LexBox");
+
+        new SendReceiveHelpers.LfMergeBridgeResult(output, progress).Success.Should().Be(success);
     }
 
     [Fact]

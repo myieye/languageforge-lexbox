@@ -507,9 +507,21 @@
   let letters = $state.raw<{results: EntryResults, letters: IEntryLetter[]}>();
   // Picked while the letters were older than the rows, so where it starts may have moved.
   let pickedFromOldLetters: {letter: IEntryLetter, letters: IEntryLetter[]} | undefined;
-  watch(() => [results, canShowLetters] as const, () => {
+  let letterFinderOpen = $state(false);
+  let topRow = $state(0);
+  // Finding the letters sorts the whole project, so after an edit the last ones stay until the list moves or they are opened.
+  let needsNewLetters = $state(true);
+  watch(() => results, () => {
+    needsNewLetters = (shownLetters?.length ?? 0) < MIN_LETTERS || letterFinderOpen || !!pickedFromOldLetters;
+  });
+  watch(() => [topRow, letterFinderOpen], () => {
+    needsNewLetters = true;
+  }, {lazy: true});
+  let askedForLetters: EntryResults | undefined;
+  watch(() => [results, canShowLetters, needsNewLetters] as const, () => {
     const asked = results;
-    if (!asked || !canShowLetters || !entryLoader) return;
+    if (!asked || !canShowLetters || !needsNewLetters || !entryLoader || askedForLetters === asked) return;
+    askedForLetters = asked;
     void entryLoader.loadLetters().catch((error: unknown) => {
       // The list works without them, so this isn't worth a message.
       console.error('Failed to load the letters of the list', error);
@@ -526,9 +538,7 @@
       if (tableElem?.contains(document.activeElement)) focusPickedRow();
     });
   });
-  // After an edit the last letters stay until the new ones are in.
   const shownLetters = $derived(letters && letters.results.queryKey === results?.queryKey ? letters.letters : undefined);
-  let letterFinderOpen = $state(false);
   const showLetterFinder = $derived((canShowLetters && (shownLetters?.length ?? 0) >= MIN_LETTERS) || letterFinderOpen);
   // Another search or sort order has other letters. Derived, as an edit brings new results for the same query.
   const queryKey = $derived(results?.queryKey);
@@ -536,7 +546,6 @@
     letterFinderOpen = false;
   });
 
-  let topRow = $state(0);
   // The last letters can't reach the top of the list, so the picked one stays current while its row is on screen.
   let pickedRow = $state<number>();
   function onListMoved() {
@@ -904,6 +913,7 @@
   {#if showLetterFinder}
     <LetterFinder bind:open={letterFinderOpen}
                   letters={shownLetters ?? []}
+                  old={letters?.results !== results}
                   current={currentLetter}
                   writingSystem={shownSortWs}
                   onJump={jumpToLetter}

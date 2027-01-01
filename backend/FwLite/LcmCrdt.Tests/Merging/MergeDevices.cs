@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LcmCrdt.Changes;
+using LcmCrdt.Merging;
 using LcmCrdt.Tests.Utils;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -115,7 +116,7 @@ public class MergeDevices : IAsyncLifetime
                 await db.CommentThreads.AsNoTracking().ToArrayAsync()) 
             {
                 // Only read when a merge is written, away from the test's own thread
-                MergedHere = id => Task.Run(() => Latest(id)).GetAwaiter().GetResult() is IMergeable { MergedHere: { } here } ? here : []
+                MergedHere = id => Task.Run(() => EntryMerge.AllMergedInto(Fixture.DataModel, [id])).GetAwaiter().GetResult()
             };
         }
     }
@@ -130,7 +131,7 @@ public record Words(
     Variant[] Variants,
     CommentThread[] Threads)
 {
-    /// <summary>What is merged into an entry or sense, as the device knows it. Not in the tables</summary>
+    /// <summary>What is merged into an entry or sense, directly or through others, as the device knows it. Not in the tables</summary>
     public Func<Guid, Guid[]> MergedHere { get; init; } = _ => [];
 
     /// <summary>

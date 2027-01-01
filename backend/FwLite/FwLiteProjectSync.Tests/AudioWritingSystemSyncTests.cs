@@ -157,7 +157,7 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)] // removed from FieldWorks' full list too
-    public async Task HiddenDefaultInFieldWorks_IsShownAgainButDoesNotBecomeTheDefault(bool onlyHidden)
+    public async Task DefaultNoLongerShownInFieldWorks_DoesNotBecomeTheDefaultAgain(bool onlyHidden)
     {
         var cache = _fixture.FwDataApi.Cache;
         var container = cache.ServiceLocator.WritingSystems;
@@ -169,7 +169,7 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
         });
 
         await Sync();
-        cache.LangProject.CurVernWss.Should().Be("qaa-x-abc en");
+        cache.LangProject.CurVernWss.Should().Be(onlyHidden ? "qaa-x-abc" : "qaa-x-abc en");
         (await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).Should().Equal("qaa-x-abc", "en");
         (await Sync()).Should().Be((0, 0));
     }
@@ -187,7 +187,7 @@ public class AudioWritingSystemSyncTests : IAsyncLifetime
 
         (await Sync()).Crdt.Should().BePositive("the order changed");
 
-        cache.LangProject.CurAnalysisWss.Should().StartWith("fr ");
+        cache.LangProject.CurAnalysisWss.Should().Be("fr");
         (await _fixture.CrdtApi.GetWritingSystems()).Analysis[0].WsId.Code.Should().Be("fr");
         (await Sync()).Should().Be((0, 0));
     }

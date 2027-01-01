@@ -15,7 +15,7 @@ public static class CommitHelpers
     public const string RestoredVersionProp = "RestoredVersion";
     // On a commit that takes back what one change did to an object: the commit that was chosen. Mirrored by UNDONE_CHANGE_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string UndoneChangeProp = "UndoneChange";
-    // On what LateEditsOfMerged wrote. Mirrored by TAKEN_ALONG_KEY in frontend/viewer/src/lib/activity/utils.ts
+    // On what LateEditsOfMerged wrote: the id of the entry or sense whose text it is. Mirrored by TAKEN_ALONG_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string TakenAlongProp = "TakenAlong";
     // Author of the commits FwHeadless's merge writes. Mirrored by FIELDWORKS_AUTHOR_KEY in frontend/viewer/src/lib/activity/utils.ts
     public const string FieldWorksAuthorName = "FieldWorks";
@@ -50,7 +50,13 @@ public static class CommitHelpers
     /// <summary>Written by <see cref="Merging.LateEditsOfMerged"/>, without a person asking</summary>
     public static bool IsTakenAlong(this CommitBase commit) => commit.Metadata[TakenAlongProp] is not null;
 
-    public static void StampAsTakenAlong(CommitMetadata metadata) => metadata[TakenAlongProp] = "true";
+    /// <summary>
+    /// The entry or sense whose text that is: one that was merged, or the one it was written to, when that only got its own text back
+    /// beside what came from another
+    /// </summary>
+    public static Guid? TakenAlongFrom(this CommitMetadata metadata) => Guid.TryParse(metadata[TakenAlongProp], out var id) ? id : null;
+
+    public static void StampAsTakenAlong(CommitMetadata metadata, Guid fromId) => metadata[TakenAlongProp] = fromId.ToString();
 
     public static void StampAsTemplate(CommitMetadata metadata)
     {

@@ -156,15 +156,20 @@ public static class ReplayKnownFailures
             (Echo, "Backward, CreateReversalEntryChange", [("0230b8719be1", 1), ("e617dd76a474", 1)])),
 
         .. SameBug("#3204",
-            "FLEx hid writing systems, or removed private ones from the project. Sync adds them back to FLEx.",
+            "FLEx hid writing systems, or removed private ones from the project. Sync adds the removed ones back to FLEx, and FwLite still shows the hidden ones.",
             (DiffersFromImport, "WritingSystems.Vernacular (count)", [("46be07a2d2c1", 1), ("776ceaa96f20", 1), ("ed23e06340f3", 1)]),
-            (Echo, "Forward, FLEx files", [("46be07a2d2c1", 1), ("776ceaa96f20", 1), ("5e92fe1282d7", 1), ("ed23e06340f3", 1)]),
-            (Damaged, "LangProject.CurVernWss", [("46be07a2d2c1", 1), ("776ceaa96f20", 1), ("ed23e06340f3", 1)]),
+            (Echo, "Forward, FLEx files", [("776ceaa96f20", 1), ("5e92fe1282d7", 1)]),
+            (Damaged, "LangProject.CurVernWss", [("776ceaa96f20", 1)]),
             (Damaged, "LangProject.VernWss", [("776ceaa96f20", 1)]),
             (DiffersFromImport, "WritingSystems.Analysis (count)", [("5e92fe1282d7", 1)]),
             (Damaged, "LangProject.AnalysisWss", [("5e92fe1282d7", 1)]),
             (Damaged, "LangProject.CurAnalysisWss", [("5e92fe1282d7", 1)]),
             (Damaged, "(shared settings).(created)", [("5e92fe1282d7", 1)])),
+
+        .. SameBug("#3204",
+            "FLEx hid writing systems. They stay hidden there. On the way back, the older FLEx project still shows them: FwLite can't store that one is hidden, so it has nothing to send.",
+            (NotApplied, "LangProject.CurVernWss", [("46be07a2d2c1", 1)]),
+            (WrongValue, "LangProject.CurVernWss", [("ed23e06340f3", 1)])),
 
         .. SameBug("#3204",
             "FLEx replaced a writing system that has an old code, which FLEx would shorten today. Sync can't add it back to FLEx under that code, so only FwLite keeps it. On the way back, sync adds the new one to FLEx beside the old one.",

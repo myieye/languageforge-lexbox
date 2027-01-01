@@ -8,7 +8,7 @@ public static class FootprintKnownFailures
     private const string DeletedListItem =
         "Sync deletes the item in FLEx before it reads the entries, and FLEx takes it out of their lists. Sync takes that for an edit in FLEx, so it removes the item again. That stores a pointless change and loses nothing.";
 
-    private const string HiddenWritingSystem = "FLEx keeps a hidden writing system. Sync takes it for deleted in FLEx and new in FwLite, so FLEx shows it again.";
+    private const string HiddenWritingSystem = "A writing system that is hidden in FLEx stays hidden there, but FwLite still shows it, because it can't store that one is hidden.";
 
     private const string DeletedWritingSystem = "Sync doesn't delete writing systems in FwLite, so it takes one that FLEx deleted for new and adds it to FLEx again.";
 
@@ -20,12 +20,11 @@ public static class FootprintKnownFailures
             "ReplacedListItemTests.Publication", [new(StoredChangesDiffer, "RemovePublicationChange, expected 0", 47)]),
         .. Bug(KnownFailure.NoIssueFound, "Homographs that were added in FLEx have numbers with gaps, or the same one twice. The sync numbers them again in FLEx, in their order, as liblcm does when one of them changes.",
             "NoEditTests.Homographs_AddedAfterTheImport", [new(Damaged, "LexEntry.HomographNumber", 4)]),
-        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [new(Damaged, "LangProject.CurVernWss")]),
-        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [new(Damaged, "LangProject.CurVernWss")]),
-        .. Bug("#3204", "A hidden writing system that FLEx shows again must not become its default, so it goes behind the first shown one in FwLite too.",
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [new(SidesDiffer, "WritingSystems.Vernacular (count)")]),
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [new(SidesDiffer, "WritingSystems.Vernacular (count)")]),
+        .. Bug("#3204", "FwLite still shows a writing system that is hidden in FLEx. It goes behind the first one that FLEx shows, so both have the same default.",
             "WritingSystemTests.DefaultWritingSystem_HiddenInFlex",
             [new(Damaged, "FwLite WritingSystems.Vernacular"), new(StoredChangesDiffer, "SetOrderChange:WritingSystem, expected 0")]),
-        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenTwiceInFlex", [new(Damaged, "LangProject.CurVernWss")]),
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlex", DeletedWritingSystemIsBack),
         .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlexWhileTextInItIsEditedInFwLite",
             [.. DeletedWritingSystemIsBack, new(Damaged, "MoStemAllomorph.Form")]),

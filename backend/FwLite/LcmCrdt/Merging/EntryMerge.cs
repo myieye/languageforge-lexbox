@@ -40,19 +40,33 @@ public static class EntryMerge
         if (before.PartOfSpeechId != after.PartOfSpeechId) yield return new SetPartOfSpeechChange(before.Id, after.PartOfSpeechId);
     }
 
+    /// <param name="edits">from <see cref="Edits(Entry, Entry)"/> or <see cref="Edits(Sense, Sense)"/></param>
+    public static IEnumerable<string> FieldsOf(IEnumerable<IChange> edits) => edits.SelectMany(e => e switch
+    {
+        JsonPatchChange<Entry> { PatchDocument: var patch } => patch.Operations.Select(o => o.Path ?? ""),
+        JsonPatchChange<Sense> { PatchDocument: var patch } => patch.Operations.Select(o => o.Path ?? ""),
+        _ => [e.GetType().Name]
+    });
+
     /// <summary>Deletes an entry or sense with everything that was merged into it, as far as this device knows. A merge that comes to light later is undone</summary>
     public static async Task<IChange> Delete<T>(DataModel dataModel, Guid id) where T : class, IMergeable
     {
-        List<Guid> merged = [];
-        if (await dataModel.GetLatest<T>(id) is { DeletedAt: null } latest)
+        if (await dataModel.GetLatest<T>(id) is not { DeletedAt: null } latest) return new DeleteChange<T>(id);
+        Guid[] senseIds = latest is Entry ? await dataModel.QueryLatest<Sense, Guid>(q => q.Where(s => s.EntryId == id).Select(s => s.Id)).ToArrayAsync() : [];
+        var merged = await AllMergedInto(dataModel, [id, .. senseIds]);
+        return merged.Length > 0 ? new DeleteWithMergedChange<T>(id, merged) : new DeleteChange<T>(id);
+    }
+
+    /// <summary>What is merged into these entries and senses now, directly or through others, for <see cref="MergeChange{T}.Included"/></summary>
+    internal static async Task<Guid[]> AllMergedInto(DataModel dataModel, IEnumerable<Guid> ids)
+    {
+        HashSet<Guid> all = [];
+        Queue<Guid> next = new(ids.Distinct());
+        while (next.TryDequeue(out var id))
         {
-            merged.AddRange(latest.MergedHere ?? []);
-            if (latest is Entry)
-            {
-                foreach (var senseId in await dataModel.QueryLatest<Sense, Guid>(q => q.Where(s => s.EntryId == id).Select(s => s.Id)).ToArrayAsync())
-                    merged.AddRange((await dataModel.GetLatest<Sense>(senseId))?.MergedHere ?? []);
-            }
+            if (await dataModel.GetLatest<IObjectWithId>(id) is not IMergeable { MergedHere: { } here }) continue;
+            foreach (var merged in here.Where(all.Add)) next.Enqueue(merged);
         }
-        return merged.Count > 0 ? new DeleteWithMergedChange<T>(id, [.. merged]) : new DeleteChange<T>(id);
+        return [.. all];
     }
 }
