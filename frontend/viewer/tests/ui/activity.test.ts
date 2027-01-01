@@ -121,6 +121,36 @@ test('a word that nobody has written yet is described in the words of the view',
   await expect(rows(page).first()).toContainText(/Created entry\s*\(no headword\)/);
 });
 
+test('ticking an author shows only the changes of that person', async ({page}) => {
+  await openDemoWithHistory(page);
+  await page.evaluate(() => {
+    const queries: unknown[] = [];
+    Object.assign(window, {authorQueries: queries});
+    window.__PLAYWRIGHT_UTILS__.setHistoryService({
+      listActivityAuthors: () => Promise.resolve([{authorId: 'ann', authorName: 'Ann', commitCount: 2}, {authorId: 'ben', authorName: 'Ben', commitCount: 1}]),
+      listActivityChangeTypes: () => Promise.resolve([]),
+      projectActivity: (_skip: number, _take: number, authors?: string[]) => { queries.push(authors ?? 'all'); return Promise.resolve([]); },
+    } as unknown as IHistoryServiceJsInvokable);
+  });
+  const lastQuery = () => page.evaluate(() => (window as unknown as {authorQueries: unknown[]}).authorQueries.at(-1));
+  await page.getByRole('button', {name: 'Activity', exact: true}).click();
+  await expect.poll(lastQuery).toBe('all');
+  await page.getByRole('button', {name: 'All authors'}).click();
+  const options = page.getByRole('listbox');
+  await expect(options.getByRole('option', {selected: true})).toHaveCount(0);
+
+  await options.getByRole('option', {name: 'Ann'}).click();
+  await expect.poll(lastQuery).toEqual(['ann']);
+  await options.getByRole('option', {name: 'Ben'}).click();
+  await expect.poll(lastQuery).toEqual(['ann', 'ben']);
+  await options.getByRole('option', {name: 'All authors'}).click();
+  await expect.poll(lastQuery).toBe('all');
+  // It was ticked already
+  await options.getByRole('option', {name: 'All authors'}).click();
+  await options.getByRole('option', {name: 'Ben'}).click();
+  await expect.poll(lastQuery).toEqual(['ben']);
+});
+
 test('the filter narrows the list by group or type, and pages within it', async ({page}) => {
   await openActivity(page);
   await trigger(page).click();

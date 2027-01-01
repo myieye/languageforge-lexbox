@@ -3457,10 +3457,6 @@ msgstr "Aucun système d'écriture d'analyse configuré."
 msgid "No audio"
 msgstr "Aucun contenu audio"
 
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "Aucun auteur"
-
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
 msgid "No changes"

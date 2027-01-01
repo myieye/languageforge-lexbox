@@ -3457,10 +3457,6 @@ msgstr "구성된 분석 쓰기 시스템이 없습니다."
 msgid "No audio"
 msgstr "오디오 없음"
 
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "저자 없음"
-
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
 msgid "No changes"

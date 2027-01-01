@@ -3457,10 +3457,6 @@ msgstr "Chưa có hệ thống chữ viết phân tích nào được cấu hìn
 msgid "No audio"
 msgstr "Không có âm thanh"
 
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "Không có tác giả"
-
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
 msgid "No changes"

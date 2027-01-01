@@ -3457,10 +3457,6 @@ msgstr "Hakuna mifumo ya uandishi wa uchambuzi iliyowekwa."
 msgid "No audio"
 msgstr "Hakuna sauti"
 
-#: src/lib/activity/ActivityFilter.svelte
-msgid "No authors"
-msgstr "Hakuna waandishi"
-
 #. Shown for a saved step that holds no changes
 #: src/lib/activity/ActivityView.svelte
 msgid "No changes"
