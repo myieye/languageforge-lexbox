@@ -24,6 +24,8 @@
   import {useDialogsService} from '$lib/services/dialogs-service';
   import {AppNotification} from '$lib/notifications/notifications';
   import {randomId} from '$lib/utils';
+  import {deletionNote} from '../deletion-note';
+  import {useFeatures} from '$lib/services/feature-service';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
   import {useFieldReadonly} from '$lib/components/editor/field/field-root.svelte';
   import ReadonlyField from '$lib/components/field-editors/readonly-field.svelte';
@@ -41,6 +43,7 @@
 
   const api = useMiniLcmApi();
   const viewService = useViewService();
+  const features = useFeatures();
   const dialogsService = useDialogsService();
   const platformFeatures = usePlatformFeaturesService();
   const imageService = useImageService();
@@ -251,7 +254,7 @@
   }
 
   async function deletePicture(pictureId: string): Promise<void> {
-    if (!(await dialogsService.promptDelete($t`picture`))) return;
+    if (!(await dialogsService.promptDelete($t`picture`, undefined, {warning: deletionNote(features)}))) return;
     busyAction = 'edit';
     try {
       // Close the edit dialog (if open on this picture) *before* deleting so its close animation
