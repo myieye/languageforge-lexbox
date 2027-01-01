@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests;
 
@@ -60,6 +61,28 @@ public class FwDataFactorySaveTests : IDisposable
         var ui = (LfLcmUi)api.Cache.ServiceLocator.GetInstance<ILcmUI>();
         for (var i = 0; ui.SaveError is null && i < 300; i++) await Task.Delay(100);
         ui.SaveError.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// Two windows, or a window and the local REST API, share the loaded project. Closing one saves it, and that can come in the middle of a save of the other one.
+    /// </summary>
+    [Fact]
+    public async Task ClosingASecondWindow_DoesNotBreakASaveOfTheFirst()
+    {
+        using var first = _factory.GetFwDataMiniLcmApi(_project, true);
+        var second = _factory.GetFwDataMiniLcmApi(_project, true);
+        var id = await SaveNewEntry(first, "before");
+        (await second.GetEntry(id)).Should().NotBeNull();
+
+        var save = () => UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Update", "Revert", first.Cache.ActionHandlerAccessor, () =>
+        {
+            var entry = first.EntriesRepository.GetObject(id);
+            entry.LexemeFormOA.Form.set_String(first.Cache.DefaultVernWs, "after");
+            second.Dispose();
+        });
+
+        save.Should().NotThrow();
+        (await first.GetEntry(id))!.LexemeForm["en"].Should().Be("after");
     }
 
     [Fact]
