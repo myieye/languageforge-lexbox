@@ -5,6 +5,7 @@
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import ViewPicker from './EditorViewOptions.svelte';
   import EntryMenu from './EntryMenu.svelte';
+  import NotificationRoom from '$lib/notifications/NotificationRoom.svelte';
   import {ScrollArea} from '$lib/components/ui/scroll-area';
   import {cn} from '$lib/utils';
   import {useWritingSystemService} from '$project/data';
@@ -266,6 +267,7 @@
                 {...entryPersistence.entryEditorProps} />
             {/key}
           </div>
+          <NotificationRoom />
         </ScrollArea>
       </ResizablePane>
       {#if showCommentDialog}
