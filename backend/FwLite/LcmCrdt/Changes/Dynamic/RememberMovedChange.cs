@@ -10,7 +10,7 @@ public class RememberMovedChange<T>(Guid entityId, MovedByMerge moved) : EditCha
 {
     public override ValueTask ApplyChange(T entity, IChangeContext context)
     {
-        if (entity.Merged is { } merged && merged.Moved.All(m => m.Id != moved.Id)) entity.Merged = merged with { Moved = [.. merged.Moved, moved] };
+        if (entity.Merged is { } merged && !merged.Moved.Any(m => m.IsSameAs(moved))) entity.Merged = merged with { Moved = [.. merged.Moved, moved] };
         return ValueTask.CompletedTask;
     }
 }

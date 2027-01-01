@@ -263,7 +263,18 @@ public class MergeChainTests(ITestOutputHelper output)
 
         public async Task<bool> IsLive(Guid id) => await Get<IObjectWithId>(id) is { DeletedAt: null };
 
-        public async Task<Guid[]> MergedHere(Guid id) => (await Get<IMergeable>(id))?.MergedHere ?? [];
+        /// <summary>Directly or through others</summary>
+        public async Task<Guid[]> MergedHere(Guid id)
+        {
+            HashSet<Guid> all = [];
+            await Add(id);
+            return [.. all];
+
+            async Task Add(Guid intoId)
+            {
+                foreach (var merged in (await Get<IMergeable>(intoId))?.MergedHere ?? []) if (all.Add(merged)) await Add(merged);
+            }
+        }
 
         public async Task<T[]> Referencing<T>(Guid id) => await _model.WhereReferences(id).Select(s => s.Entity.DbObject).OfType<T>().ToArrayAsync();
 
