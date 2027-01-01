@@ -21,14 +21,13 @@ internal static class MergedTexts
     public record struct Target<T>(T Before, T Merged, T FwData, T Edited);
 
     /// <param name="singleTextFields">Custom fields with room for one text, whatever its language</param>
-    /// <param name="withCitationForms">Without it, only recordings of them are carried over</param>
     /// <returns>whether anything was carried over</returns>
-    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, IReadOnlySet<Guid> singleTextFields, bool withCitationForms = false)
+    public static bool CarryOver(Edit<Entry> edit, Target<Entry> into, IReadOnlySet<Guid> singleTextFields)
     {
         return CarryOver(edit.Before.Note, edit.Now.Note, into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
             | CarryOver(edit.Before.LiteralMeaning, edit.Now.LiteralMeaning, into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
             | CarryOver(edit.Before.LexemeForm, edit.Now.LexemeForm, into.Before.LexemeForm, into.Merged.LexemeForm, into.FwData.LexemeForm, into.Edited.LexemeForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite, onlyRecordings: true)
-            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite, onlyRecordings: !withCitationForms)
+            | CarryOver(edit.Before.CitationForm, edit.Now.CitationForm, into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite)
             | CarryOverCustomFields(edit.Before, edit.Now, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields, edit.IsMergedToo, edit.HasJoinedText, edit.IsOnlyInLite);
     }
 
@@ -46,9 +45,9 @@ internal static class MergedTexts
     /// </summary>
     /// <param name="sources">what was merged, at the last sync</param>
     /// <param name="mergedThere">those of them that the other side merged the same way, so that its text can hold theirs in any form</param>
-    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into, IReadOnlySet<Guid> singleTextFields, bool withCitationForms = false)
+    public static bool KeepFirstTexts(IReadOnlyCollection<Entry> sources, IReadOnlyCollection<Entry> mergedThere, Target<Entry> into, IReadOnlySet<Guid> singleTextFields)
     {
-        return (withCitationForms && KeepFirstTexts(sources.Select(s => s.CitationForm), mergedThere.Select(s => s.CitationForm), into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm))
+        return KeepFirstTexts(sources.Select(s => s.CitationForm), mergedThere.Select(s => s.CitationForm), into.Before.CitationForm, into.Merged.CitationForm, into.FwData.CitationForm, into.Edited.CitationForm)
             | KeepFirstTexts(sources.Select(s => s.Note), mergedThere.Select(s => s.Note), into.Before.Note, into.Merged.Note, into.FwData.Note, into.Edited.Note)
             | KeepFirstTexts(sources.Select(s => s.LiteralMeaning), mergedThere.Select(s => s.LiteralMeaning), into.Before.LiteralMeaning, into.Merged.LiteralMeaning, into.FwData.LiteralMeaning, into.Edited.LiteralMeaning)
             | KeepFirstCustomTexts(sources, mergedThere, into.Before, into.Merged, into.FwData, into.Edited, singleTextFields);
@@ -291,7 +290,7 @@ internal static class MergedTexts
     /// <summary>As Lite joins them, not only with a space. The page that joins two texts leaves out the spaces around them, so those make no difference</summary>
     public static bool HasPart(string text, string part) => IsJoinedPart(WithoutExtraSpaces(text), WithoutExtraSpaces(part));
 
-    /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid}, bool)"/> puts it there</summary>
+    /// <summary>Whether a text is the earlier one with this part added or in place of another one, as <see cref="CarryOver(Edit{Entry}, Target{Entry}, IReadOnlySet{Guid})"/> puts it there</summary>
     public static bool HasInstead(string text, string part, string earlier)
     {
         if (part == "" || IndexOfPart(text, part, isOnlyInLite: true) is not (>= 0 and var start) || HasPart(earlier, part)) return false;
