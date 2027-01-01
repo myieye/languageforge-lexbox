@@ -2,7 +2,7 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import {t} from 'svelte-i18n-lingui';
   import {useHistoryService} from '../services/history-service';
-  import type {IHistoryLineItem, IVersionRestore} from '$lib/dotnet-types';
+  import type {IEntry, IHistoryLineItem, IVersionRestore} from '$lib/dotnet-types';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
   import ListItem from '$lib/components/ListItem.svelte';
   import {VList} from 'virtua/svelte';
@@ -13,6 +13,11 @@
   import {RESTORED_VERSION_KEY, UNDONE_CHANGE_KEY} from '$lib/activity/utils';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
+  import {pt} from '$lib/views/view-text';
+  import {useViewService} from '$lib/views/view-service.svelte';
+  import {useWritingSystemService} from '$project/data';
+  import {historyParts, type HistoryPart} from './history-parts';
+  import PartHistories from './PartHistories.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import RestoreVersion from '$lib/restore/RestoreVersion.svelte';
   import {resource} from 'runed';
@@ -22,10 +27,13 @@
     open: boolean;
     selected?: {commitId: string, changeIndex: number};
     hideEntryActions?: boolean;
+    /** Given for a word: its meanings and examples have a history of their own, and this leads to it */
+    entry?: IEntry;
   }
 
   let {
     id,
+    entry = undefined,
     hideEntryActions = false,
     open = $bindable(),
     selected = $bindable(undefined)
@@ -37,6 +45,35 @@
     key: 'history-view'
   });
 
+  const viewService = useViewService();
+  const writingSystemService = useWritingSystemService();
+  const parts = $derived(entry && open ? historyParts(entry, writingSystemService, viewService.currentView) : []);
+  let choosing = $state(false);
+  let part = $state.raw<HistoryPart>();
+  const shownId = $derived(part?.id ?? id);
+  let partsButton = $state<HTMLElement | null>(null);
+
+  function showPart(chosen: HistoryPart | undefined) {
+    choosing = false;
+    selected = undefined;
+    part = chosen;
+  }
+  function openParts() {
+    if (parts.length === 1) showPart(parts[0]);
+    else choosing = true;
+  }
+  function backFromParts() {
+    if (part && parts.length > 1) {
+      showPart(undefined);
+      choosing = true;
+      return;
+    }
+    if (part) showPart(undefined);
+    choosing = false;
+    void tick().then(() => partsButton?.focus());
+  }
+  useBackHandler({addToStack: () => open && (choosing || !!part), onBack: backFromParts, key: 'history-of-part'});
+
   let loading = $state(false);
   const historyService = useHistoryService();
   let history: IHistoryLineItem[] = $state([]);
@@ -46,7 +83,10 @@
     loading = true;
     try {
       history = [];
-      history = await historyService.load(id);
+      const loadedId = shownId;
+      const loaded = await historyService.load(loadedId);
+      if (loadedId !== shownId) return; // another part was opened meanwhile
+      history = loaded;
       selected ??= history[0];
     } finally {
       loading = false;
@@ -57,18 +97,20 @@
     reviewing = undefined;
     selected = undefined;
     history = [];
+    choosing = false;
+    part = undefined;
   }
 
   let record = $derived(history.find(h => h.commitId === selected?.commitId && h.changeIndex === selected.changeIndex));
   $effect(() => {
-    if (open && id) {
+    if (open && shownId) {
       void load();
     }
     if (!open) reset();
   });
 
   const features = useFeatures();
-  const restorable = $derived(features.write && record?.entityId === id ? record : undefined);
+  const restorable = $derived(features.write && record?.entityId === shownId ? record : undefined);
   const loadedPlans = resource(
     () => restorable,
     // not awaited together with the change: the buttons may come a moment later than that
@@ -97,17 +139,31 @@
 <Dialog.Root bind:open>
   <Dialog.DialogContent interactOutsideBehavior={loading || reviewing ? 'ignore' : 'close'}
                         onEscapeKeydown={(e) => {
-                          if (!reviewing) return;
+                          if (!reviewing && !choosing && !part) return;
                           e.preventDefault();
-                          backToList();
+                          if (reviewing) backToList();
+                          else backFromParts();
                         }}
                         hideClose={restoring}
                         class="flex flex-col sm:min-h-[min(calc(100%-16px),30rem)] overflow-hidden w-[70rem]">
     {#if reviewing}
       <RestoreVersion {...reviewing} bind:restoring oncancel={backToList} onrestored={() => open = false} />
+    {:else if choosing}
+      <PartHistories {parts} onselect={showPart} onback={backFromParts} />
     {:else}
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{$t`History`}</Dialog.DialogTitle>
+      {#if part}
+        <Dialog.DialogDescription class="flex items-center gap-2">
+          <Button variant="ghost" size="icon-sm" icon="i-mdi-arrow-left" title={$t`Back`} onclick={backFromParts} />
+          <span class="min-w-0 wrap-break-word">{part.label} <bdi class="font-medium">{part.text}</bdi></span>
+        </Dialog.DialogDescription>
+      {:else if parts.length}
+        <Button bind:ref={partsButton} variant="link" size="sm" class="self-start px-0 h-auto min-h-9 whitespace-normal text-start" onclick={openParts}>
+          {pt($t`See history of senses and examples`, $t`See history of meanings and examples`, viewService.currentView)}
+          <Icon icon="i-mdi-chevron-right" class="size-5 rtl:rotate-180" />
+        </Button>
+      {/if}
     </Dialog.DialogHeader>
     {#if !loading}
       <!-- On a phone the list sits above the change: beside it, a row has no room to say what changed -->

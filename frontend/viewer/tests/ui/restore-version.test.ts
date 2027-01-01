@@ -9,11 +9,11 @@ const oldNote = 'a long note that got lost';
  * Opens a word that has two versions: it was created with a note, then the note was emptied.
  * The history does what the backend does, for the texts of a word.
  */
-async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false} = {}): Promise<string> {
+async function openWordWithHistory(page: Page, {write = true, newestIsSlow = false, wordIsSlow = false} = {}): Promise<string> {
   const projectPage = new DemoProjectPage(page);
   await projectPage.goto();
   const {entryId, headword} = await projectPage.api.getEntryWithEnglishGloss();
-  await page.evaluate(async ({id, note, write, newestIsSlow}) => {
+  await page.evaluate(async ({id, note, write, newestIsSlow, wordIsSlow}) => {
     const {demoApi, setHistoryService, setWrite} = window.__PLAYWRIGHT_UTILS__;
     const now = async () => structuredClone(await demoApi.getEntry(id)) as unknown as IEntry;
     const start = await now();
@@ -41,10 +41,17 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
     demoApi.supportedFeatures = async () => ({...await supportedFeatures.call(demoApi), history: true});
     await setWrite(write);
     setHistoryService({
-      getHistory: () => Promise.resolve(versions.map((_, i) => ({
-        commitId: `${i}`, entityId: id, changeIndex: 0, changeName: `Version ${i + 1}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
-        metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}},
-      } as unknown as IHistoryLineItem))),
+      getHistory: async (objectId: string) => {
+        (window as {historyOf?: string}).historyOf = objectId;
+        if (wordIsSlow && objectId === id) {
+          await new Promise<void>((resolve) => (window as {answer?: () => void}).answer = resolve);
+          setTimeout(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered = true, 100);
+        }
+        return versions.map((_, i) => ({
+          commitId: `${i}`, entityId: objectId, changeIndex: 0, changeName: `Version ${i + 1}`, timestamp: `2026-10-0${i + 1}T10:00:00Z`,
+          metadata: {extraMetadata: {}}, change: {commitId: `${i}`, entityId: id, index: 0, change: {}},
+        } as unknown as IHistoryLineItem));
+      },
       loadChangeContext: (commitId: string) => Promise.resolve({
         commitId, changeIndex: 0, changeName: 'Edit entry', entityType: 'Entry', affectedEntries: [versions[1]],
         previousSnapshot: versions[Number(commitId) - 1], snapshot: versions[Number(commitId)], currentSnapshot: versions[1],
@@ -58,7 +65,7 @@ async function openWordWithHistory(page: Page, {write = true, newestIsSlow = fal
         return true;
       },
     } as unknown as IHistoryServiceJsInvokable);
-  }, {id: entryId, note: oldNote, write, newestIsSlow});
+  }, {id: entryId, note: oldNote, write, newestIsSlow, wordIsSlow});
   await projectPage.selectEntryByFilter(headword);
   return entryId;
 }
@@ -95,6 +102,68 @@ test('undoing the change that emptied a text brings it back, and keeps what was 
   await expect(page.getByText('Change undone')).toBeVisible();
   expect(await savedNote(page, id)).toContain(oldNote);
   await expect(citationForm(page)).toHaveValue(/typed-since/);
+});
+
+test('going back to an older version says once and truly what goes back', async ({page}) => {
+  await openWordWithHistory(page);
+  await openHistory(page);
+  await page.getByRole('dialog').getByRole('row').last().click();
+  await page.getByRole('button', {name: 'Restore this version'}).click();
+  const review = page.getByRole('dialog');
+  await expect(review.getByText(/^The word's own fields go back .* meanings, example sentences and links to other words stay as they are now\.$/)).toBeVisible();
+  await expect(review.getByText(/All fields|stay as they are/)).toHaveCount(1);
+});
+
+test('the history of a word leads to the histories of its meanings and examples', async ({page}) => {
+  const id = await openWordWithHistory(page);
+  const senses = await page.evaluate(async id => {
+    const {demoApi} = window.__PLAYWRIGHT_UTILS__;
+    const {senses} = (await demoApi.getEntry(id))!;
+    const second = {...structuredClone(senses[0]), id: crypto.randomUUID(), gloss: {en: 'second gloss'}, definition: {}, exampleSentences: [], pictures: []};
+    await demoApi.createSense(id, second);
+    await demoApi.createSense(id, {...structuredClone(second), id: crypto.randomUUID(), gloss: {}});
+    return (await demoApi.getEntry(id))!.senses.map(({id, exampleSentences}) => ({id, examples: exampleSentences.length}));
+  }, id);
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  const link = dialog.getByRole('button', {name: 'See history of meanings and examples'});
+  await link.click();
+  await expect(dialog.getByRole('heading', {name: 'History of meanings and examples'})).toBeFocused();
+  const rows = dialog.getByRole('row');
+  await expect(rows).toHaveCount(senses.length + senses.reduce((sum, {examples}) => sum + examples, 0));
+  await expect(rows.filter({hasText: 'Meaning 3'})).toHaveText('Meaning 3 No gloss');
+  await rows.filter({hasText: 'second gloss'}).click();
+
+  // Only its own changes: issue 1369 is unsure about mixing them
+  await expect(dialog.getByRole('heading', {name: 'History', exact: true})).toBeVisible();
+  await expect(dialog.getByText('Meaning 2 second gloss')).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  const historyOf = () => page.evaluate(() => (window as {historyOf?: string}).historyOf);
+  expect(await historyOf()).toBe(senses[1].id);
+
+  await page.keyboard.press('Escape');
+  await expect(rows.filter({hasText: 'second gloss'})).toBeVisible();
+  await dialog.getByRole('button', {name: 'Back'}).click();
+  await expect(link).toBeFocused();
+  await expect.poll(historyOf).toBe(id);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('the slow history of a word does not take the place of that of its meaning', async ({page}) => {
+  await openWordWithHistory(page, {wordIsSlow: true});
+  await openHistory(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'See history of meanings and examples'}).click();
+  const parts = dialog.getByRole('heading', {name: 'History of meanings and examples'});
+  if (await parts.isVisible()) await dialog.getByRole('row').filter({hasText: 'Meaning 1'}).click();
+  // Only changes of what is shown can be undone here
+  const undo = dialog.getByRole('button', {name: 'Undo this change'});
+  await expect(undo).toBeVisible();
+
+  await page.evaluate(() => (window as unknown as {answer: () => void}).answer());
+  await page.waitForFunction(() => (window as unknown as {slowAnswered?: boolean}).slowAnswered);
+  await expect(undo).toBeVisible();
 });
 
 test('an older version can be chosen, and cancelled step by step', async ({page}) => {
