@@ -47,7 +47,7 @@ public static class TwinTexts
         ["samespans"] = ws => new RichString([new RichSpan { Text = "a", Ws = ws }, new RichSpan { Text = "b", Ws = ws }]),
         ["splitmark"] = ws => new RichString([new RichSpan { Text = "a", Ws = ws }, new RichSpan { Text = "\u0301b", Ws = ws, Italic = RichTextToggle.On }]),
         ["emptyspan"] = ws => new RichString([new RichSpan { Text = "ab", Ws = ws }, new RichSpan { Text = "", Ws = ws, Bold = RichTextToggle.On }]),
-        ["colour"] = ws => new RichString([new RichSpan { Text = "ab", Ws = ws, ForeColor = System.Drawing.Color.FromArgb(255, 1, 2, 3), FontSize = 12000 }]),
+        ["colour"] = ws => new RichString([new RichSpan { Text = "ab", Ws = ws, ForeColor = System.Drawing.Color.FromArgb(255, 1, 2, 3), FontSize = 12000, FontSizeUnit = RichTextSizeUnit.MilliPoint }]),
     };
 
     /// <summary>The ordinary ones, so that words, glosses and searches collide</summary>

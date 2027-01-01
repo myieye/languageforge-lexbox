@@ -166,7 +166,8 @@ public partial class TwinSide
         foreach (var texts in entry.Senses.Select(s => s.Gloss).Append(entry.LexemeForm).Append(entry.CitationForm))
             foreach (var (ws, _) in texts.Values.Where(t => t.Value.Trim(' ') == "").ToArray()) texts.Remove(ws);
         foreach (var text in entry.Senses.SelectMany(s => s.ExampleSentences.SelectMany(x => x.Translations.Select(t => t.Text).Append(x.Sentence)).Append(s.Definition).Concat(s.Pictures.Select(c => c.Caption)))
-            .Append(entry.Note).Append(entry.LiteralMeaning).SelectMany(t => t.Values))
+            .Append(entry.Note).Append(entry.LiteralMeaning).SelectMany(t => t.Values)
+            .Concat(entry.Senses.SelectMany(s => s.ExampleSentences).Select(x => x.Reference).OfType<RichString>()))
             text.Spans.RemoveAll(s => s.Text == "");
         foreach (var texts in entry.Senses.SelectMany(s => s.ExampleSentences.Cast<IHasCustomFields>().Append(s)).Append(entry).SelectMany(o => o.CustomFields?.Texts.Values ?? Enumerable.Empty<RichMultiString>()))
             foreach (var (ws, _) in texts.Where(t => t.Value.GetPlainText().Trim(' ') == "").ToArray()) texts.Remove(ws);
