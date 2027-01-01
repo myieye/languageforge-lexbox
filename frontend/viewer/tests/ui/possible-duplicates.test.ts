@@ -61,6 +61,30 @@ test('lists those with the same meaning first, says why, and never chooses or me
   for (let n = 1; n <= 9; n++) expect(await exists(page, n)).toBe(true);
 });
 
+for (const [device, viewport] of [['computer', {width: 1280, height: 800}], ['phone', {width: 390, height: 844}]] as const) {
+  test(`on a ${device}, the message about the last merge doesn't cover the buttons for the next one`, async ({page}) => {
+    await page.setViewportSize(viewport);
+    await start(page);
+    await openList(page);
+    const mergeButton = page.getByRole('button', {name: 'Merge words'});
+    await set(page, 'zakalumba').getByRole('button', {name: /^Merge(\.\.\.)?$/}).click();
+    await mergeButton.click();
+    const message = page.locator('[data-sonner-toast]').filter({hasText: 'Merged zakalumba'});
+    await expect(message).toBeVisible();
+
+    await set(page, 'zabemila / zabemilo').getByRole('button', {name: /^Merge(\.\.\.)?$/}).click();
+    await expect(mergeButton).toBeEnabled();
+    await expect(message).toBeVisible();
+    // It slides there
+    await expect.poll(async () => {
+      const [{y, height}, buttons] = [(await message.boundingBox())!, (await mergeButton.boundingBox())!];
+      return buttons.y - (y + height);
+    }).toBeGreaterThan(0);
+    await mergeButton.click();
+    await expect(page.getByText('Merged zabemil')).toBeVisible();
+  });
+}
+
 test('merges a pair, comes back to the next set, and undo brings the set back', async ({page}) => {
   await start(page);
   await openList(page);
