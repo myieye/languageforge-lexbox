@@ -610,6 +610,8 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             var (moved, reordered) = MovedInCrdt(entry.Id, order);
             foreach (var id in order.Where(id => moved.Contains(id) || reordered.Contains(id)))
             {
+                // Somebody moved it on from the merged entry to this one. The second diff takes it there
+                if (!FwOrder(entry.Id).Contains(id)) continue;
                 if (GetPosition(entry.Id, id) is not { } position) continue;
                 await fwdataApi.MoveSense(entry.Id, id, position);
                 fwDataChanges++;

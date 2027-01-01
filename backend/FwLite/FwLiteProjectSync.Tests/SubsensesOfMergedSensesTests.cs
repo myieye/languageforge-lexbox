@@ -3,6 +3,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using LcmCrdt.Tests.Utils;
 using LexCore.Sync;
 using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
 using MiniLcm.Models;
 using MiniLcm.SyncHelpers;
 using SIL.Harmony;
@@ -305,6 +306,21 @@ public class SubsensesOfMergedSensesTests(SyncFixture fixture) : MergeSyncTestsB
         // FW Lite doesn't know the tree of before, so what was below the merged one comes back beside it
         Tree("A").Should().Be("a b(c) d e");
         Tree("B").Should().Be("p(q) r");
+    }
+
+    /// <summary>The sync used to throw, and so did every later one</summary>
+    [Fact]
+    public async Task OneThatLiteMovedOnToAThirdWord_GoesThere()
+    {
+        await CreateEntry(FwData, "C", Sense("y"), Sense("z"));
+        await Sync();
+        await MergeInLite("A", "B", ("a", "r"));
+        await Crdt.MoveSense(Id("C"), Id("b"), new BetweenPosition(null, Id("y")), MoveKind.Reparent);
+
+        await Sync();
+        await SyncTwice();
+
+        Tree("C").Should().Be("b y z");
     }
 
     [Fact]
