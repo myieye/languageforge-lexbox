@@ -40,15 +40,25 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    public static TheoryData<Merge, bool> Merges => new()
+    /// <summary>A meaning without a part of speech has no info when it is old, and empty info when it was made here or in FieldWorks</summary>
+    public static TheoryData<Merge, bool, bool> Merges
     {
-        { Merge.Words, false }, { Merge.WordsAndMeanings, false }, { Merge.WordsAndMeanings, true },
-        { Merge.MeaningsOfOneWord, false }, { Merge.MeaningsOfOneWord, true }, { Merge.MeaningsOfTwoWords, false }, { Merge.MeaningsOfTwoWords, true },
-    };
+        get
+        {
+            var data = new TheoryData<Merge, bool, bool>();
+            foreach (var hasEmptyInfo in new[] { false, true })
+            foreach (var merge in Enum.GetValues<Merge>())
+            {
+                data.Add(merge, false, hasEmptyInfo);
+                if (merge is not Merge.Words) data.Add(merge, true, hasEmptyInfo);
+            }
+            return data;
+        }
+    }
 
     [Theory]
     [MemberData(nameof(Merges))]
-    public async Task NoInfoIsLostRepeatedOrLeftBehind(Merge merge, bool chooseThatOfTheSource)
+    public async Task NoInfoIsLostRepeatedOrLeftBehind(Merge merge, bool chooseThatOfTheSource, bool hasEmptyInfo)
     {
         using var scope = new AssertionScope();
         foreach (var infos in Enum.GetValues<Infos>())
@@ -58,8 +68,8 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         for (var i = 0; i < 3; i++)
         {
             var name = $"{infos}, {usedBy}, words: {words}";
-            var data = await Data.Create(this, infos, usedBy, words);
-            var control = await Data.Create(this, infos, usedBy, words);
+            var data = await Data.Create(this, infos, usedBy, words, hasEmptyInfo);
+            var control = await Data.Create(this, infos, usedBy, words, hasEmptyInfo);
             var (ofSource, ofTarget) = (data.Source.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId(), data.Target.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId());
             var chosen = chooseThatOfTheSource ? ofSource ?? ofTarget : ofTarget ?? ofSource;
             string? controlFailure = null;
@@ -75,7 +85,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             }
             try
             {
-                _api.Do(() => FlexMerge(merge, control));
+                _api.Do(() => FlexMerge(merge, control, chosen));
             }
             catch (Exception e)
             {
@@ -83,8 +93,12 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             }
 
             data.Check(name, merge, chosen, scope);
-            if (controlFailure is null && !chooseThatOfTheSource && data.State() != control.State())
-                scope.AddPreFormattedFailure($"{name}: {data.State()}, but in FieldWorks {control.State()}");
+            if (controlFailure is not null) continue;
+            var expected = control.State();
+            // LibLCM gives a meaning that moves unused info with another stratum, and its own stratum is lost. We keep both
+            if (merge is Merge.MeaningsOfTwoWords && infos is Infos.OtherStratum && usedBy is UsedBy.OnlyTheSource && words is Words.None)
+                expected = "adjective x1, noun x0, noun x1";
+            if (data.State() != expected) scope.AddPreFormattedFailure($"{name}: {data.State()} instead of {expected}");
         }
     }
 
@@ -99,16 +113,15 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         else await _api.CombineSenses(data.Source.Guid, data.Target.Guid, sense);
     }
 
-    private static void FlexMerge(Merge merge, Data data)
+    private static void FlexMerge(Merge merge, Data data, Guid? chosen)
     {
         if (merge is Merge.Words or Merge.WordsAndMeanings) data.TargetWord.MergeObject(data.SourceWord, true);
-        if (merge is Merge.MeaningsOfTwoWords)
-        {
-            // LibLCM leaves it in the old word
-            if (data.Source.MorphoSyntaxAnalysisRA is { } info) data.TargetWord.MorphoSyntaxAnalysesOC.Add(info);
-            data.TargetWord.SensesOS.Add(data.Source);
-        }
-        if (merge is not Merge.Words) data.Target.MergeObject(data.Source, true);
+        // LibLCM only takes the info along with Insert: Add leaves it in the old word
+        if (merge is Merge.MeaningsOfTwoWords) data.TargetWord.SensesOS.Insert(data.TargetWord.SensesOS.Count, data.Source);
+        if (merge is Merge.Words) return;
+        // MergeObject keeps the info of the target, also when it is empty, so the choice is made before
+        if (data.Target.MorphoSyntaxAnalysisRA?.GetPartOfSpeechId() != chosen) data.Target.MorphoSyntaxAnalysisRA = data.Source.MorphoSyntaxAnalysisRA;
+        data.Target.MergeObject(data.Source, true);
     }
 
     private sealed class Data
@@ -117,8 +130,9 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
         public required ILexSense Source, Target, SourceThird, TargetThird;
         private readonly List<(IWfiMorphBundle Word, ILexSense? Sense, string Info, bool OfSource, bool IsThatOfItsSense)> _words = [];
         private IMoMorphSynAnalysis[] _unused = [];
+        private bool _sourceHadInfo;
 
-        public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words)
+        public static async Task<Data> Create(GrammaticalInfoInMergesTests test, Infos infos, UsedBy usedBy, Words words, bool hasEmptyInfo)
         {
             var (source, target) = (await Word("source"), await Word("target"));
             Data data = null!;
@@ -130,6 +144,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                     Source = Lex(source).SensesOS[0], SourceThird = Lex(source).SensesOS[1],
                     Target = Lex(target).SensesOS[0], TargetThird = Lex(target).SensesOS[1],
                 };
+                if (!hasEmptyInfo) foreach (var sense in new[] { data.Source, data.Target }) sense.MorphoSyntaxAnalysisRA = null;
                 data.SourceThird.MorphoSyntaxAnalysisRA = Info(data.SourceWord, 2, false);
                 data.TargetThird.MorphoSyntaxAnalysisRA = Info(data.TargetWord, 2, false);
                 var ofSource = infos is Infos.OnlyOfTarget or Infos.None ? null : Info(data.SourceWord, infos is Infos.Different ? 1 : 0, infos is Infos.OtherStratum);
@@ -152,6 +167,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                 }
             });
             data._unused = [.. data.SourceWord.MorphoSyntaxAnalysesOC.Concat(data.TargetWord.MorphoSyntaxAnalysesOC).Where(i => !i.ReferringObjects.Any())];
+            data._sourceHadInfo = data.Source.MorphoSyntaxAnalysisRA is not null;
             return data;
 
             Task<Entry> Word(string form) => test._api.CreateEntry(new() { Id = Guid.NewGuid(), LexemeForm = { { "en", $"{form} {Guid.NewGuid()}" } }, Senses = [Sense(), Sense()] });
@@ -175,6 +191,7 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
             word.AnalysesOC.Add(analysis);
             var bundle = test.Create<IWfiMorphBundleFactory>().Create();
             analysis.MorphBundlesOS.Add(bundle);
+            bundle.MorphRA = (isSource ? SourceWord : TargetWord).LexemeFormOA;
             bundle.MsaRA = info;
             bundle.SenseRA = sense;
             _words.Add((bundle, sense, Describe(info), isSource, sense?.MorphoSyntaxAnalysisRA == info));
@@ -215,6 +232,11 @@ public class GrammaticalInfoInMergesTests(ProjectLoaderFixture fixture) : IAsync
                 else if (isThatOfItsSense && now != word.SenseRA?.MorphoSyntaxAnalysisRA) Fail($"{kind} doesn't follow its meaning");
                 else if (Describe(now) != info && !(isCombined && (now == ofMeaning || now == word.SenseRA?.MorphoSyntaxAnalysisRA))) Fail($"{kind} has {Describe(now)} instead of {info}");
                 if (word.SenseRA != (isCombined && sense == Source ? Target : sense)) Fail($"{kind} has another meaning");
+                if (merge is Merge.MeaningsOfTwoWords && ofSource && sense == Source)
+                {
+                    if (_sourceHadInfo && now?.Owner != TargetWord) Fail($"{kind} has info of the old word");
+                    if (word.MorphRA?.Owner != TargetWord) Fail($"{kind} has a form of the old word");
+                }
             }
             var remaining = TargetWord.MorphoSyntaxAnalysesOC.ToArray();
             foreach (var info in remaining.Where(i => !_unused.Contains(i) && !i.ReferringObjects.Any(o => o is ILexSense or IWfiMorphBundle))) Fail($"nothing uses {Describe(info)}");

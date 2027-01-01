@@ -1616,7 +1616,7 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
     public void EveryKindThatNamesAnEntryOrSense_CanFollowAMerge()
     {
         var kinds = LcmCrdtKernel.AllObjectTypes().Where(type => type.GetProperties().Any(p =>
-            (p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
+            (p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType == typeof(Optional<Guid?>) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
             && (p.Name.Contains("Entry") || p.Name.Contains("Sense") || p.Name == nameof(CommentThread.SubjectId)))).ToArray();
 
         // Only the sync writes these. FieldWorks repoints its own, and the sync takes them over: MergeCustomFieldTests.ReversalEntries_LeadToTheRemainingMeaning.
@@ -1653,22 +1653,22 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
             "CreateSensePictureChange.PictureId", "UpdateSensePictureChange.PictureId", "ReorderSensePictureChange.PictureId",
             "RemoveSensePictureChange.PictureId",
             "CreateUserCommentChange.CommentThreadId", "CreateUserCommentChange.PreviousCommentId",
+            "SetCustomFieldText:Entry.FieldId", "SetCustomFieldText:Sense.FieldId", "SetCustomFieldText:ExampleSentence.FieldId",
+            "CreateReversalEntryChange.ParentId", "CreateReversalEntryChange.PartOfSpeechId", "SetParentChange:ReversalEntry.ParentId",
+            "CreateCustomFieldDefinitionChange.ListId", "EditCustomFieldDefinitionChange.ListId",
         ];
         // See EveryKindThatNamesAnEntryOrSense_CanBeRepointed
         string[] comeFromFieldWorks =
         [
             "CreateReversalEntryChange.SenseIds", "AddReversalSenseChange.SenseId", "AddReversalSenseChange.AfterSenseId", "RemoveReversalSenseChange.SenseId",
-            "SetParentChange:Sense.ParentId",
         ];
-
-        string[] stayWithTheirWord = ["SetReviewMarkChange.EntryId", "SetReviewMarkChange.Seen"];
 
         LcmCrdtKernel.AllRegisteredChanges()
             .SelectMany(change => change.Type.GetProperties()
                 .Where(p => p.Name != nameof(IChange.EntityId))
-                .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
+                .Where(p => p.PropertyType == typeof(Guid) || p.PropertyType == typeof(Guid?) || p.PropertyType == typeof(Optional<Guid?>) || p.PropertyType.IsAssignableTo(typeof(IEnumerable<Guid>)))
                 .Select(p => $"{change.Discriminator}.{p.Name}"))
-            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse, .. comeFromFieldWorks, .. stayWithTheirWord]);
+            .Should().BeEquivalentTo([.. followsMerges, .. partOfAMerge, .. namesSomethingElse, .. comeFromFieldWorks]);
     }
 
     private async Task OneAfterTheOther(IChange[] first, Func<IChange[]> merge)

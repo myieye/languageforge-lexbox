@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Reflection;
 using LcmCrdt.Tests.Changes;
-using Microsoft.EntityFrameworkCore;
 using MiniLcm.Media;
+using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Resource;
 
@@ -18,11 +18,11 @@ public class ReferencesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
     private const string OwnId = "its own id, or that of a part of it";
     private const string FilledWhenRead = "not stored here: the other object points at this one";
     private const string ByValue = "a code and not an id, and data can have codes that the project doesn't";
-    private const string UntilVersion4 = "a fault: the copy of a deleted one stays until the next sync with FieldWorks. Model version 4 reports them";
-    private const string File = "a file can be missing on any device, and is shown as missing then";
+    private const string History = "only for replaying history, where the other object may be deleted";
+    private const string File = "files aren't deleted with DeleteChange, and a missing one is shown as missing";
 
     /// <summary>
-    /// What points at something and isn't reported, with the reason. A property that isn't here has to be reported.
+    /// What points at something and isn't reported, or not only, with the reason. A property that isn't here has to be reported.
     /// </summary>
     private static readonly Dictionary<string, string> NotReported = new()
     {
@@ -30,8 +30,23 @@ public class ReferencesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         ["Entry.Components"] = FilledWhenRead,
         ["Entry.ComplexForms"] = FilledWhenRead,
         ["Entry.MorphType"] = ByValue,
-        ["Entry.ComplexFormTypes"] = UntilVersion4,
-        ["Entry.PublishIn"] = UntilVersion4,
+        ["Entry.VariantOf"] = FilledWhenRead,
+        ["Entry.Variants"] = FilledWhenRead,
+        ["ReversalEntry.WritingSystem"] = ByValue,
+        ["ReversalEntry.ParentId"] = "kept for when the parent is restored, readers get null until then",
+        ["ReversalEntry.SenseIds"] = "kept for when a sense is restored, readers don't get those of deleted ones",
+        ["ReversalEntry.PartOfSpeechId"] = "normally from the list of the index, which isn't here",
+        ["Entry.Merged.IntoId"] = History,
+        ["Entry.Merged.CommitId"] = History,
+        ["Entry.Merged.Moved.Id"] = History,
+        ["Entry.FromMerged"] = History,
+        ["Entry.MergedHere"] = History,
+        ["Sense.Merged.IntoId"] = History,
+        ["Sense.Merged.CommitId"] = History,
+        ["Sense.Merged.Moved.Id"] = History,
+        ["Sense.FromMerged"] = History,
+        ["Sense.MergedHere"] = History,
+        ["ComplexFormComponent.FollowedSenseFrom"] = History,
         ["Sense.ExampleSentences"] = FilledWhenRead,
         ["Sense.Pictures.Id"] = OwnId,
         ["Sense.Pictures.MediaUri"] = File,
@@ -41,6 +56,7 @@ public class ReferencesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         ["CommentThread.Comments"] = FilledWhenRead,
         ["UserComment.PreviousCommentId"] = "the comment before it may be deleted, the answer stays",
         ["UserComment.AuthorId"] = "a user of Lexbox",
+        ["CustomFieldDefinition.ListId"] = "a list in FieldWorks, which isn't an object here",
         ["CustomView.EntryFields.FieldId"] = "a fixed name of a field",
         ["CustomView.SenseFields.FieldId"] = "a fixed name of a field",
         ["CustomView.ExampleFields.FieldId"] = "a fixed name of a field",
@@ -119,14 +135,13 @@ public class ReferencesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
                 await app.DataModel.AddChange(Guid.NewGuid(), change);
                 if (change.EntityId == created.EntityId) continue;
                 var snapshot = await app.DataModel.GetLatestSnapshotByObjectId(change.EntityId);
-                if (snapshot.EntityIsDeleted || !snapshot.References.Contains(created.EntityId)) continue;
-                wrong.Add($"{change.GetType().Name} adds a reference to a deleted {type.Name}");
-                break;
+                if (!snapshot.EntityIsDeleted && snapshot.References.Contains(created.EntityId))
+                    wrong.Add($"{change.GetType().Name} leaves a reference to a deleted {type.Name}");
             }
         }
 
         deleted.Should().Contain([typeof(Entry), typeof(Sense), typeof(PartOfSpeech), typeof(Publication)]);
-        wrong.Should().BeEmpty();
+        wrong.Distinct().Should().BeEmpty();
     }
 
     private static string? ProblemOf(Type type, Pointer pointer)

@@ -74,6 +74,45 @@ public partial class MigrationTests : IAsyncLifetime
         entries.Should().NotBeEmpty();
     }
 
+    /// <summary>What release 1 has on top of develop. Some migrations of later releases are dated before its last one.</summary>
+    private static readonly string[] Release1 = ["RemoveCommitHashChain", "NativeCommitIndexes", "ProjectedForeignKeysNoAction", "ComponentSenseWithoutForeignKey"];
+
+    /// <summary>Entity Framework applies what is missing whatever its date, so a migration can come after one that is dated later.</summary>
+    [Fact]
+    public async Task AProjectOfRelease1_GetsTheSameSchemaAsOneOfDevelop()
+    {
+        await _helper.InitializeAsync(RegressionTestHelper.RegressionVersion.v2, dbContext => dbContext.Database.MigrateAsync());
+        await using var ofRelease1 = new RegressionTestHelper("MigrationOrderTest");
+        await ofRelease1.InitializeAsync(RegressionTestHelper.RegressionVersion.v2, async dbContext =>
+        {
+            var migrator = dbContext.GetService<IMigrator>();
+            var all = dbContext.Database.GetMigrations().ToArray();
+            await migrator.MigrateAsync(all.Single(m => m.EndsWith("_AddPlugins")));
+            foreach (var migration in Release1.Select(name => all.Single(m => m.EndsWith($"_{name}"))))
+            {
+                // Only this one: the migrator would apply those between them too
+                var sql = migrator.GenerateScript(all[Array.IndexOf(all, migration) - 1], migration, MigrationsSqlGenerationOptions.NoTransactions);
+                await dbContext.Database.OpenConnectionAsync();
+                await using var command = dbContext.Database.GetDbConnection().CreateCommand();
+                command.CommandText = sql;
+                await command.ExecuteNonQueryAsync();
+            }
+            var last = all.Single(m => m.EndsWith($"_{Release1[^1]}"));
+            (await dbContext.Database.GetPendingMigrationsAsync()).Should().Contain(m => m.CompareTo(last) < 0);
+        });
+
+        (await Schema(ofRelease1)).Should().BeEquivalentTo(await Schema(_helper));
+        (await ofRelease1.Services.GetRequiredService<IMiniLcmApi>().GetEntries().ToArrayAsync())
+            .Should().BeEquivalentTo(await _helper.Services.GetRequiredService<IMiniLcmApi>().GetEntries().ToArrayAsync());
+
+        static async Task<string[]> Schema(RegressionTestHelper helper)
+        {
+            await using var dbContext = await helper.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+            (await dbContext.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
+            return await dbContext.Database.SqlQueryRaw<string>("SELECT type || ' ' || name || ' ' || coalesce(sql, '') AS Value FROM sqlite_schema").ToArrayAsync();
+        }
+    }
+
     [Theory]
     [InlineData(RegressionTestHelper.RegressionVersion.v1)]
     [InlineData(RegressionTestHelper.RegressionVersion.v2)]
