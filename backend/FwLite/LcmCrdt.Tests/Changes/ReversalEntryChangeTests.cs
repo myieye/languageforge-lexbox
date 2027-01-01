@@ -270,12 +270,13 @@ public class ReversalEntryChangeTests(ITestOutputHelper output) : IAsyncLifetime
     }
 
     [Fact]
-    public void ParentAndSensesCannotBePatched()
+    public async Task ParentAndSensesCannotBePatched()
     {
-        var parent = () => new JsonPatchChange<ReversalEntry>(Guid.NewGuid(), new JsonPatchDocument<ReversalEntry>().Replace(e => e.ParentId, Guid.NewGuid()));
-        parent.Should().Throw<NotSupportedException>();
-        var senses = () => new JsonPatchChange<ReversalEntry>(Guid.NewGuid(), new JsonPatchDocument<ReversalEntry>().Replace(e => e.SenseIds, []));
-        senses.Should().Throw<NotSupportedException>();
+        var entry = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", ParentId = Guid.NewGuid(), SenseIds = [Guid.NewGuid()] };
+        var before = entry.Copy();
+        await new JsonPatchChange<ReversalEntry>(entry.Id, new JsonPatchDocument<ReversalEntry>().Replace(e => e.ParentId, Guid.NewGuid())).ApplyChange(entry, null!);
+        await new JsonPatchChange<ReversalEntry>(entry.Id, new JsonPatchDocument<ReversalEntry>().Replace(e => e.SenseIds, [])).ApplyChange(entry, null!);
+        entry.Should().BeEquivalentTo(before);
     }
 
     [Fact]

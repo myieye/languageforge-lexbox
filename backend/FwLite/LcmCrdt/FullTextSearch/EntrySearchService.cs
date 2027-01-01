@@ -427,27 +427,32 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var searchRecords = entries.Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup));
         foreach (var chunk in searchRecords.Chunk(UpdateChunkSize))
         {
-            await DeleteSearchRecords([.. chunk.Select(r => r.Id)]);
+            await DeleteSearchRecords([.. chunk.Select(r => r.Id).Distinct()]);
+            var lastRow = await dbContext.Database.SqlQuery<long>($"SELECT coalesce((SELECT rowid FROM EntrySearchRecord ORDER BY rowid DESC LIMIT 1), 0) AS Value").SingleAsyncEF();
             await entrySearchRecordsTable.BulkCopyAsync(CopyOptions, chunk);
+            await RememberRows(dbContext, lastRow);
         }
-        foreach (var chunk in removed.Chunk(UpdateChunkSize))
+        foreach (var chunk in removed.Distinct().Chunk(UpdateChunkSize))
         {
             await DeleteSearchRecords(chunk);
         }
 
         async Task DeleteSearchRecords(Guid[] ids)
         {
-            // A delete by Id reads the whole full-text table, which can't have an index. The table where SQLite keeps
-            // its columns has one, IX_EntrySearchRecord_Id. They are c0, c1 and so on, and a newer app can have one more before Id.
-            var idColumn = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(dbContext.Database.SqlQuery<int>(
-                $"SELECT cid AS Value FROM pragma_table_info('EntrySearchRecord') WHERE name = 'Id'"));
-            var sql = $$"""
-                DELETE FROM EntrySearchRecord WHERE rowid IN
-                    (SELECT id FROM EntrySearchRecord_content WHERE c{{idColumn}} IN (SELECT value FROM json_each({0})))
-                """;
-            await dbContext.Database.ExecuteSqlRawAsync(sql, JsonSerializer.Serialize(ids.Select(id => id.ToString().ToUpperInvariant())));
+            // A delete by Id reads the whole full-text table, which can't have an index. EntrySearchRow says where each record should be.
+            // An older app doesn't keep that, so what isn't there is deleted by Id.
+            var json = JsonSerializer.Serialize(ids.Select(id => id.ToString().ToUpperInvariant()));
+            var deleted = await dbContext.Database.ExecuteSqlAsync($"""
+                DELETE FROM EntrySearchRecord WHERE Id IN (SELECT value FROM json_each({json}))
+                    AND rowid IN (SELECT RowId FROM EntrySearchRow WHERE EntryId IN (SELECT value FROM json_each({json})))
+                """);
+            await dbContext.Database.ExecuteSqlAsync($"DELETE FROM EntrySearchRow WHERE EntryId IN (SELECT value FROM json_each({json}))");
+            if (deleted < ids.Length) await entrySearchRecordsTable.Where(e => ids.Contains(e.Id)).DeleteAsync();
         }
     }
+
+    private static Task RememberRows(LcmCrdtDbContext dbContext, long after) =>
+        dbContext.Database.ExecuteSqlAsync($"INSERT OR REPLACE INTO EntrySearchRow SELECT Id, rowid FROM EntrySearchRecord WHERE rowid > {after}");
 
     public Task RegenerateEntrySearchTable()
     {
@@ -460,6 +465,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         await using var transaction = dbContext.Database.CurrentTransaction is null ? await dbContext.Database.BeginTransactionAsync() : null;
         var entrySearchRecordsTable = dbContext.GetTable<EntrySearchRecord>();
         await entrySearchRecordsTable.TruncateAsync();
+        await dbContext.Database.ExecuteSqlAsync($"DELETE FROM EntrySearchRow");
 
         var writingSystems = await dbContext.WritingSystemsOrdered.ToArrayAsync();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
@@ -470,6 +476,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
                 .AsQueryable()
                 .Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup))
                 .AsAsyncEnumerable());
+        await RememberRows(dbContext, 0);
         if (transaction is not null) await transaction.CommitAsync();
     }
 

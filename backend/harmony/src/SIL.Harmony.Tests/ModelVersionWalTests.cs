@@ -57,6 +57,27 @@ public class ModelVersionWalTests : DataModelTestBase
         DbContext.Snapshots.Count().Should().Be(20, "the upgrade was taken back");
     }
 
+    /// <summary>Another process can have the file open, and can be in the middle of a read</summary>
+    [Fact]
+    public async Task AnUpgradeWhileSomebodyReads_WorksAndDoesntWait()
+    {
+        await using var newApp = await Upgrade();
+        await using var other = new SqliteConnection(DbContext.Database.GetDbConnection().ConnectionString + ";Pooling=False");
+        await other.OpenAsync(TestContext.Current.CancellationToken);
+        await using var read = other.BeginTransaction(deferred: true);
+        await using var command = other.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM Snapshots";
+        command.Transaction = read;
+        (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).Should().Be(20L);
+
+        var upgrade = newApp.ModelVersionService.ReconcileModelVersions();
+
+        (await upgrade.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).FullRegeneration.Should().BeTrue();
+        new FileInfo(WalPath).Length.Should().BeGreaterThan(0, "the reader still needs it");
+        (await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)).Should().Be(20L);
+        DbContext.Snapshots.Count().Should().Be(20);
+    }
+
     [Fact]
     public async Task OpeningWithoutAnUpgrade_LeavesTheWriteAheadLogAlone()
     {

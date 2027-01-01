@@ -1,4 +1,5 @@
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Merging;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using LinqToDB;
@@ -122,11 +123,8 @@ public class CrdtReversalEntryApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
         return ReversalIndexReader.ToRows(ids, entries.Values, words.ToDictionary(w => w.SenseId), writingSystem);
     }
 
-    private async Task<Guid> FollowMerges(Guid senseId)
-    {
-        while (await dataModel.GetLatest<Sense>(senseId) is { DeletedAt: not null, Merged: { } merged }) senseId = merged.IntoId;
-        return senseId;
-    }
+    private ValueTask<Guid> FollowMerges(Guid senseId) => Merges.Follow(senseId, async id =>
+        await dataModel.GetLatest<Sense>(id) is { DeletedAt: not null, Merged: { } merged } ? merged.IntoId : null);
 
     private static async Task<ReversalEntry[]> GetVisible(MiniLcmRepository repo, IQueryable<ReversalEntry> query)
     {

@@ -335,7 +335,8 @@ public class SyncResultsProcessor(
             var changed = await dataModel.GetLatest<object>(id) as IObjectWithId;
             if (changed is not null) yield return changed;
             // It was merged here since, and what arrived went along
-            while (changed is IMergeable { DeletedAt: not null, Merged: { } merged })
+            HashSet<Guid> visited = [id];
+            while (changed is IMergeable { DeletedAt: not null, Merged: { } merged } && visited.Add(merged.IntoId))
             {
                 changed = await dataModel.GetLatest<IObjectWithId>(merged.IntoId);
                 if (changed is not null) yield return changed;
@@ -354,7 +355,8 @@ public class SyncResultsProcessor(
             // What it moved can have gone on from there with another merge
             if (change is UndoMergeChange<Entry>)
             {
-                for (var id = change.EntityId; await dataModel.GetBeforeCommit<Entry>(commit.Id, id) is { Merged.IntoId: var intoId }; id = intoId)
+                HashSet<Guid> visited = [change.EntityId];
+                for (var id = change.EntityId; await dataModel.GetBeforeCommit<Entry>(commit.Id, id) is { Merged.IntoId: var intoId } && visited.Add(intoId); id = intoId)
                 {
                     if (await dataModel.GetLatest<Entry>(intoId) is { } into) yield return into;
                 }
