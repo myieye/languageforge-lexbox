@@ -65,6 +65,8 @@ public class ConfigRegistrationTests
         foreach (var changeType in allChangeTypes[false])
         {
             if (_excludedChangeTypes.Contains(changeType)) continue;
+            // dynamic changes are emitted during replay and never stored, so they aren't registered
+            if (changeType.Namespace == typeof(LcmCrdt.Changes.Dynamic.CopiedDataReactions).Namespace) continue;
             registeredChangeTypes.Should().Contain(changeType,
                 $"All IChange types should be added in {nameof(LcmCrdtKernel)}.{nameof(LcmCrdtKernel.ConfigureCrdt)}, if not exclude it in this test");
         }

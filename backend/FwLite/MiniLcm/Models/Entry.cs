@@ -101,11 +101,15 @@ public record Entry : IObjectWithId<Entry>
 
     public Guid[] GetReferences()
     {
-        return [];
+        // PublishIn and ComplexFormTypes hold copies, so the entry references what they copy:
+        // a delete removes the copy, and a rename finds the entries whose copy it must update
+        return [..PublishIn.Select(p => p.Id), ..ComplexFormTypes.Select(t => t.Id)];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
+        PublishIn.RemoveAll(p => p.Id == id);
+        ComplexFormTypes.RemoveAll(t => t.Id == id);
     }
 }
 

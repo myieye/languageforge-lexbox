@@ -13,6 +13,7 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
 using LcmCrdt.Objects;
@@ -395,6 +396,11 @@ public static class LcmCrdtKernel
         // (see model versions below); the default Throw would stop every older client from syncing.
         config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
 
+        // An edit can arrive before the commit that created the object, e.g. when that is still on its author's device. It is
+        // stored, left out, and applied once the other commit is here; the default Throw would fail every sync until then.
+        // This needed no model version, because with Throw such an edit was never stored. Going back to Throw would need one.
+        config.MissingEntityHandling = MissingEntityHandling.Skip;
+
         // Released model versions must never change: list a new or modified change type in a new version.
         // A new change type other than a Delete or JsonPatch change also needs an instance in UseChangesTests.GetAllChanges().
         config.ModelVersionBuilder
@@ -470,7 +476,22 @@ public static class LcmCrdtKernel
                 .Change<EditPluginChange>()
                 .Change<DeleteChange<Plugin>>())
             // no new changes: repairs projects that lost edits an older app stored without being able to read them
-            .AddMajor(3, "Rebuild");
+            .AddMajor(3, "Rebuild")
+            // Copies of other entities follow their source: the listed changes copy from current state instead of
+            // their payload (a new link goes to where its sense is), entries reference what they copy, and CopiedDataReactions refresh stale copies.
+            // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
+            .AddMajor(4, "Keep copied data in sync", v => v
+                .Change<AddSemanticDomainChange>(invalidateFrom: 0)
+                .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
+                .Change<SetPartOfSpeechChange>(invalidateFrom: 0)
+                .Change<CreateSenseChange>(invalidateFrom: 0)
+                .Change<AddPublicationChange>(invalidateFrom: 0)
+                .Change<ReplacePublicationChange>(invalidateFrom: 0)
+                .Change<AddComplexFormTypeChange>(invalidateFrom: 0)
+                .Change<AddEntryComponentChange>(invalidateFrom: 0));
+
+        // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
+        CopiedDataReactions.Register(config.Reactions);
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration
