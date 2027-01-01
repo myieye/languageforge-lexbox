@@ -95,6 +95,24 @@ public class SeenCommitsTests : IAsyncLifetime
         (await Seen(_ann)).Should().BeEquivalentTo(expected);
     }
 
+    /// <summary>A sync can come between looking at the two and merging them. Nobody has decided about what it brought</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatArrivedSinceTheUserLooked_IsNotNamed(bool isInMeaning)
+    {
+        var seen = await SetNote(_ann, _source, "seen");
+        var (source, target) = ((await _ann.Api.GetEntry(_source.Id))!, (await _ann.Api.GetEntry(_target.Id))!);
+        if (isInMeaning) await _ben.Api.UpdateSense(_source.Id, _source.Senses[0].Id, new UpdateObjectInput<Sense>().Set(s => s.Gloss["en"], "arrived"));
+        else await _ben.Api.UpdateEntry(_source.Id, new UpdateObjectInput<Entry>().Set(e => e.LiteralMeaning["en"], new RichString("arrived", "en")));
+        var arrived = (await Commits(_ben))[^1].Id;
+        await _ann.DataModel.SyncWith(_ben.DataModel);
+
+        await _ann.Api.MergeEntries(source, target, target, new Dictionary<Guid, Guid> { [_source.Senses[0].Id] = _target.Senses[0].Id });
+
+        (await Seen(_ann)).Should().Contain(seen).And.NotContain(arrived);
+    }
+
     /// <summary>The edits are inside a change of another word there</summary>
     [Fact]
     public async Task ItNamesEditsThatAreInsideAnotherMergeOrAnUndo()

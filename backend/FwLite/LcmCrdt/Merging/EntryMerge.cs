@@ -40,6 +40,14 @@ public static class EntryMerge
         if (before.PartOfSpeechId != after.PartOfSpeechId) yield return new SetPartOfSpeechChange(before.Id, after.PartOfSpeechId);
     }
 
+    /// <param name="edits">from <see cref="Edits(Entry, Entry)"/> or <see cref="Edits(Sense, Sense)"/></param>
+    public static IEnumerable<string> FieldsOf(IEnumerable<IChange> edits) => edits.SelectMany(e => e switch
+    {
+        JsonPatchChange<Entry> { PatchDocument: var patch } => patch.Operations.Select(o => o.Path ?? ""),
+        JsonPatchChange<Sense> { PatchDocument: var patch } => patch.Operations.Select(o => o.Path ?? ""),
+        _ => [e.GetType().Name]
+    });
+
     /// <summary>Deletes an entry or sense with everything that was merged into it, as far as this device knows. A merge that comes to light later is undone</summary>
     public static async Task<IChange> Delete<T>(DataModel dataModel, Guid id) where T : class, IMergeable
     {
