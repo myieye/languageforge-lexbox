@@ -7,3 +7,4 @@
 - plants ok so far; PR texts pr.py (needs plants text, CI ids); stack pushed, CI ids in cis.sh. NEW from coordinator: notes-design37.md on origin/claude/lab-lane1-january-1, check (a) TakeAlong throws, (b) old app texts
 - (a)+(b) cured: /tmp/run/reader42/retry.py ROOT [407]; r42p on r42-407 has it uncommitted, tests green. next: docs, wide tests, lab r42, histories again on CI, PR texts (pr.py)
 - pushed 407 67ee2daef, lab 87460a7b6; CI 298 53098100775, 407 53102877206, lab 53102882772, histories 53102871985. PR texts: up_pr.sh 298text 407text histtext. Left: read CI, final PR text, delete branch lab-reader42-histories, worktrees r42p
+## FINAL: format final. #288 430e07dac, base f15ed46c1, #298 2d9a46200, #407 67ee2daef, all CI green; lab merged in b36 e8b21b16f. all 7036 again: 2120 kept 0 gone (53102871985). PR texts done. Worktree r42 left
