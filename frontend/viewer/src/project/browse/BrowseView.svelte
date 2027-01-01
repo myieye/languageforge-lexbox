@@ -81,9 +81,11 @@
       partOfSpeech,
     });
     if (!entry) return;
-    selectedId = entry.id;
+    // Opens it on a phone too when it was the last one: a meaning can be added to an existing word
+    masterDetailView?.select(entry.id);
   }
 
+  let masterDetailView: MasterDetailView | undefined = $state();
   let entriesList: EntriesList | undefined = $state();
 
   async function onClose() {
@@ -99,6 +101,7 @@
 </SidebarPrimaryAction>
 <ViewErrorBoundary class="flex flex-col h-full" title={$t`Browse view failed`}>
   <MasterDetailView
+    bind:this={masterDetailView}
     idParam={BrowseParam.EntryId}
     openParam={BrowseParam.EntryOpen}
     bind:selectedId

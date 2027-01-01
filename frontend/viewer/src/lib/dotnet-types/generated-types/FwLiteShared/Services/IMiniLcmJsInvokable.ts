@@ -16,6 +16,7 @@ import type {IFilterQueryOptions} from '../../MiniLcm/IFilterQueryOptions';
 import type {IIndexQueryOptions} from '../../MiniLcm/IIndexQueryOptions';
 import type {IEntry} from '../../MiniLcm/Models/IEntry';
 import type {IQueryOptions} from '../../MiniLcm/IQueryOptions';
+import type {IEntryOutline} from '../../MiniLcm/Models/IEntryOutline';
 import type {ISense} from '../../MiniLcm/Models/ISense';
 import type {IExampleSentence} from '../../MiniLcm/Models/IExampleSentence';
 import type {IWritingSystem} from '../../MiniLcm/Models/IWritingSystem';
@@ -51,6 +52,7 @@ export interface IMiniLcmJsInvokable
 	searchEntries(query: string, options?: IQueryOptions) : Promise<IEntry[]>;
 	getEntry(id: string) : Promise<IEntry | undefined>;
 	getEntriesByIds(ids: string[]) : Promise<IEntry[]>;
+	getEntryOutlines(offset: number, count: number) : Promise<IEntryOutline[]>;
 	getSense(entryId: string, id: string) : Promise<ISense | undefined>;
 	getPartOfSpeech(id: string) : Promise<IPartOfSpeech | undefined>;
 	getSemanticDomain(id: string) : Promise<ISemanticDomain | undefined>;
@@ -95,6 +97,11 @@ export interface IMiniLcmJsInvokable
 	createEntry(entry: IEntry, options: ICreateEntryOptions) : Promise<IEntry>;
 	updateEntry(before: IEntry, after: IEntry) : Promise<IEntry>;
 	deleteEntry(id: string) : Promise<void>;
+	mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: { [key:string]: string }) : Promise<IEntry>;
+	undoMergeEntries(mergedEntryId: string) : Promise<IEntry[]>;
+	getMergedInto(entryId: string) : Promise<string | undefined>;
+	getMergeCommit(entryId: string) : Promise<string | undefined>;
+	isMergeSynced(mergedEntryId: string) : Promise<boolean>;
 	createComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<IComplexFormComponent>;
 	deleteComplexFormComponent(complexFormComponent: IComplexFormComponent) : Promise<void>;
 	addComplexFormType(entryId: string, complexFormTypeId: string) : Promise<void>;

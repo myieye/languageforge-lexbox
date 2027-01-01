@@ -54,9 +54,11 @@ const MAX_SIMILAR_LENGTH_DELTA = 3;
 export function isSimilarWord(a: string, b: string): boolean {
   if (!a || !b) return false;
   const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  // Letters, because some scripts need two UTF-16 units for each
+  const length = [...shorter].length;
   // small words get a smaller allowance (their own length), so 'a' matches 'an' but not 'and'
-  const maxDelta = Math.min(shorter.length, MAX_SIMILAR_LENGTH_DELTA);
-  return longer.length - shorter.length <= maxDelta && longer.includes(shorter);
+  const maxDelta = Math.min(length, MAX_SIMILAR_LENGTH_DELTA);
+  return [...longer].length - length <= maxDelta && longer.includes(shorter);
 }
 
 const kindRank: Record<DuplicateCheckMatchKind, number> = {

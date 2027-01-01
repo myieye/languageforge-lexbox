@@ -1,3 +1,4 @@
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IMiniLcmJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMiniLcmJsInvokable';
 import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import type {ICustomView} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICustomView';
@@ -12,10 +13,13 @@ declare global {
       /** Toggle demo write feature and refetch project features. */
       setWrite: (write: boolean) => Promise<void>;
       setHasHardwareKeyboard: (value: boolean) => void;
+      setMerging: (offer: boolean, undo?: boolean) => Promise<void>;
       /** Create a custom view and refresh the app's list of views. */
       addCustomView: (customView: ICustomView) => Promise<ICustomView>;
       /** Change a custom view, as another device syncing an edit of it would. */
       updateCustomView: (customView: ICustomView) => Promise<ICustomView>;
+      /** The demo has no history until a test sets one. */
+      setHistoryService: (historyService: IHistoryServiceJsInvokable) => void;
       /** Gives the demo project data with this role (by default it has none, which counts as a manager). */
       setProjectRole: (role: UserProjectRole) => void;
     };

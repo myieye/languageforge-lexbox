@@ -17,6 +17,8 @@
   import {useIdleService} from '$lib/services/idle-service.svelte';
   import {useFeatures} from '$lib/services/feature-service';
   import {useProjectContext} from '$project/project-context.svelte';
+  import DuplicatesView from '$lib/merge/DuplicatesView.svelte';
+  import MergeView from '$lib/merge/MergeView.svelte';
   import MediaManagerView from '$lib/media-manager/MediaManagerView.svelte';
   import {onMount} from 'svelte';
   import {isFrameInThisDocument} from '$lib/utils/window-messages';
@@ -77,6 +79,14 @@
       <Route path="/dashboard">
         <DashboardView/>
       </Route>
+      {#if features.mergeEntries}
+        <Route path="/merge">
+          <MergeView/>
+        </Route>
+        <Route path="/duplicates">
+          <DuplicatesView/>
+        </Route>
+      {/if}
       <Route path="/activity">
         <ActivityView />
       </Route>

@@ -338,6 +338,20 @@ public class MiniLcmRepository(
         return [..entries];
     }
 
+    public async Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        return await dbContext.Database.InReadTransaction(async () =>
+        {
+            var page = Entries.OrderBy(e => e.Id).Skip(offset).Take(count);
+            var entries = await AsyncExtensions.ToArrayAsync(page.Select(e => new { e.Id, e.LexemeForm, e.CitationForm, e.MorphType }));
+            var pageIds = page.Select(e => e.Id);
+            var senses = (await AsyncExtensions.ToArrayAsync(dbContext.Senses.ToLinqToDB()
+                .Where(s => pageIds.Contains(s.EntryId))
+                .Select(s => new { s.EntryId, s.Gloss, s.PartOfSpeechId }))).ToLookup(s => s.EntryId, s => new SenseOutline(s.Gloss, s.PartOfSpeechId));
+            return entries.Select(e => new EntryOutline(e.Id, e.LexemeForm, e.CitationForm, e.MorphType, [.. senses[e.Id]])).ToArray();
+        });
+    }
+
     // Not LoadWith on the entry query: linq2db copies the whole filtered and sorted entry query into each LoadWith
     // child query, so every new filter/sort/search shape took 1-2 s to build. These queries have one shape each.
     private async Task LoadEntryChildren(IReadOnlyCollection<Entry> entries)
@@ -368,6 +382,9 @@ public class MiniLcmRepository(
 
     public async Task<Guid[]> GetEntryAndSenseIds() => await AsyncExtensions.ToArrayAsync(
         dbContext.Entries.ToLinqToDB().Select(e => e.Id).Concat(dbContext.Senses.ToLinqToDB().Select(s => s.Id)));
+
+    public async Task<bool> IsCommitSynced(Guid commitId) =>
+        (await EntityFrameworkQueryableExtensions.SingleOrDefaultAsync(((ICrdtDbContext)dbContext).Commits.AsNoTracking(), c => c.Id == commitId))?.SyncDate() is not null;
 
     /// <summary>For <see cref="MergeChange{T}.SeenCommits"/>. Another merge, or an undo, can have edits of them inside it</summary>
     public async Task<(Guid CommitId, int ModelVersion)[]> GetCommitsThatEdited(IEnumerable<Guid> entryAndSenseIds) =>

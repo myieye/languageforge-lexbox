@@ -2,6 +2,7 @@ import {getContext, setContext} from 'svelte';
 
 import type {IPreferencesService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services';
 import {StorageProp} from './storage-prop.svelte';
+import {StoredList} from './stored-list.svelte';
 import {usePreferencesService} from '$lib/services/service-provider';
 
 const projectStorageContextKey = Symbol('project-storage');
@@ -33,6 +34,7 @@ class ProjectStorageProp extends StorageProp {
 }
 
 export class ProjectStorage {
+  #duplicateDecisions?: StoredList;
   readonly currentView: ProjectStorageProp;
   readonly entryListViewMode: ProjectStorageProp;
   readonly dictionaryPreview: ProjectStorageProp;
@@ -40,12 +42,17 @@ export class ProjectStorage {
   readonly tasksHelpDismissed: ProjectStorageProp;
   readonly searchMatchDiacritics: ProjectStorageProp;
 
-  constructor(projectCode: string, backend: IPreferencesService) {
+  constructor(private readonly projectCode: string, private readonly backend: IPreferencesService) {
     this.currentView = new ProjectStorageProp(projectCode, 'currentView', backend);
     this.entryListViewMode = new ProjectStorageProp(projectCode, 'entryListViewMode', backend);
     this.dictionaryPreview = new ProjectStorageProp(projectCode, 'dictionaryPreview', backend);
     this.recentTasks = new ProjectStorageProp(projectCode, 'recentTasks', backend);
     this.tasksHelpDismissed = new ProjectStorageProp(projectCode, 'tasksHelpDismissed', backend);
     this.searchMatchDiacritics = new ProjectStorageProp(projectCode, 'searchMatchDiacritics', backend);
+  }
+
+  /** Only read when somebody looks for duplicates */
+  get duplicateDecisions(): StoredList {
+    return this.#duplicateDecisions ??= new StoredList(`project:${this.projectCode}:duplicateDecisions`, this.backend);
   }
 }

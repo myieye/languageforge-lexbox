@@ -64,8 +64,12 @@
   {#if badge === 'added'}
     <!-- The badges' text says what the color does, so neither relies on the other -->
     <Badge variant="outline" class={cn(addedTint, 'border-transparent align-middle')}>{$t`Added`}</Badge>
+  {:else if badge === 'restored'}
+    <Badge variant="outline" class={cn(addedTint, 'border-transparent align-middle')}>{$t`Restored`}</Badge>
   {:else if badge === 'deleted'}
     <Badge class="align-middle" variant="destructive">{$t`Deleted`}</Badge>
+  {:else if badge === 'merged'}
+    <Badge class="align-middle" variant="outline">{$t`Merged`}</Badge>
   {:else if badge === 'removed'}
     <Badge class="align-middle" variant="destructive">{$t`Removed`}</Badge>
   {:else if badge === 'moved'}

@@ -10,7 +10,21 @@ export function useSaveHandler(): SaveHandler {
 
 export class SaveHandler {
   currentEvent: SaveEvent = $state({ status: 'saved-to-disk'});
-  async handleSave<T>(saveAction: () => Promise<T> ): Promise<T> {
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
+  #running = new Set<Promise<unknown>>();
+
+  /** When every save that was started is done, whether it worked or not */
+  async settled(): Promise<void> {
+    while (this.#running.size) await Promise.allSettled(this.#running);
+  }
+
+  handleSave<T>(saveAction: () => Promise<T> ): Promise<T> {
+    const save = this.#save(saveAction).finally(() => this.#running.delete(save));
+    this.#running.add(save);
+    return save;
+  }
+
+  async #save<T>(saveAction: () => Promise<T> ): Promise<T> {
     this.currentEvent = { saving: true };
     let threw = false;
     try {

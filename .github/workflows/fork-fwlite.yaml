@@ -77,8 +77,12 @@ jobs:
         run: dotnet test FwLiteCore.slnf --logger GitHubActions --no-build -p:BuildAndroid=false --filter "Category!=Benchmark"
 
   viewer-ui-tests:
-    name: Viewer UI tests and build
+    name: Viewer UI tests (${{ matrix.shard }}/2)
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -100,6 +104,7 @@ jobs:
         run: |
           pnpm install
       - name: Ensure all i18n strings have been extracted
+        if: matrix.shard == 1
         working-directory: frontend/viewer
         shell: bash
         run: |
@@ -146,8 +151,9 @@ jobs:
         working-directory: frontend/viewer
         # --reporter replaces the config's CI reporters: the Argos upload there needs an
         # Argos project for this fork, which doesn't exist (visual review happens upstream)
-        run: task test:ui-standalone -- --reporter=list
+        run: task test:ui-standalone -- --reporter=list --shard=${{ matrix.shard }}/2
       - name: Build viewer
+        if: matrix.shard == 1
         working-directory: frontend/viewer
         run: pnpm run build
 

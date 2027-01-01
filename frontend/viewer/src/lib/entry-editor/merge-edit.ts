@@ -37,6 +37,11 @@ export function mergeEdits<T>(edits: Edit<T>[], current: T): {merged: T; conflic
   };
 }
 
+/** What `current` was without these edits, where nothing changed it since. They can be in any order. */
+export function undoEdits<T>(edits: Edit<T>[], current: T): T {
+  return edits.reduce((result) => edits.reduceRight((r, {before, after}) => mergeEdit(after, before, r).merged, result), current);
+}
+
 /** Not every edit builds on the one before: it may have been made where that one wasn't shown. */
 function joinEdits<T>(edits: Edit<T>[]): Edit<T>[] {
   const joined: Edit<T>[] = [];
@@ -92,6 +97,29 @@ function mergeLists(before: Item[], after: Item[], current: Item[], conflicts: C
   }
   if (wasReordered && order(after, current) !== order(current, after)) conflicts.push({texts: [], deleted: false});
   return merged;
+}
+
+/**
+ * What an edit is compared with once `current` was loaded while something was being typed: `current`, but where `shown`
+ * differs from it, so where it was typed, what was there `before` the typing.
+ */
+export function keepStart<T>(before: T, shown: T, current: T): T {
+  return startOf(before, shown, current) as T;
+}
+
+function startOf(before: unknown, shown: unknown, current: unknown): unknown {
+  if (same(shown, current)) return current;
+  if (isList(before) && isList(shown) && isList(current)) {
+    return current.map((item) => {
+      const [old, onScreen] = [find(before, item), find(shown, item)];
+      return old && onScreen ? startOf(old, onScreen, item) : item;
+    });
+  }
+  if (isObject(before) && isObject(shown) && isObject(current)) {
+    const keys = new Set([...Object.keys(current), ...Object.keys(before), ...Object.keys(shown)]);
+    return Object.fromEntries([...keys].map((key) => [key, startOf(before[key], shown[key], current[key])]));
+  }
+  return before;
 }
 
 const NOT_TYPED_TEXT =

@@ -108,6 +108,15 @@ export class EventBus {
     });
   }
 
+  /** Not tied to a component's lifecycle: the caller must call the returned unsubscribe. */
+  public onProjectEntriesChanged(projectCode: string, callback: (event: IEntriesChangedEvent) => void): () => void {
+    return this.onEvent(event => {
+      if (isProjectEvent(event) && event.project.name === projectCode && isEntriesChangedEvent(event.event)) {
+        callback(event.event);
+      }
+    });
+  }
+
   public getLastEvent<T extends IFwEvent>(projectCode: string, eventType: FwEventType): T | undefined {
     return this._lastEventCache[projectCode]?.[eventType] as T;
   }

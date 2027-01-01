@@ -16,5 +16,6 @@ export interface IFwLiteConfig
 	edition: number;
 	updateCheckCondition: number;
 	updateCheckInterval: unknown;
+	offerMergingInCrdtProjects: boolean;
 }
 /* eslint-enable */

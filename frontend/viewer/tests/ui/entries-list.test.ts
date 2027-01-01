@@ -47,7 +47,7 @@ test.describe('EntriesList', () => {
       await expect(projectPage.entriesList.skeletons).toHaveCount(0);
     });
 
-    test('large scroll jump loads new entries and preserves unloaded entries', async () => {
+    test('large scroll jump loads new entries and preserves unloaded entries', async ({page}) => {
       await expect(projectPage.entriesList.entryRows.first()).toBeVisible();
       await projectPage.entriesList.waitForSkeletonsToResolve();
 
@@ -70,12 +70,23 @@ test.describe('EntriesList', () => {
         expect(skeletonCount).toBeLessThan(3);
       }).toPass({timeout: 5000});
 
+      // Hold back loads, or a slow browser only gets to look once the skeletons are gone
+      await page.evaluate(() => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const getEntries = api.getEntries.bind(api);
+        const released = new Promise<void>(resolve => Object.assign(window, {releaseLoads: resolve}));
+        api.getEntries = async (...args) => {
+          await released;
+          return getEntries(...args);
+        };
+      });
+
       // Scroll back to middle (should show skeletons then load)
       await projectPage.entriesList.scrollToPercent(0.5);
 
-      // Middle was not loaded yet - verify skeletons appear briefly
-      await projectPage.page.waitForTimeout(100);
+      // Middle was not loaded yet
       await expect(projectPage.entriesList.skeletons.first()).toBeVisible();
+      await page.evaluate(() => (window as unknown as {releaseLoads: () => void}).releaseLoads());
 
       // Eventually loads content
       await expect(async () => {

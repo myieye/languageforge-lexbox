@@ -77,10 +77,20 @@
 </script>
 
 <!--
+Notifications wait while the app is in the background and, like under the mouse, while the keyboard is in one:
+sonner only knows about the mouse.
+
 Prevent dialogs from disabling clicking on toasts
 and prevent those clicks from dismissing the dialog.
 -->
 <Toaster
   class="pointer-events-auto"
   onpointerdown={e => {e.stopPropagation();}}
+  pauseWhenPageIsHidden
+  onfocusin={e => {
+    if ((e.target as Element).matches(':focus-visible')) e.currentTarget.dispatchEvent(new MouseEvent('mouseenter'));
+  }}
+  onfocusout={e => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.dispatchEvent(new MouseEvent('mouseleave', {clientX: -9}));
+  }}
 />

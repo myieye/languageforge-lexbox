@@ -148,6 +148,24 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
         ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
     }
 
+    /// <summary>A merge touches much that its commit doesn't name, and links that it drops have the same entry at both ends</summary>
+    public async Task AMergeAndItsUndo_CanBeOpened_AndSoCanWhatTheyMoved()
+    {
+        var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
+        var (senseId, intoId) = (await CreateSense(sourceId, "a", 1), await CreateSense(targetId, "b", 1));
+        var links = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        await DataModel.AddChanges(ClientId, [new AddEntryComponentChange(links[0], 1, sourceId, targetId), new AddEntryComponentChange(links[1], 1, otherId, sourceId),
+            new AddVariantChange(links[2], targetId, sourceId, senseId)], Meta());
+        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Entry>(sourceId, targetId, [new(senseId, intoId)]), new MergeChange<Sense>(senseId, intoId)], Meta());
+        var undo = await DataModel.AddChanges(ClientId, [new UndoMergeChange<Entry>(sourceId), new UndoMergeChange<Sense>(senseId)], Meta());
+
+        ((Entry)(await Service.LoadChangeContext(merge.Id, 0)).Snapshot!).DeletedAt.Should().NotBeNull();
+        ((Sense)(await Service.LoadChangeContext(merge.Id, 1)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
+        ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
+        ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
+        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id).ToArrayAsync()).Should().NotBeEmpty();
+    }
+
     /// <summary>Somebody moved the meaning into the word that links to it</summary>
     [Theory]
     [InlineData(false)]
@@ -165,24 +183,6 @@ public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
 
         context.CurrentSnapshot!.DeletedAt.Should().BeNull();
         context.AffectedEntries.Select(e => e.Id).Should().Equal(entryId);
-    }
-
-    /// <summary>A merge touches much that its commit doesn't name, and links that it drops have the same entry at both ends</summary>
-    public async Task AMergeAndItsUndo_CanBeOpened_AndSoCanWhatTheyMoved()
-    {
-        var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
-        var (senseId, intoId) = (await CreateSense(sourceId, "a", 1), await CreateSense(targetId, "b", 1));
-        var links = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
-        await DataModel.AddChanges(ClientId, [new AddEntryComponentChange(links[0], 1, sourceId, targetId), new AddEntryComponentChange(links[1], 1, otherId, sourceId),
-            new AddVariantChange(links[2], targetId, sourceId, senseId)], Meta());
-        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Entry>(sourceId, targetId, [new(senseId, intoId)]), new MergeChange<Sense>(senseId, intoId)], Meta());
-        var undo = await DataModel.AddChanges(ClientId, [new UndoMergeChange<Entry>(sourceId), new UndoMergeChange<Sense>(senseId)], Meta());
-
-        ((Entry)(await Service.LoadChangeContext(merge.Id, 0)).Snapshot!).DeletedAt.Should().NotBeNull();
-        ((Sense)(await Service.LoadChangeContext(merge.Id, 1)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
-        ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
-        ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
-        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id).ToArrayAsync()).Should().NotBeEmpty();
     }
 
     [Fact]

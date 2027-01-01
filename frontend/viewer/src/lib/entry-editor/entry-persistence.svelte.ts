@@ -2,11 +2,8 @@ import {useMiniLcmApi} from '$lib/services/service-provider';
 import {useSaveHandler} from '$lib/services/save-event-service.svelte';
 import {type Getter, watch} from 'runed';
 import type {IEntry, IExampleSentence, ISense} from '$lib/dotnet-types';
-import type {ReadonlyDeep, WritableDeep} from 'type-fest';
-
-export function copy<T>(value: T): WritableDeep<T> {
-  return JSON.parse(JSON.stringify(value)) as WritableDeep<T>;
-}
+import type {ReadonlyDeep} from 'type-fest';
+import {copy} from './copy';
 
 export class EntryPersistence {
   api = useMiniLcmApi();
