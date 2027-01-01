@@ -51,13 +51,15 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         var results = await device.DataModel.SyncWith(server.DataModel);
         var late = isOldApp ? new([], []) : await device.GetService<LateEditsOfMerged>().TakeAlong(results.MissingFromLocal, results.MissingFromRemote, withUndated: true);
         if (late.ChangedEntryIds.Length > 0) await device.DataModel.SyncWith(server.DataModel);
-        await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        await device.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow, results.MissingFromLocal.Concat(results.MissingFromRemote).Select(c => c.Id));
         return late.Edits;
     }
 
     private record Words(Guid Merged, Guid Combined, Guid CombinedExample, Guid Moved, Guid Into, Guid IntoSense, Guid Third, Guid Thread);
 
     private static readonly Guid Pos = Guid.NewGuid(), Domain = Guid.NewGuid(), Publication = Guid.NewGuid();
+    private static readonly Guid EntryField = CustomFieldDefinition.MakeId(CustomFieldClass.Entry, CustomFieldType.RichMultiText, "e");
+    private static readonly Guid SenseField = CustomFieldDefinition.MakeId(CustomFieldClass.Sense, CustomFieldType.RichMultiText, "s");
 
     private static RichString Text(string text) => new(text, "en");
 
@@ -75,6 +77,11 @@ public class LateWorkOnMergedTests : IAsyncLifetime
             LexemeForm = { ["en"] = "into" }, CitationForm = withTexts ? new() { ["en"] = "own" } : new(), Note = Own("own"), LiteralMeaning = Own("own"),
             Senses = [new() { Id = Guid.NewGuid(), Gloss = { ["en"] = "own" }, Definition = Own("own") }],
         });
+        if (withTexts)
+        {
+            await api.SetCustomFieldTexts<Entry>(merged.Id, merged.Id, [new(EntryField, "en", Text("old"))]);
+            await api.SetCustomFieldTexts<Entry>(into.Id, into.Id, [new(EntryField, "en", Text("own"))]);
+        }
         var third = await api.CreateEntry(new Entry { LexemeForm = { ["en"] = Late + " third" } });
         var thread = await api.CreateCommentThread(new() { Id = Guid.NewGuid(), SubjectId = merged.Id, SubjectType = SubjectType.Entry }, new() { Id = Guid.NewGuid(), Text = "comment" });
         return new(merged.Id, merged.Senses[0].Id, merged.Senses[0].ExampleSentences[0].Id, merged.Senses[1].Id, into.Id, into.Senses[0].Id, third.Id, thread.Id);
@@ -103,9 +110,11 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         ["citation form"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.CitationForm["en"], Late)),
         ["lexeme form"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.LexemeForm["en"], Late)),
         ["recording of the word"] = (api, w) => Edit(api, w.Merged, u => u.Set(e => e.LexemeForm[Audio], new MediaUri(Guid.NewGuid(), Late).ToString())),
+        ["custom field of the word"] = (api, w) => api.SetCustomFieldTexts<Entry>(w.Merged, w.Merged, [new(EntryField, "en", Text(Late))]),
         ["gloss, combined meaning"] = (api, w) => EditSense(api, w.Merged, w.Combined, u => u.Set(s => s.Gloss["en"], Late)),
         ["definition, combined meaning"] = (api, w) => EditSense(api, w.Merged, w.Combined, u => u.Set(s => s.Definition["en"], Text(Late))),
         ["part of speech, combined meaning"] = (api, w) => api.SetSensePartOfSpeech(w.Combined, Pos),
+        ["custom field, combined meaning"] = (api, w) => api.SetCustomFieldTexts<Sense>(w.Merged, w.Combined, [new(SenseField, "en", Text(Late))]),
         ["gloss, other meaning"] = (api, w) => EditSense(api, w.Merged, w.Moved, u => u.Set(s => s.Gloss["en"], Late)),
         ["new meaning"] = (api, w) => api.CreateSense(w.Merged, new() { Id = Guid.NewGuid(), Gloss = { ["en"] = Late } }),
         ["new example, combined meaning"] = (api, w) => api.CreateExampleSentence(w.Merged, w.Combined, new() { Id = Guid.NewGuid(), Sentence = { ["en"] = Text(Late) } }),
@@ -118,6 +127,7 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         ["reply to a comment"] = (api, w) => api.AddUserComment(w.Thread, new() { Id = Guid.NewGuid(), Text = Late }),
         ["component link"] = (api, w) => api.CreateComplexFormComponent(new() { ComplexFormEntryId = w.Merged, ComponentEntryId = w.Third }),
         ["variant link"] = (api, w) => api.CreateVariant(new() { VariantEntryId = w.Third, MainEntryId = w.Merged }),
+        ["reviewed mark"] = async (api, w) => await api.MarkReviewed([new(w.Merged, (await api.GetEntryWithReview(w.Merged))!.Review.Seen)]),
     };
 
     public enum Order
@@ -137,6 +147,9 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         await _server.Api.CreatePartOfSpeech(new() { Id = Pos, Name = { ["en"] = Late } });
         await _server.Api.CreateSemanticDomain(new() { Id = Domain, Code = Late, Name = { ["en"] = Late } });
         await _server.Api.CreatePublication(new() { Id = Publication, Name = { ["en"] = Late } });
+        await _server.DataModel.AddChanges(Guid.NewGuid(), [
+            new CreateCustomFieldDefinitionChange(EntryField, CustomFieldClass.Entry, CustomFieldType.RichMultiText, "e", "e", null, -1, null, null, true),
+            new CreateCustomFieldDefinitionChange(SenseField, CustomFieldClass.Sense, CustomFieldType.RichMultiText, "s", "s", null, -1, null, null, true)]);
         (_ann, _ben) = (await AddDevice(_server), await AddDevice(_server));
         // Comments need an author
         foreach (var device in new[] { _ann, _ben }) await device.GetService<CurrentProjectService>().UpdateLastUser("Name", "id");
@@ -179,8 +192,8 @@ public class LateWorkOnMergedTests : IAsyncLifetime
             var told = await Sync(second, _server);
             await Sync(first, _server);
             var because = $"{name}, with texts there before: {withTexts}";
-            // Another form isn't a second headword
-            (await Where(_ben.Api, words)).Should().Be(name == "lexeme form" ? "hidden" : "other word", because);
+            // Another form isn't a second headword, and who checked the one word hasn't seen both
+            (await Where(_ben.Api, words)).Should().Be(name is "lexeme form" or "reviewed mark" ? "hidden" : "other word", because);
             (await Where(_ann.Api, words)).Should().Be(await Where(_ben.Api, words), because);
             if (name == "lexeme form") told.Should().ContainSingle().Which.Should().BeEquivalentTo(new LateEdits(words.Merged, words.Into, withTexts ? "old" : Late, false, [new(LeftOutEditKind.LexemeForm, Late)]), because);
             else if (told.Length > 0) told.Should().ContainSingle(because).Which.Should().Match<LateEdits>(l => l.TakenAlong && l.LeftOut.Length == 0 && l.EntryId == words.Into && l.MergedEntryId == words.Merged, because);
@@ -906,16 +919,22 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         (isInMeaning ? into.Senses.Single(s => s.Id == words.IntoSense).Gloss["en"] : into.Note["en"].GetPlainText()).Should().Contain(Late);
     }
 
-    /// <summary>A merge of two meanings by itself, as FieldWorks makes them, says what was seen too. What it did with their texts comes with the sync</summary>
+    /// <summary>The same for a custom text, where she left out what she saw</summary>
     [Fact]
-    public async Task WhatWasInAMeaningBeforeItWasCombinedByItself_IsNotTakenAlong()
+    public async Task ACustomTextThatArrivedAfterSheLooked_IsTakenAlong()
     {
         await CreateDevices();
         var words = await CreateSharedWords();
-        await EditSense(_ann.Api, words.Merged, words.Combined, u => u.Set(s => s.Gloss["en"], "left out"));
-        await _ann.GetService<CrdtMergeApi>().SubmitCombineSenses(words.Combined, words.IntoSense);
-        (await Sync(_ann, _server)).Should().BeEmpty();
-        (await _ann.Api.GetSense(words.Into, words.IntoSense))!.Gloss["en"].Should().Be("own");
+        await _ann.Api.SetCustomFieldTexts<Entry>(words.Merged, words.Merged, [new(EntryField, "en", Text("seen"))]);
+        await SyncAll();
+        var (source, target) = ((await _ann.Api.GetEntry(words.Merged))!, (await _ann.Api.GetEntry(words.Into))!);
+        source.CustomFields.Should().NotBeNull();
+        await _ben.Api.SetCustomFieldTexts<Entry>(words.Merged, words.Merged, [new(EntryField, "en", Text(Late))]);
+        await Sync(_ben, _server);
+        await Sync(_ann, _server);
+        await _ann.Api.MergeEntries(source, target, target, customTextsChosen: true);
+        await SyncAll();
+        (await _ben.Api.GetEntry(words.Into))!.CustomFields!.Texts[EntryField]["en"].GetPlainText().Should().Be(Late);
     }
 
     /// <summary>The sync says that it worked, and the commits get their date. The next one has nothing new to send or receive</summary>
@@ -1138,12 +1157,8 @@ public class LateWorkOnMergedTests : IAsyncLifetime
         {
             if (await api.GetEntry(id) is not { } entry) return false;
             if (JsonSerializer.Serialize(entry).Contains(Late)) return true;
-            if (await api.GetCommentThreads(SubjectType.Entry, id, includeComments: true).AnyAsync(HasComment)) return true;
-            foreach (var sense in entry.Senses)
-            {
-                if (await api.GetCommentThreads(SubjectType.Sense, sense.Id, includeComments: true).AnyAsync(HasComment)) return true;
-            }
-            return false;
+            if (JsonSerializer.Serialize(await api.GetEntryComments(id)).Contains(Late)) return true;
+            return (await api.GetEntryWithReview(id))!.Review.ReviewedAt is not null;
         }
     }
 }

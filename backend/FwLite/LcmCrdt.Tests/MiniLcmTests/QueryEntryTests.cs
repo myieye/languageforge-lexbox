@@ -11,10 +11,6 @@ public class QueryEntryTests : QueryEntryTestsBase
         return api;
     }
 
-    }
-
-        // Written to the table directly, where custom fields are never null
-        var entries = ids.Select(id => new Entry { Id = id, LexemeForm = { ["en"] = faker.Name.FirstName() }, CustomFields = new() }).ToArray();
     [Fact]
     public async Task SearchEntries_DoesNotMatchAudioWritingSystemValues()
     {

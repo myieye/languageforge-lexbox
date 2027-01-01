@@ -48,7 +48,7 @@ public class UnresolvedMediaSyncTests : IAsyncLifetime
     public UnresolvedMediaSyncTests()
     {
         _fixture = SyncFixture.Create("unresolved-media-" + Guid.NewGuid().ToString("N")[..8], nameof(UnresolvedMediaSyncTests),
-            services => services.AddSingleton<IMediaAdapter>(_files));
+            configureServices: services => services.AddSingleton<IMediaAdapter>(_files));
     }
 
     /// <summary>Like the server's: what has a row in the Files table has a path, whether the file is there or not</summary>

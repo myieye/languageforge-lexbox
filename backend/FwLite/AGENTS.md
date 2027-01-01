@@ -229,7 +229,7 @@ This orchestrates the bidirectional sync:
    - If snapshot is generated from wrong source, future syncs will be wrong
 
 2. **Order of sync operations matters**
-   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → VariantTypes → MorphTypes → Entries
+   - CustomFieldDefinitions → WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → VariantTypes → MorphTypes → Entries → ReversalEntries
    - Entries depend on the others; sync them after those
    - Reversal entries go one way, FieldWorks → CRDT, and come last: the entry sync still deletes senses they link to.
      An index that can't be read keeps its entries in the CRDT (`FwDataMiniLcmApi.ReadReversalEntries`)

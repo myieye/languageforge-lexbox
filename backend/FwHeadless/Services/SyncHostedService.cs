@@ -401,6 +401,11 @@ public class SyncWorker(
                 ? await ImportFwData(miniLcmApi, fwdataApi)
                 : await MergeInFork(crdtProject, fwdataApi, projectSnapshot, projectCode);
         }
+        catch (CustomFieldsDifferException e)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, e.Message);
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
+        }
         catch (ServerNeedsUpdateException e)
         {
             return ServerNeedsUpdate(e);
@@ -449,11 +454,11 @@ public class SyncWorker(
                 {
                     var forkDbContextFactory = fork.Services.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>();
                     await PendingMergeService.WriteSentToFieldWorks(fwDataProject, await SentToFieldWorks.OfFork(forkDbContextFactory));
-                    pendingMerge = await pendingMergeService.Start(fork.Api, fwDataProject);
+                    pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi);
                 });
-                beforeSave: async () => pendingMerge = await pendingMergeService.Start(fork.Api, fwdataApi));
 
-        logger.LogInformation("{ImportOrSync} result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}, RefusedMerges: {RefusedMerges}",
+            logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}, RefusedMerges: {RefusedMerges}",
+                result.CrdtChanges, result.FwdataChanges, result.RefusedMerges);
 
             // Save only queues the write. Closing waits for it, so that Send/Receive doesn't read or replace a file that is still being written.
             // Throws if saving failed: then nothing may be sent, and the snapshot must stay as it was.
@@ -473,9 +478,6 @@ public class SyncWorker(
             */
         }
         if (pendingMerge is null) throw new InvalidOperationException("The merge was saved without being recorded");
-            logger.LogInformation("Sync result, CrdtChanges: {CrdtChanges}, FwdataChanges: {FwdataChanges}", result.CrdtChanges, result.FwdataChanges);
-            result.FwdataChanges,
-            result.RefusedMerges);
 
         // If it fails from here on, the merge stays pending, and the next sync finishes it.
         // Whether there is something to send doesn't depend on FwdataChanges, because a change that isn't counted would never be sent.

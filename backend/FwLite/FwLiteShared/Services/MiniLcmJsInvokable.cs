@@ -500,7 +500,7 @@ public class MiniLcmJsInvokable(
     [JSInvokable]
     public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, Dictionary<Guid, Guid> combinedSenses)
     {
-        return Save(() => _wrappedApi.MergeEntries(source, target, result, combinedSenses));
+        return Save(() => _wrappedApi.MergeEntries(source, target, result, combinedSenses, customTextsChosen: true));
     }
 
     [JSInvokable]

@@ -45,7 +45,7 @@ public class MergedTextsTests
         static Sense Of(string text) => new() { Id = Guid.NewGuid(), Gloss = { ["en"] = text }, Definition = new() { ["en"] = new RichString(text, "en") } };
         var (own, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite, mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData, Of(edited)));
+        MergedTexts.CarryOver(new(own, Of(edited), mergedInLite, mergedInLite), new MergedTexts.Target<Sense>(own, Of(merged), fwData, Of(edited)), new HashSet<Guid>());
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
@@ -96,7 +96,7 @@ public class MergedTextsTests
         };
         var (into, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(Of("cat"), Of(edited), isMergedToo), new MergedTexts.Target<Sense>(into, Of(merged), fwData, into));
+        MergedTexts.CarryOver(new(Of("cat"), Of(edited), isMergedToo), new MergedTexts.Target<Sense>(into, Of(merged), fwData, into), new HashSet<Guid>());
 
         fwData.Gloss["en"].Should().Be(expected);
         fwData.Definition["en"].GetPlainText().Should().Be(expected);
@@ -116,7 +116,7 @@ public class MergedTextsTests
         };
         var (into, fwData) = (Of(before), Of(merged));
 
-        MergedTexts.CarryOver(new(Of("cat"), Of(edited), true, true), new MergedTexts.Target<Sense>(into, Of(merged), fwData, into));
+        MergedTexts.CarryOver(new(Of("cat"), Of(edited), true, true), new MergedTexts.Target<Sense>(into, Of(merged), fwData, into), new HashSet<Guid>());
 
         fwData.Gloss["en"].Should().Be(edited);
         fwData.Definition["en"].GetPlainText().Should().Be(edited);
@@ -176,7 +176,7 @@ public class MergedTextsTests
         var fwData = Of(current);
         Sense[] sources = [Of("cat"), Of("cow")];
 
-        MergedTexts.KeepFirstTexts(sources, mergedInLite ? sources : [], new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(edited)))
+        MergedTexts.KeepFirstTexts(sources, mergedInLite ? sources : [], new MergedTexts.Target<Sense>(Of(before), Of(merged), fwData, Of(edited)), new HashSet<Guid>())
             .Should().Be(expected != current);
 
         (fwData.Gloss.Values.TryGetValue("en", out var gloss) ? gloss : null).Should().Be(expected);
@@ -190,7 +190,7 @@ public class MergedTextsTests
         static Entry Of(string text) => new() { Id = Guid.NewGuid(), Note = text == "" ? [] : new() { ["en"] = new RichString(text, "en") } };
         var (cat, cow, fwData) = (Of("cat"), Of("cow"), Of("cow; cat"));
 
-        MergedTexts.KeepFirstTexts([cat, cow], [cow], new MergedTexts.Target<Entry>(Of(""), Of("cow; cat"), fwData, Of("cat food for a cow"))).Should().BeTrue();
+        MergedTexts.KeepFirstTexts([cat, cow], [cow], new MergedTexts.Target<Entry>(Of(""), Of("cow; cat"), fwData, Of("cat food for a cow")), new HashSet<Guid>()).Should().BeTrue();
 
         fwData.Note["en"].GetPlainText().Should().Be("cat food for a cow; cat");
     }
@@ -202,7 +202,7 @@ public class MergedTextsTests
         RichSpan[] cat = [new() { Text = "cat food; \u2029", Ws = "en" }, new() { Text = "cat", Ws = "en", Bold = RichTextToggle.On }];
         var fwData = Of(cat);
 
-        MergedTexts.KeepFirstTexts([Of(cat)], [], new MergedTexts.Target<Entry>(Of(), Of(cat), fwData, Of(new RichSpan { Text = "dog", Ws = "en" }))).Should().BeTrue();
+        MergedTexts.KeepFirstTexts([Of(cat)], [], new MergedTexts.Target<Entry>(Of(), Of(cat), fwData, Of(new RichSpan { Text = "dog", Ws = "en" })), new HashSet<Guid>()).Should().BeTrue();
 
         fwData.Note["en"].GetPlainText().Should().Be("dog; cat food; \u2029cat");
         fwData.Note["en"].Spans[^1].Should().Be(cat[1]);
@@ -220,7 +220,7 @@ public class MergedTextsTests
         };
         var fwData = Of("a");
 
-        MergedTexts.KeepFirstTexts([Of("a")], [], new MergedTexts.Target<Sense>(Of(null), Of("a"), fwData, Of("b"))).Should().BeFalse();
+        MergedTexts.KeepFirstTexts([Of("a")], [], new MergedTexts.Target<Sense>(Of(null), Of("a"), fwData, Of("b")), new HashSet<Guid>()).Should().BeFalse();
 
         fwData.Gloss[Audio].Should().Be("a");
         fwData.Definition[Audio].GetPlainText().Should().Be("a");

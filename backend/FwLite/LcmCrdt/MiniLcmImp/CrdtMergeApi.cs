@@ -39,6 +39,10 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
         return await repo.GetEntry(target.Id) ?? throw NotFoundException.ForType<Entry>(target.Id);
     }
 
+    /// <summary>Whether an entry or sense was merged into this one, and is still merged</summary>
+    public async Task<bool> HasMerged(Guid id) => await dataModel.GetLatest<IObjectWithId>(id) is IMergeable { MergedHere.Length: > 0 };
+
+    /// <summary>With all that this device knows was merged into it</summary>
     public async Task Delete<T>(Guid id) where T : class, IMergeable => await harmonyChangeWriter.AddChange(await EntryMerge.Delete<T>(dataModel, id));
 
     /// <summary>Ordinary edits in one commit, for <see cref="LateEditsOfMerged"/></summary>

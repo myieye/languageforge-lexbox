@@ -260,12 +260,12 @@ public partial class MiniLcmApiNotifyWrapper(
         .. entry.Variants.Select(v => v.VariantEntryId),
     ]);
 
-    async Task<Entry> IMiniLcmWriteApi.MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses)
+    async Task<Entry> IMiniLcmWriteApi.MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses, bool customTextsChosen)
     {
         await using var _ = BeginTrackingChanges();
         // The links of the source, and those between the two, are gone afterwards
         var before = await _api.GetEntriesByIds([source.Id, target.Id]);
-        var merged = await _api.MergeEntries(source, target, result, combinedSenses);
+        var merged = await _api.MergeEntries(source, target, result, combinedSenses, customTextsChosen);
         foreach (var entry in before.Append(merged)) NotifyLinkedEntriesChanged(entry);
         NotifyEntryChanged(target.Id);
         // It stays when the merge did nothing, because someone else changed one of the two in the meantime

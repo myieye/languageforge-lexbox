@@ -15,7 +15,7 @@ public class MergedEntriesTests
     {
         Entry Word(string form, Sense[] senses) => new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = form }, Senses = [.. senses] };
         var (entryA, entryB) = (Word("a", a), Word(homographs ? "a" : "b", b));
-        var merges = MergedEntries.Find([entryA, entryB], [entryB with { Senses = [.. bAfter] }], _ => homographs ? [entryB.LexemeForm] : [entryB.LexemeForm, entryA.LexemeForm]);
+        var merges = MergedEntries.Find([entryA, entryB], [entryB with { Senses = [.. bAfter] }], _ => homographs ? [entryB.LexemeForm] : [entryB.LexemeForm, entryA.LexemeForm], (_, _) => true);
         merges.Entries.Should().BeSubsetOf(new Dictionary<Guid, Guid> { [entryA.Id] = entryB.Id });
         return merges;
     }
@@ -130,7 +130,7 @@ public class MergedEntriesTests
         }
         var (gone, stays) = (Word(form, second, A1), Word(formOfTheOther, secondOfTheOther, B1));
 
-        var merges = MergedEntries.Find([gone, stays], [stays with { Senses = [B1, A1] }], _ => [stays.LexemeForm]);
+        var merges = MergedEntries.Find([gone, stays], [stays with { Senses = [B1, A1] }], _ => [stays.LexemeForm], (_, _) => true);
 
         merges.Entries.Should().HaveCount(isMerge ? 1 : 0);
     }
@@ -155,7 +155,7 @@ public class MergedEntriesTests
             _ => [stays, other],
         };
 
-        var merges = MergedEntries.Find([gone, stays, other], after, id => id == stays.Id ? [stays.LexemeForm, gone.LexemeForm] : [other.LexemeForm]);
+        var merges = MergedEntries.Find([gone, stays, other], after, id => id == stays.Id ? [stays.LexemeForm, gone.LexemeForm] : [other.LexemeForm], (_, _) => true);
 
         merges.Entries.Should().Equal(since == "nothing of it is left" ? [] : new Dictionary<Guid, Guid> { [gone.Id] = stays.Id });
         merges.Senses.Should().BeEmpty();
@@ -170,7 +170,7 @@ public class MergedEntriesTests
         var (gone, one, other) = (Word("a", a1, a2), Word("b", B1), Word("c", B2));
 
         var merges = MergedEntries.Find([gone, one, other], [one with { Senses = [B1, a1] }, other with { Senses = [B2, a2] }],
-            id => [id == one.Id ? one.LexemeForm : other.LexemeForm, gone.LexemeForm]);
+            id => [id == one.Id ? one.LexemeForm : other.LexemeForm, gone.LexemeForm], (_, _) => true);
 
         merges.Entries.Should().BeEmpty();
     }
