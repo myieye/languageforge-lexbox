@@ -105,7 +105,9 @@ public class FwLiteSteps(FlexObjects objects, IMiniLcmApi api)
         foreach (var place in typed)
         {
             if (!after.Objects.TryGetValue(place.Key.Id.ToString(), out var obj)) continue;
-            var now = Normalize(obj.Parts.GetValueOrDefault(new(place.Key.Property, place.Key.Ws))?.Value);
+            // LibLCM writes a custom text in one language with its writing system too
+            var part = obj.Parts.FirstOrDefault(p => p.Key.Property == place.Key.Property && (place.Key.Ws is null || p.Key.WritingSystem == place.Key.Ws));
+            var now = Normalize(part.Value?.Value);
             if (place.Any(t => Normalize(t.Typed.Text) == now)) continue;
             yield return new(FindingKind.LostEdit, $"{obj.Class}.{new PropertyPart(place.Key.Property).ReportedName}, typed in {string.Join(" and ", place.Select(t => t.Side))}");
         }

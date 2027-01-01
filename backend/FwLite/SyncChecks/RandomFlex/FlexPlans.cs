@@ -27,5 +27,8 @@ public static class FlexPlans
             "complex e1 of e2", "complex e3 of e1", "merge e3 into e2", "sync",
         ],
         ["Only the writing system of a text changed"] = ["in untidy", "text LexExampleSentence12.Reference es-419 ab", "sync", "text LexExampleSentence12.Reference en mixed", "sync"],
+        ["Part of speech of a derivation step changed"] = ["in full", "pos LexSense12 PartOfSpeech2", "sync"],
+        ["Gloss of one space in FwLite"] = ["in full", "lite text LexSense1.Gloss en space", "sync"],
+        ["Meaning moved away in FwLite while it gets a subsense in FieldWorks"] = ["in full", "move LexSense11 to LexSense4.Senses", "lite move LexSense4 to LexEntry12", "sync"],
     };
 }

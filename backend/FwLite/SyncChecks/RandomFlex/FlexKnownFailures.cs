@@ -17,6 +17,14 @@ public static class FlexKnownFailures
             + "FieldWorks breaks loops too, but only when it updates a project to a new version.",
             new(FindingKind.Damaged, "LexEntryRef.ComponentLexemes"), new(FindingKind.Damaged, "LexEntryRef.PrimaryLexemes"), new(FindingKind.Damaged, "LexEntryRef.ShowComplexFormsIn"),
             new(FindingKind.Echo, "FLEx files")),
+        .. Proposed("Part of speech of a derivation step changed",
+            "LibLCM alone: the sense gets new grammatical info and the old one is deleted, but the word still lists the old one in the file. No sync has run yet.",
+            new Finding(FindingKind.RejectedByFlex, "Edit in FieldWorks: LexEntry.MorphoSyntaxAnalyses refers to something that is gone")),
+        .. Proposed("Gloss of one space in FwLite", "FwLite keeps a gloss that is only a space, and writes it to FieldWorks, which has none after it opens the project again.",
+            new Finding(FindingKind.LostOnSave, "Entries.Senses.Gloss")),
+        .. Proposed("Meaning moved away in FwLite while it gets a subsense in FieldWorks",
+            "FwLite doesn't know of subsenses, so it moves only the meaning. The subsense isn't lost, but it is no longer one.",
+            new Finding(FindingKind.Damaged, "LexSense.Senses")),
     ];
 
     /// <summary>No failure, because nothing that a user has can get lost. Also proposed.</summary>

@@ -107,6 +107,8 @@ public static partial class FlexRun
             if (done.Count == 0 && atEnd && steps.Count > 0) break;
             parts.Add([.. done]);
             steps.Add(Sync);
+            // What FwLite knows of a word that was merged is now in the other one
+            if (inFwLite.Entries.Count > 0) inFwLite.Entries.UnionWith(done.Where(d => d.How == "merged into").Select(d => d.Root.ToString()));
             // LibLCM itself can leave these, and then a sync isn't to blame for what follows
             if (References(flex.ReadFiles()).Except(References(start)).ToArray() is { Length: > 0 } broken)
                 return Failed(Finding.Sum(broken.Select(b => new Finding(FindingKind.RejectedByFlex, $"Edit in FieldWorks: {b.Subject} refers to something that is gone"))), "before the sync");
@@ -208,7 +210,9 @@ public static partial class FlexRun
             if (ChangeDetail().Match(change) is not { Success: true } match) continue;
             var (kind, subject, id) = (match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value);
             var isEdited = inFwLite.Entries.Contains(RootOf(sync.FlexAfter, id)) || inFwLite.Entries.Contains(RootOf(sync.FlexBefore, id));
-            if (isEdited && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."))) continue;
+            // Nothing was deleted in FwLite, so only the grammatical info may go, which the sync makes anew
+            var isDeleted = subject.EndsWith(RawComparison.Deleted) && !subject.Contains("Msa.") && !subject.StartsWith("Fs");
+            if (isEdited && !isDeleted && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."))) continue;
             // A new word or another form can be a homograph of any other
             if (subject.StartsWith("LexEntry.HomographNumber")) continue;
             details.Add(change);
