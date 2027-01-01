@@ -25,7 +25,7 @@ for k, p in PRS.items():
 CURATED = json.load(open(os.path.join(HERE, 'curated.json')))
 ORDER = ['1', '2', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'M', '3', 'L']
 # Releases 1 and 2 are merged as the branches that were tested, not one pull request at a time
-RELEASES = {'1': 'claude/lab-release1-media', '2': 'claude/lab-release2-together'}
+RELEASES = {'1': 'claude/lab-groundwork-together', '2': 'claude/lab-release2-together'}
 for w, branch in RELEASES.items():
     PRS['R' + w] = dict(head='refs/lexbox/' + branch, in_copy=True)
 

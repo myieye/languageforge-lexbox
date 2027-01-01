@@ -10,7 +10,7 @@ State of January 1, 2027. L is the lexbox fork, H the Harmony fork. "Skim" means
 
 ## Release 1: groundwork (model version 3)
 
-Branch `claude/lab-release1-media`, which becomes `claude/lab-groundwork-together` once its checks are green. The page for the day is `lab-notes/groundwork.md` there, and `lab-notes/groundwork/contents.md` lists what it holds.
+Branch `claude/lab-groundwork-together`. The page for the day is `lab-notes/groundwork.md` there, and `lab-notes/groundwork/contents.md` lists what it holds.
 
 - **Harmony first:** the order is on that page.
 - **Brings:** every project is ready for new kinds of changes. A failed sync no longer undoes newer edits, a FieldWorks file that can be read only in part no longer loses data, and about ten faults that stopped a project's sync for good are gone. Pictures stay when a FieldWorks user keeps them in another folder.
