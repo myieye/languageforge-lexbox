@@ -7,3 +7,8 @@
 - Found in the real app, in develop too: reading a FieldWorks project over the local REST API (or closing a second window on it) saves the project on dispose; if the app is saving just then, that save fails ("Cannot end task that has not been started"), the app says so and the next typing is merged with the old text ("typed typed plural"). FwDataMiniLcmApi.Dispose -> Save -> Commit. Rare, old, not cured.
 - Viewer error while leaving a list on a phone: getScrollOffset of null (EntriesList/ReversalList/ActivityView). Only a log line.
 - CI of 693aae47f: 53143045452 and 53143047919 both green, nothing to cure. App run: 6 of 6 (two sizes; folder of release 1, new CRDT, FieldWorks project).
+- 15:25 UTC. Rehearsal 1: 53147787468 (red only from checks and known differences, read by object). Rehearsal 2 on the head with the picks: 53158275091, started, not read. Results: artifact "rehearsal", results.md and differences-*.txt.
+- claude/lab-release2-together is at 292f4b747: picks of lab-batch40, lab-notes/release2/rollout.md and checks.sql. Fork FwLite has not run on it; dispatch it after the rehearsal.
+- claude/lab-second-window-save (5c7b9ccf3, from everything): failing test for the save on close of a second window. No cure.
+- The runner has no keyring: an app is logged out by each restart, so loginAgain after switchTo.
+- Worktrees: rehearsal2, rehearsal2-page, rehearsal2-old (now on lab-second-window-save), rehearsal2-develop, and rehearsal2-artifacts* (can be deleted).
