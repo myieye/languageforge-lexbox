@@ -1,6 +1,6 @@
 let seed=+SEED; const R=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
 const N=9, pre='q'+SEED+'x'; const led={}; const list=[...Array(N)].map((_,i)=>`${pre} m${i}`);
-await g[D].goto('/project/lab/add-words');await sleep(4000); await btn(g[D],/^Word list$/).click().catch(()=>{}); await sleep(600);
+await g[D].goto('/project/lab/add-words');await sleep(4000); await btn(g[D],/^List of meanings$/).click().catch(()=>{}); await sleep(600);
 if(!await g[D].locator('#word-list-text').count()){await g[D].locator('header button').nth(1).click().catch(()=>{});await sleep(500);if(!await g[D].locator('#word-list-text').count()){await btn(g[D],/list/i).click().catch(()=>{});await sleep(500)}}
 if(!await g[D].locator('#word-list-text').count()){log('no dialog');await shot(g[D],'wl0');return}
 await g[D].locator('#word-list-text').fill(list.join('\n'));await btn(g[D],/^Start with/).click();await sleep(1000);

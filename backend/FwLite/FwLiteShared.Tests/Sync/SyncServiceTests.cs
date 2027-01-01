@@ -377,6 +377,22 @@ public class SyncServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AChangeThatCantBeRead_IsReportedAsFailed()
+    {
+        await _device.Edit();
+        await _device.Sync.ExecuteSync();
+        _device.LastStatus.Should().Be(SyncStatus.Success);
+        await _otherDevice.Edit();
+        await _otherDevice.Sync.ExecuteSync();
+        _lexbox.DamageDownload = json => json.Replace("\"name\":{", "\"name\":7,\"was\":{");
+
+        await _device.Sync.Invoking(s => s.ExecuteSync()).Should().ThrowAsync<CrdtSyncException>()
+            .WithMessage("*can't read one of the project's changes*");
+
+        _device.LastStatus.Should().Be(SyncStatus.UnknownError, "the last sync's success no longer holds");
+    }
+
+    [Fact]
     public async Task AFailureAfterTheWorkWasSent_IsntReportedAsAFailedSync()
     {
         // Comments that come with a project's first commit don't become unread
@@ -740,6 +756,7 @@ public class SyncServiceTests : IAsyncLifetime
         public bool OnlyReportsHeads { get; set; }
         public string? LoseConnectionOn { get; set; }
         public Func<Task>? BeforeUploadResponse { get; set; }
+        public Func<string, string>? DamageDownload { get; set; }
         public JsonSerializerOptions JsonOptions { get; set; } = null!;
 
         /// <summary>Like Lexbox after the user was removed from the project, or after it was deleted</summary>
@@ -766,9 +783,12 @@ public class SyncServiceTests : IAsyncLifetime
                 case "changes":
                     if (DownloadResponse != HttpStatusCode.OK) return new HttpResponseMessage(DownloadResponse) { RequestMessage = request };
                     var known = (await Read<SyncState>(request)).ClientHeads;
-                    return Json(new ChangesResult<Commit>(
+                    var changes = Json(new ChangesResult<Commit>(
                         [.. Commits.Where(c => !known.TryGetValue(c.ClientId, out var head) || c.DateTime.ToUnixTimeMilliseconds() > head)],
                         await State()));
+                    if (DamageDownload is not null)
+                        changes.Content = new StringContent(DamageDownload(await changes.Content.ReadAsStringAsync(cancellationToken)), Encoding.UTF8, "application/json");
+                    return changes;
                 case "get":
                     if (StateResponse != HttpStatusCode.OK) return new HttpResponseMessage(StateResponse) { RequestMessage = request };
                     return Json(await State());

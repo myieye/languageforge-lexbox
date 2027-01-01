@@ -281,6 +281,13 @@ public class SyncWorker(
             logger.LogError(e, "The sync stopped because the FieldWorks project can't be read completely");
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
         }
+        catch (UnreadablePendingMergeException e)
+        {
+            // Its message is for an admin of the server
+            logger.LogError(e, "The sync stopped because the record of the last merge can't be read");
+            return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible,
+                "Nothing was synced, because the last sync of this project was interrupted and its record is damaged. Nothing was deleted. Please ask a Lexbox admin for help.");
+        }
     }
 
     private async Task<SyncJobResult> ExecuteSyncInternal(CancellationToken stoppingToken, bool onlyHarmony)
@@ -410,7 +417,7 @@ public class SyncWorker(
                 ? await ImportFwData(miniLcmApi, fwdataApi)
                 : await MergeInFork(crdtProject, fwdataApi, projectSnapshot, projectCode);
         }
-        catch (Exception e) when (e is WritingSystemCodeException or MissingWritingSystemException)
+        catch (Exception e) when (e is WritingSystemCodeException or MissingWritingSystemException or CustomFieldsDifferException)
         {
             activity?.SetStatus(ActivityStatusCode.Error, e.Message);
             return new SyncJobResult(SyncJobStatusEnum.ProjectIncompatible, e.Message);
@@ -442,9 +449,9 @@ public class SyncWorker(
             "Nothing was synced, to protect the newest words. This project was reset on Lexbox, and " +
             (reset.LastCommits is []
                 ? "we can't tell whether the FieldWorks project that is there now has everything from the last FieldWorks Lite sync. " +
-                  $"If not, syncing would delete what is missing from FieldWorks Lite. Please {adminHelp}"
+                  $"If not, syncing would delete the newer words in FieldWorks Lite. Please {adminHelp}"
                 : "the FieldWorks project that is there now doesn't have everything from the last FieldWorks Lite sync. " +
-                  "Syncing would delete what is missing from FieldWorks Lite. Send/Receive from a computer that has the newest FieldWorks project and then sync again. " +
+                  "Syncing would delete the newer words in FieldWorks Lite. Send/Receive from a computer that has the newest FieldWorks project and then sync again. " +
                   $"If that doesn't help, {adminHelp}"),
             fwDataProject.FilePath);
     }
@@ -603,7 +610,7 @@ public class SyncWorker(
                 logger.LogError(e, "Lexbox didn't get the merge {MergeId}, it will be sent later", pendingMerge.Id);
                 await crdtSyncService.SyncWithFork(fork.Services.GetRequiredService<DataModel>());
                 await EnsureMergeArrived(pendingMerge, fork.Services, services);
-                failure = new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes, but Lexbox doesn't have them yet: {e.Message}");
+                failure = new SyncJobResult(SyncJobStatusEnum.CrdtSyncFailed, $"FieldWorks has the changes from FieldWorks Lite, but FieldWorks Lite doesn't have the ones from FieldWorks yet. They will arrive by themselves, and nothing is lost. To include the newest changes, sync again in a few minutes. ({e.Message})");
             }
         }
         pendingMergeService.Finish(fwDataProject);

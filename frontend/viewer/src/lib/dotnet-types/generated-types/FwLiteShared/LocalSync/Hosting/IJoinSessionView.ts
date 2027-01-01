@@ -7,6 +7,7 @@ import type {JoinSessionState} from './JoinSessionState';
 import type {JoinRejection} from './JoinRejection';
 import type {LocalSyncProblem} from './LocalSyncProblem';
 import type {IMediaCopyProgress} from './IMediaCopyProgress';
+import type {FullDevice} from './FullDevice';
 
 export interface IJoinSessionView
 {
@@ -18,5 +19,6 @@ export interface IJoinSessionView
 	problem?: LocalSyncProblem;
 	media?: IMediaCopyProgress;
 	mediaFailed: number;
+	fullDevice?: FullDevice;
 }
 /* eslint-enable */

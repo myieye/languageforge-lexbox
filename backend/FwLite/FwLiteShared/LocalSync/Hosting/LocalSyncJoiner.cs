@@ -181,22 +181,24 @@ public class LocalSyncJoiner(
     /// </summary>
     /// <returns>How many files couldn't be copied, although the host can be reached.</returns>
     /// <exception cref="MediaCopyStoppedException">The host is gone; what arrived is kept.</exception>
-    public async Task<int> CopyMedia(Uri host, JoinStatus approved, Action<MediaCopyProgress> onProgress, CancellationToken cancellationToken)
+    public async Task<MediaCopyResult> CopyMedia(Uri host, JoinStatus approved, Action<MediaCopyProgress> onProgress, CancellationToken cancellationToken)
     {
         // a host is a device nearby, but its address can be typed by hand; files must never go over the internet or mobile data
-        if (!(await Dns.GetHostAddressesAsync(host.Host, cancellationToken)).All(LocalAddresses.IsLocal)) return 0;
+        if (!(await Dns.GetHostAddressesAsync(host.Host, cancellationToken)).All(LocalAddresses.IsLocal)) return new(0);
         using var client = CreateClient(host, approved.Token, MediaHttpClientName);
         client.MaxResponseContentBufferSize = 16 * 1024 * 1024;
         var store = new HttpMediaStore(client, currentProjectService.ProjectData.Id, mediaService.ProjectResourceCachePath,
             MediaRequestTimeout, SpaceToKeepFree, cancellationToken);
+        FullDevice? full = null;
         try
         {
             // the device that is full may still have files for the other one, so each direction stops on its own
-            return await CopyUntilFull(sending: true) + await CopyUntilFull(sending: false);
+            var failed = await CopyUntilFull(sending: true) + await CopyUntilFull(sending: false);
+            return new(failed, full);
         }
         catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
-            return 0; // an older version of the app, which only syncs text
+            return new(0); // an older version of the app, which only syncs text
         }
 
         async Task<int> CopyUntilFull(bool sending)
@@ -214,6 +216,7 @@ public class LocalSyncJoiner(
             catch (NotEnoughSpaceException e)
             {
                 logger.LogWarning(e, "Stopped copying media with {Host}", host);
+                full = sending ? FullDevice.OtherDevice : FullDevice.ThisDevice;
                 return left;
             }
         }

@@ -6,7 +6,7 @@ const before=await all(P,'Harmony',C);const want=[];const log=[];
 let p=await goP(P,'/project/'+C+'/add-words','p1');await wait(6000);
 const prompts=Array.from({length:N},(_,i)=>`meaning ${seed}-${i}`);
 const cur=async()=>(await p.getByTestId('prompt').textContent({timeout:8000}).catch(()=>null));
-await step(p,'open list',async()=>{await p.getByTitle('Word list',{exact:true}).tap().catch(()=>p.getByTitle('Another word list').tap());await wait(500);if(!await p.locator('#word-list-text').isVisible())await p.getByTitle('Another word list').tap();await p.locator('#word-list-text').fill(prompts.join('\n'));await p.getByRole('button',{name:/Start with/}).tap();await wait(800);await p.getByTitle('Type a word').tap({timeout:1500}).catch(()=>{});return cur()});
+await step(p,'open list',async()=>{await p.getByTitle('List of meanings',{exact:true}).tap().catch(()=>p.getByTitle('Another list of meanings').tap());await wait(500);if(!await p.locator('#word-list-text').isVisible())await p.getByTitle('Another list of meanings').tap();await p.locator('#word-list-text').fill(prompts.join('\n'));await p.getByRole('button',{name:/Start with/}).tap();await wait(800);await p.getByTitle('Type a word').tap({timeout:1500}).catch(()=>{});return cur()});
 await shot(p,'p1_list');
 const box=()=>p.locator('input[id^="add-word"], #add-word').first();
 const reopen=async()=>{p=await goP(P,'/project/'+C+'/add-words','p1');await wait(5000);await p.getByTitle('Type a word').tap({timeout:1500}).catch(()=>{})};

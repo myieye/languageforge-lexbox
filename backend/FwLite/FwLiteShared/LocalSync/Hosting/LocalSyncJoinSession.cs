@@ -46,7 +46,17 @@ public record JoinSessionView(
     JoinRejection? Rejection,
     LocalSyncProblem? Problem,
     MediaCopyProgress? Media = null,
-    int MediaFailed = 0);
+    int MediaFailed = 0,
+    FullDevice? FullDevice = null);
+
+/// <summary>Where there is no room for more pictures and recordings. If both are full, this device.</summary>
+public enum FullDevice
+{
+    ThisDevice,
+    OtherDevice,
+}
+
+public record MediaCopyResult(int Failed, FullDevice? FullDevice = null);
 
 /// <param name="Sending">To the host, or from it.</param>
 public record MediaCopyProgress(bool Sending, int Done, int Total);
@@ -229,10 +239,10 @@ public sealed class LocalSyncJoinSession(
 
     private async Task CopyMedia(Uri host, JoinStatus approved, CancellationToken cancellationToken)
     {
-        int? failed = null;
+        MediaCopyResult? result = null;
         try
         {
-            failed = await joiner.CopyMedia(host, approved, progress => UpdateMedia(v => v with { Media = progress }), cancellationToken);
+            result = await joiner.CopyMedia(host, approved, progress => UpdateMedia(v => v with { Media = progress }), cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -247,7 +257,7 @@ public sealed class LocalSyncJoinSession(
         {
             logger.LogError(e, "Copying media with {Host} failed", host);
         }
-        UpdateMedia(v => v with { Media = null, MediaFailed = failed ?? v.MediaFailed });
+        UpdateMedia(v => v with { Media = null, MediaFailed = result?.Failed ?? v.MediaFailed, FullDevice = result is null ? v.FullDevice : result.FullDevice });
 
         void UpdateMedia(Func<JoinSessionView, JoinSessionView> change)
         {

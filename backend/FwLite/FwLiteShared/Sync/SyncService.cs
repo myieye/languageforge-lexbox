@@ -135,7 +135,10 @@ public class SyncService(
         // damaged, or written by an app that should have had a newer model version
         catch (UnreadableChangeException e)
         {
-            throw new CrdtSyncException("FieldWorks Lite is likely out of date. It can't read a change in this project.",
+            // Otherwise the status of an earlier, successful sync would stay up
+            if (!synced) UpdateSyncStatus(SyncStatus.UnknownError);
+            throw new CrdtSyncException("FieldWorks Lite can't sync this project, because it can't read one of the project's changes. " +
+                "Your own changes are safe on this device. Check for an update of FieldWorks Lite. If that doesn't help, please contact support.",
                 CrdtSyncException.CrdtSyncStep.Download, e);
         }
         // Connectivity dropped mid-sync, or the device reports online but the server is unreachable (captive

@@ -14,7 +14,7 @@ public class SendReceiveService(IOptions<FwHeadlessConfig> config, SafeLoggingPr
             && await PendingCommitCountIncoming(project, projectCode) <= 0)
         {
             return new SendReceiveHelpers.LfMergeBridgeResult(
-                $"Sync failure: FieldWorks users have upgraded the project to a newer data model than {config.Value.FdoDataModelVersion}");
+                $"Sync failure: Somebody opened this project in a newer version of FieldWorks than Lexbox can sync with (it has a newer data model than {config.Value.FdoDataModelVersion}). Nothing is lost. FieldWorks and FieldWorks Lite can be synced again once Lexbox is updated.");
         }
 
         return await SendReceiveHelpers.SendReceive(

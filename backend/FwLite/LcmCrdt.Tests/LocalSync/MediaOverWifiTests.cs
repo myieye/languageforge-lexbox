@@ -82,11 +82,15 @@ public class MediaOverWifiTests : IAsyncLifetime
         return status;
     }
 
+    private FullDevice? _fullDevice;
+
     /// <summary>What the app does after joining: text, then media.</summary>
     private async Task<int> Sync(Action<MediaCopyProgress>? onProgress = null)
     {
         (await Joiner.Sync(_wifi.Address, _approved)).Synced.Should().BeTrue();
-        return await Joiner.CopyMedia(_wifi.Address, _approved, onProgress ?? (_ => { }), CancellationToken.None);
+        var result = await Joiner.CopyMedia(_wifi.Address, _approved, onProgress ?? (_ => { }), CancellationToken.None);
+        _fullDevice = result.FullDevice;
+        return result.Failed;
     }
 
     private static async Task<HarmonyResource<LcmFileMetadata>> Record(MiniLcmApiFixture device, byte[] content, string fileName = "story.wav")
@@ -458,6 +462,7 @@ public class MediaOverWifiTests : IAsyncLifetime
         Joiner.SpaceToKeepFree = long.MaxValue / 2;
 
         (await Sync()).Should().Be(2);
+        _fullDevice.Should().Be(FullDevice.ThisDevice);
 
         (await BytesOn(_joiner, recording)).Should().BeNull();
         Partials(_joinerFiles).Should().BeEmpty();
@@ -487,6 +492,7 @@ public class MediaOverWifiTests : IAsyncLifetime
         _wifi.Answer = request => request.StartsWith("PUT") ? "HTTP/1.1 507 Insufficient Storage\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : null;
 
         (await Sync()).Should().Be(2);
+        _fullDevice.Should().Be(FullDevice.OtherDevice);
 
         (await BytesOn(_joiner, fromHost)).Should().Equal(Small);
     }
@@ -659,7 +665,7 @@ public class MediaOverWifiTests : IAsyncLifetime
 
         // TEST-NET-3, never in use: trying it would time out
         (await Joiner.CopyMedia(new Uri("http://203.0.113.7:5139"), _approved, _ => { }, CancellationToken.None)
-            .WaitAsync(TimeSpan.FromSeconds(3))).Should().Be(0);
+            .WaitAsync(TimeSpan.FromSeconds(3))).Should().Be(new MediaCopyResult(0));
     }
 
     [Fact]

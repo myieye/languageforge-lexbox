@@ -383,7 +383,9 @@ public class OutdatedMergeTests(SyncSimulationTemplate template) : IClassFixture
         await simulation.EditInLite(simulation.FieldWorksWord, "corrected in lite");
         var before = (simulation.GlossesInFwDataFile(), await simulation.GlossesInSnapshot());
 
-        await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<UnreadablePendingMergeException>();
+        var result = await simulation.Sync();
+        result.Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        result.Error.Should().Contain("Nothing was synced").And.NotContain("state.json", "that is for an admin of the server");
         await simulation.StartFwHeadless();
         var problem = (await simulation.RegenerateSnapshot(discardPendingMerge: true, preserveAllFieldWorksCommits: true))
             .Result.Should().BeOfType<ProblemHttpResult>().Subject;
