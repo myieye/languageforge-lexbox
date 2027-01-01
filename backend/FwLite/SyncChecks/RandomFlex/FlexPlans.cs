@@ -44,6 +44,10 @@ public static class FlexPlans
         ["Meaning moved away in FwLite, whose grammatical info is in a stem name"] = ["in full", "lite move LexSense2 to LexEntry6", "sync"],
         ["Meaning moved away in FieldWorks, whose grammatical info is in a stem name"] = ["in full", "move LexSense2 to LexEntry6.Senses", "sync"],
         ["Links to two words, one without a text"] = ["in untidy", "variant LexEntry25 of LexEntry43 LexEntryType11", "variant LexEntry30 of LexEntry5 LexEntryType11", "sync"],
+        ["Part of speech in FwLite of a meaning that FieldWorks moves to another word meanwhile"] =
+        [
+            "in untidy", "pos LexSense45 none", "lite pos LexSense45 PartOfSpeech3", "move LexSense45 to LexEntry15.Senses", "sync",
+        ],
         ["Meaning moved away in FwLite while it gets a subsense in FieldWorks"] = ["in full", "move LexSense11 to LexSense4.Senses", "lite move LexSense4 to LexEntry12", "sync"],
     };
 }

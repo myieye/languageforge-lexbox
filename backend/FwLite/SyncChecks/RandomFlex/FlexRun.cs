@@ -263,16 +263,20 @@ public static partial class FlexRun
             // A meaning takes the grammatical info along that is still in its old word
             if (subject == "LexEntry.MorphoSyntaxAnalyses" && old.Except(now).All(info => after.Objects.GetValueOrDefault(info)?.OwnerId is not { } owner || IsEdited(owner))) return true;
             if (subject is "MoStemMsa.(owner)" or "MoInflAffMsa.(owner)" or "MoDerivAffMsa.(owner)" or "MoUnclassifiedAffixMsa.(owner)" or "MoDerivStepMsa.(owner)") return IsEdited(id);
+            // Senses share grammatical info, so what is in it may only change if FwLite edited each one that had it. It can be in a word that FwLite didn't edit
+            if (InfoOf(id) is { } changed && (changed != id || !subject.Contains('(')))
+                return before.Objects.ContainsKey(changed) ? UsersOf(before, changed) is { Length: > 0 } users && users.All(inFwLite.Senses.Contains)
+                    : IsEdited(changed) || UsersOf(after, changed).Any(inFwLite.Senses.Contains);
             if (subject == "LexEntry.DateModified" && HasLost(id, "MorphoSyntaxAnalyses")) return true;
             if (subject == "LexRefType.DateModified" && HasLost(id, "Members")) return true;
-            return IsEdited(id) && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]) || subject.Contains("Msa."));
+            return IsEdited(id) && (FwLiteSupport.Of(subject) == Support.Supported || subject.Contains('(') || MayFollow.Contains(subject.Split('.')[1]));
         }
 
         bool IsGoneWithADelete(string id)
         {
             var obj = before.Objects[id];
             // The sync makes grammatical info anew. LibLCM leaves that of a subsense in the word that it was moved out of
-            if (obj.Class.EndsWith("Msa")) return IsEdited(id) || before.Objects.Values.Any(o => o.Class == "LexSense" && o.References("MorphoSyntaxAnalysis").Contains(id) && IsEdited(o.Id));
+            if (obj.Class.EndsWith("Msa")) return IsEdited(id) || UsersOf(before, id).Any(IsEdited);
             if (obj.Class.StartsWith("Fs")) return IsEdited(id) || (obj.OwnerId is { } of && IsGone(of) && IsGoneWithADelete(of));
             if (inFwLite.Deleted.Contains(Guid.Parse(id))) return true;
             // LibLCM deletes a relation with one word left, and a link that links nothing is none
@@ -281,6 +285,12 @@ public static partial class FlexRun
             return obj.OwnerId is { } owner && IsGone(owner) && IsGoneWithADelete(owner) && !(obj.Class == "LexSense" && before.Objects[owner].Class == "LexSense" && inFwLite.Deleted.Contains(Guid.Parse(owner)));
         }
 
+        static string[] UsersOf(RawProject project, string info) => [.. project.Objects.Values.Where(o => o.Class == "LexSense" && o.References("MorphoSyntaxAnalysis").Contains(info)).Select(o => o.Id)];
+        string? InfoOf(string? id)
+        {
+            while (id is not null && (after.Objects.GetValueOrDefault(id) ?? before.Objects.GetValueOrDefault(id)) is { } obj && !obj.Class.EndsWith("Msa")) id = obj.Class.StartsWith("Fs") ? obj.OwnerId : null;
+            return id;
+        }
         bool HasLost(string id, string property) => before.Objects[id].References(property).Except(after.Objects[id].References(property)).Any();
         bool IsGone(string id) => !after.Objects.ContainsKey(id);
         bool IsMovedOrDeleted(string? id) => id is not null && Guid.Parse(id) is var guid && (inFwLite.Moved.Contains(guid) || inFwLite.Deleted.Contains(guid));
