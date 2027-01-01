@@ -47,6 +47,7 @@ public static class TwinPlans
         ["Component after a merge of two complex forms"] = ["add e4", "add e6", "add e7", "link e7 to e6", "add e9", "add e10, component e4", "merge e6 into e10", "link e9 to e10, alone"],
         ["Merged into a word without a morph type"] = ["add e5, lexeme seh a", "add e7, lexeme seh ab, morph Unknown", "merge e5 into e7"],
         ["Order with a non-breaking space"] = ["add e4, lexeme seh nbsp", "add e5, lexeme seh a", "list"],
+        ["Homograph merged into a word without text"] = ["add e4, lexeme seh a", "add e6, lexeme seh ab", "add e7", "set morph of e4 to BoundStem", "merge e4 into e6", "add e17, lexeme seh ab", "merge e6 into e7"],
         ["Homographs without text"] = ["add e5, lexeme seh a", "add e6, lexeme seh ab", "set lexeme seh of e5 to none", "set lexeme seh of e6 to none, as patch"],
         ["Merge undone"] = ["add e4, lexeme seh ab, sense s4", "add e5, lexeme seh b, sense s5", "link e4 to e5", "add e6", "link e5 to e6", "merge e4 into e5", "undo"],
         ["Every kind of thing, closed and opened"] = ["add e4, lexeme seh ab, sense s4", "add x4 to s4, sentence seh bold", "add l101 to x4, text en a", "add c4 to s4, caption en b",

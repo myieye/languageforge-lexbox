@@ -55,6 +55,10 @@ public static class TwinKnownFailures
             [new(TwinsDiffer, "link e alone: Entries.Components.ComponentEntryId", 2)], s => s.Had("merge ") && s.Last is ["link", ..]),
         new("Order with a non-breaking space", "Proposed: small. FwLite only trims spaces from the headword that it sorts by, FieldWorks projects also invisible characters, as links do on both sides.",
             [new(TwinsDiffer, "list: the order")], s => s.Last is ["list" or "find", ..] && (s.Had(" nbsp") || s.Had(" rtlmark"))),
+        new("Homograph merged into a word without text", "Proposed: small, not traced to its cause. The word that stays gets its first headword, as the first of its homographs in FieldWorks and as the last in FwLite. The sync takes over FieldWorks' numbers.",
+            [new(TwinsDiffer, "merge e: Entries.HomographNumber", 2)],
+            s => s.Last is ["merge", _, "into", var target] && s.Before.Entries.Any(e => e.Id == Id(target) && e.LexemeForm["seh"] + e.CitationForm["seh"] == "")
+                && s.Flex.Entries.Select(e => e.HomographNumber).Order().SequenceEqual(s.FwLite.Entries.Select(e => e.HomographNumber).Order())),
         new("Homographs without text", "liblcm also numbers words without any text, if their text was taken away. FwLite doesn't.",
             [new(TwinsDiffer, "set lexeme patch: Entries.HomographNumber", 2)], HaveNoText),
         new("Publication added twice", "AddPublication stores a change even if the word has the publication. What is shown stays right.",
