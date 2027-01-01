@@ -84,8 +84,9 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
     }
 
     /// <summary>For an undo: each text that the merge changed, and nobody since</summary>
+    /// <param name="stillMerged">others that were merged into it. What they have too stays</param>
     /// <param name="onlyMissing">only those that the merge took out</param>
-    public IEnumerable<IChange> Revert<T>(T now, T old, T left, IReadOnlyCollection<T> merged, bool onlyMissing = false) where T : class, IObjectWithId, IHasCustomFields
+    public IEnumerable<IChange> Revert<T>(T now, T old, T left, IReadOnlyCollection<T> merged, IReadOnlyCollection<T> stillMerged, bool onlyMissing = false) where T : class, IObjectWithId, IHasCustomFields
     {
         var texts = now.CustomFields?.Copy() ?? new();
         foreach (var field in _fields.Values)
@@ -93,6 +94,7 @@ internal class CustomTextMerge(IEnumerable<CustomFieldDefinition> fields)
             var (nowTexts, oldTexts, leftTexts) = (Of(now), Of(old), Of(left));
             if (field.Type != CustomFieldType.SingleText) EntryMergeUndo.Revert(nowTexts, oldTexts, leftTexts, [.. merged.Select(Of)], onlyMissing);
             else if (!(onlyMissing && leftTexts.Count > 0) && (IsSame(nowTexts, leftTexts) || merged.Any(m => MergedTexts.HasInstead(Single(nowTexts), Single(Of(m)), Single(leftTexts))))) nowTexts = oldTexts;
+            foreach (var other in stillMerged.Where(_ => field.Type != CustomFieldType.SingleText || nowTexts.Count == 0)) EntryMergeUndo.Keep(nowTexts, Of(now), Of(other));
             if (nowTexts.Count == 0) texts.Texts.Remove(field.Id);
             else texts.Texts[field.Id] = nowTexts;
 
