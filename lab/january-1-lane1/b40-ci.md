@@ -1,1 +1,1 @@
-**CI:** not run yet at 9d1439a89 when this was written. CI_RESULT
+**CI:** at 9d1439a89 the kind run 53162712194 is green. Fork FwLite 53162709498 is green except one of 3,509 .NET tests in LcmCrdt: TheHistoryOfEveryWord_HasAllItsChangesInOrder didn't know that the history of a meaning now has the merge that combined it (3ba39af81). The product is right, the test is corrected in fceddef9a (`claude/lab-batch40-history-test`) and passes here. CI_RESULT

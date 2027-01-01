@@ -11,3 +11,4 @@
 - CI, not awaited: Fork FwLite 53169467388, Fork API 53169469714.
 - Undo table on 9d1439a89: all ten parts green (852 histories). Losses only where one of two people merged all three words (known limit in fwheadless-merge.md).
 - window41's cure for release 2 is on claude/lab-release2-window41, not taken in here. rollout.md still says that a late new meaning is lost.
+- Batch forty's Fork FwLite 53162709498: one red test, LargeProjectQueryTests.TheHistoryOfEveryWord_HasAllItsChangesInOrder. Its expectation was out of date since 3ba39af81. Corrected in fceddef9a on claude/lab-batch40-history-test (only that test run). Merge it into lab-batch40, then change 9d1439a89 in the b40 files. Release 2 doesn't have this test.
