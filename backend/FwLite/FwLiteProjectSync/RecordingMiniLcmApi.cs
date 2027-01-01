@@ -397,6 +397,78 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
         await _api.AddComplexFormType(entryId, complexFormTypeId);
     }
 
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        RunRecords.Add(new RunRecord(nameof(CreateVariantType), $"Create variant type {variantType.Name} ({variantType.Id})"));
+        return await _api.CreateVariantType(variantType);
+    }
+
+    public async Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateVariantType), $"Update variant type {id}, changes: {update.Summarize()}"));
+        return await _api.UpdateVariantType(id, update);
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateVariantType), $"Update variant type {after.Id}"));
+        return await _api.UpdateVariantType(before, after, api);
+    }
+
+    public async Task DeleteVariantType(Guid id)
+    {
+        RunRecords.Add(new RunRecord(nameof(DeleteVariantType), $"Delete variant type {id}"));
+        await _api.DeleteVariantType(id);
+    }
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        RunRecords.Add(new RunRecord(nameof(CreateVariant), $"Create variant {VariantLink(variant)}"));
+        return await _api.CreateVariant(variant);
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        RunRecords.Add(new RunRecord(nameof(UpdateVariant), $"Update variant {VariantLink(after)}"));
+        return await _api.UpdateVariant(before, after, api);
+    }
+
+    public async Task DeleteVariant(Variant variant)
+    {
+        RunRecords.Add(new RunRecord(nameof(DeleteVariant), $"Delete variant {VariantLink(variant)}"));
+        await _api.DeleteVariant(variant);
+    }
+
+    public async Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        RunRecords.Add(new RunRecord(nameof(AddVariantType), $"Add variant type {variantTypeId} to variant {VariantLink(variant)}"));
+        await _api.AddVariantType(variant, variantTypeId);
+    }
+
+    public async Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        RunRecords.Add(new RunRecord(nameof(RemoveVariantType), $"Remove variant type {variantTypeId} from variant {VariantLink(variant)}"));
+        await _api.RemoveVariantType(variant, variantTypeId);
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitCreateVariant), $"Create variant {VariantLink(variant)}"));
+        await _api.SubmitCreateVariant(variant);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitUpdateVariant), $"Update variant {VariantLink(variant)}, changes: {update.Summarize()}"));
+        await _api.SubmitUpdateVariant(variant, update);
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        RunRecords.Add(new RunRecord(nameof(SubmitUpdateVariantType), $"Update variant type {id}, changes: {update.Summarize()}"));
+        await _api.SubmitUpdateVariantType(id, update);
+    }
+
     public async Task<Publication> CreatePublication(Publication pub)
     {
         RunRecords.Add(new RunRecord(nameof(CreatePublication), $"Create publication {pub.Name} ({pub.Id})"));
@@ -519,6 +591,12 @@ public partial class RecordingMiniLcmApi(IMiniLcmApi api) : IMiniLcmApi
     private static string ComplexFormLink(ComplexFormComponent component)
     {
         return $"complex form {ComplexFormName(component)}, component {ComplexFormComponentName(component)} (link {OrNull(component.MaybeId)})";
+    }
+
+    private static string VariantLink(Variant variant)
+    {
+        var sense = variant.MainSenseId is null ? "" : $", sense {variant.MainSenseId}";
+        return $"{variant.VariantHeadword} ({variant.VariantEntryId}) of {variant.MainHeadword} ({variant.MainEntryId}{sense})";
     }
 
     private static string ComplexFormComponentName(ComplexFormComponent? component)

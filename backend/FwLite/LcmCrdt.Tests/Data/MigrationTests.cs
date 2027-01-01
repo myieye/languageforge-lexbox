@@ -250,6 +250,7 @@ public partial class MigrationTests : IAsyncLifetime
         await dbContext.GetService<IMigrator>().MigrateAsync(from);
         const string commit = "COMMIT;";
         var script = dbContext.GetService<IMigrator>().GenerateScript(from, to);
+        var script = dbContext.GetService<IMigrator>().GenerateScript(BeforeNoActionMigration, "ProjectedForeignKeysNoAction");
         script.Split(commit).Should().HaveCount(2, "the edit and its history row must be in one transaction");
         var dbPath = dbContext.Database.GetDbConnection().DataSource;
         var copyPath = Path.ChangeExtension(dbPath, ".interrupted.sqlite");
@@ -459,7 +460,10 @@ public partial class MigrationTests : IAsyncLifetime
             await api.GetMorphTypes()
                 .OrderBy(m => m.Id)
                 .ToArrayAsync(),
-            await api.GetWritingSystems());
+            await api.GetWritingSystems(),
+            await api.GetVariantTypes()
+                .OrderBy(t => t.Id)
+                .ToArrayAsync());
     }
 
     private class FakeCommit : Commit

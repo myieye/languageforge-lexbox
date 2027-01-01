@@ -73,6 +73,8 @@
         "Components": [],
         "ComplexForms": [],
         "ComplexFormTypes": [],
+        "VariantOf": [],
+        "Variants": [],
         "PublishIn": []
       }
     },

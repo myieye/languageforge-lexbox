@@ -446,8 +446,8 @@ export class PluginApiAdapter implements PluginApiMethods {
    */
   private async prepareUpdate(beforeInput: unknown, afterInput: unknown, partOfSpeechNames = this.partOfSpeechLookup()): Promise<PreparedWrite | null> {
     // Drop the computed `headword` so it never reaches the real diff/apply — it's not a model field.
-    const before = stripHeadword(beforeInput as IEntry);
-    const after = stripHeadword(afterInput as IEntry);
+    let before = stripHeadword(beforeInput as IEntry);
+    let after = stripHeadword(afterInput as IEntry);
     if (!before?.id || !after?.id || before.id !== after.id) {
       throw new PluginApiException('invalid-args', 'updateEntry requires before and after versions of the same entry');
     }
@@ -455,6 +455,8 @@ export class PluginApiAdapter implements PluginApiMethods {
     if (!current) {
       throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
     }
+    before = withUnmentionedVariants(before, current);
+    after = withUnmentionedVariants(after, current);
     if (diffSummary(before, current).length > 0) {
       throw new PluginApiException('conflict',
         'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
@@ -468,6 +470,11 @@ export class PluginApiAdapter implements PluginApiMethods {
       apply: async () => (await this.withHeadwords([await this.api.updateEntry(before, after)]))[0],
     };
   }
+}
+
+/** Plugins from before variants rebuild an entry without them: left out means unchanged, not removed. */
+function withUnmentionedVariants(entry: IEntry, current: IEntry): IEntry {
+  return {...entry, variantOf: entry.variantOf ?? current.variantOf, variants: entry.variants ?? current.variants};
 }
 
 type PartOfSpeechLookup = (entries: IEntry[]) => Promise<ReadonlyMap<string, string>>;
@@ -660,6 +667,8 @@ function normalizeNewEntry(input: Partial<IEntry>): IEntry {
     components: [],
     complexForms: [],
     complexFormTypes: input.complexFormTypes ?? [],
+    variantOf: [],
+    variants: [],
     publishIn: input.publishIn ?? [],
   };
   for (const sense of entry.senses) {

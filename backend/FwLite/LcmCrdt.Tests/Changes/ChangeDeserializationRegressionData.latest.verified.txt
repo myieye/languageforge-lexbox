@@ -2442,5 +2442,123 @@
   {
     "$type": "delete:Plugin",
     "EntityId": "13ced028-f898-d4db-113c-5ed794c2f9b5"
+  },
+  {
+    "$type": "CreateVariantTypeChange",
+    "Name": {
+      "lcf": "scalable",
+      "bal": "bluetooth"
+    },
+    "EntityId": "721d589e-60b8-6ff3-cac2-019b59f478db"
+  },
+  {
+    "$type": "jsonPatch:VariantType",
+    "PatchDocument": [],
+    "EntityId": "2f0118d7-99fb-80fe-6c8c-71bd2425d659"
+  },
+  {
+    "$type": "delete:VariantType",
+    "EntityId": "da13c1f8-a595-6bcb-90b0-5eab5e73fca1"
+  },
+  {
+    "$type": "AddVariantChange",
+    "VariantEntryId": "6612f1b2-8666-84b4-a6bc-ee1a3c57dd99",
+    "MainEntryId": "91180a56-2600-6125-150d-19df6baf1537",
+    "MainSenseId": "56808cc5-b972-2c51-ded7-9fb747c71cb1",
+    "Types": [
+      {
+        "Id": "7007cd86-058e-1654-a1f9-f18c9c90bf25"
+      }
+    ],
+    "HideMinorEntry": true,
+    "Comment": {
+      "liw": {
+        "Spans": [
+          {
+            "Text": "Producer",
+            "Ws": "liw",
+            "Tags": [
+              "77b179b2-1c3b-431d-9368-a8a9e8ed8f4c"
+            ]
+          },
+          {
+            "Text": "global",
+            "Ws": "liw",
+            "Tags": [
+              "94397acb-aa70-473f-bdb9-c6aeee4ddede"
+            ]
+          },
+          {
+            "Text": "Granite",
+            "Ws": "liw",
+            "Tags": [
+              "ef0ba508-028d-4d01-aed0-6f304fc53793"
+            ]
+          },
+          {
+            "Text": "Borders",
+            "Ws": "liw",
+            "Tags": [
+              "7ca904ea-45c8-4b83-a9c8-afe65f646449"
+            ]
+          }
+        ]
+      },
+      "bpj": {
+        "Spans": [
+          {
+            "Text": "overriding",
+            "Ws": "bpj",
+            "Tags": [
+              "832b6811-b3dd-4d9c-b412-972689ba2077"
+            ]
+          },
+          {
+            "Text": "maximize",
+            "Ws": "bpj",
+            "Tags": [
+              "825facd5-bf17-436e-a66d-22e81e4f4d6d"
+            ]
+          },
+          {
+            "Text": "withdrawal",
+            "Ws": "bpj",
+            "Tags": [
+              "60cbda2f-7cb4-486b-8d63-04d80a156fbb"
+            ]
+          },
+          {
+            "Text": "Course",
+            "Ws": "cjn",
+            "Bold": "Invert",
+            "FontSize": 801757595,
+            "ForeColor": "#FF0000",
+            "Tags": [
+              "07226754-de30-faf7-0e93-5384f3388c14"
+            ]
+          }
+        ]
+      }
+    },
+    "EntityId": "d8d58257-e6b5-6471-eb72-67302274e55c"
+  },
+  {
+    "$type": "jsonPatch:Variant",
+    "PatchDocument": [],
+    "EntityId": "8a7c2f07-6edf-cef5-65c5-f55d420d560a"
+  },
+  {
+    "$type": "delete:Variant",
+    "EntityId": "f7c1ef3c-609c-6cb8-73ee-db3ee29ab53f"
+  },
+  {
+    "$type": "AddVariantTypeChange",
+    "VariantTypeId": "6763a85b-29f3-82a9-7021-d9bac7592189",
+    "EntityId": "44353692-6366-005b-f707-ab35ddeb84a4"
+  },
+  {
+    "$type": "RemoveVariantTypeChange",
+    "VariantTypeId": "e05fe15d-2efe-b26f-cd5f-362a8a1cd186",
+    "EntityId": "e2b7d5b8-9e16-4c41-964b-9ade5b990951"
   }
 ]

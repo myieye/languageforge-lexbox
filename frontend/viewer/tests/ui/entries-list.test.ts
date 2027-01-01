@@ -664,7 +664,7 @@ test.describe('EntriesList', () => {
         const api = window.__PLAYWRIGHT_UTILS__.demoApi;
         (api as unknown as {_entries: unknown[]})._entries.push({
           id, lexemeForm: {seh: headword}, citationForm: {seh: headword}, senses: [], note: {}, literalMeaning: {},
-          morphType, components: [], complexForms: [], complexFormTypes: [], publishIn: [], homographNumber: 0,
+          morphType, components: [], complexForms: [], complexFormTypes: [], variantOf: [], variants: [], publishIn: [], homographNumber: 0,
         });
       }, {headword: await projectPage.api.getHeadwordAtIndex(0), morphType: MorphTypeKind.Stem});
 

@@ -81,6 +81,7 @@ public static class LexiconProxy
         read.MapGet("/semantic-domains", ForwardProject).Produces<SemanticDomain[]>().WithDoc(MiniLcmRouteDocs.GetSemanticDomains, Experimental);
         read.MapGet("/publications", ForwardProject).Produces<Publication[]>().WithDoc(MiniLcmRouteDocs.GetPublications, Experimental);
         read.MapGet("/complex-form-types", ForwardProject).Produces<ComplexFormType[]>().WithDoc(MiniLcmRouteDocs.GetComplexFormTypes, Experimental);
+        read.MapGet("/variant-types", ForwardProject).Produces<VariantType[]>().WithDoc(MiniLcmRouteDocs.GetVariantTypes, Experimental);
         read.MapGet("/morph-types", ForwardProject).Produces<MorphType[]>().WithDoc(MiniLcmRouteDocs.GetMorphTypes, Experimental);
 
         var write = project.MapGroup("").RequireAuthorization(WritePolicy);

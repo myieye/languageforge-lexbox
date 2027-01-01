@@ -315,6 +315,14 @@ public abstract class PictureTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task MovePicture_WithoutNeighbours_KeepsItOnce()
+    {
+        await Api.MovePicture(_entryId, _senseId, _pictureId, new BetweenPosition(null, null));
+
+        (await GetPictureIds()).Should().Equal([_pictureId]);
+    }
+
+    [Fact]
     public async Task MovePicture_ToStart()
     {
         var second = await CreatePicture("second");

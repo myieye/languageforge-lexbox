@@ -43,6 +43,8 @@ export function defaultEntry(): IEntry {
     senses: [],
     complexForms: [],
     complexFormTypes: [],
+    variantOf: [],
+    variants: [],
     components: [],
     publishIn: [],
     morphType: MorphTypeKind.Stem,

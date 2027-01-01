@@ -7,6 +7,7 @@ import type {
   IPlugin,
   IPublication,
   ISemanticDomain,
+  IVariantType,
   IWritingSystem,
 } from '$lib/dotnet-types';
 import type {EntityType} from '$lib/views/entity-config';
@@ -35,6 +36,7 @@ export const objectDiffRows: {
   SemanticDomain: DiffRows<ISemanticDomain>;
   Publication: DiffRows<IPublication>;
   ComplexFormType: DiffRows<IComplexFormType>;
+  VariantType: DiffRows<IVariantType>;
   MorphType: DiffRows<IMorphType>;
   WritingSystem: DiffRows<IWritingSystem>;
   CustomView: DiffRows<ICustomView>;
@@ -54,6 +56,7 @@ export const objectDiffRows: {
   },
   Publication: {name, isMain: {label: msg`Main publication`, kind: 'boolean'}, id: null, deletedAt: null},
   ComplexFormType: {name, id: null, deletedAt: null},
+  VariantType: {name, id: null, deletedAt: null},
   MorphType: {
     name,
     abbreviation,

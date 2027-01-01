@@ -2,6 +2,7 @@ using FwLiteShared.Events;
 using FwLiteShared.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests.Events;
 
@@ -154,6 +155,60 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
     }
 
+    [Theory]
+    [InlineData("create")]
+    [InlineData("submit create")]
+    [InlineData("update")]
+    [InlineData("submit update")]
+    [InlineData("add type")]
+    [InlineData("remove type")]
+    [InlineData("delete")]
+    [InlineData("delete sense")]
+    public async Task ChangingAVariant_ReportsBothEntries(string change)
+    {
+        var (main, _, _) = await CreateLinkedEntries();
+        main = (await _fixture.Api.GetEntry(main.Id))!;
+        var sense = await _fixture.Api.CreateSense(main.Id, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "sense" } } });
+        var variantEntry = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+        var type = await _fixture.Api.CreateVariantType(new VariantType { Id = Guid.NewGuid(), Name = new() { { "en", "type" } } });
+        var variant = Variant.FromEntries(variantEntry, main, sense.Id);
+        if (!change.EndsWith("create")) variant = await _fixture.Api.CreateVariant(variant);
+
+        var changes = await PublishedBy(() => change switch
+        {
+            "create" => _api.CreateVariant(variant),
+            "submit create" => _api.SubmitCreateVariant(variant),
+            "update" => _api.UpdateVariant(variant, variant with { HideMinorEntry = true, Types = [type.ToRef()] }),
+            "submit update" => _api.SubmitUpdateVariant(variant, new UpdateObjectInput<Variant>().Set(v => v.HideMinorEntry, true)),
+            "add type" => _api.AddVariantType(variant, type.Id),
+            "remove type" => _api.RemoveVariantType(variant, type.Id),
+            "delete" => _api.DeleteVariant(variant),
+            _ => _api.DeleteSense(main.Id, sense.Id)
+        });
+
+        var published = changes.Should().ContainSingle().Subject;
+        published.ChangedEntryIds.Should().BeEquivalentTo([variantEntry.Id, main.Id]);
+        published.DeletedEntryIds.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreatingAndDeletingAnEntryWithAVariant_ReportsTheOtherEntry(bool isVariant)
+    {
+        var other = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "other" } } });
+        var entry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "entry" } } };
+        if (isVariant) entry.VariantOf = [Variant.FromEntries(entry, other)];
+        else entry.Variants = [Variant.FromEntries(other, entry)];
+
+        (await PublishedBy(() => _api.CreateEntry(entry))).Should().ContainSingle()
+            .Which.ChangedEntryIds.Should().BeEquivalentTo([entry.Id, other.Id]);
+
+        var deleted = (await PublishedBy(() => _api.DeleteEntry(entry.Id))).Should().ContainSingle().Subject;
+        deleted.ChangedEntryIds.Should().Equal(other.Id);
+        deleted.DeletedEntryIds.Should().Equal(entry.Id);
+    }
+
     [Fact]
     public async Task DeleteSense_ReportsTheComplexFormsLinkedToThatSense()
     {
@@ -165,5 +220,35 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         change.ChangedEntryIds.Should().BeEquivalentTo([component.Id, complexForm.Id]);
         change.DeletedEntryIds.Should().BeEmpty();
         (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
+    }
+
+    /// <summary>The words that link to the sense show its entry, but aren't changed themselves</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MovingASenseToAnotherEntry_ReportsBothEntriesAndTheWordsLinkedToIt(bool submit)
+    {
+        var (complexForm, from, to) = await CreateLinkedEntries(toSense: true);
+        var variant = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "variant" } } });
+        await _fixture.Api.CreateVariant(Variant.FromEntries(variant, from, from.Senses[0].Id));
+        var start = new BetweenPosition(null, null);
+
+        var changes = await PublishedBy(() => submit
+            ? _api.SubmitMoveSense(to.Id, from.Senses[0].Id, start, MoveKind.Reparent)
+            : _api.MoveSense(to.Id, from.Senses[0].Id, start, MoveKind.Reparent));
+
+        changes.Should().ContainSingle()
+            .Which.ChangedEntryIds.Should().BeEquivalentTo([from.Id, to.Id, complexForm.Id, variant.Id]);
+    }
+
+    [Fact]
+    public async Task ReorderingASense_ReportsItsEntry()
+    {
+        var (_, entry, _) = await CreateLinkedEntries();
+        await _fixture.Api.CreateSense(entry.Id, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "second" } } });
+
+        var changes = await PublishedBy(() => _api.MoveSense(entry.Id, entry.Senses[0].Id, new BetweenPosition(null, null)));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
     }
 }

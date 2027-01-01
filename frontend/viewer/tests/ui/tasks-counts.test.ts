@@ -48,6 +48,8 @@ test('task counts follow entry changes in the open task, on the list afterwards 
         components: [],
         complexForms: [],
         complexFormTypes: [],
+        variantOf: [],
+        variants: [],
         publishIn: [],
         homographNumber: 0,
       };

@@ -131,6 +131,28 @@ public class ProjectSnapshotServiceTests
         }
     }
 
+    /// <summary>A variant link to a sense is stored in the CRDT without the entry, but the snapshot is read with the same options</summary>
+    [Fact]
+    public async Task GetProjectSnapshot_KeepsTheEntryOfAVariantsSense()
+    {
+        var snapshotService = CreateService();
+        var (project, projectsPath) = CreateTempProject();
+        try
+        {
+            var link = new Variant { Id = Guid.NewGuid(), VariantEntryId = Guid.NewGuid(), MainEntryId = Guid.NewGuid(), MainSenseId = Guid.NewGuid() };
+            await ProjectSnapshotService.SaveProjectSnapshot(project,
+                ProjectSnapshot.Empty with { Entries = [new Entry { Id = link.VariantEntryId, VariantOf = [link] }] });
+
+            var snapshot = await snapshotService.GetProjectSnapshot(project);
+
+            snapshot!.Entries.Single().VariantOf.Single().Key().Should().Be(link.Key());
+        }
+        finally
+        {
+            try { Directory.Delete(projectsPath, recursive: true); } catch { }
+        }
+    }
+
     // TODO: this should probably be enforced at compile time
     [Fact]
     public async Task RegenerateProjectSnapshot_NonCrdtApi_ThrowsInvalidOperationException()

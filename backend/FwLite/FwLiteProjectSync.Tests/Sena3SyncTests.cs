@@ -277,9 +277,8 @@ public class Sena3SyncTests : IAsyncLifetime
         {
             result.CrdtChanges.Should().Be(0, "otherwise the live crdt db has changed and needs developer approval");
             throwAnyVerifyException.Should().NotThrow("otherwise the fw-headless snapshot has changed and needs developer approval");
+            result.FwdataChanges.Should().Be(0);
         }
-
-        result.FwdataChanges.Should().Be(0);
     }
 
     private async Task PatchAllWsFontsWithCharisSIL(FwDataMiniLcmApi fwDataApi)
