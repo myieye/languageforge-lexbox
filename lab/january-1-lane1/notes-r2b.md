@@ -7,3 +7,7 @@
 - Description of #149: batch thirty-nine in, batches up to thirty one line each, 113,231 bytes. Whole text: lab/january-1-lane1/desc149-full.md. Script: r2b-short.py. Before batch forty goes in, fetch the body anew; cur.md has it.
 - b40-*.md ready for 9d1439a89. desc.py 40 39 4f4160096 9d1439a89 b40-ci.md; then change "(this state, batch thirty-nine)". Fill CI_RESULT in b40-ci.md first.
 - About 20 rows of #149 name older commits than their pull requests have now (#118, #143, #135, #167, #185 ...): not looked at. r2b-heads.py lists them.
+- Tests on 5f906d65f: 1,589 FieldWorks sync tests (every class with Merge, LateMove, Reversal, TakenOut in its name), 501 of LcmCrdt (merges, undo, Activity), 43 Playwright tests of merging and Activity in Chromium, svelte-check, eslint on the folders touched, i18n extract without a diff.
+- CI, not awaited: Fork FwLite 53169467388, Fork API 53169469714.
+- Undo table on 9d1439a89: all ten parts green (852 histories). Losses only where one of two people merged all three words (known limit in fwheadless-merge.md).
+- window41's cure for release 2 is on claude/lab-release2-window41, not taken in here. rollout.md still says that a late new meaning is lost.
