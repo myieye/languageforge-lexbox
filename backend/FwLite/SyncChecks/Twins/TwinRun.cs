@@ -149,9 +149,9 @@ public class TwinRun
             return [new(FindingKind.NotUndone, $"{kind}: {TwinRules.Reason(refusal)}")];
         }
         await ReadAll();
-        var findings = Compare(fwLiteBefore, FwLite.Shown, FindingKind.NotUndone, $"{kind} in FwLite", flexFirst: false);
+        var findings = Compare(fwLiteBefore with { ReversalEntries = null }, FwLite.Shown with { ReversalEntries = null }, FindingKind.NotUndone, $"{kind} in FwLite", flexFirst: false);
         if (findings.Count > 0 || _isOver) return findings;
-        findings = Compare(flexBefore, Flex.Shown, FindingKind.NotUndone, $"{kind} in FieldWorks", bothFlex: true);
+        findings = Compare(flexBefore with { ReversalEntries = null }, Flex.Shown with { ReversalEntries = null }, FindingKind.NotUndone, $"{kind} in FieldWorks", bothFlex: true);
         return findings.Count > 0 ? findings : CompareAll(kind);
     }
 
@@ -176,6 +176,7 @@ public class TwinRun
         {
             await _projects.AddReversal(name, ws, form, sense);
             _hasReversals = true;
+            await ReadAll();
             return await CompareReversals("reversal");
         }
         if (step == "reopen")
@@ -194,7 +195,7 @@ public class TwinRun
         if (step.StartsWith("merge ") || step.StartsWith("ws ")) _projects.CannotBeUndone = true;
         var kind = KindOf(step);
         (_before, _fwLiteBefore) = (Flex.Shown, FwLite.Shown);
-        var (domainsBefore, flexExpected, fwLiteExpected) = (DomainsOf(FwLite.Shown), Flex.Expect(step), FwLite.Expect(step));
+        var (ordersBefore, flexExpected, fwLiteExpected) = (OrdersOf(FwLite.Shown), Flex.Expect(step), FwLite.Expect(step));
         var start = Stopwatch.GetTimestamp();
         var flexRefusal = await Refusal(() => Flex.Do(step));
         start = TwinTimes.Add("edit in FieldWorks", start);
@@ -238,10 +239,10 @@ public class TwinRun
         if (findings.Count == 0 && _hasReversals) findings = await CompareReversals(kind);
         else if (findings.Count > 0) Details = hidden;
         if (findings.Count > 0) return findings;
-        if (DomainsOf(FwLite.Shown).FirstOrDefault(s => domainsBefore.TryGetValue(s.Key, out var old) && !old.Intersect(s.Value).SequenceEqual(s.Value.Intersect(old))) is { Value: not null } moved)
+        if (OrdersOf(FwLite.Shown).FirstOrDefault(s => ordersBefore.TryGetValue(s.Key, out var old) && !old.Intersect(s.Value).SequenceEqual(s.Value.Intersect(old))) is { Value: not null } moved)
         {
             Details = $"{TwinObjects.Name(moved.Key)}: {string.Join(' ', moved.Value.Select(TwinObjects.Name))}";
-            return [new(FindingKind.EditNotSaved, $"{kind} in FwLite: s domains (order)")];
+            return [new(FindingKind.EditNotSaved, $"{kind} in FwLite: domains or translations (order)")];
         }
         return findings;
     }
@@ -257,7 +258,8 @@ public class TwinRun
     }
 
     // Only FwLite gives them an order
-    private static Dictionary<Guid, Guid[]> DomainsOf(ProjectSnapshot shown) => shown.Entries.SelectMany(e => e.Senses).ToDictionary(s => s.Id, s => s.SemanticDomains.Select(d => d.Id).ToArray());
+    private static Dictionary<Guid, Guid[]> OrdersOf(ProjectSnapshot shown) => shown.Entries.SelectMany(e => e.Senses)
+        .SelectMany(s => s.ExampleSentences.Select(x => (x.Id, x.Translations.Select(t => t.Id).ToArray())).Prepend((s.Id, s.SemanticDomains.Select(d => d.Id).ToArray()))).ToDictionary(o => o.Item1, o => o.Item2);
 
     private async Task<IReadOnlyList<Finding>> Ask(string step)
     {
@@ -272,7 +274,8 @@ public class TwinRun
         Details = $"FieldWorks: {(flexRefusal is null ? flex : Short(flexRefusal))}\nFwLite:     {(fwLiteRefusal is null ? fwLite : Short(fwLiteRefusal))}\n{TwinRules.Print(FwLite.Shown, nameof(ProjectSnapshot.Entries))}";
         if (TwinRules.Refused(flexRefusal, fwLiteRefusal) is { } refused) return [new(FindingKind.RefusedByOne, $"{kind}: {refused}")];
         if (flex == fwLite) return [];
-        if (TwinStep.Parse(step) is ["glosses", _, var searched] && await OnlyFoundByAllomorph($"find {searched}")) return [];
+        if (TwinStep.Parse(step) is ["glosses", _, var searched] && flex.Split(' ').Except(fwLite.Split(' ')).Where(row => row.StartsWith('e')).ToArray() is { Length: > 0 } rows
+            && rows.All(row => HasAllomorph(row.Split('/')[0], TwinTexts.Text(searched))) && fwLite.Split(' ').Where(row => row.StartsWith('e')).SequenceEqual(flex.Split(' ').Where(row => row.StartsWith('e')).Except(rows))) return [];
         if (step.StartsWith("find ") && await OnlyFoundByAllomorph(step)) return [];
         var what = flex.Split(' ').Order().SequenceEqual(fwLite.Split(' ').Order()) ? "the order" : "what is found";
         return [new(FindingKind.TwinsDiffer, $"{kind}: {what}{TwinStep.Parse(step).ReadKind}")];
@@ -288,11 +291,12 @@ public class TwinRun
         var query = TwinTexts.Text(TwinStep.Parse(step)[1]);
         var (flex, fwLite) = ((await Flex.Ask(all)).Split(' ', StringSplitOptions.RemoveEmptyEntries), (await FwLite.Ask(all)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
         string[] more = [.. flex.Except(fwLite)];
-        return more.Length > 0 && flex.Except(more).SequenceEqual(fwLite) && more.All(word =>
-            _projects.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(TwinObjects.Id(word)).AlternateFormsOS
-                .Any(form => TwinProjects.VernacularWritingSystems.Any(ws => form.Form.get_String(_projects.Cache.ServiceLocator.WritingSystemManager.Get(ws).Handle).Text is { } text
-                    && System.Globalization.CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, query, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0)));
+        return more.Length > 0 && flex.Except(more).SequenceEqual(fwLite) && more.All(word => HasAllomorph(word, query));
     }
+
+    private bool HasAllomorph(string word, string query) => _projects.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().GetObject(TwinObjects.Id(word)).AlternateFormsOS
+        .Any(form => Flex.WsOf("Vernacular").Any(ws => form.Form.get_String(_projects.Cache.ServiceLocator.WritingSystemManager.Get(ws.WsId.Code).Handle).Text is { } text
+            && System.Globalization.CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, query, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0));
 
     private async Task ReadAll()
     {

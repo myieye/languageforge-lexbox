@@ -65,6 +65,8 @@ public static partial class TwinRules
             }
             // FieldWorks keeps the semantic domains of a sense as a collection without an order, and lists them differently after one was taken away. FwLite's order is the one they came in, see TwinRun.
             foreach (var sense in entry.Senses) sense.SemanticDomains = [.. sense.SemanticDomains.OrderBy(d => d.Id)];
+            // Proposed: the same for the translations of an example (TranslationsOC)
+            foreach (var example in entry.Senses.SelectMany(s => s.ExampleSentences)) example.Translations = [.. example.Translations.OrderBy(t => t.Id)];
             return entry;
         }
 

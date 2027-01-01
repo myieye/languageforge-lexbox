@@ -124,7 +124,7 @@ public class TwinGenerator
     private static string AsPatch(TwinStep step) => step is ["set", not "translation" and not "pos" and not "text" and not "caption" and not "single" and not "plain", .., not "empty"] ? ", as patch" : "";
 
     // There is no call for only a text of an entry, or for an order of senses in an entry with something else
-    private static bool CanBeAlone(TwinStep step) => step is not ["set", .., "of", ['e', ..], "to", _];
+    private static bool CanBeAlone(TwinStep step) => step is not (["set", .., "of", ['e', ..], "to", _] or ["set", "text", .., "empty"]);
 
     private string? MakeOne()
     {

@@ -54,7 +54,7 @@ public static class TwinFacts
                     var x = Name(example.Id) ?? $"{example.Id}";
                     Rich(x, "sentence", example.Sentence);
                     Text(x, "reference", example.Reference);
-                    facts[$"{x} translations"] = List(example.Translations.Select(t => t.Id));
+                    facts[$"{x} translations"] = Set(example.Translations.Select(t => t.Id));
                     foreach (var translation in example.Translations) Rich(Name(translation.Id) ?? $"{translation.Id}", "text", translation.Text);
                     if (!plain) Custom(x, example);
                 }
@@ -130,7 +130,7 @@ public static class TwinFacts
                     var x = Name(example.Guid) ?? $"{example.Guid}";
                     Texts(x, "sentence", example.Example);
                     Add($"{x} reference", example.Reference);
-                    facts[$"{x} translations"] = List(example.TranslationsOC.Select(t => t.Guid));
+                    facts[$"{x} translations"] = Set(example.TranslationsOC.Select(t => t.Guid));
                     foreach (var translation in example.TranslationsOC) Texts(Name(translation.Guid) ?? $"{translation.Guid}", "text", translation.Translation);
                 }
             }
