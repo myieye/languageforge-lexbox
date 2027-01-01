@@ -390,7 +390,7 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
         await FwData.MoveSense(Id(into), Id("moved"), new(null, null), MoveKind.Reparent);
         await FwData.UpdateSense(Id(into), Id("moved"), new UpdateObjectInput<Sense>().Set(s => s.Gloss["fr"], "FieldWorks"));
 
-        var added = new ExampleSentence { Id = Id("added"), SenseId = Id("moved"), Sentence = { ["en"] = new RichString("added", "en") } };
+        var added = new ExampleSentence { Id = Id("added"), SenseId = Id("moved"), Order = 2, Sentence = { ["en"] = new RichString("added", "en") } };
         await Receive(time,
             (Id("From"), new DeleteChange<Entry>(Id("From"))),
             (Id("moved"), new JsonPatchChange<Sense>(Id("moved"), new SystemTextJsonPatch.JsonPatchDocument<Sense>()
@@ -895,7 +895,9 @@ public class LateMoveSyncTests(SyncFixture fixture) : IClassFixture<SyncFixture>
     }
 
     /// <summary>As from another device</summary>
-    private async Task Receive(DateTimeOffset time, params (Guid EntityId, IChange Change)[] changes)
+    private Task Receive(DateTimeOffset time, params (Guid EntityId, IChange Change)[] changes) => Receive(fixture, time, changes);
+
+    internal static async Task Receive(SyncFixture fixture, DateTimeOffset time, params (Guid EntityId, IChange Change)[] changes)
     {
         var clientId = Guid.NewGuid();
         await ((ISyncable)fixture.Services.GetRequiredService<DataModel>()).AddRangeFromSync(changes.Select((change, index) =>

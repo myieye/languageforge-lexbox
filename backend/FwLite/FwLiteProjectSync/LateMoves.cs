@@ -30,7 +30,9 @@ internal static class LateMoves
         HashSet<Guid> toLeaveOut = [];
         Dictionary<Guid, (Sense Before, Sense Lite)> createdAnew = [];
         Dictionary<Guid, (ExampleSentence Before, ExampleSentence Lite)> examplesCreatedAnew = [];
+        Dictionary<Guid, (Picture Before, Picture? Lite)> picturesCreatedAnew = [];
         var inSnapshot = Parts(snapshot).ToHashSet();
+        var examplesInFwData = fwData.SelectMany(entry => entry.Senses).SelectMany(sense => sense.ExampleSentences).DistinctBy(example => example.Id).ToDictionary(example => example.Id);
         // Not what FieldWorks deleted in the meantime
         var examples = lost.Values.OfType<ExampleSentence>().Where(example => inFwData.Contains(example.Id) || !inSnapshot.Contains(example.Id)).ToDictionary(example => example.Id);
         foreach (var entry in snapshot)
@@ -44,7 +46,10 @@ internal static class LateMoves
                 createdAnew[sense.Id] = (sense, lostSense);
                 foreach (var example in sense.ExampleSentences)
                     if (examples.TryGetValue(example.Id, out var ofDeletedEntry)) examplesCreatedAnew[example.Id] = (example, ofDeletedEntry);
+                foreach (var picture in sense.Pictures) picturesCreatedAnew[picture.Id] = (picture, lostSense.Pictures.Find(other => other.Id == picture.Id));
                 toLeaveOut.UnionWith(sense.ExampleSentences.Select(example => example.Id).Where(deleted.Contains));
+                foreach (var example in sense.ExampleSentences.Where(example => !examples.ContainsKey(example.Id) && !deleted.Contains(example.Id)))
+                    changes += await SyncMovedAway(example);
                 continue;
             }
             // Examples that aren't lost were deleted, or are still somewhere
@@ -87,9 +92,20 @@ internal static class LateMoves
         }
         return (changes, createdAnew.Count + examplesCreatedAnew.Count == 0 ? fwData : [.. fwData.Select(AsCreatedAnew)]);
 
+        // FW Lite moved it into something that is still there, so it isn't created along with its old sense
+        async Task<int> SyncMovedAway(ExampleSentence example)
+        {
+            toLeaveOut.Add(example.Id);
+            if (await crdt.GetExampleSentence(example.Id) is not { } current) return 0;
+            var entryId = (await crdt.GetSense(current.SenseId))!.EntryId;
+            if (examplesInFwData.GetValueOrDefault(example.Id) is { } inFieldWorks) return await ExampleSentenceSync.Sync(entryId, current.SenseId, example, inFieldWorks, crdtApi);
+            await crdtApi.DeleteExampleSentence(entryId, current.SenseId, example.Id);
+            return 1;
+        }
+
         Entry AsCreatedAnew(Entry entry)
         {
-            if (!entry.Senses.Any(sense => createdAnew.ContainsKey(sense.Id)
+            if (!entry.Senses.Any(sense => createdAnew.ContainsKey(sense.Id) || sense.Pictures.Any(picture => picturesCreatedAnew.ContainsKey(picture.Id))
                 || sense.ExampleSentences.Any(example => toLeaveOut.Contains(example.Id) || examplesCreatedAnew.ContainsKey(example.Id)))) return entry;
             var copy = entry.Copy();
             foreach (var sense in copy.Senses)
@@ -98,6 +114,10 @@ internal static class LateMoves
                 if (createdAnew.TryGetValue(sense.Id, out var old)) TakeLiteChangesAlong(old.Before, old.Lite, sense, singleTextFields);
                 foreach (var example in sense.ExampleSentences)
                     if (examplesCreatedAnew.TryGetValue(example.Id, out var oldExample)) TakeLiteChangesAlong(oldExample.Before, oldExample.Lite, example, singleTextFields);
+                // FieldWorks moved them into another sense
+                sense.Pictures.RemoveAll(picture => picturesCreatedAnew.TryGetValue(picture.Id, out var oldPicture) && oldPicture.Lite is null);
+                foreach (var picture in sense.Pictures)
+                    if (picturesCreatedAnew.TryGetValue(picture.Id, out var oldPicture)) Apply(PictureSync.DiffToUpdate(oldPicture.Before, oldPicture.Lite!), PictureSync.DiffToUpdate(oldPicture.Before, picture), picture);
             }
             return copy;
         }
@@ -117,13 +137,34 @@ internal static class LateMoves
         Apply(SenseSync.SenseDiffToUpdate(before, lite), SenseSync.SenseDiffToUpdate(before, fwData), fwData);
         fwData.CustomFields = WithLiteTexts(before.CustomFields, lite.CustomFields, fwData.CustomFields, singleTextFields);
         TakeItemsAlong(before.SemanticDomains, lite.SemanticDomains, fwData.SemanticDomains, domain => domain.Id);
-        TakeItemsAlong(before.Pictures, lite.Pictures, fwData.Pictures, picture => picture.Id, PictureSync.DiffToUpdate);
+        foreach (var picture in lite.Pictures.Where(p => !before.Pictures.Exists(old => old.Id == p.Id) && !fwData.Pictures.Exists(other => other.Id == p.Id))) fwData.Pictures.Add(picture);
         foreach (var example in lite.ExampleSentences.Where(e => !before.ExampleSentences.Exists(old => old.Id == e.Id) && !fwData.ExampleSentences.Exists(other => other.Id == e.Id)))
         {
             var added = example.Copy();
             added.DeletedAt = null;
             fwData.ExampleSentences.Add(added);
         }
+        fwData.Pictures = InOrder(before.Pictures, lite.Pictures, fwData.Pictures, picture => picture.Id);
+        fwData.ExampleSentences = InOrder(before.ExampleSentences, lite.ExampleSentences, fwData.ExampleSentences, example => example.Id);
+    }
+
+    /// <summary>In the order of FW Lite, unless FieldWorks changed it. What only the other one has is before the same one as there</summary>
+    private static List<T> InOrder<T>(List<T> before, List<T> lite, List<T> fwData, Func<T, Guid> id)
+    {
+        var liteIds = lite.ConvertAll(item => id(item));
+        var beforeIds = before.ConvertAll(item => id(item));
+        // What FW Lite added is at the end
+        var ids = fwData.ConvertAll(item => id(item)).FindAll(item => beforeIds.Contains(item) || !liteIds.Contains(item));
+        var (first, second) = beforeIds.Where(ids.Contains).SequenceEqual(ids.Where(beforeIds.Contains)) ? (liteIds, ids) : (ids, liteIds);
+        var all = fwData.ConvertAll(item => id(item));
+        var order = first.FindAll(all.Contains);
+        for (var i = second.Count - 1; i >= 0; i--)
+        {
+            if (!all.Contains(second[i]) || order.Contains(second[i])) continue;
+            var next = second.Skip(i + 1).Select(other => order.IndexOf(other)).FirstOrDefault(index => index >= 0, order.Count);
+            order.Insert(next, second[i]);
+        }
+        return [.. fwData.OrderBy(item => order.IndexOf(id(item)))];
     }
 
     private static void TakeLiteChangesAlong(ExampleSentence before, ExampleSentence lite, ExampleSentence fwData, IReadOnlySet<Guid> singleTextFields)
@@ -159,10 +200,8 @@ internal static class LateMoves
 
     private static CustomFieldValues? WithLiteTexts(CustomFieldValues? before, CustomFieldValues? lite, CustomFieldValues? fwData, IReadOnlySet<Guid> singleTextFields)
     {
-        // Another writing system isn't another text there
-        (Guid, string?) Key(CustomFieldText text) => (text.FieldId, singleTextFields.Contains(text.FieldId) ? null : text.Ws.Code);
-        var changedInFwData = CustomFieldValues.Diff(before, fwData).Select(Key).ToHashSet();
-        var changes = CustomFieldValues.Diff(before, lite).Where(text => !changedInFwData.Contains(Key(text))).ToArray();
+        var changedInFwData = CustomFieldValues.Diff(before, fwData);
+        var changes = Array.FindAll(CustomFieldValues.Diff(before, lite), text => !Array.Exists(changedInFwData, other => IsSameText(text, other)));
         if (fwData is null || changes.Length == 0) return fwData;
         foreach (var (fieldId, ws, text) in changes)
         {
@@ -172,6 +211,10 @@ internal static class LateMoves
             if (texts.Count == 0) fwData.Texts.Remove(fieldId);
         }
         return fwData;
+
+        // In a field with a single text, one in another writing system replaces it. Clearing it clears only the one that was there
+        bool IsSameText(CustomFieldText text, CustomFieldText inFwData) => text.FieldId == inFwData.FieldId
+            && (text.Ws == inFwData.Ws || (inFwData.Text is not null && singleTextFields.Contains(text.FieldId)));
     }
 
     /// <summary>Next to the nearest ones that are still there</summary>

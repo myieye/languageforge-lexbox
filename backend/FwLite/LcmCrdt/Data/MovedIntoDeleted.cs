@@ -98,7 +98,7 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
                 var parentId = NewParent(move.Item.Change)!.Value;
                 Step? next = move.Index + 1 < moves.Length ? moves[move.Index + 1] : null;
                 var deletes = Deletes(parentId, next?.Time ?? until, inside);
-                var wasTakenOutByFieldWorks = next?.ByFieldWorks ?? (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
+                var wasTakenOutByFieldWorks = next?.ByFieldWorks is true || (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
                 // Not a merge in FW Lite: it moved this too, and somebody can have deleted it there
                 return wasTakenOutByFieldWorks ? deletes.Select(d => d.Change is MergeChange<Entry> or MergeChange<Sense> ? d : d with { ByFieldWorks = true }) : deletes;
             }));
