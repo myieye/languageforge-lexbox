@@ -37,7 +37,6 @@
     const text = value.trim();
     if (!text) return;
     await onSubmit(text);
-    value = '';
     focused = false;
     textareaEl?.blur();
   }
@@ -61,7 +60,7 @@
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      cancel();
+      textareaEl?.blur();
     }
   }
 </script>

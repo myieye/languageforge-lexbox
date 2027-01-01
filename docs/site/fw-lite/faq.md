@@ -74,6 +74,9 @@ choose **Delete**. This removes only the copy on this device. The project stays 
 and you can download it again. Changes that haven't synced yet are lost, so first open
 **Sync Changes**, tap **Other FieldWorks Lite users** and check that it says **Up to date**.
 
+If something that was typed or recorded here isn't saved in the project yet, a message says so before you
+delete. Open the project first, and it is saved or you can finish it.
+
 ## I forgot my password
 
 FieldWorks Lite uses your Lexbox password. Choose **Forgot your password?** on the

@@ -3,7 +3,7 @@ import {expect, test, type Locator} from '@playwright/test';
 import {DemoProjectPage} from './demo-project.page';
 import {ViewBase} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ViewBase';
 
-/** Add Meaning / Add Example dialogs: what blocks a submit and what discards the draft. Saving is covered in entry-edit-persists. */
+/** Add Meaning / Add Example dialogs: what blocks a submit and what doesn't add the draft. Saving is covered in entry-edit-persists. */
 test.describe('Add sense/example dialog', () => {
   let projectPage: DemoProjectPage;
   let entryId: string;
@@ -90,7 +90,7 @@ test.describe('Add sense/example dialog', () => {
     },
   };
   for (const [path, cancel] of Object.entries(cancelPaths)) {
-    test(`${path} discards the draft sense`, async ({page}) => {
+    test(`${path} does not add the draft sense`, async ({page}) => {
       const pageErrors: Error[] = [];
       page.on('pageerror', error => pageErrors.push(error));
 

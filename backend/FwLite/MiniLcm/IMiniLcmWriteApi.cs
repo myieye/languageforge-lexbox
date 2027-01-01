@@ -70,8 +70,14 @@ public interface IMiniLcmWriteApi
     Task<Entry> CreateEntry(Entry entry, CreateEntryOptions? options = null);
     Task<Entry> UpdateEntry(Guid id, UpdateObjectInput<Entry> update);
 
-    Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null);
-    Task DeleteEntry(Guid id);
+    /// <param name="onlyIfStill">
+    /// Saves nothing and throws <see cref="Exceptions.ChangedMeanwhileException"/> if the edit would replace something that isn't as it is
+    /// in this any more: <paramref name="before"/>, or what the caller knows to replace. With null the edit wins. There is no default,
+    /// because each wrapper has to pass this on.
+    /// </param>
+    Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill);
+    /// <param name="onlyIfStill">Deletes nothing and throws <see cref="Exceptions.ChangedMeanwhileException"/> if the entry has something else or more than this</param>
+    Task DeleteEntry(Guid id, Entry? onlyIfStill);
     Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null);
     Task MoveComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent> between);
     Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent);

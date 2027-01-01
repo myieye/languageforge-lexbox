@@ -1502,8 +1502,9 @@ public class FwDataMiniLcmApi(
         return Task.FromResult(FromLexEntry(lexEntry));
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
+        if (onlyIfStill is not null) ReplacedValues.ThrowIfAny(before, after, onlyIfStill, await ReplacedValues.WithWhatMoved(before, await GetEntry(after.Id), GetSense, GetExampleSentence));
         await Cache.DoUsingNewOrCurrentUOW("Update Entry",
             "Revert entry",
             async () =>
@@ -1513,9 +1514,10 @@ public class FwDataMiniLcmApi(
         return await GetEntry(after.Id) ?? throw new NullReferenceException("unable to find entry with id " + after.Id);
     }
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
         if (!EntriesRepository.TryGetObject(id, out var lexEntry)) return Task.CompletedTask;
+        if (onlyIfStill is not null) ReplacedValues.ThrowIfNotStill(onlyIfStill, FromLexEntry(lexEntry));
         UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Delete Entry",
             "Revert delete",
             Cache.ServiceLocator.ActionHandler,
@@ -1791,6 +1793,9 @@ public class FwDataMiniLcmApi(
         ValidateOwnership(entryId, senseId, lcmExampleSentence);
         return Task.FromResult<ExampleSentence?>(FromLexExampleSentence(senseId, lcmExampleSentence));
     }
+
+    private Task<ExampleSentence?> GetExampleSentence(Guid id) => Task.FromResult(
+        ExampleSentenceRepository.TryGetObject(id, out var example) && example.Owner is ILexSense sense ? FromLexExampleSentence(sense.Guid, example) : null);
 
     private void ValidateOwnership(Guid entryId, Guid senseId, ILexExampleSentence exampleSentence)
     {

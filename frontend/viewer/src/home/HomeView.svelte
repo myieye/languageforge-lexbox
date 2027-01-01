@@ -12,6 +12,7 @@
   import {t} from 'svelte-i18n-lingui';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import type {IProjectModel} from '$lib/dotnet-types';
+  import {deleteProjectAndUnsaved, hasUnsavedOnDevice, localProjects as loadLocalProjects} from '$lib/open-project/unsaved-on-device';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
   import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
@@ -67,11 +68,18 @@
       const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
       if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
         isDangerous: true,
-        details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+        details: [
+          await hasUnsavedOnDevice('crdt', project.code) &&
+            $t`Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first.`,
+          $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
+        ].filter(Boolean).join('\n\n'),
       })) return;
       deletingProject = project.code;
-      await projectsService.deleteProject(project.code);
-      await refreshProjects();
+      try {
+        await deleteProjectAndUnsaved(projectsService, project.code);
+      } finally {
+        await refreshProjects();
+      }
     } finally {
       deletingProject = undefined;
     }
@@ -90,13 +98,12 @@
     }
   }
 
-  let projectsPromise = $state(projectsService
-    .localProjects()
+  let projectsPromise = $state(loadLocalProjects(projectsService)
     .then((projects) => projects.sort((p1, p2) => p1.name.localeCompare(p2.name)))
     .finally(markFirstScreenReady));
 
   async function refreshProjects() {
-    let promise = projectsService.localProjects().then((p) => p.sort((p1, p2) => p1.name.localeCompare(p2.name)));
+    let promise = loadLocalProjects(projectsService).then((p) => p.sort((p1, p2) => p1.name.localeCompare(p2.name)));
     await promise; //avoids clearing out the list until the new list is fetched
     projectsPromise = promise;
   }

@@ -366,14 +366,14 @@ public class CrdtMiniLcmApi(
         return await entryApi.UpdateEntry(id, update);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        return await entryApi.UpdateEntry(before, after, api ?? this);
+        return await entryApi.UpdateEntry(before, after, api ?? this, onlyIfStill);
     }
 
-    public async Task DeleteEntry(Guid id)
+    public async Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
-        await entryApi.DeleteEntry(id);
+        await entryApi.DeleteEntry(id, onlyIfStill);
     }
     #endregion
 

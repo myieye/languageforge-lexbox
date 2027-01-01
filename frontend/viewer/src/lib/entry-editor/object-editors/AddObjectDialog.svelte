@@ -5,6 +5,7 @@
   import * as Dialog from '$lib/components/ui/dialog';
   import * as Editor from '$lib/components/editor';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
+  import {useIdleService} from '$lib/services/idle-service.svelte';
   import {watch} from 'runed';
   import {isSubmitEnter} from '$lib/utils/submit-on-enter';
 
@@ -16,14 +17,35 @@
     /** Messages for what is missing; the draft is only added when there are none */
     validate: () => string[];
     onsubmit: () => void;
+    /** Closed without a decision, or the page may close: keep what was typed for the next time */
+    onkeep: () => void;
+    ondiscard: () => void;
     children: Snippet;
   };
 
-  let {open = $bindable(), title, description, submitLabel, validate, onsubmit, children}: Props = $props();
+  let {open = $bindable(), title, description, submitLabel, validate, onsubmit, onkeep, ondiscard, children}: Props = $props();
 
-  useBackHandler({addToStack: () => open, onBack: () => open = false, key: 'add-object-dialog'});
+  useBackHandler({addToStack: () => open, onBack: close, key: 'add-object-dialog'});
 
   let editor = $state<Editor.Root>();
+
+  function keep() {
+    if (!open) return;
+    editor?.commitFields();
+    onkeep();
+  }
+  useIdleService().onLeaving(keep);
+
+  function close() {
+    keep();
+    open = false;
+  }
+
+  function discard() {
+    ondiscard();
+    open = false;
+  }
+
   let errors = $state<string[]>([]);
   watch(() => open, () => { if (open) errors = []; });
 
@@ -52,7 +74,7 @@
   }
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open={() => open, (value) => { if (!value) close(); }}>
   <Dialog.DialogContent onkeydown={handleKeydown} class="sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{title}</Dialog.DialogTitle>
@@ -73,7 +95,7 @@
       </div>
     {/if}
     <Dialog.DialogFooter>
-      <Button onclick={() => open = false} variant="secondary">{$t`Cancel`}</Button>
+      <Button onclick={discard} variant="secondary">{$t`Cancel`}</Button>
       <Button onclick={(e) => submit(e)}>{submitLabel}</Button>
     </Dialog.DialogFooter>
   </Dialog.DialogContent>

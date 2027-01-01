@@ -8,7 +8,7 @@
   import {cn} from '$lib/utils';
   import {t} from 'svelte-i18n-lingui';
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
-  import {watch} from 'runed';
+  import {useCommentDrafts} from './comment-drafts.svelte';
   import {slide} from 'svelte/transition';
   import {prefersReducedMotion} from 'svelte/motion';
 
@@ -35,18 +35,13 @@
   } = $props();
 
   const features = useFeatures();
-  let draftText = $state('');
+  const drafts = useCommentDrafts();
+  const draftText = $derived(drafts.get(comment.id)?.text ?? comment.text);
   let showHistoryView = $state(false);
 
   const isEdited = $derived(
     new Date(comment.updatedAt).getTime() !== new Date(comment.createdAt).getTime()
   );
-
-  watch(() => editing, (editing) => {
-    if (editing) {
-      draftText = comment.text;
-    }
-  });
 </script>
 
 <article
@@ -92,7 +87,7 @@
     {#if editing}
       <div class="flex flex-col gap-1.5">
         <Textarea
-          bind:value={draftText}
+          bind:value={() => draftText, (text) => drafts.writeEdit(comment.id, text)}
           aria-label={$t`Edit comment`}
           rows={3}
           disabled={saving}

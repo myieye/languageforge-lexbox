@@ -20,8 +20,11 @@ export function initEntryAutosave(): void {
   const autosave = new Autosave<ReadonlyDeep<IEntry>>({
     // The type too: a FieldWorks project and its copy share their code and ids.
     storageKey: () => untrack(() => `entry:${project.projectType}:${project.projectCode}`),
+    user: () => untrack(() => project.projectData?.lastUserId),
     load: (id) => project.api.getEntry(id),
-    save: (before, after) => project.api.updateEntry(before as IEntry, after as IEntry),
+    save: async (before, after, onlyIfUnchanged) => onlyIfUnchanged
+      ? await project.api.updateEntryIfUnchanged(before as IEntry, after as IEntry) ?? undefined
+      : project.api.updateEntry(before as IEntry, after as IEntry),
     onNotSaved: notifyNotSaved,
   });
   setEntryAutosave(autosave);
@@ -29,6 +32,21 @@ export function initEntryAutosave(): void {
   $effect(() => {
     if (project.maybeApi) untrack(() => autosave.start());
   });
+}
+
+/** For when a view closes that said an edit still waits for the connection. */
+export function useWarnIfUnsaved(): (entry: ReadonlyDeep<IEntry>) => void {
+  const autosave = useEntryAutosave();
+  const writingSystemService = useWritingSystemService();
+  const viewService = useViewService();
+  return (entry) => {
+    if (!autosave.interrupted || !autosave.hasUnsaved(entry.id)) return;
+    const title = writingSystemService.viewBestHeadwordWithHomograph(entry, viewService.currentView) || gt`Untitled`;
+    AppNotification.display(
+      gt`Your last changes to "${title}" are not saved yet. They will be saved when the connection is back.`,
+      {type: 'warning', timeout: 'long'},
+    );
+  };
 }
 
 export function useNotifyNotSaved(): (edited: ReadonlyDeep<IEntry>, typedTexts: string[]) => () => void {
