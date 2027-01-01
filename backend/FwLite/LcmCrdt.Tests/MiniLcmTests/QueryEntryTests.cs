@@ -45,7 +45,8 @@ public class QueryEntryTests(ITestOutputHelper outputHelper) : QueryEntryTestsBa
         await DeleteAllEntries();
         var faker = new Faker { Random = new Randomizer(8675309) };
         var ids = Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToHashSet();
-        var entries = ids.Select(id => new Entry { Id = id, LexemeForm = { ["en"] = faker.Name.FirstName() } }).ToArray();
+        // Written to the table directly, where custom fields are never null
+        var entries = ids.Select(id => new Entry { Id = id, LexemeForm = { ["en"] = faker.Name.FirstName() }, CustomFields = new() }).ToArray();
         var entrySearchService = _fixture.GetService<EntrySearchServiceFactory>().CreateSearchService(_fixture.DbContext);
         await SimpleBulkAdd(entries, entrySearchService);
         entrySearchService.EntrySearchRecords.Should().HaveCount(count);

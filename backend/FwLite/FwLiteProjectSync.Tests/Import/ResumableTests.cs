@@ -37,6 +37,16 @@ public class ResumableTests : IAsyncLifetime
                     }
                 ]
             }).ToList();
+        var field = new CustomFieldDefinition
+        {
+            Id = CustomFieldDefinition.MakeId(CustomFieldClass.Sense, CustomFieldType.SingleText, "Speaker"),
+            Class = CustomFieldClass.Sense,
+            Type = CustomFieldType.SingleText,
+            Name = "Speaker",
+            Label = "Speaker"
+        };
+        foreach (var sense in expectedEntries.SelectMany(e => e.Senses))
+            sense.CustomFields = new() { Texts = { [field.Id] = new() { ["en"] = new($"speaker of {sense.Id}", "en") } } };
         var expectedPartsOfSpeech = Enumerable.Range(1, 10)
             .Select(i => new PartOfSpeech { Id = Guid.NewGuid(), Name = { ["en"] = $"pos{i}" } }).ToList();
         var expectedMorphTypes = CanonicalMorphTypes.All.Values;
@@ -68,6 +78,7 @@ public class ResumableTests : IAsyncLifetime
                 Font = "Arial",
             }]
         });
+        mockFrom.Setup(f => f.GetCustomFieldDefinitions()).Returns(MockAsyncEnumerable([field]));
         mockFrom.Setup(f => f.GetPartsOfSpeech())
             .Returns(MockAsyncEnumerable(expectedPartsOfSpeech));
         mockFrom.Setup(f => f.GetEntries(It.IsAny<QueryOptions>()))
@@ -125,6 +136,8 @@ public class ResumableTests : IAsyncLifetime
         // Assert
         createdPartsOfSpeech.Select(pos => pos.Name["en"]).Should().BeEquivalentTo(expectedPartsOfSpeech.Select(p => p.Name["en"]));
         createdEntries.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(expectedEntries.Select(e => e.LexemeForm["en"]));
+        createdEntries.SelectMany(e => e.Senses).Select(s => s.CustomFields!.Texts.Single().Value["en"].GetPlainText())
+            .Should().BeEquivalentTo(expectedEntries.SelectMany(e => e.Senses).Select(s => $"speaker of {s.Id}"));
         createdMorphTypes.Select(e => e.Name["en"]).Should().BeEquivalentTo(expectedMorphTypes.Select(e => e.Name["en"]));
         createdMorphTypes.Select(e => e.Kind).Should().BeEquivalentTo(expectedMorphTypes.Select(e => e.Kind));
 

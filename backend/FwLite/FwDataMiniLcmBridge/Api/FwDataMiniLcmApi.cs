@@ -26,7 +26,7 @@ using CollectionExtensions = SIL.Extensions.CollectionExtensions;
 
 namespace FwDataMiniLcmBridge.Api;
 
-public class FwDataMiniLcmApi(
+public partial class FwDataMiniLcmApi(
     Lazy<LcmCache> cacheLazy,
     bool onCloseSave,
     ILogger<FwDataMiniLcmApi> logger,
@@ -752,6 +752,7 @@ public class FwDataMiniLcmApi(
                 ],
                 // ILexEntry.PublishIn is a virtual property that inverts DoNotPublishInRC against all publications
                 PublishIn = entry.PublishIn.Select(FromLcmPossibility).ToList(),
+                CustomFields = ReadCustomFields(entry),
             };
             result.SortComplexForms(ComplexFormHeadwordComparer());
             return result;
@@ -863,7 +864,8 @@ public class FwDataMiniLcmApi(
             PartOfSpeechId = pos?.Guid,
             Pictures = [.. sense.PicturesOS.Select(picture => FromLcmPicture(sense.Guid, picture))],
             SemanticDomains = [.. sense.SemanticDomainsRC.Select(FromLcmSemanticDomain)],
-            ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))]
+            ExampleSentences = [.. sense.ExamplesOS.Select(sentence => FromLexExampleSentence(sense.Guid, sentence))],
+            CustomFields = ReadCustomFields(sense)
         };
         return s;
     }
@@ -880,7 +882,8 @@ public class FwDataMiniLcmApi(
             {
                 Id = t.Guid,
                 Text = t.Translation is null ? [] : FromLcmMultiString(t.Translation),
-            }).ToList()
+            }).ToList(),
+            CustomFields = ReadCustomFields(sentence)
         };
     }
 
@@ -940,15 +943,20 @@ public class FwDataMiniLcmApi(
             var richString = ToRichString(tsString);
             if (richString is null) continue;
             var wsId = GetWritingSystemId(ws);
-            if (wsId.IsAudio && richString.Spans.Count == 1)
-            {
-                var span = richString.Spans[0];
-                richString.Spans[0] = span with { Text = ToMediaUri(span.Text) };
-            }
-            result.Add(wsId, richString);
+            result.Add(wsId, WithMediaUri(richString, wsId));
         }
 
         return result;
+    }
+
+    private RichString WithMediaUri(RichString richString, WritingSystemId wsId)
+    {
+        if (wsId.IsAudio && richString.Spans.Count == 1)
+        {
+            var span = richString.Spans[0];
+            richString.Spans[0] = span with { Text = ToMediaUri(span.Text) };
+        }
+        return richString;
     }
 
     private string ToMediaUri(string tsString)
@@ -980,13 +988,24 @@ public class FwDataMiniLcmApi(
         return mediaAdapter.MediaUriFromPath(fullFilePath, Cache).ToString();
     }
 
+    /// <summary>Whether there is a path to write for it. The file itself may still be missing.</summary>
+    public bool CanResolve(MediaUri mediaUri) => MediaPath(mediaUri) is not null;
+
+    // A file can arrive during a sync. What was left out before that stays unresolved until the next one, or the snapshot would say that FwData has it.
+    private readonly HashSet<MediaUri> _unresolvedMedia = [];
+
+    private string? MediaPath(MediaUri mediaUri)
+    {
+        if (mediaUri == MediaUri.NotFound || _unresolvedMedia.Contains(mediaUri)) return null;
+        var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        if (path is null) _unresolvedMedia.Add(mediaUri);
+        return path;
+    }
+
     internal string? FromMediaUri(string mediaUriString)
     {
         //path includes `AudioVisual` currently
-        var mediaUri = new MediaUri(mediaUriString);
-        // not found, return null
-        if (mediaUri == MediaUri.NotFound) return null;
-        var path = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        var path = MediaPath(new MediaUri(mediaUriString));
         // An unresolvable reference (no Files row / not on disk) is skipped on write, not a crash
         // the entry otherwise syncs and the field heals on a later sync once the binary is resolvable.
         if (path is null) return null;
@@ -1189,6 +1208,7 @@ public class FwDataMiniLcmApi(
                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
+                    WriteCustomFieldTexts(lexEntry, CustomFieldValues.All(entry.CustomFields));
                     lexEntry.HomographNumber = entry.HomographNumber;
                     EntriesRepository.CorrectHomographNumbers(lexEntry);
 
@@ -1618,6 +1638,7 @@ public class FwDataMiniLcmApi(
         SetSensePartOfSpeech(lexSense, sense.PartOfSpeechId);
         UpdateLcmMultiString(lexSense.Gloss, sense.Gloss);
         UpdateLcmMultiString(lexSense.Definition, sense.Definition);
+        WriteCustomFieldTexts(lexSense, CustomFieldValues.All(sense.CustomFields));
         foreach (var senseSemanticDomain in sense.SemanticDomains)
         {
             var lcmSemanticDomain = GetLcmSemanticDomain(senseSemanticDomain.Id);
@@ -1808,6 +1829,7 @@ public class FwDataMiniLcmApi(
         var lexExampleSentence = LexExampleSentenceFactory.Create(exampleSentence.Id);
         InsertExampleSentence(lexSense, lexExampleSentence, between);
         UpdateLcmMultiString(lexExampleSentence.Example, exampleSentence.Sentence);
+        WriteCustomFieldTexts(lexExampleSentence, CustomFieldValues.All(exampleSentence.CustomFields));
         foreach (var translation in exampleSentence.Translations)
         {
             CreateExampleSentenceTranslation(lexExampleSentence, translation);
@@ -2023,8 +2045,7 @@ public class FwDataMiniLcmApi(
 
     internal void SetLcmPictureFile(ICmPicture lcmPicture, MediaUri mediaUri)
     {
-        if (mediaUri == MediaUri.NotFound) return;
-        var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+        var fullPath = MediaPath(mediaUri);
         if (fullPath is null) return;
         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
         lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);

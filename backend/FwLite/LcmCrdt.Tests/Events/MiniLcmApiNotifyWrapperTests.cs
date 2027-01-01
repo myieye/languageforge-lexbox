@@ -166,4 +166,14 @@ public class MiniLcmApiNotifyWrapperTests : IAsyncLifetime
         change.DeletedEntryIds.Should().BeEmpty();
         (await _fixture.Api.GetEntry(complexForm.Id))!.Components.Should().ContainSingle();
     }
+
+    [Fact]
+    public async Task SetCustomFieldTexts_ReportsTheEntry()
+    {
+        var entry = await _fixture.Api.CreateEntry(new() { LexemeForm = { { "en", "coat" } }, Senses = [new() { Id = Guid.NewGuid() }] });
+
+        var changes = await PublishedBy(() => _api.SetCustomFieldTexts<Sense>(entry.Id, entry.Senses[0].Id, [new(Guid.NewGuid(), "en", new RichString("text"))]));
+
+        changes.Should().ContainSingle().Which.ChangedEntryIds.Should().Equal(entry.Id);
+    }
 }

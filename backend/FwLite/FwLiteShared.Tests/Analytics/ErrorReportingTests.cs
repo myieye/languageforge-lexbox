@@ -293,6 +293,34 @@ public class ErrorReportingTests
     }
 
     [Fact]
+    public void LoggerProvider_SendsOnlyKnownArguments_AndOnlyIdsAndNumbers()
+    {
+        var (analytics, logger) = CreateLogger("LcmCrdt.CrdtProjectsService");
+        IReadOnlyDictionary<string, object?>? sent = null;
+        analytics.Setup(a => a.Track(ErrorReporting.ErrorEvent, It.IsAny<IReadOnlyDictionary<string, object?>>(), null))
+            .Callback<string, IReadOnlyDictionary<string, object?>?, DateTimeOffset?>((_, p, _) => sent = p);
+        var projectId = Guid.NewGuid();
+
+        logger.LogError("Failed {Project} ({ProjectId}) {OtherId}, from {StoredModelVersion} to {CurrentModelVersion}",
+            "my-secret-project", projectId, Guid.NewGuid(), 2, 3);
+
+        sent.Should().BeEquivalentTo(new Dictionary<string, object?>
+        {
+            ["error_source"] = "dotnet",
+            ["log_category"] = "LcmCrdt.CrdtProjectsService",
+            ["log_level"] = "Error",
+            ["message_template"] = "Failed {Project} ({ProjectId}) {OtherId}, from {StoredModelVersion} to {CurrentModelVersion}",
+            ["project_id"] = projectId,
+            ["stored_model_version"] = 2,
+            ["current_model_version"] = 3,
+        });
+
+        logger.LogError("Failed {ProjectId}, from {StoredModelVersion}", "my-secret-project", null);
+
+        sent.Should().NotContainKeys("project_id", "stored_model_version");
+    }
+
+    [Fact]
     public void BuildProperties_NoException()
     {
         var props = ErrorReporting.BuildProperties("Cat", LogLevel.Critical, "Something broke", null);

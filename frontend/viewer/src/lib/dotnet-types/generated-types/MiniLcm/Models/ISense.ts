@@ -10,6 +10,7 @@ import type {IPartOfSpeech} from './IPartOfSpeech';
 import type {ISemanticDomain} from './ISemanticDomain';
 import type {IExampleSentence} from './IExampleSentence';
 import type {IPicture} from './IPicture';
+import type {ICustomFieldValues} from './ICustomFieldValues';
 
 export interface ISense extends IObjectWithId
 {
@@ -23,5 +24,6 @@ export interface ISense extends IObjectWithId
 	semanticDomains: ISemanticDomain[];
 	exampleSentences: IExampleSentence[];
 	pictures: IPicture[];
+	customFields?: ICustomFieldValues;
 }
 /* eslint-enable */

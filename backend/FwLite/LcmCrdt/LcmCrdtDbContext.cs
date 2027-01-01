@@ -23,6 +23,7 @@ public class LcmCrdtDbContext(
         .OrderBy(ws => ws.Order).ThenBy(ws => ws.Id);
     public IQueryable<Entry> Entries => Set<Entry>().AsNoTracking();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => Set<ComplexFormComponent>().AsNoTracking();
+    public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => Set<CustomFieldDefinition>().AsNoTracking();
     public IQueryable<ComplexFormType> ComplexFormTypes => Set<ComplexFormType>().AsNoTracking();
     public IQueryable<MorphType> MorphTypes => Set<MorphType>().AsNoTracking();
     public IQueryable<Sense> Senses => Set<Sense>().AsNoTracking();
@@ -58,6 +59,16 @@ public class LcmCrdtDbContext(
 
         var senseModel = modelBuilder.Entity<Sense>();
         senseModel.Property(s => s.Pictures).HasColumnType("jsonb").HasDefaultValueSql("'[]'");
+
+        ConfigureCustomFields<Entry>();
+        ConfigureCustomFields<Sense>();
+        ConfigureCustomFields<ExampleSentence>();
+
+        void ConfigureCustomFields<T>() where T : class, IHasCustomFields
+        {
+            // Null is only for objects on their way in, see MiniLcmCrdtAdapter
+            modelBuilder.Entity<T>().Property(e => e.CustomFields).IsRequired().HasDefaultValueSql("'{}'");
+        }
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -71,6 +82,9 @@ public class LcmCrdtDbContext(
         builder.Properties<RichMultiString>()
             .HaveColumnType("jsonb")
             .HaveConversion<RichMultiStringDbConverter>();
+        builder.Properties<CustomFieldValues>()
+            .HaveColumnType("jsonb")
+            .HaveConversion<CustomFieldValuesDbConverter>();
         builder.Properties<WritingSystemId>()
             .HaveConversion<WritingSystemIdConverter>();
         builder.Properties<DateTimeOffset>()
@@ -105,6 +119,10 @@ public class LcmCrdtDbContext(
     private class RichMultiStringDbConverter() : ValueConverter<RichMultiString, string>(
         mul => JsonSerializer.Serialize(mul, (JsonSerializerOptions?)null),
         json => JsonSerializer.Deserialize<RichMultiString>(json, (JsonSerializerOptions?)null) ?? new());
+
+    private class CustomFieldValuesDbConverter() : ValueConverter<CustomFieldValues, string>(
+        values => JsonSerializer.Serialize(values, (JsonSerializerOptions?)null),
+        json => JsonSerializer.Deserialize<CustomFieldValues>(json, (JsonSerializerOptions?)null) ?? new());
 
     private class WritingSystemIdConverter() : ValueConverter<WritingSystemId, string>(
         id => id.Code,

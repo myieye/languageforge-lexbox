@@ -224,7 +224,7 @@ This orchestrates the bidirectional sync:
    - If snapshot is generated from wrong source, future syncs will be wrong
 
 2. **Order of sync operations matters**
-   - WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
+   - CustomFieldDefinitions → WritingSystems → Publications → PartsOfSpeech → SemanticDomains → ComplexFormTypes → Entries
    - Entries depend on the others; sync them last
 
 3. **Complex forms sync is two-phase**
@@ -235,6 +235,16 @@ This orchestrates the bidirectional sync:
 4. **FwData save is explicit**
    - `fwdataApi.Save()` must be called after changes
    - Missing this = data loss
+
+5. **Null `CustomFields` is not empty `CustomFields`**
+   - Null means "not known" (an older record or plugin, or a bridge that doesn't read them): nothing is written. Empty means "no values": the other side's are cleared
+   - So never replace null with an empty map on an object that is on its way in. Stored CRDT objects always have a map
+   - The one exception is the snapshot: `CustomFieldsSync` gives an old one empty maps, so that its first sync adds all of FieldWorks' texts
+
+6. **Custom field definitions go one way, FwData → CRDT, and first** (`CustomFieldsSync`)
+   - If the CRDT lacks a field, all its texts look cleared there. So texts of a field that the CRDT gets in this sync are taken out of the snapshot first: then all of FieldWorks' texts are new. That also repairs a field that was deleted in the CRDT
+   - A field with texts that neither FwData nor the snapshot has (an older backup was accepted) stops the sync. Only one that the snapshot has was deleted in FieldWorks
+   - If the fields still differ after that, the sync throws before it writes to FwData; never soften that
 
 ### FLEx reparents objects, guid-intact
 
@@ -329,7 +339,7 @@ Imperative validation in `MiniLcmApiValidationWrapper` (rules that need an async
 Error logs and their exceptions are sent to Mixpanel as error reports (`FwLiteShared/Analytics/ErrorScrubber.cs`). The scrubber can only redact what it can recognize:
 
 - Quote user data in exception messages with single quotes: `$"Project '{code}' not found"`. That covers project names and codes, entry text, writing system codes and filter values. Quoted values, paths, URLs and emails are redacted; anything else is sent as-is.
-- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values.
+- In log calls, pass user data as template arguments: `logger.LogError(e, "Failed to open {Project}", code)`. Only the template is sent, never the argument values, except the ids and numbers listed in `AnalyticsErrorLoggerProvider.ReportedArguments`.
 - Not reported (`AnalyticsErrorLoggerProvider.ExcludedCategoryPrefixes`): SignalR client logs, EF `Database.Command`, linq2db `DataConnection`, MSAL's `LoggerAdapter`. A failed SQL command shows up only through its exception, so a `catch` that swallows one must `LogError` it to be seen. A push listener that stays down is only in the local log (`LexboxHubConnection` warnings).
 - `SqliteException` messages keep the error kind and table/column/constraint names (`ErrorScrubber.ScrubSqliteMessage`), plus `sqlite_error_code` properties. Never put user data in a table, column or constraint name.
 - Builds whose version isn't `vYYYY-MM-DD-<sha>` (local builds) send to the debug Mixpanel project, whatever the environment.

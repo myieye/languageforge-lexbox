@@ -12,6 +12,8 @@ public class MiniLcmCrdtAdapter : ICustomAdapter<MiniLcmCrdtAdapter, IObjectWith
     public MiniLcmCrdtAdapter(IObjectWithId obj)
     {
         Obj = obj;
+        // Snapshots from before custom fields have none. Null means "not known", but here it is known that there are no values
+        if (obj is IHasCustomFields { CustomFields: null } withCustomFields) withCustomFields.CustomFields = new();
     }
 
     public IObjectWithId Obj { get; set; }

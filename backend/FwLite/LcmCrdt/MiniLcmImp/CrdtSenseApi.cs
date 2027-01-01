@@ -36,7 +36,7 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         sense.Order = await OrderPicker.PickOrder(repo.Senses.Where(s => s.EntryId == entryId), between);
-        await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains).ToArrayAsync());
+        await harmonyChangeWriter.AddChanges(await CreateSenseChanges(entryId, sense, repo.SemanticDomains, await repo.GetKnownCustomFields([sense, .. sense.ExampleSentences])).ToArrayAsync());
     }
 
     public async Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
@@ -56,19 +56,20 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
 
     internal static async IAsyncEnumerable<IChange> CreateSenseChanges(Guid entryId,
         Sense sense,
-        IQueryable<SemanticDomain> semanticDomains)
+        IQueryable<SemanticDomain> semanticDomains,
+        KnownCustomFields customFields)
     {
         sense.SemanticDomains = await semanticDomains
             .Where(sd => sense.SemanticDomains.Select(s => s.Id).Contains(sd.Id))
             .ToListAsync();
 
-        foreach (var change in NewSenseChanges(entryId, sense))
+        foreach (var change in NewSenseChanges(entryId, sense, customFields))
         {
             yield return change;
         }
     }
 
-    internal static IEnumerable<IChange> NewSenseChanges(Guid entryId, Sense sense)
+    internal static IEnumerable<IChange> NewSenseChanges(Guid entryId, Sense sense, KnownCustomFields customFields)
     {
         var pictureOrder = 1;
         foreach (var picture in sense.Pictures)
@@ -76,11 +77,13 @@ public class CrdtSenseApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
             picture.Order = pictureOrder++;
         }
         yield return new CreateSenseChange(sense, entryId);
+        foreach (var change in CrdtCustomFieldApi.NewObjectChanges(sense.Id, sense, customFields)) yield return change;
         var exampleOrder = 1;
         foreach (var exampleSentence in sense.ExampleSentences)
         {
             exampleSentence.Order = exampleOrder++;
             yield return new CreateExampleSentenceChange(exampleSentence, sense.Id);
+            foreach (var change in CrdtCustomFieldApi.NewObjectChanges(exampleSentence.Id, exampleSentence, customFields)) yield return change;
         }
     }
 

@@ -23,7 +23,7 @@ public abstract class BaseSerializationTest
     };
     private static AutoFakerConfig GetAutoFakerConfig()
     {
-        var config = AutoFakerDefault.MakeConfig(repeatCount: 1, minimalRichSpans: true);
+        var config = AutoFakerDefault.MakeConfig(repeatCount: 1, minimalRichSpans: true, customFieldValues: true);
         config.Overrides!.AddRange(
             // We're generating object snapshots, which don't include related entities
             // so we clear them to reflect real snapshots.
