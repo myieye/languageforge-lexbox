@@ -8,7 +8,7 @@
   import {useMorphTypesService} from '$project/data/morph-types.svelte';
   import {findMorphType, stripMarkers} from '$project/data/morph-type-markers';
   import {PersistedState} from 'runed';
-  import {onDestroy, onMount} from 'svelte';
+  import {onDestroy, onMount, untrack} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import type {AddedWord, AddedWords} from './added-words.svelte';
   import type {StoredWord} from './word-store';
@@ -42,11 +42,7 @@
   /** The word that the field is about, once its text was entered */
   let entered: AddedWord | undefined;
   let resuming: Promise<unknown> | undefined;
-  onDestroy(() => {
-    // What was removed isn't added again when the page is opened the next time
-    if (entered && !words.words.includes(entered)) draft.current.added = undefined;
-    entered = resuming = undefined;
-  });
+  onDestroy(() => (entered = resuming = undefined));
   resumeDraft();
 
   function resumeDraft() {
@@ -86,16 +82,25 @@
 
   function keepUpWith(word: AddedWord) {
     entered = word;
-    draft.current.added = textsOf(word);
+    draftEntered();
     void word.answer.then(async () => {
       if (entered !== word) return;
-      draft.current.added = word.existing ? undefined : textsOf(word);
+      draftEntered();
       if (word.existing?.length === 0) entered = undefined;
       // It becomes a word of its own under another id if somebody else filled in the one it was for
       await word.running;
-      if (entered === word && !word.existing) draft.current.added = textsOf(word);
+      if (entered === word) draftEntered();
     });
   }
+
+  /** What was removed isn't added again at the next start, and what was put back is the same word */
+  function draftEntered() {
+    if (entered) draft.current.added = words.words.includes(entered) ? textsOf(entered) : undefined;
+  }
+  $effect(() => {
+    void words.words;
+    untrack(draftEntered);
+  });
 
   function textsOf({data}: AddedWord): StoredWord {
     return {...data, recording: undefined, photo: undefined, saved: undefined};
