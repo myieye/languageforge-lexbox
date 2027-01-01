@@ -115,7 +115,8 @@ export function killHeadlessAt(line: RegExp): Promise<string> {
       const match = line.exec(seen);
       if (!match) return;
       child.stdout.removeAllListeners('data');
-      run('sudo', ['pkill', '-9', '-f', 'FwHeadless.dll']).then(() => resolvePromise(match[0]), reject);
+      // The brackets keep it from finding its own sudo
+      run('sudo', ['pkill', '-9', '-f', '[F]wHeadless.dll']).then(() => resolvePromise(match[0]), reject);
       clearTimeout(timer);
       child.kill();
     });
