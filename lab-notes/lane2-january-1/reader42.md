@@ -5,3 +5,5 @@
 - all 7036: kept 2120, 0 gone, twice 394, back 57, 0 differ (CI 53093550200 green)
 - follow-up commit 430e07dac (one scan) on #288; local branches merged up; tests up.sh -> up.out; then push r42-288:merge-dynamic r42-298b:..-base r42-298:..-screens r42-407:late-edits-of-merged; r42 has one.py applied uncommitted
 - plants ok so far; PR texts pr.py (needs plants text, CI ids); stack pushed, CI ids in cis.sh. NEW from coordinator: notes-design37.md on origin/claude/lab-lane1-january-1, check (a) TakeAlong throws, (b) old app texts
+- (a)+(b) cured: /tmp/run/reader42/retry.py ROOT [407]; r42p on r42-407 has it uncommitted, tests green. next: docs, wide tests, lab r42, histories again on CI, PR texts (pr.py)
+- pushed 407 67ee2daef, lab 87460a7b6; CI 298 53098100775, 407 53102877206, lab 53102882772, histories 53102871985. PR texts: up_pr.sh 298text 407text histtext. Left: read CI, final PR text, delete branch lab-reader42-histories, worktrees r42p
