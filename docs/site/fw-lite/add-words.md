@@ -79,7 +79,7 @@ menu helps to find what was added twice.
 ## Choose a topic
 
 You don't have to. Press the pictures at the top to choose a topic, like animals or food. The words you
-add next belong to it. The arrow goes to the next topic, and the cross takes the topic off. Words from a word list
+add next belong to it, also after you close the app and open it again. The arrow goes to the next topic, and the cross takes the topic off. Words from a word list
 get no topic.
 
 ## Something went wrong

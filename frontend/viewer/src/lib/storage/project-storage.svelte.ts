@@ -42,6 +42,7 @@ export class ProjectStorage {
   readonly tasksHelpDismissed: ProjectStorageProp;
   readonly searchMatchDiacritics: ProjectStorageProp;
   readonly audioOfferHidden: ProjectStorageProp;
+  readonly addWordsTopic: ProjectStorageProp;
 
   constructor(private readonly projectCode: string, private readonly backend: IPreferencesService) {
     this.currentView = new ProjectStorageProp(projectCode, 'currentView', backend);
@@ -51,6 +52,7 @@ export class ProjectStorage {
     this.tasksHelpDismissed = new ProjectStorageProp(projectCode, 'tasksHelpDismissed', backend);
     this.searchMatchDiacritics = new ProjectStorageProp(projectCode, 'searchMatchDiacritics', backend);
     this.audioOfferHidden = new ProjectStorageProp(projectCode, 'audioOfferHidden', backend);
+    this.addWordsTopic = new ProjectStorageProp(projectCode, 'addWordsTopic', backend);
   }
 
   /** Only read on the page for adding words. A FieldWorks project and its copy share their code, but not their words. */
