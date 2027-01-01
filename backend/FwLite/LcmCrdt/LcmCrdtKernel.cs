@@ -57,6 +57,12 @@ public static class LcmCrdtKernel
 
     /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
     public const int HomographsModelVersion = LinksModelVersion;
+
+    /// <summary>
+    /// Apps from this version on take along what they wrote in an entry that was merged meanwhile, see <see cref="Merging.LateEditsOfMerged"/>.
+    /// For an older one, the app that merged does it. If merges are released without that step, this has to be the later version that brings it.
+    /// </summary>
+    public const int LateEditsModelVersion = LinksModelVersion;
     public const int CustomFieldsModelVersion = 5;
     public const int ReversalEntriesModelVersion = 6;
     public const int ReviewedMarkModelVersion = 7;

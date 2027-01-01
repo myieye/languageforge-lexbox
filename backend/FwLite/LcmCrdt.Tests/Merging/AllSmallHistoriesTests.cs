@@ -123,7 +123,7 @@ public partial class AllSmallHistoriesTests(ITestOutputHelper output)
             var clientId = device.GetService<CurrentProjectService>().ProjectData.ClientId;
             await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
             var ids = db.Set<Commit>().Where(c => c.ClientId == clientId).Select(c => c.Id);
-            await db.Set<ChangeEntity<IChange>>().Where(c => ids.Contains(c.CommitId)).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
+            await db.Set<ChangeEntity<IChange>>().Where(c => ids.Contains(c.CommitId)).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LateEditsModelVersion - 1));
         }
 
         /// <summary>Here the commits that the server has get the date, and after a sync that ended it has all of them</summary>

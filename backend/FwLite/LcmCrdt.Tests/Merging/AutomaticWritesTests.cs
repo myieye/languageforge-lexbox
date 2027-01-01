@@ -130,7 +130,7 @@ public class AutomaticWritesTests(ITestOutputHelper output)
             var clientId = device.GetService<CurrentProjectService>().ProjectData.ClientId;
             await using var db = await device.GetService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
             var ids = db.Set<Commit>().Where(c => c.ClientId == clientId).Select(c => c.Id);
-            await db.Set<ChangeEntity<IChange>>().Where(c => ids.Contains(c.CommitId)).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LinksModelVersion - 1));
+            await db.Set<ChangeEntity<IChange>>().Where(c => ids.Contains(c.CommitId)).ExecuteUpdateAsync(u => u.SetProperty(c => c.AuthoredModelVersion, LcmCrdtKernel.LateEditsModelVersion - 1));
         }
 
         /// <summary>With both texts</summary>

@@ -96,7 +96,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var clientId = changeWriter.ProjectData.ClientId;
         var mergedIds = await db.Database.SqlQuery<Guid>($"SELECT DISTINCT EntityId AS Value FROM Snapshots WHERE EntityIsDeleted AND json_type(Entity, '$.Obj.Merged') = 'object'").ToArrayAsync();
-        return await db.Set<Commit>().Where(c => c.ClientId == clientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion && EF.Parameter(mergedIds).Contains(e.EntityId)))
+        return await db.Set<Commit>().Where(c => c.ClientId == clientId && c.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LateEditsModelVersion && EF.Parameter(mergedIds).Contains(e.EntityId)))
             .Select(c => c.Id).ToArrayAsync();
     }
 
@@ -215,7 +215,7 @@ public class LateEditsOfMerged(DataModel dataModel, IDbContextFactory<LcmCrdtDbC
 
     private static bool IsMerge(Commit commit) => commit.ChangeEntities.Any(e => e.Change is MergeChange<Entry> or MergeChange<Sense>);
 
-    private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LinksModelVersion);
+    private static bool IsFromOldApp(Commit commit) => commit.ChangeEntities.Any(e => e.AuthoredModelVersion < LcmCrdtKernel.LateEditsModelVersion);
 
     /// <summary>Also by what a merge or undo gave a chosen text, and by the senses that a merge combined</summary>
     private static ILookup<Guid, Commit> ByEditedId(IEnumerable<Commit> commits) => Edited(commits).ToLookup(c => c.Id, c => c.Commit);
