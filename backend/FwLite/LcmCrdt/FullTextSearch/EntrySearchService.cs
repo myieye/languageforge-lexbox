@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using LcmCrdt.Data;
 using LinqToDB;
 using LinqToDB.Async;
@@ -9,6 +10,7 @@ using LinqToDB.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MiniLcm.Culture;
+using static Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions;
 
 namespace LcmCrdt.FullTextSearch;
 
@@ -423,7 +425,6 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
         var entrySearchRecordsTable = dbContext.GetTable<EntrySearchRecord>();
         var morphTypeLookup = await dbContext.MorphTypes.ToDictionaryAsync(m => m.Kind);
         var searchRecords = entries.Select(entry => ToEntrySearchRecord(entry, writingSystems, morphTypeLookup));
-        // Id isn't indexed, so every delete reads the whole table: one per chunk instead of one per entry
         foreach (var chunk in searchRecords.Chunk(UpdateChunkSize))
         {
             await DeleteSearchRecords([.. chunk.Select(r => r.Id)]);
@@ -434,7 +435,18 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
             await DeleteSearchRecords(chunk);
         }
 
-        Task DeleteSearchRecords(Guid[] ids) => entrySearchRecordsTable.Where(e => ids.Contains(e.Id)).DeleteAsync();
+        async Task DeleteSearchRecords(Guid[] ids)
+        {
+            // A delete by Id reads the whole full-text table, which can't have an index. The table where SQLite keeps
+            // its columns has one, IX_EntrySearchRecord_Id. They are c0, c1 and so on, and a newer app can have one more before Id.
+            var idColumn = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(dbContext.Database.SqlQuery<int>(
+                $"SELECT cid AS Value FROM pragma_table_info('EntrySearchRecord') WHERE name = 'Id'"));
+            var sql = $$"""
+                DELETE FROM EntrySearchRecord WHERE rowid IN
+                    (SELECT id FROM EntrySearchRecord_content WHERE c{{idColumn}} IN (SELECT value FROM json_each({0})))
+                """;
+            await dbContext.Database.ExecuteSqlRawAsync(sql, JsonSerializer.Serialize(ids.Select(id => id.ToString().ToUpperInvariant())));
+        }
     }
 
     public Task RegenerateEntrySearchTable()
@@ -472,7 +484,7 @@ public class EntrySearchService(LcmCrdtDbContext dbContext, ILogger<EntrySearchS
 
     private async Task<bool> HasMissingEntries()
     {
-        //not using a query to check Ids because the Id on the search table isn't indexed so it will be slow
+        //only the count: comparing every Id would be slow
         return await EntrySearchRecordsTable.CountAsync() != await dbContext.Set<Entry>().CountAsync();
     }
 

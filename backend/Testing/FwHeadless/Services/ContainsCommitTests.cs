@@ -176,11 +176,35 @@ public class ContainsCommitTests : IAsyncLifetime
         }
     }
 
+    /// <summary>Otherwise, if Lexbox answers again a moment later and has nothing new, LfMergeBridge commits to the branch that they have left</summary>
+    [Fact]
+    public async Task SendReceive_IsRefusedOnABranchThatFieldWorksUsersLeft_WhenLexboxDoesNotAnswer()
+    {
+        Hg($"branch {OurBranch}");
+        Commit("ours.txt", "same model");
+        Hg("branch 7500002.7000073");
+        Commit("theirs.txt", "upgraded");
+        Hg("update 1");
+        WriteFile($"{_folder.Name}.fwdata");
+        var config = Options.Create(new FwHeadlessConfig
+        {
+            // Nothing listens on port 1
+            LexboxUrl = "http://localhost:1/", LexboxUsername = "test", LexboxPassword = "test",
+            ProjectStorageRoot = _folder.Parent!.FullName, MediaFileAuthority = "media.test"
+        });
+        var service = new SendReceiveService(config, new SafeLoggingProgress(NullLoggerFactory.Instance, new LogSanitizerService(config)));
+
+        var refused = await service.SendReceive(new FwDataProject(_folder.Name, _folder.Parent.FullName), "test", Message);
+
+        refused.Success.Should().BeFalse();
+        refused.Output.Should().Contain("newer data model");
+    }
+
     // Not just a folder, because Lexbox is asked over HTTP too
-    private static Process ServeHg(string folder, out string lexboxUrl)
+    internal static Process ServeHg(string folder, out string lexboxUrl, bool acceptsPushes = true)
     {
         var config = Path.Combine(folder, "hgweb.config");
-        File.WriteAllText(config, $"[paths]\n/hg = {folder}/*\n[web]\npush_ssl = false\nallow_push = *\n");
+        File.WriteAllText(config, $"[paths]\n/hg = {folder}/*\n[web]\npush_ssl = false\n{(acceptsPushes ? "allow_push = *\n" : "")}");
         var server = Process.Start(new ProcessStartInfo(MercurialLocation.PathToHgExecutable,
             ["serve", "--web-conf", config, "--address", "127.0.0.1", "--port", "0", "--print-url"]) { RedirectStandardOutput = true })!;
         var port = new Uri(server.StandardOutput.ReadLine() ?? throw new InvalidOperationException("hg serve didn't start")).Port;

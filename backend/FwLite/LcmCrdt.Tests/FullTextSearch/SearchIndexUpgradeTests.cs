@@ -129,4 +129,47 @@ public class SearchIndexUpgradeTests : IAsyncLifetime
         // null is how the newer app sees at its next open that it has to fill the table again
         (await db.Database.SqlQueryRaw<string?>("SELECT LiteralMeaning AS Value FROM EntrySearchRecord").ToArrayAsync()).Should().Equal([null]);
     }
+
+    [Fact]
+    public async Task ATableWithAColumnOfANewerAppBeforeTheId_KeepsOneRecordForEachWord()
+    {
+        var entry = await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "word" } });
+        await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        var db = _fixture.DbContext;
+        var columns = await db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('EntrySearchRecord')").ToArrayAsync();
+        columns[^1].Should().Be("Id", "the index of the migration is on the last column");
+        var known = string.Join(", ", columns);
+        await db.Database.ExecuteSqlRawAsync($"""
+            CREATE TEMP TABLE Known AS SELECT {known} FROM EntrySearchRecord;
+            DROP TABLE EntrySearchRecord;
+            CREATE VIRTUAL TABLE EntrySearchRecord USING fts5({string.Join(", ", columns.Select(c => c == "Id" ? "LiteralMeaning, Id UNINDEXED" : c))}, tokenize="trigram remove_diacritics 1");
+            INSERT INTO EntrySearchRecord({known}) SELECT {known} FROM Known;
+            DROP TABLE Known;
+            """);
+
+        var after = entry.Copy();
+        after.LexemeForm["en"] = "changed";
+        await _fixture.Api.UpdateEntry(entry, after);
+
+        (await db.Database.SqlQueryRaw<string>("SELECT LexemeForm AS Value FROM EntrySearchRecord").ToArrayAsync()).Should().BeEquivalentTo("changed", "other");
+    }
+
+    [Fact]
+    public async Task TheIndexOfTheIds_IsRightAfterEditsAndCompacting()
+    {
+        var entries = new List<Entry>();
+        foreach (var headword in new[] { "nyumba", "nyota", "mti" }) entries.Add(await _fixture.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = headword } }));
+        var after = entries[0].Copy();
+        after.LexemeForm["en"] = "mlima";
+        await _fixture.Api.UpdateEntry(entries[0], after);
+        await _fixture.Api.DeleteEntry(entries[1].Id);
+        await _fixture.DataModel.CompactDatabase();
+        await using (var service = _fixture.GetService<EntrySearchServiceFactory>().CreateSearchService()) await service.RegenerateEntrySearchTable();
+        var db = _fixture.DbContext.Database;
+
+        (await db.SqlQueryRaw<string>("SELECT integrity_check AS Value FROM pragma_integrity_check").ToArrayAsync()).Should().Equal("ok");
+        await db.ExecuteSqlRawAsync("INSERT INTO EntrySearchRecord(EntrySearchRecord) VALUES ('integrity-check')");
+        (await db.SqlQueryRaw<string>("SELECT c11 AS Value FROM EntrySearchRecord_content INDEXED BY IX_EntrySearchRecord_Id").ToArrayAsync())
+            .Should().BeEquivalentTo(entries[0].Id.ToString().ToUpperInvariant(), entries[2].Id.ToString().ToUpperInvariant());
+    }
 }

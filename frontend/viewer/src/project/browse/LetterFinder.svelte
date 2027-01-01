@@ -4,12 +4,14 @@
   import ResponsivePopup from '$lib/components/responsive-popup/responsive-popup.svelte';
   import type {IEntryLetter} from '$lib/dotnet-types';
   import {cn} from '$lib/utils';
+  import {watch} from 'runed';
   import {tick} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {letterLabels, letterOfRow, letterSize, sameOrNextLetter, thinOut} from './letter-finder';
 
   let {
     letters,
+    old = false,
     current,
     writingSystem,
     open = $bindable(false),
@@ -17,6 +19,8 @@
     onJumped,
   }: {
     letters: IEntryLetter[];
+    /** They are from before an edit. New ones come once this is open. */
+    old?: boolean;
     /** The position in `letters` of the letter the list is at. */
     current: number;
     writingSystem?: string;
@@ -35,6 +39,7 @@
   const nowName = $derived(now?.name ?? '');
 
   // The grid stays as it was opened, so no letter moves away under the finger when the list changes.
+  // Only when it was opened with old letters do the new ones replace them, once.
   let cells = $state.raw<ReturnType<typeof named>>([]);
   let currentCell = $state(0);
   let tabStop = $state(0);
@@ -42,16 +47,29 @@
   let gridElem = $state<HTMLElement>();
   const buttons = () => [...gridElem?.querySelectorAll('button') ?? []];
 
+  let openedWithOld = false;
   function onOpen() {
+    openedWithOld = old;
+    showCells();
+    picked = undefined;
+  }
+
+  watch(() => letters, () => {
+    if (!open || !openedWithOld || old || !letters.length) return;
+    openedWithOld = false;
+    const hadFocus = gridElem?.contains(document.activeElement);
+    showCells();
+    if (hadFocus) void focusCurrent();
+  }, {lazy: true});
+
+  function showCells() {
     const shown = thinOut(letters);
     const isShown = new Set(shown);
     cells = all.filter(({letter}) => isShown.has(letter));
     currentCell = tabStop = letterOfRow(shown, letters[current]?.index ?? 0);
-    picked = undefined;
   }
 
-  async function focusCurrent(event: Event) {
-    event.preventDefault();
+  async function focusCurrent() {
     await tick();
     const cell = buttons()[currentCell];
     cell?.scrollIntoView({block: 'nearest'});
@@ -104,7 +122,10 @@
   contentProps={{
     align: 'end',
     class: 'md:w-[23rem] md:max-h-(--bits-popover-content-available-height)',
-    onOpenAutoFocus: focusCurrent,
+    onOpenAutoFocus: event => {
+      event.preventDefault();
+      void focusCurrent();
+    },
     onCloseAutoFocus: onclosed,
   }}>
   {#snippet trigger({props})}

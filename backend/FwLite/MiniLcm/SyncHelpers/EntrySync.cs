@@ -17,7 +17,8 @@ public static class EntrySync
         bool treeIsArrangedLater = false)
     {
         var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api, treeIsArrangedLater);
-        var updatedBeforeEntries = beforeEntries.Where(before => afterEntries.Any(after => after.Id == before.Id));
+        var afterIds = afterEntries.Select(after => after.Id).ToHashSet();
+        var updatedBeforeEntries = beforeEntries.Where(before => afterIds.Contains(before.Id));
         changes += await SyncComplexFormsAndComponents([.. updatedBeforeEntries, .. addedEntries], afterEntries, api);
         return changes;
     }

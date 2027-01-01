@@ -261,7 +261,7 @@ public partial class FwDataMiniLcmApi(
     public async Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
         var type = writingSystem.Type;
-        // One that is only hidden in FieldWorks is shown again, or creating it would fail in every sync
+        // One that is only hidden in FieldWorks is shown again. The sync doesn't ask for that if FieldWorks hid it since the last one
         var exitingWs = type == WritingSystemType.Analysis ? WritingSystemContainer.CurrentAnalysisWritingSystems : WritingSystemContainer.CurrentVernacularWritingSystems;
         if (exitingWs.Any(ws => ws.Id == writingSystem.WsId))
         {

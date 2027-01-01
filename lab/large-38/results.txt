@@ -1,0 +1,29 @@
+2 history of a word                                            | min 254.8 med 297.5                | min 10.9 med 13.5 
+2 history of a sense                                           | min 274.9 med 299.5                | min 7.6 med 9.7 
+4 page, first                                                  | min 53.7 med 63.5                  | min 59.6 med 77.4 
+4 page, second                                                 | min 52.0 med 63.6                  | min 64.0 med 84.0 
+4 page, middle                                                 | min 138.8 med 141.6                | min 126.0 med 145.2 
+4 page, last                                                   | min 143.1 med 216.1                | min 173.8 med 212.2 
+4 page, middle, Z-A                                            | min 151.1 med 196.4                | min 108.7 med 141.1 
+4 search a (40422), page in the middle, best match             | min 383.8 med 421.7                | min 347.9 med 551.2 
+4 search a (40422), page in the middle, by headword            | min 192.0 med 218.9                | min 149.5 med 186.7 
+4 search a (40422), first page, best match                     | min 272.5 med 351.5                | min 280.2 med 326.8 
+4 search mbo (8045), page in the middle, best match            | min 212.9 med 246.7                | min 176.9 med 204.8 
+4 search mbo (8045), page in the middle, by headword           | min 109.2 med 134.6                | min 99.2 med 113.5 
+4 search mbo (8045), first page, best match                    | min 158.2 med 267.0                | min 162.7 med 185.9 
+4 search mbokimu (0), page in the middle, best match           | min 6.8 med 8.2                    | min 6.8 med 8.0 
+4 search mbokimu (0), page in the middle, by headword          | min 6.5 med 7.1                    | min 6.0 med 7.1 
+4 search mbokimu (0), first page, best match                   | min 7.3 med 7.5                    | min 6.4 med 8.0 
+5 letters                                                      | min 111.9 med 122.2                | min 78.2 med 101.9 
+5 letters of a search                                          | min 100.1 med 110.5                | min 89.0 med 94.4 
+4 page, first                                                  | min 55.7 med 73.9                  | min 63.7 med 77.7 
+4 page, second                                                 | min 59.4 med 72.2                  | min 60.2 med 77.7 
+4 page, middle                                                 | min 92.5 med 114.9                 | min 73.7 med 96.5 
+4 page, last                                                   | min 132.1 med 157.3                | min 95.1 med 115.8 
+4 page, middle, Z-A                                            | min 147.7 med 182.7                | min 100.8 med 116.8 
+3 save a gloss                                                 | min 28.2 med 39.4                  | min 12.2 med 18.2 
+3 new word                                                     | min 46.6 med 59.6                  | min 40.6 med 48.2 
+3 delete a word                                                | min 196.9 med 398.2                | min 170.5 med 353.1 
+6 compare all words                                            | min 7184.7 med 7393.0              | min 854.2 med 894.7 
+1 upgrade with a rebuild                                       | min 108813.4 med 108813.4          | min 105874.4 med 105874.4 
+1 log after the rebuild                                        | min 512.0 med 0.0                  | min 0.0 med 0.0 

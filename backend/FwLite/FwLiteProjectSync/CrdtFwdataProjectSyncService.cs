@@ -188,6 +188,32 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         };
     }
 
+    /// <summary>
+    /// One that FieldWorks has hidden since a sync stays hidden there. FW Lite still shows it, and its texts are still synced.
+    /// One that was never synced isn't left out: somebody added it in FW Lite, so FieldWorks shows it.
+    /// </summary>
+    private static async Task<WritingSystems> WithoutHidden(WritingSystems crdt, WritingSystems fwdata, WritingSystems synced, IMiniLcmApi fwdataApi)
+    {
+        return new WritingSystems
+        {
+            Vernacular = await Without(crdt.Vernacular, fwdata.Vernacular, synced.Vernacular),
+            Analysis = await Without(crdt.Analysis, fwdata.Analysis, synced.Analysis),
+        };
+
+        async Task<WritingSystem[]> Without(WritingSystem[] all, WritingSystem[] shown, WritingSystem[] before)
+        {
+            var result = new List<WritingSystem>();
+            foreach (var ws in all)
+            {
+                var notShownAnyMore = before.Any(other => other.WsId == ws.WsId) && shown.All(other => other.WsId != ws.WsId);
+                // FwData also finds hidden ones here, but not deleted ones
+                if (notShownAnyMore && await fwdataApi.GetWritingSystem(ws.WsId, ws.Type) is not null) continue;
+                result.Add(ws);
+            }
+            return [.. result];
+        }
+    }
+
     private static IEnumerable<string> Codes(WritingSystems all) => all.Vernacular.Concat(all.Analysis).Select(ws => ws.WsId.Code);
 
     private async Task<SyncResult> ImportInternal(IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, int entryCount)
@@ -220,8 +246,10 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
         crdtChanges += await WritingSystemSync.Sync(projectSnapshot.WritingSystems, currentFwDataWritingSystems, crdtApi);
         crdtChanges += await KeepFwDataDefaults(currentFwDataWritingSystems, crdtApi);
         var crdtWritingSystems = await crdtApi.GetWritingSystems();
-        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems,
-            WithoutRemovedOldCodes(crdtWritingSystems, currentFwDataWritingSystems, projectSnapshot.WritingSystems), fwdataApi);
+        var writingSystemsForFwData = await WithoutHidden(
+            WithoutRemovedOldCodes(crdtWritingSystems, currentFwDataWritingSystems, projectSnapshot.WritingSystems),
+            currentFwDataWritingSystems, projectSnapshot.WritingSystems, fwdataApi);
+        var fwdataChanges = await WritingSystemSync.Sync(currentFwDataWritingSystems, writingSystemsForFwData, fwdataApi);
         // A dry run doesn't write to FieldWorks, so this would take the edits back
         if (fwdataApi is not RecordingMiniLcmApi)
             crdtChanges += await WritingSystemSync.CopyDetails(crdtWritingSystems, await fwdataApi.GetWritingSystems(), crdtApi);
@@ -387,7 +415,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
 
     /// <summary>
     /// The first writing system is FieldWorks' default. One that FieldWorks doesn't show (hidden or removed there)
-    /// is shown again, but must not become the default, so it goes behind the first one that is shown.
+    /// must not be the default here, or become it there when it's shown again, so it goes behind the first one that is shown.
     /// </summary>
     private static async Task<int> KeepFwDataDefaults(WritingSystems fwData, IMiniLcmApi crdtApi)
     {

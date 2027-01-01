@@ -1,0 +1,120 @@
+--- lab/speed-34/Program.cs.txt	2027-01-01 02:09:06.072988697 +0100
++++ backend/FwLite/SpeedLab/Program.cs	2027-01-01 03:41:31.605658339 +0100
+@@ -80,6 +80,12 @@
+                 case "reviewall": await ReviewAll(s); break;
+ #endif
+                 case "counts": await Counts(); break;
++                case "six": await Six(s); break;
++                case "saves": await Saves(s); break;
++                case "dump": await Dump(s); break;
++                case "histories": await Dump(s, true); break;
++                case "rebuild": await Rebuild(services); break;
++                case "syncentries": await SyncEntries(s); break;
+                 default: throw new NotSupportedException(phase);
+             }
+             Print(new { op = "phase:" + phase, ms = Math.Round(watch.Elapsed.TotalMilliseconds, 1), peakMb = Status("VmHWM"), rssMb = Status("VmRSS"), gcMb = GC.GetTotalMemory(true) >> 20, dbMb = File.Exists(Db) ? new FileInfo(Db).Length >> 20 : 0 });
+@@ -561,6 +567,104 @@
+         Print(new { commits = await db.Set<Commit>().CountAsync() });
+     }
+ 
++    // ---------------------------------------------------------------- the six fixes for a large dictionary
++
++    private static async Task Six(IServiceProvider s)
++    {
++        var api = await Open(s);
++        var total = await api.CountEntries();
++        var history = s.GetRequiredService<HistoryService>();
++        var words = (await api.GetEntries(new QueryOptions(Count: 200, Offset: total / 3)).ToArrayAsync()).Where(e => e.Senses.Count > 0).ToArray();
++        await Measure("2 history of a word", i => history.GetHistory(words[i + 1].Id));
++        await Measure("2 history of a sense", i => history.GetHistory(words[i + 1].Senses[0].Id));
++        QueryOptions Page(int offset, bool asc = true, SortField sort = SortField.Headword) => new(new SortOptions(sort, Ascending: asc), null, 50, offset);
++        foreach (var (name, offset) in new[] { ("first", 0), ("second", 50), ("middle", total / 2), ("last", total - 50) })
++            await Measure($"4 page, {name}", i => Consume(api.GetEntries(Page(offset == 0 ? 0 : offset - i - 1))));
++        await Measure("4 page, middle, Z-A", i => Consume(api.GetEntries(Page(total / 2, false))));
++        foreach (var query in new[] { "a", "mbo", "mbokimu" })
++        {
++            var found = await api.CountEntries(query);
++            await Measure($"4 search {query} ({found}), page in the middle, best match", i => Consume(api.SearchEntries(query, Page(found / 2, true, SortField.SearchRelevance))));
++            await Measure($"4 search {query} ({found}), page in the middle, by headword", i => Consume(api.SearchEntries(query, Page(found / 2))));
++            await Measure($"4 search {query} ({found}), first page, best match", i => Consume(api.SearchEntries(query, Page(0, true, SortField.SearchRelevance))));
++        }
++        await Measure("5 letters", i => api.GetEntryLetters());
++        await Measure("5 letters of a search", i => api.GetEntryLetters("mbo"));
++    }
++
++    private static async Task Saves(IServiceProvider s)
++    {
++        var api = await Open(s);
++        var total = await api.CountEntries();
++        var words = (await api.GetEntries(new QueryOptions(Count: 600, Offset: total / 3)).ToArrayAsync()).Where(e => e.Senses.Count > 0).ToArray();
++        await Measure("3 save a gloss", async i =>
++        {
++            var e = words[i + 1]; var after = e.Senses[0].Copy(); after.Gloss["en"] = "edited " + i;
++            await api.UpdateSense(e.Id, e.Senses[0], after);
++        }, 60);
++        await Measure("3 new word", async i => await api.CreateEntry(new Entry { Id = Guid.NewGuid(), LexemeForm = { ["sw"] = "brandnew" + i }, Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "new" } }] }), 60);
++        await Measure("3 delete a word", i => api.DeleteEntry(words[i + 161].Id, null), 60);
++    }
++
++    /// <summary>The results themselves, as hashes, to compare two builds on one file</summary>
++    private static async Task Dump(IServiceProvider s, bool onlyHistory = false)
++    {
++        var api = await Open(s);
++        var history = s.GetRequiredService<HistoryService>();
++        void Hash(string op, object result)
++        {
++            var json = JsonSerializer.Serialize(result);
++            Print(new { dump = op, length = json.Length, hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16] });
++        }
++        var total = await api.CountEntries();
++        if (!onlyHistory) foreach (var asc in new[] { true, false })
++        {
++            foreach (var sort in new[] { SortField.Headword, SortField.SearchRelevance })
++            foreach (var query in new[] { null, "a", "ba", "mbo", "mbokimu", "kind", "zzz" })
++            {
++                var count = await api.CountEntries(query);
++                var size = Math.Max(1, count / 7);
++                var joined = new List<Entry>();
++                for (var offset = 0; offset < count + size; offset += size)
++                {
++                    var o = new QueryOptions(new SortOptions(sort, Ascending: asc), null, size, offset);
++                    joined.AddRange(await (query is null ? api.GetEntries(o) : api.SearchEntries(query, o)).ToArrayAsync());
++                }
++                Hash($"pages {sort} {asc} {query}", joined);
++            }
++            foreach (var query in new[] { null, "a", "mbo", "zzz" }) Hash($"letters {asc} {query}", await api.GetEntryLetters(query, new IndexQueryOptions(new SortOptions(SortField.Headword, Ascending: asc))));
++        }
++        var all = await api.GetEntries(new QueryOptions(Count: QueryOptions.QueryAll)).ToArrayAsync();
++        foreach (var ids in all.Where((_, i) => i % (total / 300) == 0).Select(e => e.Id).Chunk(50))
++        {
++            var lines = new List<object>();
++            foreach (var id in ids) lines.Add((await history.GetHistory(id)).Select(h => new { h.CommitId, h.Timestamp, HasSnapshot = h.SnapshotId is not null, h.change.Index, Type = h.change.Change.GetType().ToString(), h.Entity, h.Info }).ToArray());
++            Hash("history", lines);
++        }
++    }
++
++    private static long Wal => File.Exists(Db + "-wal") ? new FileInfo(Db + "-wal").Length >> 20 : -1;
++
++    /// <summary>What the app does at the first start after an update that adds a model version</summary>
++    private static async Task Rebuild(IServiceProvider services)
++    {
++        await using (var db = new SqliteConnection($"Data Source={Db}"))
++        {
++            db.Open(); var c = db.CreateCommand();
++            c.CommandText = "DELETE FROM LocalState WHERE Key LIKE '%odelVersion%'"; Print(new { forgot = c.ExecuteNonQuery() });
++        }
++        SqliteConnection.ClearAllPools();
++        await using var scope = services.CreateAsyncScope();
++        await Measure("1 upgrade with a rebuild", _ => Open(scope.ServiceProvider), 1, warm: false);
++        Print(new { op = "1 log after the rebuild", mb = Wal });
++    }
++
++    private static async Task SyncEntries(IServiceProvider s)
++    {
++        var entries = await (await Open(s)).GetEntries(new QueryOptions(Count: QueryOptions.QueryAll)).ToArrayAsync();
++        await Measure("6 compare all words", _ => EntrySync.SyncFull(entries, entries, new Mock<IMiniLcmApi>().Object), 3);
++    }
++
+     private static async Task Counts()
+     {
+         await using var db = new SqliteConnection($"Data Source={Db};Mode=ReadOnly");

@@ -101,10 +101,10 @@ public class HarmonyMixedVersionTests
         return new Sent(down.Length, up.Length, await server.Add(up));
     }
 
-    private static ServerCommit NewCommit(Guid clientId, DateTimeOffset dateTime, Guid? id = null) => new(id ?? Guid.NewGuid())
+    private static ServerCommit NewCommit(Guid clientId, DateTimeOffset dateTime, Guid? id = null, long counter = 0) => new(id ?? Guid.NewGuid())
     {
         ClientId = clientId,
-        HybridDateTime = new HybridDateTime(dateTime, 0),
+        HybridDateTime = new HybridDateTime(dateTime, counter),
         ProjectId = Guid.Empty,
         Metadata = new CommitMetadata(),
         ChangeEntities = []
@@ -161,6 +161,35 @@ public class HarmonyMixedVersionTests
 
         (await server.GetState()).ClientStates.Should().Equal((await writer.GetState()).ClientStates);
         reader.Commits.Should().BeEquivalentTo(writer.Commits, o => o.Including(c => c.Id));
+        (await Sync(writer, server)).Should().Be(Nothing);
+        (await Sync(reader, server)).Should().Be(Nothing);
+    }
+
+    /// <summary>While a clock is behind the newest commit, Harmony repeats that commit's time with a higher counter</summary>
+    [Theory]
+    [MemberData(nameof(AllVersions))]
+    public async Task CommitsThatShareATimeAfterAClockWasCorrected_ReachAReaderThatHasTheFirst(bool writerUpdated, bool serverUpdated, bool readerUpdated)
+    {
+        var clientId = Guid.NewGuid();
+        var writer = new InMemoryPeer(writerUpdated);
+        var reader = new InMemoryPeer(readerUpdated);
+        var server = await CreateServer(serverUpdated);
+        await writer.Add([NewCommit(clientId, Start)]);
+        await Sync(writer, server);
+        await Sync(reader, server);
+        await writer.Add([NewCommit(clientId, Start, counter: 1)]);
+        await Sync(writer, server);
+        await writer.Add([NewCommit(clientId, Start, counter: 2), NewCommit(clientId, Start.AddSeconds(1))]);
+        await Sync(writer, server);
+        if (!writerUpdated) await Sync(writer, server);
+
+        await Sync(reader, server);
+
+        var sent = (await server.GetState()).ClientStates;
+        sent.Should().Equal((await writer.GetState()).ClientStates);
+        if (serverUpdated) (await reader.GetState()).ClientStates.Should().Equal(sent, "the reader can't apply the last one without the others");
+        await Sync(reader, server);
+        (await reader.GetState()).ClientStates.Should().Equal(sent);
         (await Sync(writer, server)).Should().Be(Nothing);
         (await Sync(reader, server)).Should().Be(Nothing);
     }
