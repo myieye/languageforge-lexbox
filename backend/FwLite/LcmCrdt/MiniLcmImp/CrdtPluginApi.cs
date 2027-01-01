@@ -15,7 +15,7 @@ public class CrdtPluginApi(
     public async IAsyncEnumerable<Plugin> GetPlugins()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var plugin in repo.Plugins.AsAsyncEnumerable())
+        await foreach (var plugin in repo.Plugins.OrderBy(p => p.Id).AsAsyncEnumerable())
         {
             yield return plugin;
         }
