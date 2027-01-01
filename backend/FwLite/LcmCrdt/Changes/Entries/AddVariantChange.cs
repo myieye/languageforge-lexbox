@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using LcmCrdt.Changes.Merging;
+using LcmCrdt.Utils;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -91,8 +92,7 @@ public class AddVariantChange : CreateChange<Variant>, ISelfNamedType<AddVariant
 
     private static async ValueTask<bool> IsDuplicate(Variant variant, IChangeContext context)
     {
-        return await context.GetObjectsReferencing(variant.VariantEntryId)
-            .OfType<Variant>()
+        return await context.GetObjectsReferencing<Variant>(variant.VariantEntryId)
             .AnyAsync(v => v.DeletedAt is null && v.Id != variant.Id && v.Ends() == variant.Ends());
     }
 }
