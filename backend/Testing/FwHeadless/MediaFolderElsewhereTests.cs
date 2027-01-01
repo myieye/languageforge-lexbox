@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using FluentAssertions;
 using FwDataMiniLcmBridge;
 using FwDataMiniLcmBridge.Api;
@@ -21,7 +22,10 @@ using MiniLcm.Media;
 using MiniLcm.Models;
 using Moq;
 using SIL.LCModel;
+using SIL.LCModel.Core.Cellar;
 using SIL.LCModel.Core.KernelInterfaces;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 using Testing.Fixtures;
 using MediaFile = LexCore.Entities.MediaFile;
@@ -445,6 +449,86 @@ public class MediaFolderElsewhereTests(TestingServicesFixture testing) : IAsyncL
 
         (await Rows()).Select(r => r.Id).Should().Contain(row.Id);
         (await Resources()).Should().Contain(row.Id);
+    }
+
+    [Fact]
+    public async Task FilesThatVanishWithTheirLinksLeft_KeepThem_InCategoriesPronunciationsAndCustomFields()
+    {
+        foreach (var name in new[] { "noun.wav", "said.wav", "custom.wav", "unused.wav" })
+            await File.WriteAllTextAsync(Path.Combine(LinkedFiles, "AudioVisual", name), name);
+        var word = AddWordInFieldWorks("word");
+        var noun = Guid.NewGuid();
+        var customField = new FieldDescription(Cache) { Class = LexSenseTags.kClassId, Name = "recorded", Type = CellarPropertyType.MultiUnicode, WsSelector = WritingSystemServices.kwsVernAnals };
+        EditInFieldWorks(() =>
+        {
+            customField.UpdateCustomField();
+            var services = Cache.ServiceLocator;
+            services.GetInstance<IPartOfSpeechFactory>().Create(noun, Cache.LangProject.PartsOfSpeechOA).Name.set_String(AudioWsHandle, "noun.wav");
+            var entry = services.GetInstance<ILexEntryRepository>().GetObject(word);
+            Cache.DomainDataByFlid.SetMultiStringAlt(entry.SensesOS[0].Hvo, customField.Id, AudioWsHandle, TsStringUtils.MakeString("custom.wav", AudioWsHandle));
+            var pronunciation = services.GetInstance<ILexPronunciationFactory>().Create();
+            entry.PronunciationsOS.Add(pronunciation);
+            var media = services.GetInstance<ICmMediaFactory>().Create();
+            pronunciation.MediaFilesOS.Add(media);
+            var folder = DomainObjectServices.FindOrCreateFolder(Cache, LangProjectTags.kflidMedia, CmFolderTags.LocalMedia);
+            media.MediaFileRA = DomainObjectServices.FindOrCreateFile(folder, Path.Combine(LinkedFiles, "AudioVisual", "said.wav"));
+        });
+        await Sync();
+        var recording = (await _fwLite.GetPartOfSpeech(noun))!.Name[AudioWs];
+        recording.Should().NotBe(MediaUri.NotFoundString);
+
+        Directory.Delete(Path.Combine(LinkedFiles, "AudioVisual"), true);
+        await Sync();
+
+        (await _fwLite.GetPartOfSpeech(noun))!.Name[AudioWs].Should().Be(recording);
+        (await Rows()).Select(r => Path.GetFileName(r.Filename)).Should()
+            .BeEquivalentTo("word.png", "word.wav", "noun.wav", "said.wav", "custom.wav");
+    }
+
+    /// <summary>FieldWorks stores every link as NFD, and finds the file under either spelling</summary>
+    [Theory]
+    [InlineData(NormalizationForm.FormD, NormalizationForm.FormC, false)]
+    [InlineData(NormalizationForm.FormD, NormalizationForm.FormC, true)]
+    [InlineData(NormalizationForm.FormC, NormalizationForm.FormD, false)]
+    [InlineData(NormalizationForm.FormC, NormalizationForm.FormD, true)]
+    public async Task AFileThatComesBackInAnotherSpelling_IsTheSameFile(NormalizationForm before, NormalizationForm after, bool wasAway)
+    {
+        var word = AddWordInFieldWorks("wörd".Normalize(before));
+        await Sync();
+        var media = await SyncedMediaOf(word);
+
+        var files = Directory.GetFiles(LinkedFiles, "*", SearchOption.AllDirectories);
+        files.Should().HaveCount(2);
+        foreach (var file in files) File.Move(file, file + ".away");
+        if (wasAway) await Sync();
+        foreach (var file in files) File.Move(file + ".away", Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileName(file).Normalize(after)));
+        foreach (var away in (await Rows()).Where(r => r.Filename.EndsWith(".away"))) await Get<LexBoxDbContext>().Files.Where(f => f.Id == away.Id).ExecuteDeleteAsync();
+        await Sync();
+
+        (await MediaOf(_fwLite, word)).Should().Be(media);
+        var rows = await Rows();
+        rows.Should().HaveCount(2).And.OnlyContain(r => r.Revision == 1);
+        rows.Should().OnlyContain(r => File.Exists(Get<MediaFileService>().FilePath(r)));
+    }
+
+    /// <summary>Two files whose names differ only in their spelling</summary>
+    [Fact]
+    public async Task WhenOneOfTwoSpellingsIsDeleted_TheLinkTakesTheOther()
+    {
+        var word = AddWordInFieldWorks("wörd".Normalize(NormalizationForm.FormD));
+        foreach (var file in Directory.GetFiles(LinkedFiles, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(Path.GetDirectoryName(file)!, Path.GetFileName(file).Normalize(NormalizationForm.FormC)));
+        await Sync();
+        (await Rows()).Should().HaveCount(4);
+
+        foreach (var file in Directory.GetFiles(LinkedFiles, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).IsNormalized(NormalizationForm.FormC)))
+            File.Delete(file);
+        await Sync();
+
+        var (recording, picture) = await SyncedMediaOf(word);
+        var rows = await Rows();
+        rows.Select(r => new MediaUri(r.Id, "localhost").ToString()).Should().BeEquivalentTo(recording, picture);
+        rows.Should().OnlyContain(r => File.Exists(Get<MediaFileService>().FilePath(r)));
     }
 
     [Theory, InlineData(false), InlineData(true)]
