@@ -11,11 +11,54 @@ public static class EntrySync
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
-        var (changes, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api);
+        (var changes, beforeEntries) = await RemoveLinksThatAreGone(beforeEntries, afterEntries, api);
+        var (entryChanges, addedEntries) = await SyncWithoutComplexFormsAndComponents(beforeEntries, afterEntries, api);
+        changes += entryChanges;
         var updatedBeforeEntries = beforeEntries.Where(before => afterEntries.Any(after => after.Id == before.Id));
         changes += await SyncComplexFormsAndComponents([.. updatedBeforeEntries, .. addedEntries], afterEntries, api);
         return changes;
     }
+
+    /// <summary>
+    /// Removes the links between entries that both remain but are no longer linked, before anything else is synced.
+    /// A sense that moves takes its links along, and while a link that should be gone is still there, the move can
+    /// close a circle with it: the link to the sense is then deleted, and stays deleted.
+    /// </summary>
+    /// <returns>the before entries without the removed links</returns>
+    private static async Task<(int Changes, Entry[] BeforeEntries)> RemoveLinksThatAreGone(Entry[] beforeEntries,
+        Entry[] afterEntries,
+        IMiniLcmApi api)
+    {
+        var remainingEntries = afterEntries.Select(e => e.Id).ToHashSet();
+        var remainingLinks = afterEntries.SelectMany(e => e.Components).Select(LinkKey).ToHashSet();
+        var gone = beforeEntries.Where(e => remainingEntries.Contains(e.Id)).SelectMany(e => e.Components)
+            .Where(link => remainingEntries.Contains(link.ComponentEntryId) && !remainingLinks.Contains(LinkKey(link)))
+            .DistinctBy(LinkKey)
+            .ToArray();
+        if (gone.Length == 0) return (0, beforeEntries);
+        foreach (var link in gone) await api.DeleteComplexFormComponent(await CurrentLink(link, api));
+
+        var goneKeys = gone.Select(LinkKey).ToHashSet();
+        return (gone.Length,
+        [
+            .. beforeEntries.Select(e => e with
+            {
+                Components = [.. e.Components.Where(link => !goneKeys.Contains(LinkKey(link)))],
+                ComplexForms = [.. e.ComplexForms.Where(link => !goneKeys.Contains(LinkKey(link)))],
+            })
+        ]);
+    }
+
+    /// <summary>the link as the api has it now: when its sense was moved there too, it is under the sense's new entry</summary>
+    private static async Task<ComplexFormComponent> CurrentLink(ComplexFormComponent link, IMiniLcmApi api)
+    {
+        var complexForm = link.ComponentSenseId is null ? null : await api.GetEntry(link.ComplexFormEntryId);
+        return complexForm?.Components.FirstOrDefault(c => c.ComponentSenseId == link.ComponentSenseId) ?? link;
+    }
+
+    /// <summary>a link to a sense follows it to another entry, so the entry doesn't tell such links apart</summary>
+    private static (Guid ComplexFormEntryId, Guid ComponentEntryId, Guid? ComponentSenseId) LinkKey(ComplexFormComponent link) =>
+        (link.ComplexFormEntryId, link.ComponentSenseId is null ? link.ComponentEntryId : Guid.Empty, link.ComponentSenseId);
 
     public static async Task<(int Changes, ICollection<Entry> Added)> SyncWithoutComplexFormsAndComponents(Entry[] beforeEntries,
         Entry[] afterEntries,
@@ -35,9 +78,11 @@ public static class EntrySync
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
+        var linkedSensesBefore = LinkedSenses(beforeEntries);
+        var linkedSenses = LinkedSenses(afterEntries);
         return await DiffCollection.Diff(beforeEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
-                (before, after) => SyncComplexFormsAndComponents(before, after, api)));
+                (before, after) => SyncComplexFormsAndComponents(before, after, api, linkedSensesBefore, linkedSenses)));
     }
 
     /// <summary>
@@ -70,13 +115,26 @@ public static class EntrySync
         }
     }
 
-    public static async Task<int> SyncComplexFormsAndComponents(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api)
+    public static Task<int> SyncComplexFormsAndComponents(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api) =>
+        SyncComplexFormsAndComponents(beforeEntry, afterEntry, api, LinkedSenses([beforeEntry]), LinkedSenses([afterEntry]));
+
+    /// <summary>which sense each complex form links to, whatever entry the sense is in</summary>
+    private static HashSet<(Guid ComplexFormEntryId, Guid SenseId)> LinkedSenses(Entry[] entries) =>
+    [
+        .. entries.SelectMany(e => e.Components.Concat(e.ComplexForms))
+            .Where(link => link.ComponentSenseId.HasValue)
+            .Select(link => (link.ComplexFormEntryId, link.ComponentSenseId.GetValueOrDefault()))
+    ];
+
+    private static async Task<int> SyncComplexFormsAndComponents(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api,
+        HashSet<(Guid ComplexFormEntryId, Guid SenseId)> linkedSensesBefore,
+        HashSet<(Guid ComplexFormEntryId, Guid SenseId)> linkedSenses)
     {
         try
         {
             var changes = 0;
             changes += await SyncComplexFormComponents(beforeEntry.Components, afterEntry.Components, api);
-            changes += await SyncComplexForms(beforeEntry.ComplexForms, afterEntry.ComplexForms, api);
+            changes += await SyncComplexForms(beforeEntry.ComplexForms, afterEntry.ComplexForms, api, linkedSensesBefore, linkedSenses);
             return changes;
         }
         catch (Exception e)
@@ -116,12 +174,14 @@ public static class EntrySync
         );
     }
 
-    private static async Task<int> SyncComplexForms(IList<ComplexFormComponent> beforeComponents, IList<ComplexFormComponent> afterComponents, IMiniLcmApi api)
+    private static async Task<int> SyncComplexForms(IList<ComplexFormComponent> beforeComponents, IList<ComplexFormComponent> afterComponents, IMiniLcmApi api,
+        HashSet<(Guid ComplexFormEntryId, Guid SenseId)> linkedSensesBefore,
+        HashSet<(Guid ComplexFormEntryId, Guid SenseId)> linkedSenses)
     {
         return await DiffCollection.Diff(
             beforeComponents,
             afterComponents,
-            new ComplexFormsDiffApi(api)
+            new ComplexFormsDiffApi(api, linkedSensesBefore, linkedSenses)
         );
     }
 
@@ -219,7 +279,9 @@ public static class EntrySync
         }
     }
 
-    private class ComplexFormsDiffApi(IMiniLcmApi api) : CollectionDiffApi<ComplexFormComponent, (Guid, Guid, Guid?)>
+    private class ComplexFormsDiffApi(IMiniLcmApi api,
+        HashSet<(Guid ComplexFormEntryId, Guid SenseId)> linkedSensesBefore,
+        HashSet<(Guid ComplexFormEntryId, Guid SenseId)> linkedSenses) : CollectionDiffApi<ComplexFormComponent, (Guid, Guid, Guid?)>
     {
         public override (Guid, Guid, Guid?) GetId(ComplexFormComponent component)
         {
@@ -229,12 +291,17 @@ public static class EntrySync
 
         public override async Task<int> Add(ComplexFormComponent after)
         {
+            // The sense came to this entry and brought the link along, in both apis. Where the link is missing in the
+            // other api, someone deleted it there, and adding it would undo that.
+            if (after.ComponentSenseId is { } senseId && linkedSensesBefore.Contains((after.ComplexFormEntryId, senseId))) return 0;
             await api.SubmitCreateComplexFormComponent(after);
             return 1;
         }
 
         public override async Task<int> Remove(ComplexFormComponent before)
         {
+            // the sense left this entry and took the link along, in both apis
+            if (before.ComponentSenseId is { } senseId && linkedSenses.Contains((before.ComplexFormEntryId, senseId))) return 0;
             await api.DeleteComplexFormComponent(before);
             return 1;
         }
@@ -256,7 +323,8 @@ public static class EntrySync
         public (Guid, Guid, Guid?) GetId(ComplexFormComponent component)
         {
             // we can't use the ID as there's none defined by Fw so it won't work as a sync key
-            return (component.ComplexFormEntryId, component.ComponentEntryId, component.ComponentSenseId);
+            // a link to a sense follows it to another entry, so the entry doesn't tell such links apart
+            return (component.ComplexFormEntryId, component.ComponentSenseId is null ? component.ComponentEntryId : Guid.Empty, component.ComponentSenseId);
         }
 
         public async Task<int> Add(ComplexFormComponent after, BetweenPosition<ComplexFormComponent> between)
@@ -273,14 +341,14 @@ public static class EntrySync
 
         public async Task<int> Remove(ComplexFormComponent before)
         {
-            await api.DeleteComplexFormComponent(before);
+            await api.DeleteComplexFormComponent(await CurrentLink(before, api));
             return 1;
         }
 
         public Task<int> Replace(ComplexFormComponent beforeComponent, ComplexFormComponent afterComponent)
         {
             if (beforeComponent.ComplexFormEntryId == afterComponent.ComplexFormEntryId &&
-                beforeComponent.ComponentEntryId == afterComponent.ComponentEntryId &&
+                (beforeComponent.ComponentEntryId == afterComponent.ComponentEntryId || beforeComponent.ComponentSenseId is not null) &&
                 beforeComponent.ComponentSenseId == afterComponent.ComponentSenseId)
             {
                 return Task.FromResult(0);

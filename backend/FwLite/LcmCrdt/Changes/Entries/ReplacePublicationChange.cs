@@ -1,3 +1,4 @@
+using LcmCrdt.Utils;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
 using SIL.Harmony.Entities;
@@ -13,7 +14,7 @@ public class ReplacePublicationChange(Guid entityId, Publication newPublication,
     {
         entity.PublishIn.RemoveAll(t => t.Id == OldPublicationId);
         if (entity.PublishIn.Any(t => t.Id == NewPublication.Id)) return;
-        if (await context.IsObjectDeleted(NewPublication.Id)) return;
-        entity.PublishIn.Add(NewPublication);
+        if (await context.GetLiveCopy<Publication>(NewPublication.Id) is not { } publication) return;
+        entity.PublishIn.Add(publication);
     }
 }

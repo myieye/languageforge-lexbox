@@ -17,6 +17,10 @@ public class Sense : IObjectWithId<Sense>, IOrderable
     [JsonConverter(typeof(SensePoSConverter))]
     public virtual PartOfSpeech? PartOfSpeech { get; set; } = null;
     public virtual Guid? PartOfSpeechId { get; set; }
+    /// <summary>
+    /// References (see <see cref="SemanticDomain.ToReference"/>): read a description from the domain itself.
+    /// Senses written by older versions still have it here.
+    /// </summary>
     public virtual IList<SemanticDomain> SemanticDomains { get; set; } = [];
     public virtual List<ExampleSentence> ExampleSentences { get; set; } = [];
     public virtual List<Picture> Pictures { get; set; } = [];
