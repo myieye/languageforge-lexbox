@@ -2,6 +2,10 @@
   export type EntryTemplate = Partial<Pick<IEntry, 'publishIn'>>;
   // should not include partOfSpeechId, because the editor doesn't read that it only sets it
   export type SenseTemplate = Partial<Pick<ISense, 'partOfSpeech' | 'semanticDomains'>>;
+  export type NewEntryOptions = {
+    /** The caller opens the new word */
+    opensEntry?: boolean;
+  };
 </script>
 
 <script lang="ts">
@@ -71,6 +75,7 @@
   let requester: {
     resolve: (entry: IEntry | undefined) => void
   } | undefined;
+  let opensEntry = false;
   let hasMainPublication = false;
   let addMainPublicationPromise: Promise<void> | undefined;
 
@@ -156,9 +161,11 @@
       // The dialog pre-populates publishIn (main publication + any active filter), so always create the entry as-is.
       creatingId = entrySnapshot.id;
       await saveHandler.handleSave(() => unlessConnectionLost(() => createOrUpdate(entrySnapshot)));
+      const added = saveTypedSince(entrySnapshot);
       drafts.delete(entrySnapshot.id);
       if (entry.id !== entrySnapshot.id) return; // closed meanwhile
-      resolve(entrySnapshot);
+      if (opensEntry) dialogsService.addedEntryId = added.id;
+      resolve(added);
       requester = undefined;
       open = false;
     } catch (error) {
@@ -168,6 +175,23 @@
       creatingId = undefined;
       loading = false;
     }
+  }
+
+  /** What was typed while the word was being added, also if the dialog was closed after that */
+  function saveTypedSince(added: IEntry): IEntry {
+    if (entry.id === added.id) {
+      editor?.commitFields();
+      storeDraft(added);
+    }
+    const draft = drafts.get(added.id);
+    if (!draft) return added; // discarded
+    const typed = {...draft.entry, lexemeForm: morphType.toStored(draft.entry), senses: draft.sense ? [draft.sense] : []};
+    if (!hasHeadword(typed)) { // a word can't do without
+      const {lexemeForm, citationForm, morphType} = added;
+      Object.assign(typed, {lexemeForm, citationForm, morphType});
+    }
+    autosave.save(added, typed, {onlyIfUnchanged: true});
+    return typed;
   }
 
   async function createOrUpdate(newEntry: IEntry): Promise<void> {
@@ -183,12 +207,16 @@
   /** The word that is being added, also after the dialog closed */
   let creatingId: string | undefined;
 
+  /** Only an audio lexeme form or citation form is enough */
+  function hasHeadword({lexemeForm, citationForm}: IEntry): boolean {
+    return !!(writingSystemService.first(lexemeForm) ?? writingSystemService.first(citationForm));
+  }
+
   let errors: string[] = $state([]);
   function validateEntry(): boolean {
     errors = [];
     if (morphType.blocked) return false; // shown under the lexeme form
-    // Allow entries with only an audio lexeme-form or citation-form to be created
-    if (!(writingSystemService.first(storedEntry.lexemeForm) ?? writingSystemService.first(entry.citationForm))) {
+    if (!hasHeadword(storedEntry)) {
       errors.push(pt($t`Lexeme form or Citation form is required`, $t`Word or Display as is required`, viewService.currentView));
     }
     return errors.length === 0;
@@ -222,10 +250,12 @@
     }
   });
 
-  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense']): Promise<IEntry | undefined> {
+  function openWithValue(newEntry: Partial<IEntry>, newSense?: Request['sense'], options?: NewEntryOptions): Promise<IEntry | undefined> {
     return new Promise<IEntry | undefined>((resolve) => {
       if (requester) requester.resolve(undefined);
       requester = { resolve };
+      opensEntry = !!options?.opensEntry;
+      dialogsService.addedEntryId = undefined;
 
       const unfinished = drafts.newestFirst.filter(draft => draft.entry.id !== creatingId);
       const {lexemeForm} = newEntry;
@@ -364,6 +394,7 @@
   <!-- Fixed width (not min/max): the duplicate check adds and reshapes content while the
     dialog is open, and a content-sized dialog jumps around with every keystroke -->
   <Dialog.DialogContent bind:ref={dialogContent} onkeydown={handleKeydown} onOpenAutoFocus={focusFirstField}
+    onCloseAutoFocus={(event) => { if (dialogsService.addedEntryId) event.preventDefault(); }}
     class="sm:min-h-[min(calc(100%-16px),30rem)] sm:w-[min(calc(100%-32px),50rem)] max-md:px-2">
     <Dialog.DialogHeader>
       <Dialog.DialogTitle>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</Dialog.DialogTitle>
