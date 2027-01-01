@@ -42,19 +42,25 @@ public static class EntrySync
         Entry[] afterEntries,
         IMiniLcmApi api)
     {
-        // A link is on both entries. When both are here, the side of the complex form or variant is enough.
-        // The other side would even remove the link when its sense has moved, from the entry that had the sense
-        var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
-        // A link follows its sense to another entry, in both apis. So it is still the same link, and nothing has to be synced
-        var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
-        beforeEntries = [.. beforeEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutLinksToOwnSenses(WithoutRepeatedLinks(e)), senseOwners))];
-        afterEntries = [.. afterEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutRepeatedLinks(e), senseOwners))];
+        (beforeEntries, afterEntries) = WithLinksToCompare(beforeEntries, afterEntries);
 
         // Every removed link goes before any is added: until then a new link can seem to close a loop, and would be dropped for good
         var (changes, remainingEntries) = await RemoveComplexFormsAndComponents(beforeEntries, afterEntries, api);
         return changes + await DiffCollection.Diff(remainingEntries, afterEntries,
             new ObjectWithIdCollectionReplaceDiffApi<Entry>(
                 (before, after) => SyncComplexFormsAndComponents(before, after, api)));
+    }
+
+    private static (Entry[] Before, Entry[] After) WithLinksToCompare(Entry[] beforeEntries, Entry[] afterEntries)
+    {
+        // A link is on both entries. When both are here, the side of the complex form or variant is enough.
+        // The other side would even remove the link when its sense has moved, from the entry that had the sense
+        var entryIds = afterEntries.Select(e => e.Id).ToHashSet();
+        // A link follows its sense to another entry, in both apis. So it is still the same link, and nothing has to be synced
+        var senseOwners = afterEntries.SelectMany(e => e.Senses.Select(s => (s.Id, EntryId: e.Id))).ToDictionary(s => s.Id, s => s.EntryId);
+        return (
+            [.. beforeEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutLinksToOwnSenses(WithoutRepeatedLinks(e)), senseOwners))],
+            [.. afterEntries.Select(e => WithLinksOnTheirSensesEntry(WithoutRepeatedLinks(e), senseOwners))]);
 
         // Neither side shows a link from an entry to its own sense, but both keep it: a sense that moved there wasn't unlinked
         Entry WithoutLinksToOwnSenses(Entry entry) =>
@@ -141,10 +147,13 @@ public static class EntrySync
     public static async Task<int> SyncFull(Entry beforeEntry, Entry afterEntry, IMiniLcmApi api)
     {
         (beforeEntry, afterEntry) = (WithOwnIdInLinks(beforeEntry), WithOwnIdInLinks(afterEntry));
+        var (linksBefore, linksAfter) = WithLinksToCompare([beforeEntry], [afterEntry]);
+        // Before the rest: only without components can it be a root, or have no complex form type
+        var (changes, remaining) = await RemoveComplexFormsAndComponents(linksBefore, linksAfter, api);
         var context = SyncContext.For(beforeEntry, afterEntry);
-        var changes = await SyncWithoutComplexFormsAndComponents(beforeEntry, afterEntry, api, context);
+        changes += await SyncWithoutComplexFormsAndComponents(beforeEntry, afterEntry, api, context);
         changes += await context.FlushDeletes();
-        changes += await SyncComplexFormsAndComponents([beforeEntry], [afterEntry], api);
+        changes += await SyncComplexFormsAndComponents(remaining, [afterEntry], api);
         return changes;
     }
 

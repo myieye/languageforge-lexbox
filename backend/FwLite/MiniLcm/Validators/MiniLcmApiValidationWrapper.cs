@@ -409,7 +409,7 @@ public partial class MiniLcmApiValidationWrapper(
         if (current is null) return;
         var patched = current.Copy();
         update.Apply(patched);
-        ThrowIfMorphTypeChangeNotAllowed(current, patched);
+        ThrowIfMorphTypeChangeNotAllowed(current, current, patched);
     }
 
     private async Task ValidateMorphTypeChange(Entry before, Entry after)
@@ -417,16 +417,17 @@ public partial class MiniLcmApiValidationWrapper(
         if (isSync || before.MorphType == after.MorphType) return;
         // before may be out of date
         var current = await ReadApi.GetEntry(after.Id);
-        if (current is not null) ThrowIfMorphTypeChangeNotAllowed(current, after);
+        if (current is not null) ThrowIfMorphTypeChangeNotAllowed(current, before, after);
     }
 
-    private static void ThrowIfMorphTypeChangeNotAllowed(Entry current, Entry after)
+    private static void ThrowIfMorphTypeChangeNotAllowed(Entry current, Entry before, Entry after)
     {
         if (current.MorphType == after.MorphType) return;
         if (!current.MorphType.CanChangeTo(after.MorphType))
             throw new ValidationException($"Cannot change the morph type from {current.MorphType} to {after.MorphType}. Change it in FieldWorks instead.");
-        // FieldWorks deletes the components of an entry that becomes a root
-        if (after.MorphType.IsRoot() && (current.Components.Count > 0 || after.Components.Count > 0))
+        // FieldWorks deletes the components of an entry that becomes a root. Those that the same edit takes away are gone by then
+        if (after.MorphType.IsRoot() && (after.Components.Count > 0
+                || current.Components.Any(c => !before.Components.Exists(b => (b.ComponentEntryId, b.ComponentSenseId) == (c.ComponentEntryId, c.ComponentSenseId)))))
             throw new ValidationException($"Cannot change the morph type to {after.MorphType} while the entry has components. Remove them first.");
     }
 

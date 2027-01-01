@@ -64,6 +64,14 @@ public static class MorphTypeKindExtensions
     }
 
     public static bool IsRoot(this MorphTypeKind kind) => kind is MorphTypeKind.Root or MorphTypeKind.BoundRoot;
+
+    /// <summary>What a root becomes when it gets components</summary>
+    public static MorphTypeKind WithoutRoot(this MorphTypeKind kind) => kind switch
+    {
+        MorphTypeKind.Root => MorphTypeKind.Stem,
+        MorphTypeKind.BoundRoot => MorphTypeKind.BoundStem,
+        _ => kind,
+    };
 }
 
 public class MorphType : IPossibility, IObjectWithId<MorphType>

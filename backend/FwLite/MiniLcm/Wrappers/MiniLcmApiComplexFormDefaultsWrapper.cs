@@ -32,7 +32,7 @@ public partial class MiniLcmApiComplexFormDefaultsWrapper(IMiniLcmApi api) : IMi
             entry = entry.Copy();
             if (entry.ComplexFormTypes.Count == 0 && await _api.GetComplexFormType(UnspecifiedComplexFormTypeId) is { } unspecified)
                 entry.ComplexFormTypes = [unspecified];
-            entry.MorphType = WithoutRoot(entry.MorphType);
+            entry.MorphType = entry.MorphType.WithoutRoot();
         }
 
         var newComplexForms = await WithoutComponents(entry.ComplexForms.Select(c => c.ComplexFormEntryId));
@@ -99,15 +99,8 @@ public partial class MiniLcmApiComplexFormDefaultsWrapper(IMiniLcmApi api) : IMi
         if (await _api.GetEntry(complexFormId) is not { Components.Count: > 0 } complexForm) return;
         if (complexForm.ComplexFormTypes.Count == 0 && await _api.GetComplexFormType(UnspecifiedComplexFormTypeId) is not null)
             await _api.AddComplexFormType(complexFormId, UnspecifiedComplexFormTypeId);
-        var morphType = WithoutRoot(complexForm.MorphType);
+        var morphType = complexForm.MorphType.WithoutRoot();
         if (morphType != complexForm.MorphType)
             await _api.UpdateEntry(complexFormId, new UpdateObjectInput<Entry>().Set(e => e.MorphType, morphType));
     }
-
-    private static MorphTypeKind WithoutRoot(MorphTypeKind morphType) => morphType switch
-    {
-        MorphTypeKind.Root => MorphTypeKind.Stem,
-        MorphTypeKind.BoundRoot => MorphTypeKind.BoundStem,
-        _ => morphType,
-    };
 }
