@@ -25,6 +25,9 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
     private static string RecordFile(SyncSimulation simulation) => Path.Join(simulation.FwDataProject.ProjectsPath, "fw_sent_to_fieldworks.json");
 
     /// <summary>What the real route says</summary>
+    /// <summary>The gloss, and the same text in a custom field</summary>
+    private const int CommitsPerEdit = 2;
+
     private static async Task<int> Pending(SyncSimulation simulation)
     {
         var file = Path.Join(simulation.Config.ProjectStorageRoot, $"status-{Guid.NewGuid():N}.db");
@@ -63,10 +66,10 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
         await using var simulation = await template.StartSimulation();
         (await Pending(simulation)).Should().Be(0);
         await simulation.EditInLite("one");
-        (await Pending(simulation)).Should().Be(1);
+        (await Pending(simulation)).Should().Be(CommitsPerEdit);
 
         await simulation.Sync(onlyHarmony: true);
-        (await Pending(simulation)).Should().Be(1);
+        (await Pending(simulation)).Should().Be(CommitsPerEdit);
 
         simulation.EditInFieldWorks("fieldworks");
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
@@ -86,7 +89,7 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
         };
 
         await simulation.Sync();
-        (await Pending(simulation)).Should().Be(2);
+        (await Pending(simulation)).Should().Be(2 * CommitsPerEdit);
 
         await simulation.Sync();
         (await Pending(simulation)).Should().Be(0);
@@ -121,7 +124,7 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
 
         await simulation.EditInLite("two");
         await simulation.Sync(onlyHarmony: true);
-        if (isFinished) (await Pending(simulation)).Should().Be(1);
+        if (isFinished) (await Pending(simulation)).Should().Be(CommitsPerEdit);
         else (await Pending(simulation)).Should().BeGreaterThan(1);
 
         (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
@@ -146,7 +149,7 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
 
         await simulation.EditInLite("one");
 
-        (await Pending(simulation)).Should().Be(1);
+        (await Pending(simulation)).Should().Be(CommitsPerEdit);
     }
 
     [Fact]
@@ -163,7 +166,7 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
 
         (await Pending(simulation)).Should().Be(0);
         await simulation.EditInLite("two");
-        (await Pending(simulation)).Should().Be(1);
+        (await Pending(simulation)).Should().Be(CommitsPerEdit);
     }
 
     /// <summary>Projects that were merged by an older version have only the snapshot</summary>
@@ -179,7 +182,7 @@ public class WhatFieldWorksLacksTests(SyncSimulationTemplate template) : IClassF
         await simulation.EditInLite("one");
         await simulation.Sync(onlyHarmony: true);
 
-        (await Pending(simulation)).Should().Be(1);
+        (await Pending(simulation)).Should().Be(CommitsPerEdit);
     }
 
     /// <summary>For example a first merge that was stopped, or a project of which only the commits were restored</summary>
