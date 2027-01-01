@@ -116,6 +116,8 @@ public class TwinRun
             var (used, made) = part.Objects();
             if (!used.All(Flex.Has) || made.Any(Flex.Has)) return false;
         }
+        if (TwinStep.Parse(step) is ["merge", var gone, "into", var stays] merge)
+            return merge.Extras.SelectMany(e => e.Split(' ')[1..]).All(sense => new[] { gone, stays }.Any(e => Flex.EntryWith(TwinObjects.Id(sense)).Id == TwinObjects.Id(e)));
         if (!step.Contains(" & ")) return true;
         // Saved together, so in the same entry
         return step.Split(" & ").Select(TwinStep.Parse).Select(part => Flex.EntryWith(TwinObjects.Id(TwinSide.EntryPart(part))).Id).Distinct().Count() == 1;
