@@ -88,7 +88,9 @@ public record MovedIntoDeleted(Dictionary<Guid, IObjectWithId> Parts, HashSet<Gu
                 var parentId = NewParent(move.Item.Change)!.Value;
                 Step? next = move.Index + 1 < moves.Length ? moves[move.Index + 1] : null;
                 var deletes = Deletes(parentId, next?.Time ?? until);
-                var wasTakenOutByFieldWorks = next?.ByFieldWorks is true || (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
+                // Maybe after FW Lite moved it on. Whoever moved it in FieldWorks hadn't heard of a delete before that, or it wouldn't have been there
+                var wasTakenOutByFieldWorks = history[id].Any(later => later.ByFieldWorks && later.Time.CompareTo(move.Item.Time) > 0 && NewParent(later.Change) is not null)
+                    || (leftInFieldWorks.TryGetValue(id, out var leftId) && leftId == parentId);
                 return wasTakenOutByFieldWorks ? deletes.Select(d => d with { ByFieldWorks = true }) : deletes;
             }));
         }
