@@ -31,6 +31,7 @@ public class FwLiteMauiConfigurationTests : IDisposable
 
         config["Logging:LogLevel:Default"].Should().BeNull();
         config["Logging:LogLevel:FwLiteShared.Auth.LoggerAdapter"].Should().Be("Warning");
+        config["Logging:LogLevel:LinqToDB"].Should().Be("Warning");
         FwLiteMauiConfiguration.IsVerboseLogging(config).Should().BeFalse();
     }
 
