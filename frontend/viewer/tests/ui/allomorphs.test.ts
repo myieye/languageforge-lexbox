@@ -135,6 +135,22 @@ test.describe('Allomorphs', () => {
     expect(marker).toBeLessThan(2);
   });
 
+  test('a new word that is an allomorph of another one is found', async ({page}) => {
+    await open(page, [allomorph('wentish'), allomorph('allonone', {entryId: otherEntryId})]);
+    await page.getByRole('button', {name: /new (entry|word)/i}).first().click();
+    const dialog = page.getByRole('dialog');
+    const lexemeForm = dialog.locator('[data-field-id="lexemeForm"]').locator('input').first();
+
+    await lexemeForm.fill('wentish');
+    await expect(dialog.getByText('This entry may already exist').first()).toBeVisible();
+    await dialog.getByText('This entry may already exist').first().click();
+    await expect(dialog.getByRole('listitem').filter({hasText: 'Same allomorph'})).toContainText('allomain');
+
+    // only part of it: nothing in the list would explain the match
+    await lexemeForm.fill('wentis');
+    await expect(dialog.getByText(/no similar entries found/i)).toBeVisible();
+  });
+
   test('is not asked for in a Lite project', async ({page}) => {
     const errors: string[] = [];
     page.on('pageerror', e => {
