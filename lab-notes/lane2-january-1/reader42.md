@@ -1,0 +1,7 @@
+# reader42 wt /home/user/wt/r42 branch claude/lab-reader42-lane2
+- open question decided: not listed (b36 newest merged in). Built in CrdtMergeApi.GetReadCommits, 14 tests green. /tmp/run/reader42/cure.py applies it to another worktree
+- fuzz: 144 random merge histories new seeds 0 lost, agree+rebuild. old test build: refused/comes back, no exception. 5000 edits merge 556ms under load. s288 in /home/user/wt/r42p (branch r42-288, push HEAD:claude/merge-dynamic). Histories CI run 53093550200 (branch claude/lab-reader42-histories, delete later)
+- cure on #288 f5f252f03 pushed; r42p has branches r42-298b r42-298 r42-407 (407 uncommitted cure part until s407a tests pass). plants: /tmp/run/reader42/plants.out
+- all 7036: kept 2120, 0 gone, twice 394, back 57, 0 differ (CI 53093550200 green)
+- follow-up commit 430e07dac (one scan) on #288; local branches merged up; tests up.sh -> up.out; then push r42-288:merge-dynamic r42-298b:..-base r42-298:..-screens r42-407:late-edits-of-merged; r42 has one.py applied uncommitted
+- plants ok so far; PR texts pr.py (needs plants text, CI ids); stack pushed, CI ids in cis.sh. NEW from coordinator: notes-design37.md on origin/claude/lab-lane1-january-1, check (a) TakeAlong throws, (b) old app texts
