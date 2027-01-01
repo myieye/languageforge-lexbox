@@ -688,24 +688,25 @@ public class MergeChangesTests(MergeDevices devices) : IClassFixture<MergeDevice
         (await Result()).Should().Contain(isVariant ? $"{from}~{to}" : $"{from}>{to}");
     }
 
-    /// <summary>A into B, B into C, and then the undos. The link only comes back where its author put it</summary>
+    /// <summary>E into F, F into G, and then the undos. The link only comes back where its author put it, not between F and G</summary>
     [Theory]
-    [InlineData(true, "A", "B")]
-    [InlineData(true, "B", "A")]
-    [InlineData(true, "B")]
-    [InlineData(false, "A", "B")]
-    [InlineData(false, "B", "A")]
-    [InlineData(false, "B")]
+    [InlineData(true, "E", "F")]
+    [InlineData(true, "F", "E")]
+    [InlineData(true, "F")]
+    [InlineData(false, "E", "F")]
+    [InlineData(false, "F", "E")]
+    [InlineData(false, "F")]
     public async Task ALinkAddedAfterAChainOfMerges_ComesBackWhereItWas(bool isVariant, params string[] undone)
     {
-        await devices.Ann.Commit(devices.Now(), Merge("A", "D"));
+        await devices.Server.Commit(devices.Now(), Entry("E"), Entry("F"), Entry("G"));
+        await devices.SyncAll();
+        await devices.Ann.Commit(devices.Now(), Merge("E", "F"));
         _words = await devices.Ann.Words();
-        await devices.Ann.Commit(devices.Now(), Merge("D", "B"));
-        await devices.Ben.Commit(devices.Now(), isVariant ? new AddVariantChange(Id("A~D"), Id("A"), Id("D")) : Component("A", "D"));
-        foreach (var name in undone.Select(n => n == "B" ? "D" : n)) await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(name)));
-        var result = await Result();
-        string[] links = [.. result.Split(' ').Where(l => l is [_, '~' or '>', 'A' or 'B' or 'D'] && l[0] != 'C')];
-        links.Should().Equal(undone.Length == 2 ? [isVariant ? "A~D" : "A>D"] : []);
+        await devices.Ann.Commit(devices.Now(), Merge("F", "G"));
+        await devices.Ben.Commit(devices.Now(), isVariant ? new AddVariantChange(Id("E~F"), Id("E"), Id("F")) : Component("E", "F"));
+        foreach (var name in undone) await devices.Ann.Commit(devices.Now(), await MergeWriter.Undo(devices.Ann, Id(name)));
+        var links = (await Result()).Split(' ').Where(l => l[0] is 'E' or 'F' or 'G' && l[1] != '(').ToArray();
+        links.Should().Equal(undone.Length == 2 ? [isVariant ? "E~F" : "E>F"] : []);
     }
 
     /// <summary>Ben takes his link away again before the undo</summary>
