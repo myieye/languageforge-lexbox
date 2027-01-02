@@ -15,3 +15,18 @@ there is no loop, and no other link is missing. The likely reason, from reading 
 rows until the next sync; a replay keeps only the new one, so there is no loop at that moment. The app refuses such a link before it is
 written, so it takes two people who add links at the same time. Nothing is lost: one link that somebody asked for appears, in FieldWorks too.
 The test's list of known differences is unchanged.
+
+## The other jobs
+
+Green: random plans (20000 to 20499), merges after a stopped sync, links and forms, restores. Three jobs were red, with five histories.
+Each one fails again here with its seed, except 20008, which was only read. None is a new loss in the code of #149.
+
+| Test and seed | What happens | Kind |
+| --- | --- | --- |
+| `RandomRestoreInTreesTests` 20008 (with an older app, and merges) | The step looks up n11 in the second project, where Ben doesn't have it yet, because the killed syncs stopped at another point there | The test, by its stack trace. Not cured |
+| `RandomRestoreWithOldAppTests` 20060 | A word is deleted on one device while FieldWorks had moved its meaning to another word. The app of December 23 shows the meaning without its examples. Lexbox, FieldWorks and the new apps have them, and so has a fresh download in that same old app, so only what it keeps ready is out of date | The released app. Release 1 rebuilds each project once, which should cure it; the update itself wasn't tried with this history |
+| `RandomCustomFieldSyncTests` 20108 (3 times out of 3) | FieldWorks deletes a field, makes it again and types fr:t0. During that merge somebody in FW Lite deletes the word and restores it, with the older text en:zero. fr:t0 stays, the model expects en:zero | No newly typed text is gone. Probably restoring doesn't write a text that hasn't changed; that wasn't traced, nor whether FieldWorks has the same at the end |
+| `RandomMergeTests` 20011 | A meaning is deleted in FW Lite, a second device adds an example to it, and a FLEx user edits it. FLEx brings it back without the example | Known limit, in the simulator's README. The oracle excuses it for texts, not for something new in it |
+| `RandomMergeTests` 20014 | One FW Lite user moves a meaning, another deletes it, and a FLEx user edits it. Chorus had left it in both words; the delete takes the original, and the copy without the edit stays | Two known limits together. `DoubledSenses` doesn't recognise the copy when the original is gone |
+
+No list of known differences or failures was changed. The oracle's two gaps, 20366 and 20108 need somebody's decision first.
