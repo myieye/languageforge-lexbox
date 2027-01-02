@@ -14,3 +14,9 @@ The failures were also there before batch forty-two (tried at b26e609ba), except
 
 **Meanings listed twice, read by an independent agent.** Cured after it: a meaning that only another word lists was taken out of FW Lite. Deleting such a meaning in FW Lite, or a word that lists one, was noted here as a limit that only stops the sync. It was worse: it mostly saved a file that no later sync could read, and could delete a meaning of another word. Merging such words had the same fault. Cured in batch forty-six (`DeleteListedTwiceSyncTests`). Still a limit: a meaning that only a word lists that doesn't own it. An edit of its gloss, a move or a deletion stops the sync, and deleting the word that owns it leaves a file that can't be read. A cure with 22 tests is on `claude/lab-limits-r1` (34d6db31a). It wasn't taken, because it reaches far into LibLCM's internals, and as far as we know only our tests make such a file: when FLEx Bridge puts a file together, one of the words that list a meaning is always its owner.
 
+
+# The long tests on batch forty-seven (Fork FwLite 53290760682, 75caa85d5)
+
+29 of 30 jobs are green. In "Merges repeated (sync checks)", `APlan` "Words merged in FieldWorks into one that FwLite deletes" failed: FwLite reported a change and made none. **Traced: only the count is wrong, nothing is lost.** It needs `RepeatFieldWorksMergesInCrdt`, which is off on the server, and two merges in a row: a word into a second one, that one into a third, and FW Lite deletes the third. `RepeatInCrdt` then puts the meanings of the deleted word into another order than FieldWorks has. The diff moves one of them, and nothing is stored, because the word is gone in FW Lite. Both merged words stay in FW Lite, and come back in FieldWorks with their meanings.
+
+The cure is on `claude/lab-aplan-trace`: for a word that FW Lite deleted, the meanings take the order of FieldWorks, as with the setting off. Nobody but its author has read it.

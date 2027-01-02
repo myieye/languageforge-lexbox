@@ -114,7 +114,14 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             Record(crdtApi, senseId, intoId);
             changes++;
         }
-        return (merges.ApplyTo(snapshot), WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);
+        var withMerges = merges.ApplyTo(snapshot);
+        // Several merges into an entry that Lite deleted can leave its senses in another order than FieldWorks. The diff would count moving them, and nothing would change
+        var targetsLeft = (await crdt.GetEntriesByIds([.. merges.Entries.Values.Distinct()])).Select(e => e.Id).ToHashSet();
+        var inFieldWorks = fwData.ToDictionary(e => e.Id);
+        withMerges = [.. withMerges.Select(e => merges.Entries.Values.Contains(e.Id) && !targetsLeft.Contains(e.Id) && inFieldWorks.TryGetValue(e.Id, out var merged)
+            ? e with { Senses = [.. Sorted(e.Senses, merged.Senses)] }
+            : e)];
+        return (withMerges, WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);
     }
 
     /// <summary>What the CRDT merged of these, also what they were merged into</summary>
@@ -213,9 +220,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             if (!intoDeleted.Entries.Values.Contains(entry.Id)) return entry with { Senses = senses };
             return merged with { Senses = [.. Sorted(senses, merged.Senses)], Components = entry.Components, ComplexForms = entry.ComplexForms, VariantOf = entry.VariantOf, Variants = entry.Variants };
         }
-        static IEnumerable<T> Sorted<T>(IEnumerable<T> items, List<T> like) where T : IObjectWithId =>
-            items.OrderBy(item => like.FindIndex(other => other.Id == item.Id) is >= 0 and var index ? index : int.MaxValue);
     }
+
+    private static IEnumerable<T> Sorted<T>(IEnumerable<T> items, List<T> like) where T : IObjectWithId =>
+        items.OrderBy(item => like.FindIndex(other => other.Id == item.Id) is >= 0 and var index ? index : int.MaxValue);
 
     /// <summary>What Lite put into a merged one goes to where it was merged, and what Lite moved out of it stays where Lite moved it</summary>
     private static void Follow<TParent, T>(IReadOnlyDictionary<Guid, Guid> merged, TParent[] before, TParent[] fwData, TParent[] now, Func<TParent, List<T>> contents, Func<T, Guid> getId)
