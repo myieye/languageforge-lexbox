@@ -193,7 +193,8 @@ test('what a closing window could not write to the database any more is there ag
   const [second, third] = await Promise.all([openProject(context), openProject(context)]);
   const offered = await Promise.all([second, third].map(async (page) => (await openNewWord(page)).form.inputValue()));
   expect(offered.sort()).toEqual(['', 'zzunfinished']);
-  expect(await second.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('drafts-closing')))).toEqual([]);
+  // An open window has one too while it writes
+  await expect.poll(() => second.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('drafts-closing')))).toEqual([]);
 });
 
 test('a word discarded in a closing window stays away', async ({context}) => {
