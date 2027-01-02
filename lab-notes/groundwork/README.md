@@ -19,6 +19,13 @@ In a throwaway kind cluster inside GitHub Actions: Lexbox, FwHeadless, Mercurial
 - **A folder from the backup, made before the first update,** was put back under this release at the end. The next sync caught up, nothing was missing. But everything had been synced with FieldWorks before, so this doesn't show what happens to newer edits from FW Lite that FieldWorks doesn't have yet.
 - **Not covered:** the web pages and hgweb stayed develop's, because the release doesn't change them. The cluster makes new login keys with every start of Lexbox, so the clients logged in again after each change, which the real server doesn't need.
 
+## January 1, 2027, evening: with #436 at e4da661bc
+Merged without a conflict. Two agents read #436, each with a list of risks of their own. With the real SyncWorker and a real Send/Receive, on a throwaway branch: the folder moved to another drive with and without its files, new files from FW Lite meanwhile, a colleague, and back again. Every one of these syncs fails without #436. What FieldWorks itself writes when somebody leaves the files where they are was not seen.
+
+The rehearsal below ran again with it (53194947332, at 33cf63d43): updated, back to develop, updated again, all 62 checks passed and nothing differed. Its projects keep their files in the usual folder, so #436 itself is covered by the tests above, not by this run.
+
+One test of the viewer, `entries-list.test.ts` "adding entry at end", was red in WebKit in this set, because it read the list before it was drawn. It waits now, as in #139.
+
 ## January 1, 2027: the faults read by a second person, and the page's scripts
 - **Read on its own:** the 14 commits on top of 38505400b. Two things were wrong, both fixed with a test that failed first: saving a word in FW Lite that turns a component link around lost the link, and the Sync dialog said "-1 new FieldWorks Classic commits".
 - **Eight planted mistakes, all caught now.** Three weren't at first and have a test since: a writing system that is deleted in FieldWorks isn't shown there again, the second round of links starts from the old ones, and a Send/Receive of an upgraded project isn't refused when Mercurial can't be reached.

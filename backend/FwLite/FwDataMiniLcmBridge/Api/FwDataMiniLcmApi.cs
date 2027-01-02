@@ -1020,12 +1020,12 @@ public partial class FwDataMiniLcmApi(
                 LiteralMeaning = FromLcmMultiString(entry.LiteralMeaning),
                 MorphType = LcmHelpers.FromLcmMorphType(entry.PrimaryMorphType), // TODO: Decide what to do about entries with *mixed* morph types
                 HomographNumber = entry.HomographNumber,
-                Senses = [.. entry.AllSenses.Select(FromLexSense)],
+                Senses = [.. entry.SensesOnce().Select(FromLexSense)],
                 ComplexFormTypes = ToComplexFormTypes(entry),
                 Components = [.. ToComplexFormComponents(entry)],
                 ComplexForms = [
                     ..entry.ComplexFormEntries.Select(complexEntry => ToEntryReference(entry, complexEntry)),
-                    ..entry.AllSenses.SelectMany(sense => sense.ComplexFormEntries
+                    ..entry.SensesOnce().SelectMany(sense => sense.ComplexFormEntries
                         .Where(complexEntry => complexEntry != entry)
                         .Select(complexEntry => ToSenseReference(sense, complexEntry)))
                 ],
@@ -1080,7 +1080,7 @@ public partial class FwDataMiniLcmApi(
 
     private List<Variant> ToVariants(ILexEntry entry)
     {
-        return [.. entry.AllSenses.Prepend<ICmObject>(entry)
+        return [.. entry.SensesOnce().Prepend<ICmObject>(entry)
             .SelectMany(target => VariantBackRefs(target).Select(r => r.OwningEntry).Distinct()
                 .Select(variantEntry => ToVariant(variantEntry, target)))
             .OfType<Variant>()
@@ -1531,7 +1531,7 @@ public partial class FwDataMiniLcmApi(
                 FromLcmMultiString(e.LexemeFormOA?.Form),
                 FromLcmMultiString(e.CitationForm),
                 LcmHelpers.FromLcmMorphType(e.PrimaryMorphType),
-                [.. e.AllSenses.Select(s => new SenseOutline(FromLcmMultiString(s.Gloss), s.MorphoSyntaxAnalysisRA?.GetPartOfSpeech()?.Guid))]))
+                [.. e.SensesOnce().Select(s => new SenseOutline(FromLcmMultiString(s.Gloss), s.MorphoSyntaxAnalysisRA?.GetPartOfSpeech()?.Guid))]))
             .ToArray());
     }
 
@@ -2151,7 +2151,7 @@ public partial class FwDataMiniLcmApi(
         // Only what differs from what the user saw, so that an edit since then stays
         var chosen = FromLexEntry(lexTarget);
         EntrySync.EntryDiffToUpdate(target, result)?.Apply(chosen);
-        chosen.Senses.AddRange(lexSource.AllSenses.Select(FromLexSense));
+        chosen.Senses.AddRange(lexSource.SensesOnce().Select(FromLexSense));
         foreach (var sense in result.Senses)
         {
             var before = target.Senses.Concat(source.Senses).FirstOrDefault(s => s.Id == sense.Id);

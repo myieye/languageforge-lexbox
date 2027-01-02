@@ -234,6 +234,7 @@ public static class LcmCrdtKernel
                 mappingSchema.SetConvertExpression((WritingSystemId id) =>
                     new DataParameter { Value = id.Code, DataType = DataType.Text });
                 optionsBuilder.AddCustomOptions(options => options.UseSQLite());
+                ComputedColumnReaders.Register();
 
                 // Register read-relevant interceptors for LinqToDB
                 var sqliteFunctionInterceptor = new CustomSqliteFunctionInterceptor();

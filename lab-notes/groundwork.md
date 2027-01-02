@@ -64,13 +64,16 @@ In round 1 nothing understands that file. Block the project until then: logged i
 - A writing system that is hidden in FieldWorks stays visible in FW Lite. One that is *deleted* in FieldWorks comes back there, without its texts, as today.
 - **A project with a dictionary record that can't be read completely stops syncing,** with a message that names the record. Before, it lost data without a word. Edits in FW Lite stay on Lexbox until the repair.
 - The Sync dialog says "Unknown" when Lexbox can't count what is new in FieldWorks.
+- **Projects whose FieldWorks users keep linked files in another folder** (#436) get the links to their recordings and pictures back with the next sync, as far as the files are in the repository and FieldWorks still has the link. As long as the folder is somewhere else, files that are added in FieldWorks don't reach FW Lite, nor the other way round. To change that, choose the project's own `LinkedFiles` folder again in FieldWorks.
+- **A word without a text no longer breaks the word list** (#437). Before, such a word as part of a complex form could keep the list and the sync of its project from being read until the app or the server was started again. Nothing has to be done for it.
+- **A meaning that a FieldWorks file lists twice** no longer stops every sync. It is read once, and the file isn't changed. This was added after the rehearsal in kind, like #437.
 
 ## What to watch in the first days
 - **App errors in Mixpanel** (event `error`, property `message_template`):
   - "Failed to migrate database for project": the project **doesn't open**. Stop the rollout, unless `sqlite_error_code` is 13 (device full) or 5 (open in another program).
   - "Failed to reconcile model versions": the project opens with its old data, and the next start tries again. Stop only if it piles up without code 13.
 - **FwHeadless opens every project within 24 hours,** also those that nobody syncs. So faults with opening show on the first day. Left out are blocked projects and those whose first sync never finished: they are migrated and rebuilt when they sync again.
-- **FwHeadless's own log:** "can't be read completely" is a project to repair, but sync once more first, because too little memory can give the same message. "which this server can't read" means that somebody uses a newer app than the server.
+- **FwHeadless's own log:** "can't be read completely" is a project to repair, but sync once more first, because too little memory can give the same message. "which this server can't read" means that somebody uses a newer app than the server. "media files vanished from the repository without being deleted in FieldWorks" is no fault: their links were kept (#436).
 - **Failed syncs per day:** in Honeycomb, `SyncHostedService.ExecuteAsync` of `fw-headless` with an error, compared with the week before. Nobody is told about them.
 - **Memory and disk,** at 27,000 words: up to 2.1 of its 2.4 GB. The first sync needs about 600 MB of disk for a moment, every later one 420 MB. If the disk is full, syncs fail. Make room and sync again, nothing has to be repaired.
 - **Who still has an old app:** the event `fw_lite_sync` now has the version. "unknown" is older than this release. Release the next kind of change when few are left.

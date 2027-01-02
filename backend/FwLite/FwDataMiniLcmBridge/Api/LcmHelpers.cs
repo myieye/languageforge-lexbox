@@ -45,6 +45,12 @@ internal static class LcmHelpers
             .FirstOrDefault(text => !string.IsNullOrEmpty(text?.Text));
     }
 
+    /// <summary>
+    /// The senses and subsenses, each once and only in its own entry. A FLEx file can list one twice, also in an entry that it was moved out of.
+    /// Liblcm keeps that, until FLEx Bridge splits the file for the next Send/Receive.
+    /// </summary>
+    internal static IEnumerable<ILexSense> SensesOnce(this ILexEntry entry) => entry.AllSenses.Where(sense => sense.Entry == entry).Distinct();
+
     internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
     {
         var headword = entry.LexEntryHeadword(ws, applyMorphTokens);
