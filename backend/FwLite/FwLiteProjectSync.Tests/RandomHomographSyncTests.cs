@@ -15,7 +15,7 @@ namespace FwLiteProjectSync.Tests;
 
 /// <summary>
 /// Random edits in FW Lite and FieldWorks between syncs. After one sync both have the same homograph numbers, liblcm finds nothing to
-/// correct in them, words keep the order they had in FieldWorks, those that were added in FW Lite the one they had there, and the next sync changes nothing. HOMOGRAPH_SEEDS (a number) runs more histories.
+/// correct in them, words keep the order they had in FieldWorks, those that were added in FW Lite the one they had there, and the next sync changes nothing. HOMOGRAPH_SEEDS (a number) runs more histories, from HOMOGRAPH_FIRST_SEED on. Each depends on those before it.
 /// </summary>
 public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper output) : IClassFixture<SyncFixture>, IAsyncLifetime
 {
@@ -45,7 +45,7 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
     [Trait("Category", "Integration")]
     public async Task OneSyncIsEnough(bool withMerges, bool someWithoutMorphType = false)
     {
-        for (var seed = 1; seed <= Seeds; seed++)
+        for (var seed = int.Parse(Environment.GetEnvironmentVariable("HOMOGRAPH_FIRST_SEED") ?? "1"); seed <= Seeds; seed++)
         {
             var random = new Random(seed);
             List<string> log = [$"seed {seed}"];
@@ -173,8 +173,12 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         var entries = await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync();
         if (entries.Length < 4 || random.Next(4) == 0)
         {
+            // From the seed, so that a failure comes back
+            var id = new byte[16];
+            random.NextBytes(id);
             var created = await api.CreateEntry(new Entry
             {
+                Id = new Guid(id),
                 LexemeForm = { ["en"] = Form() },
                 CitationForm = random.Next(4) == 0 ? new() { ["en"] = Form() } : new(),
                 MorphType = MorphTypes[random.Next(MorphTypes.Length)]
