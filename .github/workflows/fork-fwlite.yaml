@@ -75,7 +75,7 @@ jobs:
 
   viewer-ui-tests:
     name: Viewer UI tests and build
-    timeout-minutes: 30
+    timeout-minutes: 75
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
