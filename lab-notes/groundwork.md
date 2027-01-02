@@ -66,7 +66,7 @@ In round 1 nothing understands that file. Block the project until then: logged i
 - The Sync dialog says "Unknown" when Lexbox can't count what is new in FieldWorks.
 - **Projects whose FieldWorks users keep linked files in another folder** (#436) get the links to their recordings and pictures back with the next sync, as far as the files are in the repository and FieldWorks still has the link. As long as the folder is somewhere else, files that are added in FieldWorks don't reach FW Lite, nor the other way round. To change that, choose the project's own `LinkedFiles` folder again in FieldWorks.
 - **A word without a text no longer breaks the word list** (#437). Before, such a word as part of a complex form could keep the list and the sync of its project from being read until the app or the server was started again. Nothing has to be done for it.
-- **A meaning that a FieldWorks file lists twice** no longer stops every sync. It is read once, and the file isn't changed. This was added after the rehearsal in kind, like #437.
+- **A meaning that a FieldWorks file lists twice** no longer stops every sync. It is read once, and the file isn't changed. This was added after the rehearsal in kind, like #437. If somebody deletes such a meaning in FW Lite, or a word that lists it, the sync still stops, without saving anything.
 
 ## What to watch in the first days
 - **App errors in Mixpanel** (event `error`, property `message_template`):
