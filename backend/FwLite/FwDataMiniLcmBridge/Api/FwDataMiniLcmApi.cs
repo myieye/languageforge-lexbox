@@ -2754,6 +2754,7 @@ public partial class FwDataMiniLcmApi(
 
     private void SeparateSubsenses(ILexSense sense)
     {
+        ListOnce([sense, .. sense.SensesOS]);
         foreach (var subsense in sense.SensesOS) _absentSubsenseParents[subsense.Guid] = sense.Guid;
         PromoteSubsenses(sense);
     }
