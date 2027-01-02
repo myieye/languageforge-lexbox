@@ -1,0 +1,2 @@
+R=repos/myieye/languageforge-lexbox/actions/runs
+for r in "$@"; do gh api $R/$r --jq '"\(.id) \(.name) \(.head_branch) \(.head_sha[0:9]) \(.status) \(.conclusion)"'; gh api "$R/$r/jobs?per_page=60" --jq '[.jobs[]|select(.conclusion!="success" and .conclusion!="skipped")|"  \(.id) \(.name)=\(.conclusion // .status)"]|join("; ")'; done; /tmp/run/q.sh | jq -c '[.f.utilization,.w.utilization]'; date -u
