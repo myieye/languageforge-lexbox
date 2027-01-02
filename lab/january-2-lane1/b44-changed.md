@@ -1,0 +1,1 @@
+batch forty-four: a meaning that only another word lists stays, and two tests of homograph numbers. **Final state:** 64d1ff642 on `claude/lab-batch44`. **Who read what:** only its author read the cure. Its test fails without it.

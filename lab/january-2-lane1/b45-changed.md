@@ -1,0 +1,1 @@
+batch forty-five: the later of two half-typed texts is brought back (#427), and a steadier test. **Final state:** 2232c50ae on `claude/lab-batch45`. **Who read what:** two agents read eac94216b, 53b46eecd, a77f79e90, 5a41c7cfc, #427, #428 and #432, each with planted bugs; only its author read the cure.
