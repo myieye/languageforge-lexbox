@@ -22,6 +22,12 @@ Don't open real projects with a build of 3204 or 3091 either. FW Lite would stay
 
 **L200 on top of release 1 is ready** on `claude/lab-release1-then-200`. L200 alone conflicts with release 1 in five files. They are solved there as in #149. Take the difference to `claude/lab-groundwork-together`.
 
+Fork FwLite (53284132215) and Fork API (53284130131) are green there, and a second agent read the merge and found no fault that only the combination has. It wasn't rehearsed in kind. Three rare faults are older than the merge and not cured:
+
+- **Release 1:** if a merge fails before FieldWorks' file is saved, a changed setting of a writing system, such as its abbreviation, is written all the same. The next sync can take it for an edit from FieldWorks and put it over a newer one from FW Lite. No screen of FW Lite edits these settings yet.
+- **L200:** if the very first import stops halfway, and somebody then replaces an old code in FieldWorks (`es-Latn` by `es`), every later sync stops with a message about the two codes. Nothing is lost.
+- **L200:** if FieldWorks changes the sorting rules of a writing system and then deletes it, FW Lite's older rules can come back. Probably only in the sync on the command line.
+
 ## Tried with Harmony as a package
 
 The forks build against Harmony's source, and the real repository takes a package. On January 2 both releases were built the real way for the first time: `backend/harmony` removed, and its three packages taken from a local folder. FwHeadless, LexBoxApi, FwLiteWeb and two test projects compile, and the tests of LcmCrdt about migrations, model versions, snapshots, stored changes and forks pass: 311 for release 1, 516 for release 2. Not tried this way: the desktop and phone apps, the Docker images, the other tests, and the packages that Harmony's own release will make.
