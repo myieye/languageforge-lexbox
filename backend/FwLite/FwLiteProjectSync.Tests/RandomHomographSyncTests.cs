@@ -23,6 +23,9 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
     private const int Syncs = 6;
     private static readonly MorphTypeKind[] MorphTypes = [MorphTypeKind.Stem, MorphTypeKind.Root, MorphTypeKind.Suffix];
 
+    /// <summary>Ids come from the seed too, so that a failure comes back</summary>
+    private Random _ids = new(0);
+
     private ILexEntryRepository LexEntries => fixture.FwDataApi.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
 
     public async Task InitializeAsync()
@@ -48,6 +51,8 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         for (var seed = int.Parse(Environment.GetEnvironmentVariable("HOMOGRAPH_FIRST_SEED") ?? "1"); seed <= Seeds; seed++)
         {
             var random = new Random(seed);
+            // The variants share a project, so each needs its own ids
+            _ids = new Random(seed * 4 + (withMerges ? 1 : 0) + (someWithoutMorphType ? 2 : 0));
             List<string> log = [$"seed {seed}"];
             for (var i = 0; i < Syncs; i++)
             {
@@ -168,14 +173,13 @@ public class RandomHomographSyncTests(SyncFixture fixture, ITestOutputHelper out
         return $"removes the morph type of {entry.Guid.ToString()[..4]}";
     }
 
-    private static async Task<string> Edit(IMiniLcmApi api, Random random, bool withMerges)
+    private async Task<string> Edit(IMiniLcmApi api, Random random, bool withMerges)
     {
         var entries = await api.GetAllEntries().OrderBy(e => e.Id).ToArrayAsync();
         if (entries.Length < 4 || random.Next(4) == 0)
         {
-            // From the seed, so that a failure comes back
             var id = new byte[16];
-            random.NextBytes(id);
+            _ids.NextBytes(id);
             var created = await api.CreateEntry(new Entry
             {
                 Id = new Guid(id),

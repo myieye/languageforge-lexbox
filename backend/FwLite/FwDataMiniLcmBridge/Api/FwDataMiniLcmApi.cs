@@ -2663,18 +2663,32 @@ public partial class FwDataMiniLcmApi(
     {
         var repository = EntriesRepository;
         var different = FindDifferent();
-        if (different.Length == 0) return (0, new Dictionary<Guid, int>());
+        if (different.Length == 0 && FindEqual().Length == 0) return (0, new Dictionary<Guid, int>());
+        var before = entries.Where(e => repository.TryGetObject(e.Id, out _)).ToDictionary(e => e.Id, e => repository.GetObject(e.Id).HomographNumber);
         var numbers = entries.ToDictionary(e => e.Id, e => e.HomographNumber);
         Cache.DoUsingNewOrCurrentUOW("Set homograph numbers", "Revert homograph numbers", () =>
         {
             foreach (var (lexEntry, number) in different.Where(d => FitsItsHomographs(d.LexEntry))) lexEntry.HomographNumber = number;
             foreach (var (lexEntry, _) in different) repository.CorrectHomographNumbers(lexEntry);
+            foreach (var homographs in FindEqual())
+                foreach (var (index, lexEntry) in homographs.Index()) lexEntry.HomographNumber = index + 1;
         });
-        return (different.Length, FindDifferent().ToDictionary(e => e.LexEntry.Guid, e => e.LexEntry.HomographNumber));
+        var changes = before.Count(e => repository.GetObject(e.Key).HomographNumber != e.Value);
+        return (Math.Max(changes, different.Length), FindDifferent().ToDictionary(e => e.LexEntry.Guid, e => e.LexEntry.HomographNumber));
 
         (ILexEntry LexEntry, int Number)[] FindDifferent() =>
             [.. entries.Where(e => repository.TryGetObject(e.Id, out _)).Select(e => (repository.GetObject(e.Id), e.HomographNumber))
                 .Where(e => e.Item1.HomographNumber != e.HomographNumber)];
+
+        // A stopped sync or a Send/Receive can leave the same number twice, and liblcm doesn't always notice.
+        // One without a morph type can be in more than one group, so those are left alone
+        ILexEntry[][] FindEqual() =>
+            [.. repository.AllInstances().Where(e => e.HomographNumber > 0 && e.PrimaryMorphType is not null)
+                .GroupBy(e => (e.HomographFormKey, e.HomographNumber)).Where(g => g.Count() > 1)
+                .SelectMany(g => g.Select(e => repository.CollectHomographs(e.HomographFormKey, e.PrimaryMorphType)))
+                .Where(homographs => homographs.All(e => e.PrimaryMorphType is not null) && homographs.CountBy(e => e.HomographNumber).Any(n => n.Value > 1))
+                .Select(homographs => homographs.OrderBy(e => e.HomographNumber).ThenBy(e => e.Guid).ToArray())
+                .DistinctBy(homographs => homographs[0].Guid)];
 
         // 1, 2, 3 and so on, or 0 for one that is alone
         bool FitsItsHomographs(ILexEntry lexEntry)
