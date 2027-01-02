@@ -115,13 +115,32 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
             changes++;
         }
         var withMerges = merges.ApplyTo(snapshot);
-        // Several merges into an entry that Lite deleted can leave its senses in another order than FieldWorks. The diff would count moving them, and nothing would change
-        var targetsLeft = (await crdt.GetEntriesByIds([.. merges.Entries.Values.Distinct()])).Select(e => e.Id).ToHashSet();
+        // Several merges into something that Lite deleted can leave its contents in another order than FieldWorks. The diff would count moving them, and nothing would change.
+        // What Lite merged into something that is still there isn't deleted, and keeps the moves
+        Guid[] targets = [.. merges.Entries.Values.Concat(merges.Senses.Values).Distinct()];
+        var mergedInto = await crdt.Merges.GetMergedInto(targets);
+        HashSet<Guid> deleted = [];
+        foreach (var target in targets)
+        {
+            var id = mergedInto.GetValueOrDefault(target, target);
+            if (await crdt.GetEntry(id) is null && await crdt.GetSense(id) is null) deleted.Add(target);
+        }
         var inFieldWorks = fwData.ToDictionary(e => e.Id);
-        withMerges = [.. withMerges.Select(e => merges.Entries.Values.Contains(e.Id) && !targetsLeft.Contains(e.Id) && inFieldWorks.TryGetValue(e.Id, out var merged)
-            ? e with { Senses = [.. Sorted(e.Senses, merged.Senses)] }
-            : e)];
+        withMerges = [.. withMerges.Select(e => inFieldWorks.TryGetValue(e.Id, out var merged) ? InOrderOf(e, merged) : e)];
         return (withMerges, WithEditedTexts(lastSync, fwData, fwData, edited, merges, mergedInCrdt), changes);
+
+        Entry InOrderOf(Entry entry, Entry merged)
+        {
+            if (!deleted.Contains(entry.Id) && !entry.Senses.Any(s => deleted.Contains(s.Id))) return entry;
+            var senses = entry.Senses.Select(s =>
+            {
+                if (!deleted.Contains(s.Id) || merged.Senses.Find(other => other.Id == s.Id) is not { } mergedSense) return s;
+                var copy = s.Copy();
+                copy.ExampleSentences = [.. Sorted(s.ExampleSentences, mergedSense.ExampleSentences)];
+                return copy;
+            });
+            return entry with { Senses = [.. deleted.Contains(entry.Id) ? Sorted(senses, merged.Senses) : senses] };
+        }
     }
 
     /// <summary>What the CRDT merged of these, also what they were merged into</summary>

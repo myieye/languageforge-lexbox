@@ -132,6 +132,42 @@ public class MergesForOlderAppsTests(SyncFixture fixture) : MergeSyncTestsBase(f
         (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb)");
     }
 
+    /// <summary>The same while it is on</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MergedAndMergedAgain_IntoAWordThatLiteDeleted_WhileItIsOn(bool combined)
+    {
+        IsOn = true;
+        await Crdt.DeleteEntry(Id("C"));
+        MergeInFieldWorks("A", "B", combined ? [("a1", "b1")] : []);
+        MergeInFieldWorks("B", "C", combined ? [("b1", "c1")] : []);
+
+        await using var db = await CrdtServices.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        var before = await StoredChanges();
+        var result = await Sync();
+        result.CrdtChanges.Should().Be(await StoredChanges() - before, "only what is stored counts");
+        (await SyncTwice()).Should().Be("A(a1:ea a2) B(b1:eb)");
+
+        Task<int> StoredChanges() => db.Database.SqlQuery<int>($"SELECT COUNT(*) AS Value FROM ChangeEntities").SingleAsync();
+    }
+
+    /// <summary>A word that Lite merged into another isn't deleted: its meanings are still there, so an order from FieldWorks still counts</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReorderedInAWordThatLiteMerged(bool isOn)
+    {
+        await AddSense(FwData, "B", Sense("b2"));
+        await SyncTwice();
+        IsOn = isOn;
+        await MergeInLite("B", "C");
+        await FwData.MoveSense(Id("B"), Id("b2"), new BetweenPosition(null, Id("b1")), MoveKind.Reorder);
+        MergeInFieldWorks("A", "B");
+
+        (await SyncTwice()).Should().Be("C(c1 b2 b1:eb a1:ea a2)");
+    }
+
     /// <summary>What Lite moved out of the word before it deleted it still gets what FieldWorks did to it: an edit, a new picture, a deletion</summary>
     [Theory]
     [InlineData(false)]
