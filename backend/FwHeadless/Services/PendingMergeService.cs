@@ -257,5 +257,13 @@ public class PendingMergeService(ProjectSnapshotService projectSnapshotService, 
 
 public class UnreadablePendingMergeException(Exception? innerException = null) : Exception(
     "The last merge isn't finished, but its record pending_merge/state.json can't be read. FieldWorks may already have that merge, so nothing was deleted. " +
-    "Look for the merge's id in the log and restore the file. Or delete the project's pending_merge folder by hand: the next sync then takes FieldWorks' " +
-    "values of that merge once more, and may write them over what FW Lite users have changed in the same fields since", innerException);
+    "Look for the merge's id in the log and restore the file. Or replace its content with " + GiveUp + ": the next sync then sends what the project file has of that merge, " +
+    "takes FieldWorks' values of it once more, and may write them over what FW Lite users have changed in the same fields since. " +
+    "Don't just delete the folder: FieldWorks might never get what wasn't sent yet", innerException)
+{
+    /// <summary>
+    /// The record of a merge that is outdated, because no snapshot has this hash. Without any record, nothing would send
+    /// what the merge has left in FwData: uncommitted changes aren't counted.
+    /// </summary>
+    public const string GiveUp = """{"Id":"unreadable","BaseSnapshotHash":"unknown"}""";
+}

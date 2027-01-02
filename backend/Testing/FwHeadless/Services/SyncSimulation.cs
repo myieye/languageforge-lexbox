@@ -91,6 +91,14 @@ public sealed class SyncSimulationTemplate : IAsyncLifetime
         return Task.CompletedTask;
     }
 
+    /// <summary>The same project, but neither FwHeadless nor Lexbox has anything of it yet</summary>
+    internal async Task<SyncSimulation> StartBeforeTheFirstSync()
+    {
+        var simulation = new SyncSimulation(this, Directory.CreateTempSubdirectory("sync-simulation-"));
+        await simulation.CreateLexboxProject();
+        return simulation;
+    }
+
     internal async Task<SyncSimulation> StartSimulation(Action<IServiceCollection>? configureServices = null)
     {
         var folder = Directory.CreateTempSubdirectory("sync-simulation-");
@@ -167,6 +175,9 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
 
     public SyncHostedService SyncHostedService { get; } =
         new(null!, NullLogger<SyncHostedService>.Instance, new MemoryCache(new MemoryCacheOptions()));
+
+    /// <summary>Kills the next first sync when it has imported everything and there is no snapshot yet</summary>
+    public bool KillAfterImport { get; set; }
 
     /// <summary>Runs once, when a merge has compared everything and has written nothing down yet</summary>
     public Func<Task>? DuringNextMerge { get; set; }
@@ -641,6 +652,15 @@ internal sealed class SyncSimulation(SyncSimulationTemplate template, DirectoryI
         MiniLcmApiValidationWrapperFactory validation, CrdtProjectsService projects, FwDataFactory factory, IOptions<FwLiteProjectSyncConfig> config)
         : CrdtFwdataProjectSyncService(import, logger, validation, projects, factory, config)
     {
+        public override async Task<SyncResult> Import(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, bool dryRun = false)
+        {
+            var result = await base.Import(crdtApi, fwdataApi, dryRun);
+            if (!simulation.KillAfterImport) return result;
+            simulation.KillAfterImport = false;
+            simulation._killed = true;
+            throw new SimulatedCrashException();
+        }
+
         public override async Task<SyncResult> Sync(IMiniLcmApi crdtApi, FwDataMiniLcmApi fwdataApi, ProjectSnapshot projectSnapshot, bool dryRun = false,
             Func<LexemeFormRecord, Task>? beforeSave = null)
         {

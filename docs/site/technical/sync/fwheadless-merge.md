@@ -275,7 +275,7 @@ stops, the next one begins with that merge:
 |---|---|
 | Nothing recorded, or FwData wasn't written since | Deletes the fork and starts over |
 | The project's snapshot was replaced since the merge began | Sends and receives, moves the merge aside and starts over, see below |
-| The record can't be read | Fails and keeps everything, because FieldWorks may have the merge |
+| The record can't be read | Fails and keeps everything, because FieldWorks may have the merge. The log says how to restore the record or give the merge up |
 | The Send/Receive (or a new clone, if the repo was deleted) fails again | Fails and keeps the merge, as often as it takes |
 | hg has the commit with the id | Sends the fork to Lexbox, uses the snapshot of the merge, then goes on with a normal sync |
 | hg doesn't have it, or Chorus undid it because it wasn't valid | Deletes the fork and starts over |
@@ -298,6 +298,9 @@ snapshot was written again after the merge began, the merge isn't finished. FwDa
 does a Send/Receive, even if hg reports nothing to send. Then the folder is renamed to `pending_merge_outdated_<id>_…` and logged as a warning.
 It has a copy of the project's database, and an admin can delete it once the project is fine.
 
+Don't reset the project, or delete its repository on FwHeadless, between a rollback or `discardPendingMerge=true` and the next successful sync. What FwData has
+of the merge but hg doesn't would be lost, and that sync would take the older values for edits in FieldWorks and revert FW Lite's.
+
 If Lexbox can't be reached after the Send/Receive, the job fails with `CrdtSyncFailed`, but the merge is finished: FwHeadless's own
 database takes it straight from the fork, and FwHeadless keeps trying to sync that with Lexbox for about 25 minutes, and
 then again once a day.
@@ -308,6 +311,7 @@ a merge that wasn't sent. If it's in FwData, the next sync sends that, moves the
 and only together with `preserveAllFieldWorksCommits=true`, because the new snapshot has to include it. FwHeadless then sends it to Lexbox with a Harmony sync a few seconds later. If the fork of a sent merge is lost, syncs
 fail and the route says what to do: delete `pending_merge/` by hand, at the cost of what FW Lite users changed since in the fields that FieldWorks
 changed in that merge. `sync-harmony` leaves a pending merge alone, so it works even when the merge can't be sent.
+Don't use it after a project's first sync was stopped. Repeat that sync instead: otherwise it can revert what FW Lite users edited in between.
 
 **A repo that was reset.** An admin's project reset deletes FwHeadless's Mercurial working copy, but not its Harmony database or
 the snapshot. With an older backup in the repo, a merge would take everything newer for deleted in FieldWorks. So one rule holds

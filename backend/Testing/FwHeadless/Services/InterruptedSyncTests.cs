@@ -536,4 +536,84 @@ public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixtu
 
         result.Result.Should().BeOfType<ProblemHttpResult>().Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
     }
+
+    /// <summary>Before pending merges, each retry wrote FieldWorks' changes into the CRDT once more, and over what FW Lite had changed since</summary>
+    [Theory]
+    [MemberData(nameof(CrashPoints))]
+    public async Task ManyRetries_StoreAChangeOnce_AndKeepWhatLiteMadeOfItMeanwhile(CrashPoint crash, bool deleteRepo)
+    {
+        await using var simulation = await template.StartSimulation();
+        var before = (await simulation.CommitsInLexbox()).Length;
+        await simulation.EditInLite("one");
+        simulation.EditInFieldWorks("fieldworks");
+        for (var i = 0; i < 3; i++)
+        {
+            simulation.NextCrash = crash;
+            await simulation.SyncUnlessKilled();
+            if (i == 0) simulation.NextCrash.Should().BeNull("the crash should have happened");
+            if (deleteRepo && Directory.Exists(simulation.FwDataProject.ProjectFolder)) simulation.DeleteRepo();
+        }
+        simulation.NextCrash = null;
+        var hasFieldWorksEdit = (await simulation.GlossesInLite()).FieldWorksWord == "fieldworks";
+        await simulation.EditInLite("two");
+        if (hasFieldWorksEdit) await simulation.EditInLite(simulation.FieldWorksWord, "corrected in lite");
+
+        await simulation.Sync();
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", hasFieldWorksEdit ? "corrected in lite" : "fieldworks"));
+        var commits = await simulation.CommitsInLexbox();
+        commits.Count(c => c.Metadata.AuthorName == LcmCrdt.Utils.CommitHelpers.FieldWorksAuthorName && c.ClientId == SyncWorker.FieldWorksClientId)
+            .Should().Be(SyncSimulation.CommitsPerEdit);
+        commits.Should().HaveCount(before + SyncSimulation.CommitsPerEdit * (hasFieldWorksEdit ? 4 : 3));
+        (await simulation.CommitsOnServer()).Select(c => c.Id).Should().BeEquivalentTo(commits.Select(c => c.Id));
+    }
+
+    /// <summary>The first sync has no fork</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ManyRetriesOfTheFirstSync_StoreEverythingOnce(bool fieldWorksEditsMeanwhile)
+    {
+        await using var undisturbed = await template.StartBeforeTheFirstSync();
+        (await undisturbed.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        await using var simulation = await template.StartBeforeTheFirstSync();
+        for (var i = 0; i < 3; i++)
+        {
+            simulation.KillAfterImport = true;
+            (await simulation.SyncUnlessKilled()).Should().BeNull();
+            (await simulation.CommitsInLexbox()).Should().BeEmpty();
+        }
+        if (fieldWorksEditsMeanwhile) simulation.EditInFieldWorks("fieldworks");
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.CommitsInLexbox()).Should().HaveCount((await undisturbed.CommitsInLexbox()).Length);
+        await simulation.EditInLite("two");
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(
+            new SyncSimulation.Glosses("two", fieldWorksEditsMeanwhile ? "fieldworks" : SyncSimulation.InitialGloss));
+    }
+
+    /// <summary>
+    /// An admin's Harmony sync gives everyone what a stopped first sync has. A known limit: a second one gets what they make of it,
+    /// and then the first snapshot has that, although FieldWorks doesn't. Nothing else syncs Harmony before there is a snapshot.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "one")]
+    [InlineData(2, SyncSimulation.InitialGloss)]
+    public async Task AnEditBetweenAStoppedFirstSyncAndTheNext(int harmonySyncs, string expected)
+    {
+        await using var simulation = await template.StartBeforeTheFirstSync();
+        simulation.KillAfterImport = true;
+        (await simulation.SyncUnlessKilled()).Should().BeNull();
+        (await simulation.Sync(onlyHarmony: true)).Status.Should().Be(SyncJobStatusEnum.SuccessHarmonyOnly);
+        await simulation.EditInLite("one");
+        if (harmonySyncs > 1) await simulation.Sync(onlyHarmony: true);
+
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.Success);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(expected, SyncSimulation.InitialGloss));
+    }
 }
