@@ -13,17 +13,19 @@ public class EqualHomographNumbersTests(ITestOutputHelper output) : IAsyncLifeti
     public Task InitializeAsync() => _fixture.InitializeAsync();
     public Task DisposeAsync() => _fixture.DisposeAsync();
 
-    /// <summary>A stopped sync or a Send/Receive can leave two homographs with the same number, and liblcm doesn't always notice</summary>
+    /// <summary>
+    /// A file can have two homographs with the same number, and liblcm doesn't always notice. They get different ones once something changes in their group.
+    /// Until then both sides keep them, because a sync without edits must not write anything.
+    /// </summary>
     [Theory]
     [InlineData(false, "")]
-    [InlineData(true, "")]
     [InlineData(false, "delete 0")]
     [InlineData(true, "delete 0")]
     [InlineData(false, "merge 3 2")]
     [InlineData(true, "merge 3 2")]
     [InlineData(false, "merge 3 2, delete 0, delete 5")]
     [InlineData(true, "merge 3 2, delete 0, delete 5")]
-    public async Task HomographsGetDifferentNumbersAgain(bool alreadySynced, string editsInLite)
+    public async Task HomographsGetDifferentNumbersAgain_WhenTheirGroupChanges(bool alreadySynced, string editsInLite)
     {
         var (crdt, fwData) = (_fixture.CrdtApi, _fixture.FwDataApi);
         var repository = fwData.Cache.ServiceLocator.GetInstance<ILexEntryRepository>();
