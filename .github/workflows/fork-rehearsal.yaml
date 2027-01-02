@@ -23,7 +23,7 @@ permissions:
 env:
   DOCKER_BUILD_RECORD_UPLOAD: false
   # Release 1
-  OLD_COMMIT: a2dbc1e57a88ccde2245a0e13b53b1c145d6c43b
+  OLD_COMMIT: 69ab6564099b0ec21680cd444a761608e0d63f46
   # For one client that missed release 1
   DEVELOP_COMMIT: a4187395bf1c230049469d3ecf981a69343b864d
 
