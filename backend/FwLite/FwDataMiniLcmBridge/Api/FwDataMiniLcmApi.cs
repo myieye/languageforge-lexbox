@@ -1580,10 +1580,24 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                ListOnce(lexEntry.AllSenses);
                 lexEntry.Delete();
             });
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Liblcm leaves a second listing behind, and the file can't be read then. With an entry it also deletes senses of other entries that it lists.
+    /// </summary>
+    private void ListOnce(IEnumerable<ILexSense> senses)
+    {
+        _sensesListedTwice ??= LcmHelpers.SenseLists(Cache).SelectMany(list => list.Senses).CountBy(s => s).Where(s => s.Value > 1).Select(s => s.Key).ToHashSet();
+        foreach (var sense in senses.Where(_sensesListedTwice.Contains).Distinct().ToArray())
+            sense.ListOnce();
+    }
+
+    // Only a file brings them, so looking once is enough
+    private HashSet<ILexSense>? _sensesListedTwice;
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
     {
@@ -1847,6 +1861,7 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
+                ListOnce([lexSense, .. lexSense.SensesOS]);
                 PromoteSubsenses(lexSense);
                 lexSense.Delete();
             });
