@@ -872,11 +872,12 @@ public class FwDataMiniLcmApi(
 
     private ComplexFormComponent ToSenseReference(ILexSense componentSense, ILexEntry complexEntry)
     {
+        var componentEntry = componentSense.ListingEntry();
         return new ComplexFormComponent
         {
-            ComponentEntryId = componentSense.Entry.Guid,
+            ComponentEntryId = componentEntry.Guid,
             ComponentSenseId = componentSense.Guid,
-            ComponentHeadword = componentSense.Entry.LexEntryHeadwordOrUnknown(),
+            ComponentHeadword = componentEntry.LexEntryHeadwordOrUnknown(),
             ComplexFormEntryId = complexEntry.Guid,
             ComplexFormHeadword = complexEntry.LexEntryHeadwordOrUnknown(),
             Order = Order(componentSense, complexEntry)
@@ -909,7 +910,7 @@ public class FwDataMiniLcmApi(
         var s = new Sense
         {
             Id = sense.Guid,
-            EntryId = sense.Entry.Guid,
+            EntryId = sense.ListingEntry().Guid,
             Gloss = FromLcmMultiString(sense.Gloss),
             Definition = FromLcmMultiString(sense.Definition),
             PartOfSpeech = pos is null ? null : FromLcmPartOfSpeech(pos),
@@ -1580,24 +1581,28 @@ public class FwDataMiniLcmApi(
             Cache.ServiceLocator.ActionHandler,
             () =>
             {
-                ListOnce(lexEntry.AllSenses);
+                ListOnce([lexEntry, .. lexEntry.AllSenses]);
                 lexEntry.Delete();
             });
         return Task.CompletedTask;
     }
 
     /// <summary>
+    /// For the senses among the objects, and those that one of them owns without listing them.
     /// Liblcm leaves a second listing behind, and the file can't be read then. With an entry it also deletes senses of other entries that it lists.
     /// </summary>
-    private void ListOnce(IEnumerable<ILexSense> senses)
+    private void ListOnce(IEnumerable<ICmObject> objects)
     {
-        _sensesListedTwice ??= LcmHelpers.SenseLists(Cache).SelectMany(list => list.Senses).CountBy(s => s).Where(s => s.Value > 1).Select(s => s.Key).ToHashSet();
-        foreach (var sense in senses.Where(_sensesListedTwice.Contains).Distinct().ToArray())
+        _mislistedSenses ??= LcmHelpers.SenseLists(Cache).SelectMany(list => list.Senses, (list, sense) => (list.Owner, Sense: sense))
+            .GroupBy(l => l.Sense, l => l.Owner).Where(owners => owners.Count() > 1 || owners.First() != owners.Key.Owner).Select(owners => owners.Key).ToHashSet();
+        if (_mislistedSenses.Count == 0) return;
+        var touched = objects.ToHashSet();
+        foreach (var sense in _mislistedSenses.Where(s => s.IsValidObject && (touched.Contains(s) || touched.Contains(s.Owner))).ToArray())
             sense.ListOnce();
     }
 
     // Only a file brings them, so looking once is enough
-    private HashSet<ILexSense>? _sensesListedTwice;
+    private HashSet<ILexSense>? _mislistedSenses;
 
     internal void CreateSense(ILexEntry lexEntry, Sense sense, BetweenPosition? between = null)
     {
@@ -1609,6 +1614,7 @@ public class FwDataMiniLcmApi(
 
     internal void InsertSense(ILexEntry lexEntry, ILexSense lexSense, BetweenPosition? between = null)
     {
+        ListOnce([lexSense, .. lexEntry.AllSenses]);
         var previousSenseId = between?.Previous;
         var nextSenseId = between?.Next;
 
@@ -1726,7 +1732,7 @@ public class FwDataMiniLcmApi(
 
     private void ValidateOwnership(Guid entryId, ILexSense sense)
     {
-        if (sense.Entry.Guid != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, sense.Entry.Guid);
+        if (sense.ListingEntry().Guid is var parentId && parentId != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, parentId);
     }
 
     public Task<Sense> CreateSense(Guid entryId, Sense sense, BetweenPosition? between = null)
@@ -2057,7 +2063,7 @@ public class FwDataMiniLcmApi(
         if (lexExampleSentence.Owner is ILexSense sense)
         {
             if (sense.Guid != senseId) throw ParentMismatchException.ForType<ExampleSentence>(lexExampleSentence.Guid, senseId, sense.Guid);
-            if (sense.Entry.Guid != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, sense.Entry.Guid);
+            if (sense.ListingEntry().Guid is var parentId && parentId != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, parentId);
         }
         else
         {
@@ -2071,7 +2077,7 @@ public class FwDataMiniLcmApi(
         if (lcmPicture.Owner is ILexSense sense)
         {
             if (sense.Guid != senseId) throw ParentMismatchException.ForType<Picture>(lcmPicture.Guid, senseId, sense.Guid);
-            if (sense.Entry.Guid != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, sense.Entry.Guid);
+            if (sense.ListingEntry().Guid is var parentId && parentId != entryId) throw ParentMismatchException.ForType<Sense>(sense.Guid, entryId, parentId);
         }
         else
         {

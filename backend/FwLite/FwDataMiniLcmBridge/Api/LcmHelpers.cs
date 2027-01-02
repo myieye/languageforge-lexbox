@@ -43,18 +43,27 @@ internal static class LcmHelpers
     internal static IEnumerable<ILexSense> SensesOnce(this ILexEntry entry) =>
         entry.AllSenses.Where(sense => sense.Entry == entry || sense.Entry?.AllSenses.Contains(sense) != true).Distinct();
 
+    /// <summary>The entry that shows the sense: its own, or if that doesn't list it, one that does</summary>
+    internal static ILexEntry ListingEntry(this ILexSense sense)
+    {
+        var entry = sense.Entry;
+        if (entry.AllSenses.Contains(sense)) return entry;
+        return sense.Cache.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().FirstOrDefault(e => e.AllSenses.Contains(sense)) ?? entry;
+    }
+
     internal static IEnumerable<(ICmObject Owner, int Flid, ILcmOwningSequence<ILexSense> Senses)> SenseLists(LcmCache cache) =>
     [
         .. cache.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().Select(e => ((ICmObject)e, LexEntryTags.kflidSenses, e.SensesOS)),
         .. cache.ServiceLocator.GetInstance<ILexSenseRepository>().AllInstances().Select(s => ((ICmObject)s, LexSenseTags.kflidSenses, s.SensesOS)),
     ];
 
-    /// <summary>Leaves only the first listing in the sense's owner. Does nothing if the owner doesn't list it.</summary>
+    /// <summary>Leaves only the first listing in the sense's owner. If the owner doesn't list it, what does becomes its owner.</summary>
     internal static void ListOnce(this ILexSense sense)
     {
         var lists = SenseLists(sense.Cache).Where(list => list.Senses.Contains(sense)).ToArray();
-        var own = lists.SingleOrDefault(list => list.Owner == sense.Owner).Senses;
-        if (own is null) return;
+        if (lists.Length == 0) return;
+        if (lists.All(list => list.Owner != sense.Owner)) sense.SetOwner(lists[0].Owner, lists[0].Flid);
+        var own = lists.Single(list => list.Owner == sense.Owner).Senses;
         var index = own.IndexOf(sense);
         foreach (var (owner, flid, senses) in lists)
         {
@@ -64,6 +73,30 @@ internal static class LcmHelpers
                 unlist.Invoke(owner, [flid, sense]);
         }
         own.Insert(index, sense);
+    }
+
+    /// <summary>For an owner that already lists the sense. Liblcm's public ways throw, because they take it out of the old owner's list first.</summary>
+    private static void SetOwner(this ILexSense sense, ICmObject owner, int flid)
+    {
+        var (oldOwner, oldEntry) = (sense.Owner, sense.Entry);
+        var liblcm = sense.GetType().Assembly;
+        liblcm.GetType("SIL.LCModel.ICmObjectInternal", true)!.GetMethod("SetOwnerForUndoRedo")!.Invoke(sense, [owner, flid, 0]);
+        // without it the sense isn't saved
+        var unitOfWork = liblcm.GetType("SIL.LCModel.Infrastructure.IUnitOfWorkService", true)!;
+        var oldFlid = oldOwner is ILexEntry ? LexEntryTags.kflidSenses : LexSenseTags.kflidSenses;
+        unitOfWork.GetMethod("RegisterObjectOwnershipChange")!.Invoke(sense.Cache.ServiceLocator.GetService(unitOfWork), [sense, oldOwner.Guid, oldFlid, flid]);
+
+        // Grammatical info belongs to an entry, and is deleted with it
+        var entry = sense.Entry;
+        if (entry == oldEntry) return;
+        foreach (var msa in sense.AllSenses.Select(s => s.MorphoSyntaxAnalysisRA).OfType<IMoMorphSynAnalysis>().Distinct().ToArray())
+        {
+            if (msa.Owner != entry && msa.Owner is ILexEntry other && other.AllSenses.All(s => s.MorphoSyntaxAnalysisRA != msa))
+                entry.MorphoSyntaxAnalysesOC.Add(msa);
+        }
+        // What liblcm does on a move. It would clear what only the sense and its subsenses share, so the above goes first.
+        entry.GetType().GetMethod("ReplaceMsasForSense", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(entry, [sense, new Dictionary<IMoMorphSynAnalysis, IMoMorphSynAnalysis>(), oldEntry]);
     }
 
     internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
