@@ -15,6 +15,7 @@ Since December 23, agents have built a lot for FieldWorks Lite on two public for
 
 | File | What it is for |
 | --- | --- |
+| [upstream.md](upstream.md) | What in the real repository clashes with this work, and what must wait |
 | [waves.md](waves.md) | The order of merging: what each part brings, what to read closely, what to skim, where conflicts are solved |
 | [read-first.md](read-first.md) | The pull requests that need a person most, by release |
 | [problems.md](problems.md) | What is wrong or misleading, what must go together, and what I would close or correct |
@@ -22,7 +23,7 @@ Since December 23, agents have built a lot for FieldWorks Lite on two public for
 
 ## The order in short
 
-1. **Bring the fork's `develop` up to date with the real one.** It is from December 23 and 24. Everything here was tried against that, not against today's code.
+1. **Look at [upstream.md](upstream.md) before you merge anything.** Three pull requests that are open in the real repository must wait, and one of them can delete a language for everybody. On December 31 the fork's `develop` had everything of the real one. Run `/fork-sync` if something was merged since.
 2. **Release today's develop as it is.** It gives the server a version to go back to.
 3. **Release 1, the groundwork,** as one patch. It rebuilds each project once and prepares it for new kinds of changes. Server first. The steps are in `lab-notes/groundwork.md` on its branch.
 4. **Release 2:** links, variants, merging in FieldWorks projects, custom fields, reversal entries (model versions 4 to 6), as one patch on top. Server first, a few days before the apps. The steps are in `lab-notes/release2/rollout.md` on its branch.

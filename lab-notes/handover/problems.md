@@ -4,7 +4,7 @@ State of January 1, 2027. L is the lexbox fork, H the Harmony fork. Nothing here
 
 ## The most important problems
 
-1. **Everything was tried against a `develop` from December 23 and 24.** Conflicts with newer real work are unknown.
+1. **Open pull requests in the real repository clash with this work, some without a conflict in git.** [upstream.md](upstream.md) has them. `develop` itself had nothing new on December 31.
 2. **Release 3 has no branch yet.** It is what #149 has beyond release 2. Pieces that join two features are only there, in commits that start with `[combined]` or `[joins`.
 3. **Some fixes exist only in #149 or in a release,** see the next table. A branch can be green and well reviewed, and still have a fault that is long fixed elsewhere. So review releases 1 and 2 on their branches, not pull request by pull request.
 4. **"Missing from #149" in the table means commits, not code.** Since batch thirty-six many fixes were carried over as commits of their own, so about 80 branches look as if their newest commits were missing. #149's table names the copies.
