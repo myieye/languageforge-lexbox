@@ -563,7 +563,7 @@ public class InterruptedSyncTests(SyncSimulationTemplate template) : IClassFixtu
 
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("two", hasFieldWorksEdit ? "corrected in lite" : "fieldworks"));
         var commits = await simulation.CommitsInLexbox();
-        commits.Count(c => c.Metadata.AuthorName == LcmCrdt.Utils.CommitHelpers.FieldWorksAuthorName && c.ClientId == SyncWorker.FieldWorksClientId)
+        commits.Count(c => c.Metadata.AuthorName == LcmCrdt.Utils.CommitHelpers.FieldWorksAuthorName && c.ClientId == LcmCrdt.Utils.CommitHelpers.FieldWorksClientId)
             .Should().Be(SyncSimulation.CommitsPerEdit);
         commits.Should().HaveCount(before + SyncSimulation.CommitsPerEdit * (hasFieldWorksEdit ? 4 : 3));
         (await simulation.CommitsOnServer()).Select(c => c.Id).Should().BeEquivalentTo(commits.Select(c => c.Id));

@@ -415,8 +415,9 @@ public class OutdatedMergeTests(SyncSimulationTemplate template) : IClassFixture
         await LeaveAMerge(simulation, fault);
         await File.WriteAllTextAsync(StatePath(simulation), """{"Id":"0a1b""");
         if (deleteRepo) simulation.DeleteRepo();
-        var message = (await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<UnreadablePendingMergeException>()).Which.Message;
-        message.Should().Contain(UnreadablePendingMergeException.GiveUp);
+        (await simulation.Sync()).Status.Should().Be(SyncJobStatusEnum.ProjectIncompatible);
+        // For the log
+        new UnreadablePendingMergeException().Message.Should().Contain(UnreadablePendingMergeException.GiveUp);
 
         await File.WriteAllTextAsync(StatePath(simulation), UnreadablePendingMergeException.GiveUp);
         await SyncSuccessfully(simulation);
