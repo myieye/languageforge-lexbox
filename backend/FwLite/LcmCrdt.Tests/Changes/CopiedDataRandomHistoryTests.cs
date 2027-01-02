@@ -232,7 +232,7 @@ public class CopiedDataRandomHistoryTests
         var records = await dbContext.Set<EntrySearchRecord>().AsNoTracking().ToArrayAsync();
         return [.. records.OrderBy(r => r.Id).Select(r => $"{r.Id} {r.Headword}|{r.LexemeForm}|{r.CitationForm}|{Sorted(r.Gloss)}|{Sorted(r.Definition)}")];
 
-        static string Sorted(string words) => string.Join(' ', words.Split(' ').Order());
+        static string Sorted(string words) => string.Join(' ', words.Split([' ', '\n']).Order());
     }
 
     private static void AssertCopiesMatchTheirSources(IObjectWithId[] state)
