@@ -145,12 +145,16 @@ public class LinkHistoriesTests(SyncFixture fixture) : IClassFixture<SyncFixture
         async Task SyncAndCheck()
         {
             var (fwData, lite) = (FwDataLinks(), await CrdtLinks(fixture.Services));
+            var aliveInLite = await Alive();
             await Sync();
             log.Add("SYNC");
             // A merge that the sync recognized, or that a device already knew: what one side linked to the merged one is linked to the other
             (fwData, lite, before, hiddenBefore) = (await WhereMerged(fwData), await WhereMerged(lite), await WhereMerged(before), await WhereMerged(hiddenBefore));
             var alive = await Alive();
-            var expected = fwData.Union(lite).Where(l => (fwData.Contains(l) && lite.Contains(l)) || !before.Contains(l))
+            // A sense that FwLite deleted with its entry stays if FieldWorks took it out of there, and keeps the links that FieldWorks has to it
+            var rescued = fwData.Where(l => !aliveInLite.Contains(l.To) && alive.Contains(l.To)).ToHashSet();
+            if (rescued.Count > 0) log.Add($"rescued {string.Join(", ", rescued.Select(l => $"{Name(l.From)}>{Name(l.To)}"))}");
+            var expected = fwData.Union(lite).Where(l => (fwData.Contains(l) && lite.Contains(l)) || !before.Contains(l) || rescued.Contains(l))
                 .Where(l => alive.Contains(l.From) && alive.Contains(l.To)).ToHashSet();
             // Deleting a link that was hidden at the last sync can look like adding it on the other side. Then it comes back
             var unclear = hiddenBefore.Where(l => !(fwData.Contains(l) && lite.Contains(l))).ToHashSet();
