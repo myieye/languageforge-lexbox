@@ -1146,6 +1146,144 @@ test.describe('A half-written comment', () => {
     await expect.poll(() => threads(first.entryId)).toEqual([['better quest', 'half a reply']]);
     await expect(reply).toHaveValue('');
   });
+
+  test.describe('on a comment that is also changed on another device', () => {
+    const [threadId, commentId] = ['d0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000002'];
+    const edit = () => projectPage.page.getByRole('textbox', {name: 'Edit comment'});
+    const note = () => projectPage.page.getByRole('status').filter({hasText: 'also changed somewhere else'});
+    const save = () => projectPage.page.getByRole('button', {name: 'Save', exact: true});
+
+    const openThread = () => projectPage.page.locator(`[data-thread-id="${threadId}"] button`).first().click();
+
+    const create = (text: string) => projectPage.page.evaluate(async ({subjectId, threadId, commentId, text}) => {
+      const now = new Date().toISOString();
+      await window.__PLAYWRIGHT_UTILS__.demoApi.createCommentThread(
+        {id: threadId, subjectId, subjectType: 'Entry' as never, status: 'Open' as never, createdAt: now, updatedAt: now},
+        {id: commentId, commentThreadId: threadId, text, createdAt: now, updatedAt: now});
+    }, {subjectId: first.entryId, threadId, commentId, text});
+
+    /** Without `isKnown` the page doesn't hear of it. */
+    const change = (text: string | undefined, isKnown = true) => projectPage.page.evaluate(async ({commentId, text, isKnown}) => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      if (text === undefined) await api.deleteUserComment(commentId);
+      else await api.editUserComment(commentId, text);
+      if (isKnown) await api.markCommentsUnread([]);
+    }, {commentId, text, isKnown});
+
+    async function startEdit(text: string) {
+      await create('old');
+      await change('old');
+      await openThread();
+      await projectPage.page.getByRole('button', {name: 'Edit', exact: true}).click();
+      await edit().fill(text);
+    }
+
+    async function restart(commentNow?: string) {
+      const {page} = projectPage;
+      await page.reload();
+      await page.waitForFunction(() => window.__PLAYWRIGHT_UTILS__?.demoApi);
+      await page.evaluate(() => window.__PLAYWRIGHT_UTILS__.enableComments());
+      if (commentNow !== undefined) await create(commentNow);
+      await projectPage.selectEntryByFilter(first.headword);
+      if (!await startButton().isVisible()) await page.getByRole('button', {name: /^Comments/}).click();
+      if (commentNow !== undefined) await openThread();
+    }
+
+    test('shows the newer text after a restart, and Cancel keeps it', async ({page}) => {
+      await startEdit('mine');
+      await restart('newer');
+      await expect(edit()).toHaveValue('mine');
+      await expect(note()).toContainText('Your text replaces "newer"');
+      await expect(note().getByRole('button', {name: 'Copy'})).toBeVisible();
+      await page.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(edit()).toBeHidden();
+      await expect(page.getByText('newer', {exact: true})).toBeVisible();
+      expect(await threads(first.entryId)).toEqual([['newer']]);
+    });
+
+    test('shows the newer text while the box is open, and Save replaces it', async () => {
+      await startEdit('mine');
+      await expect(edit()).toBeFocused();
+      await expect(note()).toBeHidden();
+      await change('newer');
+      await expect(note()).toContainText('Your text replaces "newer"');
+      await expect(edit()).toBeFocused();
+      await edit().pressSequentially('!');
+      await expect(edit()).toHaveValue('mine!');
+      await expect(note()).toBeVisible();
+      await save().click();
+      await expect(edit()).toBeHidden();
+      expect(await threads(first.entryId)).toEqual([['mine!']]);
+    });
+
+    test('is not saved before the newer text was shown', async () => {
+      await startEdit('mine');
+      await change('newer', false);
+      await save().click();
+      await expect(note()).toContainText('Your text replaces "newer"');
+      await expect(edit()).toHaveValue('mine');
+      expect(await threads(first.entryId)).toEqual([['newer']]);
+      await save().click();
+      await expect(edit()).toBeHidden();
+      expect(await threads(first.entryId)).toEqual([['mine']]);
+    });
+
+    test('does not replace the newer text when nothing was typed', async ({page}) => {
+      await startEdit('mine');
+      await page.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await page.getByRole('button', {name: 'Edit', exact: true}).click();
+      await change('newer', false);
+      await save().click();
+      await expect(edit()).toBeHidden();
+      expect(await threads(first.entryId)).toEqual([['newer']]);
+    });
+
+    test('says nothing if both texts are the same, or the comment is unchanged', async () => {
+      await startEdit('mine');
+      await restart('old');
+      await expect(edit()).toHaveValue('mine');
+      await expect(note()).toBeHidden();
+      await restart('mine');
+      await expect(edit()).toHaveValue('mine');
+      await expect(note()).toBeHidden();
+    });
+
+    test('says nothing about the own text that arrived without an answer', async ({page}) => {
+      await startEdit('mine');
+      await page.evaluate(() => {
+        const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+        const editUserComment = api.editUserComment.bind(api);
+        api.editUserComment = async (...args) => {
+          api.editUserComment = editUserComment;
+          await editUserComment(...args);
+          return new Promise(() => {});
+        };
+      });
+      await save().click();
+      await expect.poll(() => threads(first.entryId)).toEqual([['mine']]);
+      await connection(page, 'lost');
+      await edit().fill('mine, longer');
+      await connection(page, 'restored');
+      await save().click();
+      await expect(edit()).toBeHidden();
+      expect(await threads(first.entryId)).toEqual([['mine, longer']]);
+    });
+
+    for (const [when, remove] of Object.entries({
+      'while the box is open': () => change(undefined),
+      'just before saving': async () => (await change(undefined, false), await save().click()),
+      'before a restart': () => restart(),
+    })) {
+      test(`shows the typed text if the comment was deleted ${when}`, async ({page}) => {
+        await startEdit('mine');
+        await remove();
+        const message = page.locator('[data-sonner-toast]').filter({hasText: '"old" was deleted while you were changing it'});
+        await expect(message).toContainText('mine');
+        await expect(message).toHaveCount(1);
+        await expect(edit()).toBeHidden();
+      });
+    }
+  });
 });
 
 test.describe('An entry edited in a dialog', () => {

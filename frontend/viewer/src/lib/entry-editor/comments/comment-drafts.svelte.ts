@@ -1,5 +1,7 @@
 import {randomId} from '$lib/utils';
 import {useDrafts, type Drafts} from '../drafts.svelte';
+import {same} from '../merge-edit';
+import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
 import type {CommentSubject} from './comment-subjects';
 
 type CommentDraft = {
@@ -10,6 +12,8 @@ type CommentDraft = {
   threadId: string;
   /** Set once it was sent. */
   sentText?: string;
+  /** What the comment that is edited said then, to notice a newer text. */
+  startedFrom?: string;
   /** What a new conversation is about, to find it even if that is deleted meanwhile. */
   about?: Pick<CommentSubject, 'type' | 'id'> & {entryId: string};
 };
@@ -42,10 +46,28 @@ class CommentDrafts {
     return this.drafts.newestFirst.flatMap(({about}) => about?.entryId === entryId ? about : []);
   }
 
-  /** An existing comment can be emptied, which must not bring back its old text. */
-  writeEdit(commentId: string, text: string): void {
-    const draft = this.drafts.get(commentId) ?? {id: randomId(), threadId: randomId()};
+  /** An existing comment can be emptied, which must not bring back its old text. `startedFrom` counts only the first time. */
+  writeEdit(commentId: string, text: string, startedFrom?: string): void {
+    const draft = this.drafts.get(commentId) ?? {id: randomId(), threadId: randomId(), startedFrom};
     this.drafts.set(commentId, {...draft, text});
+  }
+
+  /** The own text arrived after all, so the draft changes that one now. */
+  startFrom(commentId: string, startedFrom: string): void {
+    const draft = this.drafts.get(commentId);
+    if (draft && draft.startedFrom !== startedFrom) this.drafts.set(commentId, {...draft, startedFrom});
+  }
+
+  /** The ids of the comments that are edited. */
+  get edited(): string[] {
+    return this.drafts.ids.filter((id) => this.drafts.get(id)?.startedFrom !== undefined);
+  }
+
+  /** What somebody wrote since the edit began, if saving it would replace that. */
+  newerText({id, text}: Pick<IUserComment, 'id' | 'text'>): string | undefined {
+    const draft = this.drafts.get(id);
+    if (draft?.startedFrom === undefined || same(draft.startedFrom, text) || same(draft.text.trim(), text)) return;
+    return text;
   }
 
   markSent(id: string): void {

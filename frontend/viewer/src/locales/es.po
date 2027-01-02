@@ -101,6 +101,7 @@ msgstr ""
 msgid "\"{0}\" was added for everyone on this project."
 msgstr ""
 
+#: src/lib/entry-editor/comments/CommentDialog.svelte
 #: src/lib/entry-editor/entry-autosave.svelte.ts
 #: src/project/add-words/added-words.svelte.ts
 msgid "\"{0}\" was deleted while you were changing it. Your last changes were not saved."
@@ -2240,7 +2241,7 @@ msgid "Copied to clipboard"
 msgstr "Copiado al portapapeles"
 
 #. Screen reader name of a button with an icon, a verb: copies the text that was replaced by yours
-#: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/components/stomp/other-text.svelte
 #: src/lib/merge/MergedEntryAlert.svelte
 #: src/lib/notifications/notifications.ts
 msgid "Copy"
@@ -9195,11 +9196,11 @@ msgstr ""
 msgid "This view shows only whole words and phrases."
 msgstr ""
 
-#: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/components/stomp/other-text.svelte
 msgid "This was also changed somewhere else. Your text replaces \"{0}\""
 msgstr ""
 
-#: src/lib/components/stomp/replaced-text-note.svelte
+#: src/lib/components/stomp/other-text.svelte
 msgid "This was cleared somewhere else. Your text is kept."
 msgstr ""
 

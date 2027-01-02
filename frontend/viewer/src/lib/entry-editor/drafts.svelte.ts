@@ -47,6 +47,10 @@ export class Drafts<T> {
     return this.#drafts.findLast(([key]) => key === id)?.[1];
   }
 
+  get ids(): string[] {
+    return this.#drafts.map(([id]) => id);
+  }
+
   get newestFirst(): T[] {
     return this.#drafts.map(([, draft]) => draft).reverse();
   }

@@ -15,6 +15,9 @@ Everyone who can edit words can choose **Resolve** when the question is settled.
 
 If you are only a **Viewer** on the project, you can read comments but not write them.
 
+If you change a comment while it is also changed on another of your devices, a note below the box shows the other text, so you can
+copy it. **Save** replaces it with yours, and **Cancel** keeps it.
+
 If the word is deleted, its comments are hidden with it. They come back when it is restored.
 
 ## Do I need an account to comment?

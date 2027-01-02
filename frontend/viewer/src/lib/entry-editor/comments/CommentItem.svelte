@@ -1,6 +1,7 @@
 <script lang="ts">
   import {Button} from '$lib/components/ui/button';
   import {FormatRelativeDate} from '$lib/components/ui/format';
+  import OtherText from '$lib/components/stomp/other-text.svelte';
   import {Textarea} from '$lib/components/ui/textarea';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import HistoryView from '$lib/history/HistoryView.svelte';
@@ -92,13 +93,17 @@
     {#if editing}
       <div class="flex flex-col gap-1.5">
         <Textarea
-          bind:value={() => draftText, (text) => drafts.writeEdit(comment.id, text)}
+          bind:value={() => draftText, (text) => drafts.writeEdit(comment.id, text, comment.text)}
           aria-label={$t`Edit comment`}
           rows={3}
           dir="auto"
           disabled={saving}
           class="max-h-40 overflow-y-auto text-[0.8125rem]"
         />
+        <!-- Always there, as in replaced-text-note -->
+        <div role="status" class="contents">
+          <OtherText text={drafts.newerText(comment)} class="max-h-40 overflow-y-auto whitespace-pre-wrap" />
+        </div>
         <div class="flex gap-1.5">
           <Button size="sm" onclick={() => onSaveEdit(draftText)} disabled={!draftText.trim()} loading={saving}>
             {$t`Save`}

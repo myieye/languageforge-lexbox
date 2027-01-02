@@ -100,6 +100,7 @@
       }
       shownIds = new SvelteSet(ids);
       removeArrivedDrafts(threads);
+      void showDeletedDrafts();
       return {...comments, entryId: targetEntryId};
     },
     {initialValue: nothingLoaded},
@@ -115,12 +116,28 @@
           if (addingFor === key) addingFor = null;
           if (draft.text === draft.sentText || same(draft.text.trim(), text)) continue;
           // typed on after sending it, so that is a change to the comment now
-          drafts.writeEdit(id, draft.text);
+          drafts.writeEdit(id, draft.text, draft.sentText?.trim() ?? text);
           expandedThreadIds.add(thread.id);
         }
         const change = drafts.get(id);
-        if (change?.sentText !== undefined && same(change.text.trim(), text)) cancelEditing(id);
+        if (change?.sentText === undefined) continue;
+        if (same(change.text.trim(), text)) cancelEditing(id);
+        else if (same(change.sentText.trim(), text)) drafts.startFrom(id, text);
       }
+    }
+  }
+
+  /** Their box is gone, so nobody would see them any more. Also those of other words. */
+  async function showDeletedDrafts(): Promise<void> {
+    for (const id of drafts.edited) {
+      if (await api.getUserComment(id)) continue;
+      const draft = drafts.get(id);
+      if (!draft) continue;
+      cancelEditing(id);
+      const {text, startedFrom = ''} = draft;
+      if (!text.trim() || same(text, startedFrom)) continue;
+      const title = startedFrom.length > 50 ? `${startedFrom.slice(0, 50)}...` : startedFrom;
+      AppNotification.error($t`"${title}" was deleted while you were changing it. Your last changes were not saved.`, text, text, `comment-deleted-${id}`);
     }
   }
 
@@ -281,11 +298,12 @@
     if (addingOpener?.isConnected) addingOpener.focus({preventScroll: true});
   }
 
-  /** Sends a draft, and deletes it once it has arrived. */
+  /** Sends a draft, and deletes it once it has arrived. Not if the action returns false. */
   async function send(id: string, action: () => Promise<unknown>): Promise<void> {
     saving = true;
+    let result: unknown;
     try {
-      await unlessConnectionLost(action);
+      result = await unlessConnectionLost(action);
     } catch (error) {
       if (!(error instanceof ConnectionLostError)) throw error;
       AppNotification.display($t`Your comment may not have been sent. Try again when the connection is back.`, {type: 'warning', timeout: 'long'});
@@ -293,7 +311,7 @@
     } finally {
       saving = false;
     }
-    drafts.delete(id);
+    if (result !== false) drafts.delete(id);
     await threadsResource.refetch();
     await refetchUnreadIfNeeded();
     onThreadsChange?.();
@@ -364,8 +382,12 @@
   async function saveEdit(commentId: string, text: string): Promise<void> {
     const trimmed = text.trim();
     if (!trimmed) return;
-    drafts.markSent(commentId);
+    const shown = loaded.threads.flatMap(({comments}) => comments ?? []).find(({id}) => id === commentId)?.text;
     await send(commentId, async () => {
+      const stored = await api.getUserComment(commentId);
+      if (!drafts.get(commentId)) return editingCommentId = undefined; // nothing was typed
+      if (!stored || (!same(stored.text, shown) && !same(stored.text, trimmed))) return false; // the user has to see that first
+      drafts.markSent(commentId);
       await api.editUserComment(commentId, trimmed);
       editingCommentId = undefined;
     });
