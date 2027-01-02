@@ -32,9 +32,10 @@ internal static class LcmHelpers
 
     /// <summary>
     /// The senses and subsenses, each once and only in its own entry. A FLEx file can list one twice, also in an entry that it was moved out of.
-    /// Liblcm keeps that, until FLEx Bridge splits the file for the next Send/Receive.
+    /// Liblcm keeps that, until FLEx Bridge splits the file for the next Send/Receive. One that its own entry doesn't list is read where it is listed.
     /// </summary>
-    internal static IEnumerable<ILexSense> SensesOnce(this ILexEntry entry) => entry.AllSenses.Where(sense => sense.Entry == entry).Distinct();
+    internal static IEnumerable<ILexSense> SensesOnce(this ILexEntry entry) =>
+        entry.AllSenses.Where(sense => sense.Entry == entry || sense.Entry?.AllSenses.Contains(sense) != true).Distinct();
 
     /// <summary>What a link calls an entry: its headword in the first vernacular writing system that has one, like QueryLinkName does for CRDT projects</summary>
     internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry)
