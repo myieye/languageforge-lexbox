@@ -30,7 +30,8 @@ import {
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
-import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writingSystems} from './demo-entry-data';
+import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, writingSystems} from './demo-entry-data';
+import {projectName} from './demo-project-name';
 
 import {WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
@@ -55,6 +56,7 @@ import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-t
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
 import {foldText} from '$lib/utils/text-match';
@@ -123,6 +125,12 @@ const mockJsEventListener: IJsEventListener = {
 
 const DEMO_USER = {authorId: 'demo-user', authorName: 'Demo user'};
 
+/** The demo has none, so it counts as local, unless a test has signed somebody in before it was opened. */
+export function demoProjectData(): IProjectData | undefined {
+  const lastUserId = sessionStorage.getItem('demo-user') ?? undefined;
+  return lastUserId ? {name: projectName, code: projectName, id: 'demo', clientId: 'demo', role: UserProjectRole.Editor, lastUserId} : undefined;
+}
+
 export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
   #writingSystemService: WritingSystemService;
@@ -144,7 +152,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const projectContext = initProjectContext();
     const eventBus = useEventBus();
     const inMemoryLexboxApi = new InMemoryDemoApi(projectContext, eventBus);
-    projectContext.setup({api: inMemoryLexboxApi, projectName: inMemoryLexboxApi.projectName, projectCode: inMemoryLexboxApi.projectName, projectType: 'crdt'})
+    projectContext.setup({api: inMemoryLexboxApi, projectName: inMemoryLexboxApi.projectName, projectCode: inMemoryLexboxApi.projectName, projectType: 'crdt', projectData: demoProjectData()})
     initProjectStorage(projectContext.projectCode);
     window.lexbox.ServiceProvider.setService(DotnetService.FwLiteConfig, mockFwLiteConfig);
     let hasHardwareKeyboard = true;

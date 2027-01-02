@@ -77,6 +77,8 @@
   let draftExample = $state<IExampleSentence>();
   let senseDialogOpen = $state(false);
   let exampleDialogOpen = $state(false);
+  /** What is in the open dialog was typed earlier */
+  let continuing = $state(false);
 
   /** By the id of what the new object is added to */
   function keepDraft(parentId: string, draft: ISense | IExampleSentence | undefined) {
@@ -91,7 +93,9 @@
   }
 
   function addSense() {
-    draftSense = takeDraft(entry.id, entry.senses) ?? defaultSense(entry.id);
+    const kept = takeDraft(entry.id, entry.senses);
+    continuing = !!kept;
+    draftSense = kept ?? defaultSense(entry.id);
     senseDialogOpen = true;
   }
 
@@ -105,7 +109,9 @@
   }
 
   function addExample(sense: ISense) {
-    draftExample = takeDraft(sense.id, sense.exampleSentences) ?? defaultExampleSentence(sense.id);
+    const kept = takeDraft(sense.id, sense.exampleSentences);
+    continuing = !!kept;
+    draftExample = kept ?? defaultExampleSentence(sense.id);
     exampleDialogOpen = true;
   }
 
@@ -335,6 +341,11 @@
     onkeep={() => keepDraft(entry.id, draftSense)}
     ondiscard={() => drafts.delete(entry.id)}>
     {#if draftSense}
+      {#if continuing}
+        <p role="status" class="col-span-full text-sm text-muted-foreground">
+          {pt($t`Continuing your unfinished sense.`, $t`Continuing your unfinished meaning.`, viewService.currentView)}
+        </p>
+      {/if}
       <!-- Pictures are saved straight to the API against an existing sense, so they can only be added once it exists -->
       <OverrideFields overrides={{senseFields: viewService.currentView.senseFields.filter(f => f.fieldId !== 'pictures')}}>
         <SenseEditorPrimitive bind:sense={draftSense} />
@@ -354,6 +365,9 @@
     onkeep={() => draftExample && keepDraft(draftExample.senseId, draftExample)}
     ondiscard={() => draftExample && drafts.delete(draftExample.senseId)}>
     {#if draftExample}
+      {#if continuing}
+        <p role="status" class="col-span-full text-sm text-muted-foreground">{$t`Continuing your unfinished example.`}</p>
+      {/if}
       <ExampleEditorPrimitive bind:example={draftExample} />
     {/if}
   </AddObjectDialog>

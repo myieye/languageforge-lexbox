@@ -1,5 +1,6 @@
 import type {IProjectModel} from '$lib/dotnet-types';
 import type {ICombinedProjectsService} from '$lib/dotnet-types/generated-types/FwLiteShared/Projects/ICombinedProjectsService';
+import {forgetKeptDrafts, hasKeptDrafts} from '$lib/entry-editor/kept-drafts';
 import {forgetDrafts, hasDrafts} from '$lib/utils/try-storage';
 
 interface Place {
@@ -10,6 +11,7 @@ interface Place {
 /** Everything that was typed or recorded and isn't in its project yet, whoever it is from. A new place that keeps such things belongs in here. */
 const places: Place[] = [
   {has: hasDrafts, forget: forgetDrafts},
+  {has: hasKeptDrafts, forget: forgetKeptDrafts},
 ];
 
 type ProjectType = 'crdt' | 'fwdata';

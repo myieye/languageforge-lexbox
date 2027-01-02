@@ -1200,6 +1200,18 @@ msgstr "Continue"
 msgid "Continuing your unfinished entry."
 msgstr "Continuing your unfinished entry."
 
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished example."
+msgstr "Continuing your unfinished example."
+
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished meaning."
+msgstr "Continuing your unfinished meaning."
+
+#: src/lib/entry-editor/object-editors/EntryEditor.svelte
+msgid "Continuing your unfinished sense."
+msgstr "Continuing your unfinished sense."
+
 #: src/lib/entry-editor/NewEntryDialog.svelte
 msgid "Continuing your unfinished word."
 msgstr "Continuing your unfinished word."
