@@ -218,7 +218,8 @@ export async function mergeInFieldWorks(project: Rehearsed, source: string, targ
   const from = await fieldWorks.getEntry(source);
   const into = await fieldWorks.getEntry(target);
   const merged = mergeEntries(from, into);
-  await fieldWorks.changeFiles(content => content.replace(from, '').replace(into, () => merged));
+  // What linked to the merged word, such as a complex form, links to the one that stays
+  await fieldWorks.changeFiles(content => content.replace(from, '').replace(into, () => merged).replaceAll(`guid="${source}"`, `guid="${target}"`));
   project.made = project.made.filter(id => id !== source);
   ledger.merge(source, target, ['g', 'p', 'd', 's', 'n']);
 }
