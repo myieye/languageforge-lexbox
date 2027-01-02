@@ -1,0 +1,1 @@
+batch forty-six: meanings that a FieldWorks file lists twice can be deleted and their words merged, and newer comment texts aren't replaced without a word. **Who read what:** each cure was written by one agent and read by another, and its tests fail without it. The merge part was read only by its author.

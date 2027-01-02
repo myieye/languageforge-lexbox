@@ -1,0 +1,1 @@
+**CI** at 5b613c8c9, the code of this state: Fork FwLite 53262750450 (sync checks, simulator and all browser jobs included) and Fork API 53262755918 are green. Fork UI, Fork Harmony and the kind run were green at 2232c50ae. After 5b613c8c9 there are only notes.
