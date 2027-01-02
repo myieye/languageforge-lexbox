@@ -228,7 +228,7 @@ public sealed class ChainRun(ProjectHistory history, ChainPlan plan, Action<stri
 
     private static async Task<(string Folder, State State)?> LastSavedState(string? chainFolder, int atMost = int.MaxValue)
     {
-        if (chainFolder is null || AllSaved(chainFolder).Where(s => s.Key <= atMost).MaxBy(s => s.Key).Value is not { } folder) return null;
+        if (chainFolder is null || AllSaved(chainFolder).Where(s => s.Key <= atMost).OrderByDescending(s => s.Key).Select(s => s.Value).FirstOrDefault() is not { } folder) return null;
         return (folder, JsonSerializer.Deserialize<State>(await File.ReadAllTextAsync(Path.Combine(folder, StateFile)))!);
     }
 }

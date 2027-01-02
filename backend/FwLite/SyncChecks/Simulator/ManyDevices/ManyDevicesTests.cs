@@ -45,6 +45,7 @@ public class ManyDevicesTests(ITestOutputHelper output)
     public async Task DevicesWithTheSameCommits_AreEqual()
     {
         var range = (Environment.GetEnvironmentVariable(SeedsVariable) is { Length: > 0 } seeds ? seeds : "1-20").Split('-').Select(int.Parse).ToArray();
+        Directory.CreateDirectory(TestData.CacheFolder);
         File.Delete(Progress);
         var commits = await ChainCommits.Get();
         var watch = Stopwatch.StartNew();

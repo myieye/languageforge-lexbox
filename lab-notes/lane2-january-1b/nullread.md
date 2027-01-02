@@ -58,3 +58,11 @@ The differences are noise: other tests ran beside it.
 
 Its known failures are gone from `SimulatorKnownFailures`, `FlexKnownFailures` and `ManyDevicesTests`. Green without them: the devices with seeds 1-20, and at chain step 260 with seeds 100-119, where 101 had it; the plan of a word without a lexeme form that is part of another; all RandomFlex and Twins plans of a normal run.
 
+60 long random FieldWorks plans, seeds 200441-200500, are green too, with 200475 among them. It had the crash, but not every time. A run of the LcmCrdt tests for data, history, search and the MiniLcm API hit its time limit of 10 minutes without a failure, so CI has to confirm these.
+
+## Two red tests of run 53214398747
+
+Both were faults of the tests.
+
+- **`DevicesWithTheSameCommits_AreEqual`** couldn't start on a machine without a cache: nobody had made the folder for `devices.txt`. Behind that was a second fault: `ChainRun.LastSavedState` threw when no state was saved yet (since `MaxBy` of an empty list of pairs throws). Both fixed. With an empty cache it now gets the project, makes its short chain, and runs its 20 plans, in 3 minutes.
+- **`AReferenceThatLinksNothing_MayStayAsItWas`**: feeb68f5b gave an empty reference that only the sync made a name of its own, "(created, and empty)", so that the way back can list it by object. It is still reported as Damaged, and no list but `chain-back.tsv` allows it. The comparison is right, and the test had the old name. It now wants the new one. A reference that links something must still be "(created)", which is a new check.

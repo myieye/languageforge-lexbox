@@ -659,7 +659,7 @@ public class RawComparisonTests
             Compare("", reference, "").Findings.Should().BeEmpty();
             // Nobody asked for these
             Compare(reference, reference, "").Findings.Should().ContainSingle();
-            Compare("", "", reference).Findings.Should().Contain(f => f.Kind == FindingKind.Damaged && f.Subject.EndsWith(RawComparison.Created));
+            Compare("", "", reference).Findings.Should().Contain(f => f.Kind == FindingKind.Damaged && f.Subject.EndsWith(RawComparison.Empty));
         }
     }
 
@@ -679,6 +679,7 @@ public class RawComparisonTests
         {
             Compare(reference, "", reference).Findings.Should().ContainSingle().Which.Subject.Should().EndWith(RawComparison.Deleted);
             Compare("", reference, "").Findings.Should().ContainSingle().Which.Subject.Should().EndWith(RawComparison.Created);
+            Compare("", "", reference).Findings.Should().Contain(f => f.Kind == FindingKind.Damaged && f.Subject.EndsWith(RawComparison.Created));
         }
         Compare(EntryRef(1, Refers("ComplexEntryTypes", Noun)), "", EntryRef(1, "")).Findings
             .Should().Equal(new Finding(FindingKind.NotApplied, $"LexEntryRef.{RawComparison.Emptied}"));
