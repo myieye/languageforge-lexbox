@@ -20,6 +20,7 @@ The page for the day of the release is [../groundwork.md](../groundwork.md).
 | 13 | #138 95c58c70c, after #118 | A sync no longer hangs when a meaning was moved among its own submeanings. That also held up all other projects, because the server syncs one at a time | none |
 | 14 | #158 319ac1661 | A list item or writing system without a name no longer stops the import or every sync | none |
 | 15 | #258 ae1290397, after #180, and 913212918 for both together | When FwHeadless is stopped in the middle of a Send/Receive, for example by a deployment, the next sync no longer undoes what FieldWorks users have sent | 4 files; #258 says how |
+| 16 | #436 e4da661bc | Recordings and pictures stay in FW Lite when a FieldWorks user chooses another folder for linked files. Before, the next sync took all of them out of FW Lite, or failed every time when the folder is on another drive | none |
 
 Also 230881b90 (search): an older app that edits a word no longer leaves an old text in the search of a newer app.
 
