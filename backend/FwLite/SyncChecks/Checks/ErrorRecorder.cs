@@ -9,8 +9,8 @@ public sealed class ErrorRecorder : ILoggerProvider
     /// <summary>Set it to a file that gets the messages too. They can quote the project.</summary>
     public const string MessagesVariable = "SYNC_CHECKS_ERROR_MESSAGES";
 
-    /// <summary>LinqToDB read a row without a headword first, and has to read the next one in another way. Nothing failed: what it reads is right.</summary>
-    public const string SlowMode = "LinqToDB.Data.DataConnection (mapper switched to slow mode)";
+    /// <summary>LinqToDB chose the wrong way to read a column, see ComputedColumnReaders in LcmCrdt. With other rows the same query can fail.</summary>
+    private const string SlowMode = "LinqToDB.Data.DataConnection (mapper switched to slow mode)";
     private readonly ConcurrentQueue<string> _errors = [];
 
     public IReadOnlyList<Finding> TakeErrors()

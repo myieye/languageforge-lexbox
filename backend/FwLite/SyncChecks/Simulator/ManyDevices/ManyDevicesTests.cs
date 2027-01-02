@@ -49,7 +49,6 @@ public class ManyDevicesTests(ITestOutputHelper output)
         var commits = await ChainCommits.Get();
         var watch = Stopwatch.StartNew();
         var failures = new ConcurrentBag<(int Seed, PlanResult Result)>();
-        var slow = new ConcurrentBag<int>();
         var sizes = new ConcurrentBag<(int Before, int Chosen, int Steps)>();
         var seedsOfProjects = Enumerable.Range(range[0], range[^1] - range[0] + 1).GroupBy(ProjectOf);
         await Parallel.ForEachAsync(seedsOfProjects, new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (same, _) =>
@@ -61,15 +60,12 @@ public class ManyDevicesTests(ITestOutputHelper output)
                 var steps = Plan([.. before, .. chosen], chosen, seed);
                 var result = await run.Play(steps);
                 sizes.Add((before.Count, chosen.Count, steps.Count));
-                if (result.Findings.Any(IsSlowMapper)) slow.Add(seed);
-                result = result with { Findings = [.. result.Findings.Where(f => !IsSlowMapper(f))] };
                 if (result.Findings.Count == 0) continue;
                 failures.Add((seed, result));
                 Report($"seed {seed}: {string.Join(", ", result.Findings)}, {result.When}");
             }
         });
         Report($"{sizes.Count} plans from {ChainCommits.Source} took {watch.Elapsed.TotalMinutes:F1} minutes, on average with {sizes.Average(s => s.Before):F0} commits before, {sizes.Average(s => s.Chosen):F0} in the plan and {sizes.Average(s => s.Steps):F0} steps");
-        if (!slow.IsEmpty) Report($"linq2db's mapper went into its slow mode with seed {string.Join(", ", slow.Order())}");
         Report($"Milliseconds for each: {string.Join(", ", DevicesRun.Time.Select(t => $"{t.Key} {t.Value / sizes.Count:F0}"))}");
         foreach (var finding in failures.SelectMany(f => f.Result.Findings).Select(f => $"New: {f.Kind}: {f.Subject}").Distinct()) Report(finding);
         // One bug can show in many ways, so the most frequent ones are enough
@@ -86,12 +82,6 @@ public class ManyDevicesTests(ITestOutputHelper output)
         }
         failures.Select(f => f.Seed).Should().BeEmpty("a short plan for each is in the test's output");
     }
-
-    /// <summary>
-    /// linq2db logs an error when it expected bytes in a column and finds text, and then reads the rows more slowly. That probably comes from a null in the first row, which has no type in SQLite.
-    /// The data is right. The stored columns always have one type, so it comes from a query. Plans that run into it are counted in the output.
-    /// </summary>
-    private static bool IsSlowMapper(Finding finding) => finding is { Kind: FindingKind.ErrorLogged, Subject: ErrorRecorder.SlowMode };
 
     /// <summary>Making a project takes longer than a plan, so ten seeds share one.</summary>
     private static int ProjectOf(int seed) => seed / 10;

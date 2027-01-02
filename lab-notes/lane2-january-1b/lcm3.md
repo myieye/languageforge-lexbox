@@ -25,9 +25,9 @@ Product code changed in one commit since then: **beb4e40fc**. No change type, st
 - Before the fix each sync of such a file crashed in `MergedEntries.Find`, also the second time. By Send/Receive the file is only built again when something comes in, so FwHeadless could have been stuck until then. That last part is from reading, not tried.
 - Now the bridge reads each meaning once, in the word that it is in: entries, links, outlines, rows of glosses and merges. The file isn't changed. Tests: `SenseListedTwiceTests`, in FwDataMiniLcmBridge.Tests and in SyncChecks (four ways).
 
-## Open: an import crashes with InvalidCastException
+## Fixed since (nullread.md): an import crashes with InvalidCastException
 
-Seeds 200270 and 200475 of the long run on b98709548. Not fixed, and not seen again: the shortened plan was clean.
+Seeds 200270 and 200475 of the long run on b98709548. Not fixed here, and not seen again: the shortened plan was clean.
 
 - "Unable to cast System.String to System.Byte[]" in linq2db's `ColumnReader`, so a query gave a null in one row and a text in another. That fits `EntryQueryHelpers.QueryLinkName`, the headword of a link, which is null for a word without any text. It is the same that makes linq2db log "Mapper has switched to slow mode". **Not proven**: the output has only two lines of the stack.
 - Both plans link variants. Neither es-419 nor a link to a meaning should matter. If the guess is right, a user's project needs only a link to a word without a text, beside another link. That is allowed in FieldWorks.

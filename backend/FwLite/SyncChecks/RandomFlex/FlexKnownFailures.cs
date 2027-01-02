@@ -23,7 +23,6 @@ public static class FlexKnownFailures
         .. Proposed("Meaning of another word combined in FieldWorks with one that gets a text in FwLite",
             "Only examples and pictures show that a meaning of another word was combined with this one (MergedEntries). Without them it is a text that both sides changed, and FieldWorks' stays.",
             new Finding(FindingKind.LostEdit, "LexSense.Gloss, typed in FwLite")),
-        .. Proposed("Links to two words, one without a text", "LinqToDB logs it and goes on, see SimulatorKnownFailures", new Finding(FindingKind.ErrorLogged, ErrorRecorder.SlowMode)),
     ];
 
     /// <summary>No failure, because nothing that a user has can get lost. Also proposed.</summary>
