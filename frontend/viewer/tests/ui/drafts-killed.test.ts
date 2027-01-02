@@ -293,6 +293,18 @@ test('of two texts for the same meaning the later one is there', async ({context
   await expect((await openNewMeaning(third)).gloss).toHaveValue('zzlater');
 });
 
+test('of two texts for the same meaning the later one is there, also when the other window kept something else after it', async ({context}) => {
+  const [first, second] = [await openProject(context), await openProject(context)];
+  await typeMeaning(first, 'zzearlier');
+  await typeMeaning(second, 'zzlater');
+  await typeMeaning(first, 'zzotherword', 1);
+  await second.close();
+  await first.close();
+
+  const third = await openProject(context);
+  await expect((await openNewMeaning(third)).gloss).toHaveValue('zzlater');
+});
+
 test('the text of an open window stays when another one left some too', async ({context}) => {
   const [first, second] = [await openProject(context), await openProject(context)];
   await typeMeaning(second, 'zzother');

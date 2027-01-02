@@ -229,7 +229,8 @@ async function takeOver(isWanted: (key: string) => boolean, tooLate: AbortSignal
     }
     for (const [key, left] of found) {
       // Each by its own age, as typing another one stores them all again
-      const brought = left.flatMap((row) => JSON.parse(row.drafts) as Entries).filter(([, , keptAt]) => !isOld(keptAt));
+      const brought = left.flatMap((row) => JSON.parse(row.drafts) as Entries).filter(([, , keptAt]) => !isOld(keptAt))
+        .sort(([, , a], [, , b]) => a - b);
       if (!brought.length) continue;
       const here = JSON.parse(sessionStorage.getItem(key) ?? '[]') as Entries;
       const drafts = JSON.stringify(latestOfEach([...brought, ...here]));
