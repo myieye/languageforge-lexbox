@@ -15,8 +15,12 @@ State of January 1, 2027. L is the lexbox fork, H the Harmony fork. Nothing here
    | L320, L324 | `LeavingWhileWaiting_WithdrawsTheRequestOnTheHost`, which fails at random. L179 cures it |
    | L430 | A time limit, 6.2 instead of 6 seconds on a busy runner. The same test passes on #149, and here in 1 second |
    | L432 | Its own test, in WebKit on a desktop screen: the button isn't free. **Not explained.** #149 has a later version of both the code and the test, which passes. Take that one |
-   | L376 | Lint. It is only meant to be merged last |
-   | L127, L281, L323 | Not looked at again. The same tests are green on #149 |
+   | L376 | Lint, and the story `DeleteKeepsOtherRows`, which still looks for a button called "Delete project". It is only meant to be merged last |
+   | L281 | Chance. Another test clears the connection pools, and a new connection reads the index settings once more, which the test counts. #149 has a test that doesn't count that |
+   | L127 | In WebKit, two tests that ran into the limit of 30 seconds, one of them about deleting a picture. Both are green on #149. Not looked at any further |
+   | L323 | The iOS build was stopped. Not looked at any further |
+
+   **A run that was stopped can hide a red test,** because GitHub only says "cancelled". On January 2 all of them were searched for failures. L427 had one, in its own new test: the test was wrong, and is cured (394008fe5). L251 has four in WebKit that ran into the time limit, one of them its own ("the app stops during the upload"). All four are green on #149. The others have none up to where they were stopped.
 
 6. **141 of the 289 branches can't be rebased.** They hold merges with solved conflicts. README.md has another way.
 7. **22 replaced pull requests are still open.** L316, L332, L349 and L355 contain all of #149; L365, L374, L375 and L376 are the same without it.
