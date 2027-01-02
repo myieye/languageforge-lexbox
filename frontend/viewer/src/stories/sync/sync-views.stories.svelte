@@ -20,6 +20,7 @@ if (!window.lexbox.ServiceProvider.tryGetService(DotnetService.AuthService)) {
     useSystemWebView: () => Promise.resolve(true),
     logout: () => Promise.resolve(),
     signInWebView: () => Promise.resolve(LoginResult.Success),
+    signInWithAnotherAccount: () => Promise.resolve(LoginResult.Success),
     servers: () => Promise.resolve([]),
   });
   onDestroy(() => {
@@ -75,6 +76,11 @@ const server = {
     <FwLiteSyncView syncStatus={SyncStatus.NotLoggedIn} {server} serverId="test-server" projectCode="test-project" />
   </FakeSyncService>
 </Story>
+<Story name="FW Lite: No access">
+  <FakeSyncService data={{localStatus: {local: 2}, latestSyncedCommitDate: oneWeekAgo.toISOString()}}>
+    <FwLiteSyncView syncStatus={SyncStatus.NoAccess} {server} serverId="test-server" projectCode="test-project" />
+  </FakeSyncService>
+</Story>
 <Story name="FW Lite: Never synced">
   <FakeSyncService data={{localStatus: {local: 1}}}>
     <FwLiteSyncView syncStatus={SyncStatus.Success} {server} serverId="test-server" projectCode="test-project" />
@@ -111,6 +117,11 @@ const server = {
 <Story name="FW Classic: Offline">
   <FakeSyncService data={{}}>
     <FwClassicSyncView syncStatus={SyncStatus.Offline} {server} canSync={false} />
+  </FakeSyncService>
+</Story>
+<Story name="FW Classic: No access">
+  <FakeSyncService data={{}}>
+    <FwClassicSyncView syncStatus={SyncStatus.NoAccess} {server} canSync />
   </FakeSyncService>
 </Story>
 <Story name="FW Classic: Not Logged In">

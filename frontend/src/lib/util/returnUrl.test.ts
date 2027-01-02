@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest';
-import {isApiUrl, parseReturnUrl} from './returnUrl';
+import {getContinueUrl, getReturnUrl, isApiUrl, parseReturnUrl, returnUrlQuery} from './returnUrl';
 
 const origin = 'https://lexbox.test';
 
@@ -56,13 +56,41 @@ describe('parseReturnUrl', () => {
     '/project/../login',
     '/logout',
     '/%6cogout',
-  ])('rejects %s, which leads back to the login page', (value) => {
+    '/register',
+    '/register?ReturnUrl=%2Fregister',
+  ])('rejects %s, which leads back to logging in', (value) => {
     expect(parseReturnUrl(value, origin)).toBe('');
   });
 });
 
 test('isApiUrl only matches backend api paths', () => {
   expect(isApiUrl('/api/oauth/open-id-auth?client_id=x')).toBe(true);
+  expect(isApiUrl('/API/oauth/open-id-auth')).toBe(true);
+  expect(isApiUrl('/%61pi/oauth/open-id-auth')).toBe(true);
+  expect(isApiUrl('/api%2foauth/open-id-auth')).toBe(true);
+  expect(isApiUrl(parseReturnUrl('/project/../api/oauth/open-id-auth', origin))).toBe(true);
   expect(isApiUrl('/project/api')).toBe(false);
+  expect(isApiUrl('/project/x?next=/api/y')).toBe(false);
   expect(isApiUrl('')).toBe(false);
+});
+
+test.each([
+  ['/register?ReturnUrl=%2Fproject%2Fx%3Fa%3D1%26b%3D2', '/project/x?a=1&b=2'],
+  ['/register?email=a%40b.test&name=A&returnTo=%2Fproject%2Fx', '/project/x'],
+  ['/register?ReturnUrl=%2F%2Fevil.test', ''],
+  ['/register?returnTo=%2F%2Fevil.test', ''],
+  ['/register', ''],
+])('getReturnUrl reads %s', (page, expected) => {
+  const returnUrl = getReturnUrl(new URL(page, origin));
+  expect(returnUrl).toBe(expected);
+  // the same address survives going back and forth between the login and register pages
+  expect(getReturnUrl(new URL(`/login${returnUrlQuery(returnUrl)}`, origin))).toBe(expected);
+});
+
+test('getContinueUrl only offers pages that are worth returning to', () => {
+  expect(getContinueUrl('/project/x?a=1')).toBe('/project/x?a=1');
+  expect(getContinueUrl('/user-guide')).toBe('/user-guide');
+  for (const url of ['', '/', '/?a=1', '/home', '/user?emailResult=verifiedEmail', '/api/oauth/open-id-auth?client_id=x', '/%61pi/x']) {
+    expect(getContinueUrl(url)).toBeUndefined();
+  }
 });

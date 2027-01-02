@@ -48,6 +48,8 @@ test('Match diacritics exactly narrows the search, the empty state can undo it a
   await test.step('The setting is saved for the project', async () => {
     await matchSwitch.click();
     await expect(matchSwitch).toBeChecked();
+    // a reload keeps the search, a new start of the app does not
+    await page.evaluate(() => sessionStorage.clear());
     await page.reload();
     await projectPage.waitFor();
     await page.getByRole('button', {name: 'Toggle filters'}).click();

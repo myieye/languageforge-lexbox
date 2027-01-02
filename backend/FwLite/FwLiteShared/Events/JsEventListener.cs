@@ -21,6 +21,10 @@ public class JsEventListener : IDisposable
     private readonly IDisposable _globalBusSubscription;
     private int _droppedEventCount;
 
+    private readonly Lock _readLock = new();
+    private int _readNumber;
+    private Task<IFwEvent[]> _read = Task.FromResult<IFwEvent[]>([]);
+
     private static readonly Type[] ValidEventTypes = typeof(IFwEvent).GetCustomAttributes<JsonDerivedTypeAttribute>()
         .Select(a => a.DerivedType).ToArray();
 
@@ -43,10 +47,29 @@ public class JsEventListener : IDisposable
     /// Waits for at least one event, then returns every event that is queued, oldest first.
     /// Returns an empty array when the listener is closed and there are no more events to read.
     /// </summary>
+    /// <param name="readNumber">
+    /// Goes up with each read, starting at 1. The web version loses an answer when its connection drops, so JS then
+    /// repeats the number and gets the same events again. Calls can also arrive late or out of order after a drop,
+    /// so an old number takes no new events.
+    /// </param>
     [JSInvokable]
-    public async ValueTask<IFwEvent[]> NextEventsAsync() => await NextEventsAsync(CancellationToken.None);
+    public async ValueTask<IFwEvent[]> NextEventsAsync(int readNumber)
+    {
+        Task<IFwEvent[]> read;
+        lock (_readLock)
+        {
+            if (readNumber > _readNumber)
+            {
+                _readNumber = readNumber;
+                // A read that is still waiting has taken no events yet, so it can answer this number too.
+                if (_read.IsCompleted) _read = NextEventsAsync(CancellationToken.None).AsTask();
+            }
+            read = _read;
+        }
+        return await read;
+    }
 
-    /// <inheritdoc cref="NextEventsAsync()"/>
+    /// <inheritdoc cref="NextEventsAsync(int)"/>
     /// <remarks>Also returns an empty array once <paramref name="cancellationToken"/> is cancelled.</remarks>
     public async ValueTask<IFwEvent[]> NextEventsAsync(CancellationToken cancellationToken)
     {

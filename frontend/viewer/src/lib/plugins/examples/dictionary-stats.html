@@ -236,6 +236,11 @@
   function show(id, visible) { document.getElementById(id).hidden = !visible; }
   function fmt(n) { return n.toLocaleString(); }
 
+  // FieldWorks makes empty examples easily, so only those with a sentence or a recording count
+  function hasSentence(example) {
+    return Object.values(example.sentence || {}).some(function (text) { return fwlite.asText(text).trim(); });
+  }
+
   function computeStats(entries, partsOfSpeech, domains, analysisWs) {
     var senses = 0, withExamples = 0, longest = '', posCounts = {}, domainCounts = {};
     entries.forEach(function (entry) {
@@ -243,7 +248,7 @@
       if (hw.length > longest.length) longest = hw;
       var list = entry.senses || [];
       senses += list.length;
-      if (list.some(function (s) { return s.exampleSentences && s.exampleSentences.length; })) withExamples++;
+      if (list.some(function (s) { return (s.exampleSentences || []).some(hasSentence); })) withExamples++;
       list.forEach(function (sense) {
         var posId = (sense.partOfSpeech && sense.partOfSpeech.id) || sense.partOfSpeechId || '';
         posCounts[posId] = (posCounts[posId] || 0) + 1;

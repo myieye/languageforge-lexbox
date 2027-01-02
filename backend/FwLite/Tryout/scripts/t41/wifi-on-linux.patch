@@ -1,0 +1,28 @@
+diff --git a/backend/FwLite/FwLiteShared/LocalSync/Hosting/LocalSyncHosting.cs b/backend/FwLite/FwLiteShared/LocalSync/Hosting/LocalSyncHosting.cs
+index 1e5620a99..994e7a27b 100644
+--- a/backend/FwLite/FwLiteShared/LocalSync/Hosting/LocalSyncHosting.cs
++++ b/backend/FwLite/FwLiteShared/LocalSync/Hosting/LocalSyncHosting.cs
+@@ -322,7 +322,7 @@ public class LocalSyncHosting(
+     /// create its own. Wi-Fi comes first. Adapters for virtual machines and containers are left out, as are addresses
+     /// still waiting for DHCP.
+     /// </summary>
+-    public static IReadOnlyList<AvailableNetwork> AvailableNetworks() =>
++    public static IReadOnlyList<AvailableNetwork> AvailableNetworks() => Environment.GetEnvironmentVariable("LAB_WIFI") is not null ? [new AvailableNetwork("lab", IPAddress.Loopback)] :
+     [
+         .. NetworkInterface.GetAllNetworkInterfaces()
+             .Where(nic => nic.OperationalStatus == OperationalStatus.Up
+diff --git a/backend/FwLite/FwLiteShared/Services/IPlatformFeaturesService.cs b/backend/FwLite/FwLiteShared/Services/IPlatformFeaturesService.cs
+index 8e3009165..84a136872 100644
+--- a/backend/FwLite/FwLiteShared/Services/IPlatformFeaturesService.cs
++++ b/backend/FwLite/FwLiteShared/Services/IPlatformFeaturesService.cs
+@@ -102,8 +102,8 @@ internal class DummyPlatformFeaturesService : IPlatformFeaturesService
+     public Task<string?> SuggestedAuthorName() => Task.FromResult(OsUserName.Suggest());
+ 
+     [JSInvokable]
+-    public Task<bool> SupportsWifiSync() => Task.FromResult(false);
++    public Task<bool> SupportsWifiSync() => Task.FromResult(Environment.GetEnvironmentVariable("LAB_WIFI") is not null);
+ 
+     [JSInvokable]
+-    public Task<bool> SupportsWifiSyncHosting() => Task.FromResult(false);
++    public Task<bool> SupportsWifiSyncHosting() => Task.FromResult(Environment.GetEnvironmentVariable("LAB_WIFI") is not null);
+ }

@@ -8,11 +8,12 @@ public class ComplexFormTypeValidationTests
     private readonly ComplexFormTypeValidator _validator = new();
 
     [Fact]
-    public void FailsForEmptyName()
+    public void SucceedsWithoutAName()
     {
         var complexFormType = new ComplexFormType() { Name = new MultiString() };
-        _validator.TestValidate(complexFormType).ShouldHaveValidationErrorFor(c => c.Name);
+        _validator.TestValidate(complexFormType).ShouldNotHaveAnyValidationErrors();
     }
+
     [Fact]
     public void FailsForNameWithEmptyStringValue()
     {

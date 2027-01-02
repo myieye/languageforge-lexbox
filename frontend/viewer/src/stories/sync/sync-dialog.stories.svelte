@@ -31,6 +31,7 @@
       useSystemWebView: () => Promise.resolve(true),
       logout: () => Promise.resolve(),
       signInWebView: () => Promise.resolve(LoginResult.Success),
+      signInWithAnotherAccount: () => Promise.resolve(LoginResult.Success),
       servers: () => Promise.resolve([]),
     });
     onDestroy(() => {
@@ -100,6 +101,14 @@
   <StoryState channel="beta" authorName="Pat">
     <FakeSyncService {server} fieldWorksSync data={{localStatus: {local: 3}, latestSyncedCommitDate: oneDayAgo}}>
       <OpenSyncDialog syncStatus={SyncStatus.NotLoggedIn} />
+    </FakeSyncService>
+    <Toaster />
+  </StoryState>
+</Story>
+<Story name="Sync failed">
+  <StoryState channel="beta" authorName="Pat">
+    <FakeSyncService {server} fieldWorksSync data={{localStatus: {local: 3, remote: 0}, latestSyncedCommitDate: oneDayAgo}}>
+      <OpenSyncDialog syncStatus={SyncStatus.UnknownError} />
     </FakeSyncService>
     <Toaster />
   </StoryState>

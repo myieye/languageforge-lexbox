@@ -73,7 +73,7 @@
         loading={running === 'picked'}
         disabled={!!syncing && running !== 'picked'}
         onclick={() => void run('picked', () => folderPicker!.pick(rememberedFolder.current))}>
-        {$t`Sync with another folder...`}
+        {$t`Sync with another folder`}
       </Button>
     {:else}
       <Button
@@ -82,7 +82,7 @@
         loading={running === 'picked'}
         disabled={!!syncing && running !== 'picked'}
         onclick={() => void run('picked', () => folderPicker!.pick(rememberedFolder.current))}>
-        {$t`Sync with a folder...`}
+        {$t`Sync with a folder`}
       </Button>
     {/if}
   </div>

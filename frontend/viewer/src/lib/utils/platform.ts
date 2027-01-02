@@ -13,3 +13,12 @@ export function hasPrimaryModifier(e: KeyboardEvent): boolean {
   if (e.altKey || e.shiftKey) return false;
   return isApplePlatform() ? e.metaKey : e.ctrlKey;
 }
+
+/** How the keyboard shortcut with that key is written, e.g. Ctrl+E or ⌘E. */
+export function primaryShortcut(key: string): string {
+  return isApplePlatform() ? `⌘${key}` : `Ctrl+${key}`;
+}
+
+export function altShortcut(key: string): string {
+  return isApplePlatform() ? `⌥${key}` : `Alt+${key}`;
+}

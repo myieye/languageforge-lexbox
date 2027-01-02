@@ -1,0 +1,247 @@
+using System.Text.Json;
+using FwDataMiniLcmBridge.Tests.MiniLcmTests;
+using FwLiteProjectSync.Tests.Fixtures;
+using LcmCrdt;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.LCModel;
+
+namespace FwLiteProjectSync.Tests;
+
+public class AllSmallCases(SyncFixture fixture) : MergeSyncTestsBase(fixture)
+{
+    private static readonly string Out = Environment.GetEnvironmentVariable("CASES_OUT") ?? "/tmp/cases.jsonl";
+    private static readonly string[] OnlyF = (Environment.GetEnvironmentVariable("CASES_F") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    private static readonly bool Kill = Environment.GetEnvironmentVariable("CASES_KILL") == "1";
+
+    public static readonly string[] Merges = ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12", "M13", "M14", "M15"];
+    public static readonly string[] Others = ["N1", "N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9", "N10", "N11", "N12", "N13", "N14", "N15", "N16", "N17", "N18", "N19"];
+    private static readonly string[] Lites = ["z", "t", "c", "x", "b", "s", "o", "n", "e", "m", "v", "d", "D", "E", "k", "u", "g", "h"];
+
+    private record H(int I, string F, string L, bool HasA, bool HasB, string Tree);
+    private readonly Dictionary<string, Guid> _ids = [];
+    private Guid Of(H h, string n) => _ids.TryGetValue($"{h.I}{h.Tree}{n}", out var id) ? id : _ids[$"{h.I}{h.Tree}{n}"] = Guid.NewGuid();
+    private SemanticDomain _d1 = null!, _d2 = null!;
+
+    private static RichMultiString Rich(string text) => text == "" ? new() : new() { { "en", new RichString(text, "en") } };
+    private static void Put(RichMultiString t, string text) { if (text == "") t.Remove("en"); else t["en"] = new RichString(text, "en"); }
+    private static void Put(MultiString t, string text) { if (text == "") t.Values.Remove("en"); else t["en"] = text; }
+
+    private Sense NewSense(H h, string n, string def, params string[] examples) => new()
+    {
+        Id = Of(h, n), Gloss = { { "en", "g" + n } }, Definition = Rich(def), SemanticDomains = n == "a1" ? [_d1] : [],
+        ExampleSentences = [.. examples.Select(e => new ExampleSentence { Id = Of(h, e), Sentence = { { "en", new RichString(e, "en") } } })]
+    };
+
+    private async Task Create(H h)
+    {
+        var (a, b) = (h.HasA ? "olda" : "", h.HasB ? "ownb" : "");
+        var same = h.F is "N14" or "N15" or "M14";
+        string Lex(string n) => same && n is "A" or "B" ? $"{h.Tree}{h.I}hom" : $"{h.Tree}{h.I}{n}";
+        await FwData.CreateEntry(new() { Id = Of(h, "A"), LexemeForm = { { "en", Lex("A") } }, Note = Rich(a), LiteralMeaning = Rich(a), CitationForm = a == "" ? [] : new() { { "en", a } }, Senses = [NewSense(h, "a1", a, "ea"), NewSense(h, "a2", "")] });
+        await FwData.CreateEntry(new() { Id = Of(h, "B"), LexemeForm = { { "en", Lex("B") } }, Note = Rich(b), LiteralMeaning = Rich(b), CitationForm = b == "" ? [] : new() { { "en", b } }, Senses = [NewSense(h, "b1", b, "eb")] });
+        await FwData.CreateEntry(new() { Id = Of(h, "C"), LexemeForm = { { "en", Lex("C") } }, Senses = [NewSense(h, "c1", "", "ec")] });
+    }
+
+    private async Task Edit(IMiniLcmApi api, H h, string n, Action<Entry> edit)
+    {
+        if (await api.GetEntry(Of(h, n)) is not { } before) return;
+        var after = before.Copy();
+        edit(after);
+        await api.UpdateEntry(before, after);
+    }
+
+    private static string Get(RichMultiString t) => t.TryGetValue("en", out var v) ? v.GetPlainText() : "";
+    private static string Get(MultiString t) => t.Values.TryGetValue("en", out var v) ? v : "";
+
+    private Task Texts(IMiniLcmApi api, H h, string n, Func<string, string> text) => Edit(api, h, n, e =>
+    {
+        Put(e.Note, text(Get(e.Note)));
+        Put(e.LiteralMeaning, text(Get(e.LiteralMeaning)));
+        Put(e.CitationForm, text(Get(e.CitationForm)));
+        if (e.Senses.FirstOrDefault(s => s.Id == Of(h, n.ToLower() + "1")) is not { } s1) return;
+        Put(s1.Definition, text(Get(s1.Definition)));
+        var gloss = text(Get(s1.Gloss));
+        if (gloss != "") Put(s1.Gloss, gloss);
+    });
+
+    private async Task Lite(IMiniLcmApi api, H h)
+    {
+        switch (h.L)
+        {
+            case "z": break;
+            case "t": await Texts(api, h, "A", _ => "typed"); break;
+            case "c": await Texts(api, h, "A", _ => ""); break;
+            case "x": await Texts(api, h, "A", o => o == "" ? "more" : o + " more"); break;
+            case "b": await Texts(api, h, "A", _ => "typed"); await Texts(api, h, "B", _ => "mine"); break;
+            case "s": await Texts(api, h, "A", _ => h.HasB ? "ownb" : "olda"); break;
+            case "o": await Texts(api, h, "B", _ => "mine"); break;
+            case "n": await api.CreateSense(Of(h, "A"), NewSense(h, "a3", "new", "e3")); break;
+            case "e": await api.CreateExampleSentence(Of(h, "A"), Of(h, "a1"), new() { Id = Of(h, "e4"), Sentence = { { "en", new("e4", "en") } } }); break;
+            case "m": await api.MoveSense(Of(h, "C"), Of(h, "a2"), new(null, null), MoveKind.Reparent); break;
+            case "v": await api.MoveSense(Of(h, "A"), Of(h, "c1"), new(null, null), MoveKind.Reparent); break;
+            case "d": await api.DeleteSense(Of(h, "A"), Of(h, "a2")); break;
+            case "D": await api.DeleteEntry(Of(h, "A")); break;
+            case "E": await Edit(api, h, "A", e => { Put(e.Senses[0].ExampleSentences[0].Sentence, "typed"); Put(e.Senses[1].Gloss, "typed"); }); break;
+            case "k":
+                await api.AddSemanticDomainToSense(Of(h, "a1"), _d2);
+                await api.RemoveSemanticDomainFromSense(Of(h, "a1"), _d1.Id);
+                break;
+            case "u": await LiteMerge(api, h, "A", "B"); break;
+            case "g": await LiteMerge(api, h, "C", "A"); break;
+            case "h": await LiteMerge(api, h, "B", "C"); break;
+        }
+    }
+
+    private async Task LiteMerge(IMiniLcmApi api, H h, string from, string to)
+    {
+        if (api is not CrdtMiniLcmApi) { Merge(h, from, to); return; }
+        var target = (await api.GetEntry(Of(h, to)))!;
+        await Crdt.MergeEntries((await api.GetEntry(Of(h, from)))!, target, target.Copy(), new Dictionary<Guid, Guid>());
+    }
+
+    private ILexEntry E(H h, string n) => FwData.EntriesRepository.GetObject(Of(h, n));
+    private ILexSense S(H h, string n) => FwData.SenseRepository.GetObject(Of(h, n));
+    private bool HasS(H h, string n) => FwData.SenseRepository.TryGetObject(Of(h, n), out _);
+    private void Merge(H h, string from, string to) { if (FwData.EntriesRepository.TryGetObject(Of(h, from), out _) && FwData.EntriesRepository.TryGetObject(Of(h, to), out _)) FwData.Do(() => E(h, to).MergeObject(E(h, from), true)); }
+    private void MergeS(H h, string from, string to) { if (HasS(h, from) && HasS(h, to)) FwData.Do(() => S(h, to).MergeObject(S(h, from), true)); }
+    private async Task MoveS(H h, string s, string to) { if (HasS(h, s)) await FwData.MoveSense(Of(h, to), Of(h, s), new(null, null), MoveKind.Reparent); }
+    private async Task DelS(H h, string e, string s) { if (HasS(h, s)) await FwData.DeleteSense(Of(h, e), Of(h, s)); }
+    private async Task DelE(H h, string n) { if (FwData.EntriesRepository.TryGetObject(Of(h, n), out _)) await FwData.DeleteEntry(Of(h, n)); }
+    private void AddForm(H h, string n, string form) => FwData.Do(() =>
+    {
+        var allomorph = Create<IMoStemAllomorphFactory>().Create();
+        E(h, n).AlternateFormsOS.Add(allomorph);
+        allomorph.Form.set_String(FwData.Cache.DefaultVernWs, SIL.LCModel.Core.Text.TsStringUtils.MakeString(form, FwData.Cache.DefaultVernWs));
+    });
+
+    private async Task FieldWorks(H h)
+    {
+        var a = h.HasA ? "olda" : "";
+        switch (h.F)
+        {
+            case "M1": Merge(h, "A", "B"); break;
+            case "M2": Merge(h, "A", "B"); MergeS(h, "a1", "b1"); break;
+            case "M3": Merge(h, "A", "B"); await Texts(FwData, h, "B", o => (o + " fw").Trim()); break;
+            case "M4": Merge(h, "A", "B"); await Texts(FwData, h, "B", _ => ""); break;
+            case "M5": Merge(h, "A", "B"); Merge(h, "B", "C"); break;
+            case "M6": Merge(h, "A", "B"); Merge(h, "C", "B"); break;
+            case "M7": Merge(h, "C", "A"); Merge(h, "A", "B"); break;
+            case "M8": Merge(h, "A", "B"); await MoveS(h, "a1", "C"); break;
+            case "M9": Merge(h, "A", "B"); await DelE(h, "B"); break;
+            case "M10": Merge(h, "A", "B"); await DelS(h, "B", "a2"); break;
+            case "M11": MergeS(h, "a1", "a2"); break;
+            case "M12": Merge(h, "A", "B"); await Edit(FwData, h, "B", e => e.LexemeForm["en"] += "x"); break;
+            case "M13": Merge(h, "A", "B"); MergeS(h, "a1", "b1"); MergeS(h, "a2", "b1"); break;
+            case "M14": Merge(h, "A", "B"); break; // homographs
+            case "M15": Merge(h, "A", "B"); MergeS(h, "a1", "b1"); await Texts(FwData, h, "B", o => "fw " + o); break;
+            case "N1": await DelE(h, "A"); break;
+            case "N2": await DelE(h, "A"); await Texts(FwData, h, "B", o => (o + " " + (a == "" ? "similar" : a)).Trim()); break;
+            case "N3": await MoveS(h, "a1", "B"); await MoveS(h, "a2", "B"); await DelE(h, "A"); break;
+            case "N4": await MoveS(h, "a1", "B"); await MoveS(h, "a2", "B"); await DelE(h, "A"); await Texts(FwData, h, "B", o => (o + " " + a).Trim()); break;
+            case "N5": await MoveS(h, "a1", "B"); await DelE(h, "A"); break;
+            case "N6": await MoveS(h, "a1", "B"); await MoveS(h, "a2", "B"); await DelE(h, "A"); AddForm(h, "B", $"{h.Tree}{h.I}A"); break;
+            case "N7": await FwData.CreateSense(Of(h, "B"), NewSense(h, "copy", a)); await DelE(h, "A"); break;
+            case "N8": await NewD(h); await MoveS(h, "a1", "D"); await DelE(h, "A"); break;
+            case "N9": await MoveS(h, "a1", "B"); await MoveS(h, "a2", "C"); await DelE(h, "A"); break;
+            case "N10": await MoveEx(h); await DelS(h, "A", "a1"); break;
+            case "N11": await MoveEx(h); await DelE(h, "A"); break;
+            case "N12": await DelS(h, "A", "a1"); await Edit(FwData, h, "B", e => e.Senses[0].Gloss["en"] += "; ga1"); break;
+            case "N13": await MoveEx(h); await DelS(h, "A", "a1"); await Edit(FwData, h, "B", e => { e.Senses[0].Gloss["en"] += " ga1"; if (a != "") Put(e.Senses[0].Definition, (Get(e.Senses[0].Definition) + " " + a).Trim()); }); break;
+            case "N14": await MoveS(h, "a1", "B"); await MoveS(h, "a2", "B"); await DelE(h, "A"); break; // homographs
+            case "N15": await MoveS(h, "a1", "B"); await DelE(h, "A"); break; // homographs
+            case "N16": AddForm(h, "B", $"{h.Tree}{h.I}A"); await MoveS(h, "a1", "B"); await DelE(h, "A"); break;
+            case "N17": await NewD(h); await MoveS(h, "a1", "D"); await MoveS(h, "a2", "D"); await DelE(h, "A"); break;
+            case "N18": await NewD(h, sameForm: true); await MoveS(h, "a1", "D"); await DelE(h, "A"); break;
+            case "N19": await DelS(h, "A", "a1"); await Edit(FwData, h, "A", e => e.Senses[0].Gloss["en"] += "; ga1"); break;
+        }
+
+        async Task NewD(H h, bool sameForm = false) => await FwData.CreateEntry(new() { Id = Of(h, "D"), LexemeForm = { { "en", $"{h.Tree}{h.I}{(sameForm ? "A" : "D")}" } } });
+        async Task MoveEx(H h)
+        {
+            if (HasS(h, "a1")) await FwData.MoveExampleSentence(Of(h, "B"), Of(h, "b1"), Of(h, "ea"), new(null, null), MoveKind.Reparent);
+        }
+    }
+
+    private object Show(Dictionary<Guid, Entry> all, H h)
+    {
+        var names = new[] { "a1", "a2", "a3", "b1", "c1", "copy", "ea", "eb", "ec", "e3", "e4" }.ToDictionary(n => Of(h, n));
+        return new[] { "A", "B", "C", "D" }.Where(n => all.ContainsKey(Of(h, n))).ToDictionary(n => n, n =>
+        {
+            var e = all[Of(h, n)];
+            return new
+            {
+                note = Get(e.Note), lit = Get(e.LiteralMeaning), cit = Get(e.CitationForm),
+                senses = e.Senses.Select(s => new
+                {
+                    s = names.GetValueOrDefault(s.Id, "?"), gloss = Get(s.Gloss), def = Get(s.Definition),
+                    ex = s.ExampleSentences.Select(x => names.GetValueOrDefault(x.Id, "?") + ":" + Get(x.Sentence)).ToArray(), dom = s.SemanticDomains.Select(d => d.Code).Order().ToArray()
+                }).ToArray()
+            };
+        });
+    }
+
+    [Fact]
+    public async Task Table()
+    {
+        Fixture.SyncConfig.RepeatFieldWorksMergesInCrdt = Environment.GetEnvironmentVariable("CASES_ON") == "1";
+        _d1 = new() { Id = Guid.NewGuid(), Code = "1", Name = new() { { "en", "one" } }, Abbreviation = new() { { "en", "1" } } };
+        _d2 = new() { Id = Guid.NewGuid(), Code = "2", Name = new() { { "en", "two" } }, Abbreviation = new() { { "en", "2" } } };
+        await FwData.CreateSemanticDomain(_d1);
+        await FwData.CreateSemanticDomain(_d2);
+        List<H> all = [];
+        var i = 0;
+        foreach (var f in Merges.Concat(Others))
+            foreach (var l in Lites)
+                foreach (var (hasA, hasB) in new[] { (false, false), (true, false), (false, true), (true, true) })
+                {
+                    i++;
+                    if (OnlyF.Length > 0 && !OnlyF.Contains(f)) continue;
+                    all.Add(new(i, f, l, hasA, hasB, "T"));
+                }
+        var control = Merges.Any(m => OnlyF.Contains(m)) && Environment.GetEnvironmentVariable("CASES_NOCONTROL") != "1" ? all.Select(h => h with { Tree = "K" }).ToList() : [];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        FwData.Cache.ActionHandlerAccessor.Commit();
+        foreach (var h in all) await Create(h);
+        await Fixture.SyncService.Import(Crdt, FwData);
+        await Fixture.RegenerateAndGetSnapshot();
+        var snapshot = await SavedSnapshot();
+        List<object> errors = [];
+        foreach (var h in all)
+        {
+            try { await Lite(Crdt, h); } catch (Exception e) { errors.Add(new { h.F, h.L, side = "lite", e.Message }); }
+            try { await FieldWorks(h); } catch (Exception e) { errors.Add(new { h.F, h.L, side = "fw", e.Message }); }
+        }
+        var t0 = watch.Elapsed;
+        var first = await Fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        var syncTime = watch.Elapsed - t0;
+        if (Kill) await Fixture.SyncService.Sync(Crdt, FwData, snapshot);
+        await Fixture.RegenerateAndGetSnapshot();
+        var crdt1 = (await Crdt.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+        var fw1 = (await FwData.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+        var dry = await Fixture.SyncService.SyncDryRun(Crdt, FwData, await SavedSnapshot());
+        var second = await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        await Fixture.RegenerateAndGetSnapshot();
+        var crdt2 = (await Crdt.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+        var fw2 = (await FwData.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+        var third = await Fixture.SyncService.Sync(Crdt, FwData, await SavedSnapshot());
+        // afterwards, so that they aren't synced
+        foreach (var h in control)
+        {
+            await Create(h);
+            try { await Lite(FwData, h); } catch (Exception e) { errors.Add(new { h.F, h.L, side = "control lite", e.Message }); }
+            try { await FieldWorks(h); } catch (Exception e) { errors.Add(new { h.F, h.L, side = "control", e.Message }); }
+        }
+        var c = control.Count == 0 ? [] : (await FwData.GetAllEntries().ToArrayAsync()).ToDictionary(e => e.Id);
+        await using var file = new StreamWriter(Out, append: false);
+        file.WriteLine(JsonSerializer.Serialize(new { head = true, first, second, third, syncTime = syncTime.TotalSeconds, errors, n = all.Count, dry = dry.CrdtDryRunRecords.GroupBy(r => r.Method).Select(g => g.Key + " " + g.Count() + ": " + string.Join(" | ", g.Take(3).Select(r => Named(r.Description)))) }));
+        string Named(string text)
+        {
+            foreach (var (name, id) in _ids) text = text.Replace(id.ToString(), name);
+            return text;
+        }
+        foreach (var h in all)
+            file.WriteLine(JsonSerializer.Serialize(new { h.F, h.L, shape = (h.HasA ? "A" : "-") + (h.HasB ? "B" : "-"), crdt = Show(crdt1, h), fw = Show(fw1, h), crdt2 = Show(crdt2, h), fw2 = Show(fw2, h), control = control.Count == 0 ? null : Show(c, h with { Tree = "K" }) }));
+    }
+}

@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {blurFocusedField, docsScreenshot, openStory} from './docs-screenshot';
 
-// docs/site/fw-lite/how-sync-works.mdx: the Sync Changes dialog: the "Other FieldWorks Lite users" and
+// docs/site/fw-lite/how-sync-works.mdx: the Sync changes dialog: the "Other FieldWorks Lite users" and
 // "FieldWorks Classic (in Lexbox)" method views (file names keep the old tab wording).
 
 test('Other FieldWorks Lite users view', async ({page}) => {
@@ -17,7 +17,8 @@ test('FieldWorks Classic (in Lexbox) view', async ({page}) => {
   await openStory(page, 'sync-sync-dialog--pending');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', {name: /^FieldWorks Classic \(in Lexbox\)/}).click();
-  await expect(dialog.getByRole('button', {name: 'Sync', exact: true})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Sync', exact: true})).toBeEnabled();
+  await expect(dialog.getByText('New data')).toHaveCount(2);
   await blurFocusedField(page);
   await docsScreenshot(page, 'sync-lexbox-tab', dialog);
 });

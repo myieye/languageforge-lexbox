@@ -51,6 +51,20 @@ public static class SqlHelpers
     public static int HeadwordMatchRank(string? s, string? search, bool matchDiacritics) =>
         s is null || search is null ? StringExtensions.NoHeadwordMatch : StringExtensions.HeadwordMatchRank(s, search, matchDiacritics);
 
+    /// <summary>The best <see cref="StringExtensions.GlossMatchRank"/> of all writing systems, null without a match</summary>
+    [Sql.Expression(CustomSqliteFunctionInterceptor.GlossMatchRankFunction + "({0}, {1}, {2})", ServerSideOnly = true)]
+    public static int? GlossMatchRank(MultiString gloss, string search, bool matchDiacritics) => throw new NotSupportedException();
+
     [Sql.Expression("({0} || {1} || {2})", PreferServerSide = true)]
     public static string ConcatTokens(string leading, string value, string trailing) => leading + value + trailing;
+
+    /// <summary>
+    /// The id as it is stored, but SQLite can't look it up in an index (https://sqlite.org/optoverview.html, unary +).
+    /// Without statistics, which our databases don't have, it guesses that every index is equally good.
+    /// Returns text because linq2db would compare a Guid with bytes: it only knows how ids are stored for a plain column.
+    /// </summary>
+    [Sql.Expression("+{0}", ServerSideOnly = true)]
+    public static string? StoredIdWithoutIndex(Guid? column) => column is { } id ? StoredId(id) : null;
+
+    public static string StoredId(Guid id) => id.ToString().ToUpperInvariant();
 }

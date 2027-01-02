@@ -16,7 +16,7 @@ public class CrdtPublicationApi(MiniLcmRepositoryFactory repoFactory, HarmonyCha
     public async IAsyncEnumerable<Publication> GetPublications()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var publication in repo.Publications.AsAsyncEnumerable())
+        foreach (var publication in await repo.SortByName(repo.Publications, p => p.Name))
         {
             yield return publication;
         }

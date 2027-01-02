@@ -8,9 +8,13 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MiniLcm.Project;
 using SIL.LCModel;
 
 namespace FwDataMiniLcmBridge;
+
+public class FwDataSaveException(FwDataProject project, string reason)
+    : Exception($"The changes to '{project.FileName}' may not have been saved: {reason}");
 
 public class FwDataFactory(
     ILogger<FwDataMiniLcmApi> fwdataLogger,
@@ -18,9 +22,11 @@ public class FwDataFactory(
     ILogger<FwDataFactory> logger,
     IProjectLoader projectLoader,
     IMediaAdapter mediaAdapter,
-    IOptions<FwDataBridgeConfig> config) : IDisposable, IHostedService
+    IOptions<FwDataBridgeConfig> config,
+    IEnumerable<ISaveFailureListener>? saveFailureListeners = null) : IDisposable, IHostedService
 {
     private bool _shuttingDown = false;
+    private volatile bool _disposed;
 
     // Sliding window before an idle LcmCache is evicted and disposed. PreventEviction refreshes inside this window.
     private static readonly TimeSpan CacheSlidingExpiration = TimeSpan.FromMinutes(30);
@@ -31,7 +37,8 @@ public class FwDataFactory(
         IProjectLoader projectLoader,
         IHostApplicationLifetime lifetime,
         IMediaAdapter mediaAdapter,
-        IOptions<FwDataBridgeConfig> config) : this(fwdataLogger, cache, logger, projectLoader, mediaAdapter, config)
+        IOptions<FwDataBridgeConfig> config,
+        IEnumerable<ISaveFailureListener>? saveFailureListeners = null) : this(fwdataLogger, cache, logger, projectLoader, mediaAdapter, config, saveFailureListeners)
     {
         lifetime.ApplicationStopping.Register(() =>
         {
@@ -81,13 +88,22 @@ public class FwDataFactory(
         var projectService = cache.GetOrCreate(key,
                 entry =>
                 {
+                    // Nobody would close it again, so an edit could be answered and then be lost with the process
+                    ObjectDisposedException.ThrowIf(_disposed, this);
                     entry.SlidingExpiration = CacheSlidingExpiration;
                     entry.RegisterPostEvictionCallback(OnLcmProjectCacheEviction);
                     DisposeEvicted(key);
                     logger.LogInformation("Loading project {ProjectFileName}", project.FileName);
                     var projectService = projectLoader.LoadCache(project);
                     logger.LogInformation("Project {ProjectFileName} loaded", project.FileName);
+                    if (GetLcmUi(projectService) is { } lcmUi) lcmUi.SaveFailed += error => OnSaveFailed(project, error);
                     _projectCacheKeys[key] = projectService;
+                    // Dispose sets it before it looks for projects, so it missed this one if it began during the load
+                    if (_disposed)
+                    {
+                        projectService.DisposeAfterEdit();
+                        ObjectDisposedException.ThrowIf(_disposed, this);
+                    }
                     return projectService;
                 });
         if (projectService is null)
@@ -121,7 +137,7 @@ public class FwDataFactory(
         {
             _projectCacheKeys.TryRemove(KeyValuePair.Create(key, lcmCache));
             if (lcmCache.IsDisposed) return;
-            lcmCache.Dispose();
+            DisposeCache(lcmCache, filePath);
         }
         logger.LogInformation("FW Data Project {ProjectFileName} disposed", filePath);
         GC.Collect();
@@ -135,7 +151,7 @@ public class FwDataFactory(
     private bool DisposeEvicted(string key)
     {
         if (!_projectCacheKeys.TryGetValue(key, out var evicted) || evicted.IsDisposed) return false;
-        evicted.Dispose();
+        DisposeCache(evicted, FilePathFromCacheKey(key));
         logger.LogInformation("FW Data Project {ProjectFileName} disposed", FilePathFromCacheKey(key));
         return true;
     }
@@ -143,6 +159,7 @@ public class FwDataFactory(
     public void Dispose()
     {
         logger.LogInformation("Closing all projects");
+        _disposed = true;
         //ensure a race condition doesn't cause us to dispose of a project that's already been disposed
         var projectCacheKeys = Interlocked.Exchange(ref _projectCacheKeys, new());
         foreach (var (key, tracked) in projectCacheKeys)
@@ -154,7 +171,7 @@ public class FwDataFactory(
                 foreach (var lcmCache in new[] { tracked, cache.Get<LcmCache>(key) })
                 {
                     if (lcmCache is null || lcmCache.IsDisposed) continue;
-                    lcmCache.Dispose(); //need to explicitly call dispose as that blocks, just removing from the cache does not block, meaning it will not finish disposing before the program exits.
+                    DisposeCache(lcmCache, FilePathFromCacheKey(key)); //need to explicitly call dispose as that blocks, just removing from the cache does not block, meaning it will not finish disposing before the program exits.
                     logger.LogInformation("FW Data Project {ProjectFileName} disposed", FilePathFromCacheKey(key));
                 }
                 cache.Remove(key);
@@ -171,6 +188,70 @@ public class FwDataFactory(
         {
             lock (Usage(project).Lock) CloseLocked(project);
         });
+    }
+
+    /// <summary>
+    /// Closes the project and throws if any of its changes were not written to disk.
+    /// <see cref="FwDataMiniLcmApi.Save"/> can't tell: it only queues the write, and closing is the only way to wait for it.
+    /// Unlike <see cref="CloseProjectAsync"/> this also closes during a shutdown, so that the caller can rely on the file.
+    /// </summary>
+    public async Task CloseSavedProjectAsync(FwDataProject project)
+    {
+        logger.LogInformation("Closing saved project {ProjectFileName}", project.FilePath);
+        await Task.Run(() =>
+        {
+            lock (Usage(project).Lock)
+            {
+                var lcmCache = cache.Get<LcmCache>(CacheKey(project));
+                if (lcmCache is null || lcmCache.IsDisposed)
+                    throw new FwDataSaveException(project, "the project was already closed");
+                var lcmUi = GetLcmUi(lcmCache);
+                CloseLocked(project);
+                if (lcmUi?.SaveError is { } error) throw new FwDataSaveException(project, error);
+            }
+        });
+    }
+
+    /// <summary>liblcm writes the file after the edit was answered, so nobody else would tell the user</summary>
+    private void OnSaveFailed(FwDataProject project, string error)
+    {
+        logger.LogError("Changes to FW Data Project {ProjectFileName} were not saved: {SaveError}", project.FilePath, error);
+        foreach (var listener in saveFailureListeners ?? [])
+        {
+            try
+            {
+                listener.SaveFailed(project);
+            }
+            catch (Exception e)
+            {
+                // liblcm would hang when the project is closed
+                logger.LogError(e, "Failed to report that FW Data Project {ProjectFileName} was not saved", project.FilePath);
+            }
+        }
+    }
+
+    private static LfLcmUi? GetLcmUi(LcmCache lcmCache) => lcmCache.ServiceLocator.GetInstance<ILcmUI>() as LfLcmUi;
+
+    /// <summary>
+    /// Disposes the cache, which waits until liblcm has written the last changes, and logs if a save failed.
+    /// </summary>
+    private void DisposeCache(LcmCache lcmCache, string filePath)
+    {
+        var lcmUi = GetLcmUi(lcmCache);
+        var services = lcmCache.ServiceLocator as IDisposable;
+        try
+        {
+            lcmCache.DisposeAfterEdit();
+        }
+        catch (Exception e)
+        {
+            // liblcm saves the writing systems first. If that throws, it hasn't waited for the last changes or unlocked
+            // the project, and disposing the cache again skips that part.
+            logger.LogError(e, "Failed to save the writing systems of FW Data Project {ProjectFileName}", filePath);
+            services?.Dispose();
+            lcmCache.DisposeAfterEdit();
+            lcmUi?.WritingSystemsNotSaved(e);
+        }
     }
 
     /// <summary>
@@ -218,7 +299,7 @@ public class FwDataFactory(
         // Dispose cache immediately so file locks are released before we return.
         // The caller assumes the project is ready to be opened somewhere else (e.g. in FieldWorks)
         // Dispose before Remove: the eviction callback then sees a disposed cache and skips its own dispose.
-        if (!lcmCache.IsDisposed) lcmCache.Dispose();
+        if (!lcmCache.IsDisposed) DisposeCache(lcmCache, project.FilePath);
         cache.Remove(cacheKey);
         return true;
     }

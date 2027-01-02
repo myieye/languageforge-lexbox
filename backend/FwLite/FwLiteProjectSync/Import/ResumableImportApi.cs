@@ -58,6 +58,10 @@ public partial class ResumableImportApi(IMiniLcmApi api) : IMiniLcmApi
     {
         return await HasCreated(complexFormType, _api.GetComplexFormTypes(), () => _api.CreateComplexFormType(complexFormType));
     }
+    async Task<VariantType> IMiniLcmWriteApi.CreateVariantType(VariantType variantType)
+    {
+        return await HasCreated(variantType, _api.GetVariantTypes(), () => _api.CreateVariantType(variantType));
+    }
     async Task<SemanticDomain> IMiniLcmWriteApi.CreateSemanticDomain(SemanticDomain semanticDomain)
     {
         return await HasCreated(semanticDomain, _api.GetSemanticDomains(), () => _api.CreateSemanticDomain(semanticDomain));
@@ -101,5 +105,11 @@ public partial class ResumableImportApi(IMiniLcmApi api) : IMiniLcmApi
         // Filter out entries, then call to Array so that if the LCM cache gets disposed during a long-running import, we already have the entries in memory.
         var list = await entries.Where(e => !cache.ContainsKey(e.Id.ToString())).ToArrayAsync();
         await _api.BulkCreateEntries(list.ToAsyncEnumerable());
+    }
+
+    async Task IMiniLcmWriteApi.CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        var cache = await EnsureCached(nameof(IMiniLcmWriteApi.CreateReversalEntries), _api.GetReversalEntries());
+        await _api.CreateReversalEntries([.. reversalEntries.Where(e => !cache.ContainsKey(e.Id.ToString()))]);
     }
 }

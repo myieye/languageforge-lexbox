@@ -9,8 +9,9 @@ public class MorphTypeValidator : AbstractValidator<MorphType>
     {
         RuleFor(s => s.Id).Must(BeCanonicalGuid).WithMessage((s) => $"Id {s.Id} is not a canonical morph-type Id. Custom morph types are not supported. ({s.Name} - {s.Kind})");
         RuleFor(m => m.DeletedAt).Null();
-        RuleFor(m => m.Name).NotNull().NotEmpty().WithMessage((m) => $"Name is required ({m.Kind} - {m.Id})");
-        RuleFor(m => m.Abbreviation).NotNull().NotEmpty().WithMessage((m) => $"Abbreviation is required ({m.Kind} - {m.Name} - {m.Id})");
+        // Not required: FLEx users can clear them
+        RuleFor(m => m.Name).NoEmptyValues(m => $"{m.Kind} - {m.Id}");
+        RuleFor(m => m.Abbreviation).NoEmptyValues(m => $"{m.Kind} - {m.Id}");
     }
 
     private bool BeCanonicalGuid(Guid id)

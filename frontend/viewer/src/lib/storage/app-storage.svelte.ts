@@ -24,8 +24,10 @@ export function useAppStorage(): AppStorage {
 
 export class AppStorage {
   readonly lastUrl: StorageProp;
+  readonly sidebarOpen: StorageProp;
 
   constructor(backend: IPreferencesService) {
     this.lastUrl = new StorageProp(PreferenceKey.AppLastUrl, backend);
+    this.sidebarOpen = new StorageProp(PreferenceKey.SidebarOpen, backend);
   }
 }

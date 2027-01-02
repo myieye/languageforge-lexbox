@@ -61,6 +61,7 @@ public static class FwLiteSharedKernel
         services.AddScoped<SyncService>();
         services.AddScoped<SyncResultsProcessor>();
         services.AddScoped<LocalSyncHost>();
+        services.AddScoped<LocalSyncMediaHost>();
         services.AddScoped<LocalSyncService>();
         services.AddScoped<FolderSyncService>();
         services.AddScoped<MediaCopier>();
@@ -78,8 +79,11 @@ public static class FwLiteSharedKernel
         services.TryAddKeyedSingleton<IKeepAwakePlatform, NoOpKeepAwakePlatform>(LocalSyncHosting.KeepAwakeKey);
         services.AddScoped<LocalSyncJoiner>();
         // a socket handler of our own also skips Android's handler, which refuses plain http to the host in release builds
-        services.AddHttpClient(LocalSyncJoiner.HttpClientName).ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
+        Func<IServiceProvider, HttpMessageHandler> localNetworkHandler = sp => new SocketsHttpHandler
         {
+            // straight to the device nearby: a proxy or a redirect could lead out of the local network
+            UseProxy = false,
+            AllowAutoRedirect = false,
             ConnectCallback = async (context, cancellationToken) =>
             {
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
@@ -95,7 +99,10 @@ public static class FwLiteSharedKernel
                     throw;
                 }
             },
-        });
+        };
+        services.AddHttpClient(LocalSyncJoiner.HttpClientName).ConfigurePrimaryHttpMessageHandler(localNetworkHandler);
+        // a file is a request for every piece of it, which would fill the log
+        services.AddHttpClient(LocalSyncJoiner.MediaHttpClientName).ConfigurePrimaryHttpMessageHandler(localNetworkHandler).RemoveAllLoggers();
         services.AddScoped<LocalSyncJoinSession>();
         // MAUI adds Android's; desktops already route local addresses
         services.TryAddSingleton<ILocalNetworkAccess, NoLocalNetworkAccess>();
@@ -104,11 +111,17 @@ public static class FwLiteSharedKernel
         services.AddSingleton<ILocalAuthorProvider, PreferencesLocalAuthorProvider>();
         services.AddScoped<ProjectServicesProvider>();
         services.AddSingleton<StartupProjectWarmup>();
+        services.AddSingleton<ProjectSaveQueue>();
+        services.AddSingleton<IHostedService>(s => s.GetRequiredService<ProjectSaveQueue>());
         services.AddScoped<IServerHttpClientProvider, LexboxOauthServerClientProvider>();
         services.AddSingleton<LexboxProjectChangeListener>();
         services.AddSingleton<LexboxProjectService>();
+        services.AddSingleton<LanguageCatalog>();
         services.AddSingleton<CombinedProjectsService>();
+        services.AddSingleton<ProjectDownloads>();
+        services.AddSingleton<OpenProjectService>();
         services.AddSingleton<GlobalEventBus>();
+        services.AddSingleton<ISaveFailureListener, SaveFailureNotifier>();
         services.AddSingleton<ProjectEventBus>();
         services.AddSingleton<MiniLcmApiNotifyWrapperFactory>();
         services.AddScoped<JsEventListener>();

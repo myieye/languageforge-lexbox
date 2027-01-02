@@ -8,7 +8,7 @@ import type {FwEventType} from './FwEventType';
 
 export interface IJsEventListener
 {
-	nextEventsAsync() : Promise<IFwEvent[]>;
+	nextEventsAsync(readNumber: number) : Promise<IFwEvent[]>;
 	lastEvent(type: FwEventType) : Promise<IFwEvent | undefined>;
 }
 /* eslint-enable */

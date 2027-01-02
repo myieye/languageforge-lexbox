@@ -13,6 +13,7 @@ declare module 'lexicon' {
   /* eslint-disable @typescript-eslint/no-shadow */
 
   export type IEntry = import('@dotnet-types').IEntry;
+  export type IMorphType = import('@dotnet-types').IMorphType;
   export type IMultiString = import('@dotnet-types').IMultiString;
   export type IPartOfSpeech = import('@dotnet-types').IPartOfSpeech;
   export type IProjectModel = import('@dotnet-types').IProjectModel;
@@ -33,6 +34,10 @@ declare module 'lexicon' {
    * while FW Lite is starting, and an FwData lexicon edited in FieldWorks reports nothing.
    */
   export interface LexiconEntriesChanged {
+    /**
+     * As a project's `lexicon.lexiconCode` setting holds it, so the two can be compared. Sent a
+     * second time with the code alone when settings from older versions mean this lexicon by it.
+     */
     lexiconCode: string;
     lexiconType: LexiconRef['type'];
     /** Entries added or edited, a change to one of their senses included. */
@@ -95,9 +100,14 @@ declare module 'lexicon' {
   /**
    * Reads and writes the lexical data of one lexicon at a time.
    *
+   * `lexiconCode` is what a project's `lexicon.lexiconCode` setting holds; pass it on unchanged. It
+   * is the lexicon's kind and code (`FwData:my-code` or `Harmony:my-code`), since a FieldWorks and
+   * an FW Lite lexicon can have the same code. Settings from older versions hold only the code,
+   * which means the FW Lite lexicon if there is one and the FieldWorks one otherwise.
+   *
    * Record-returning methods resolve `undefined` when the lexicon or record is missing and reject
    * only for backend faults or other unknown failures. `deleteEntry` is the exception: a missing
-   * lexicon rejects because there is no meaningful absence value to return.
+   * lexicon or entry rejects because there is no meaningful absence value to return.
    *
    * IDs are GUIDs minted by the lexicon; any other shape is treated as not found rather than as a
    * fault.
@@ -116,6 +126,16 @@ declare module 'lexicon' {
      *   lexicon's own order, or `undefined` when the lexicon is missing.
      */
     getWritingSystems(lexiconCode: string): Promise<IWritingSystems | undefined>;
+    /**
+     * The markers to put around a form, like the hyphen of a suffix. They can differ per lexicon.
+     *
+     * In each writing system, FW Lite's headword is the citation form as it is or, without one, the
+     * lexeme form between the `prefix` and `postfix` of the morph type whose `kind` is the entry's
+     * `morphType`.
+     *
+     * @returns Every morph type of the lexicon, or `undefined` when the lexicon is missing.
+     */
+    getMorphTypes(lexiconCode: string): Promise<IMorphType[] | undefined>;
     /**
      * @returns The created entry, including any IDs minted by the lexicon, or `undefined` when the
      *   lexicon is missing. Rejects when the backend refuses the entry.
@@ -200,7 +220,7 @@ declare module 'papi-shared-types' {
     ) => Promise<SuccessHolder>;
     /**
      * Downloads a remote project (resolves once its initial sync finishes) and selects it for the
-     * given project.
+     * given project. `lexiconCode` is the remote project's code, without a kind.
      */
     'lexicon.downloadAndSelectLexicon': (
       projectId: string,
@@ -213,8 +233,9 @@ declare module 'papi-shared-types' {
      * Local lexicons for the project the web view is bound to (resolved from its definition, never
      * prompting), filtered to that project's language when a real subset matches. `result.filtered`
      * reports whether that happened; `result.noMatch` is true when a language matched nothing.
-     * `all` skips the filter. `keepCodes` are codes to keep regardless of language (applied this
-     * session), on top of the project's current lexicon.
+     * `all` skips the filter. `keepCodes` are lexicons (kind and code) to keep regardless of
+     * language (applied this session), on top of the project's current lexicon. A FieldWorks and an
+     * FW Lite lexicon with the same code are two projects.
      */
     'lexicon.lexicons': (
       webViewId: string,
@@ -252,6 +273,7 @@ declare module 'papi-shared-types' {
 
   export interface ProjectSettingTypes {
     'lexicon.analysisLanguage': string;
+    /** The lexicon's kind and code; see `IEntryService`. Only the code if an older version saved it. */
     'lexicon.lexiconCode': string;
   }
 
@@ -260,6 +282,12 @@ declare module 'papi-shared-types' {
   }
 
   export interface NetworkEvents {
+    /**
+     * Emitted when the user signs in to or out of a Lexbox server, when a session expires, and each
+     * time FW Lite is connected to, since a change may have been missed. Tells the lexicon picker
+     * to read `lexicon.authServers` again.
+     */
+    'lexicon.onAuthenticationChanged': undefined;
     /**
      * Emitted when entries of a lexicon change, so that what was read through
      * `lexicon.entryService` can be read again.

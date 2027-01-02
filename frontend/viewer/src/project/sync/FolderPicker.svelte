@@ -48,7 +48,7 @@
   <Dialog.DialogContent>
     <form onsubmit={submit} class="contents">
       <Dialog.DialogHeader>
-        <Dialog.DialogTitle>{$t`Choose a folder`}</Dialog.DialogTitle>
+        <Dialog.DialogTitle>{$t`Select a folder`}</Dialog.DialogTitle>
       </Dialog.DialogHeader>
       <div class="flex flex-col gap-2">
         <Label for="folder-picker-path">{$t`Folder path`}</Label>

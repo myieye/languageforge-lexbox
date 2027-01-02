@@ -1,7 +1,7 @@
 <script lang="ts">
   import ProjectView from './ProjectView.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
-  import {onDestroy, onMount, untrack} from 'svelte';
+  import {onDestroy, onMount, tick, untrack} from 'svelte';
   import {DotnetService} from '$lib/dotnet-types';
   import {useProjectServicesProvider} from '$lib/services/service-provider';
   import {wrapInProxy} from '$lib/services/service-provider-dotnet';
@@ -13,6 +13,8 @@
     ISyncServiceJsInvokable
   } from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISyncServiceJsInvokable';
   import {initProjectContext} from '$project/project-context.svelte';
+  import {bringBackDrafts} from '$lib/entry-editor/kept-drafts';
+  import {forgetDeletion, forgetUnsavedOnDevice} from '$lib/open-project/unsaved-on-device';
   import {initProjectStorage} from '$lib/storage';
   import {useEventBus} from '$lib/services/event-bus';
   import type {IMediaFilesServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IMediaFilesServiceJsInvokable';
@@ -32,68 +34,77 @@
   const projectContext = initProjectContext();
   const code = untrack(() => _code);
   projectContext.projectCode = code;
+  projectContext.projectType = untrack(() => projectType);
   projectContext.inParatext = untrack(() => paratext);
-  // Before openCrdtProject (in onMount): opening triggers a sync that can change the role.
+  // Before openCrdtProject (below): opening triggers a sync that can change the role.
   projectContext.watchProjectRole(useEventBus());
 
   initProjectStorage(code);
 
 
-  let projectName = $state<string>(code);
   let projectScope: IProjectScope;
   let serviceLoaded = $state(false);
-  // e.g. the saved last page points at a project that was deleted
+  // e.g. the saved last page points at a project that was deleted, or another window deletes it while it's open here
   let notFound = $state(false);
   let destroyed = false;
+  let deleted = false;
+  if (untrack(() => projectType) === 'crdt') onDestroy(useEventBus().onProjectDeleted(code, () => {
+    // The editor saves unsaved text when it closes, which would only show a database error over the "not found" screen
+    deleted = true;
+    notFound = true;
+    // Another window can't see what is kept in this one. After the views are gone, as they keep it when they close or a tick later.
+    void tick().then(tick).then(() => forgetUnsavedOnDevice('crdt', code));
+  }));
   let endOpeningNotice: (() => void) | undefined;
+  // Not in onMount: rendering the project view first keeps a slow device busy, and .NET can open the project meanwhile
+  const opening = untrack(() => projectType) === 'crdt'
+    ? projectServicesProvider.openCrdtProject(code)
+    : projectServicesProvider.openFwDataProject(code);
   onMount(async () => {
     console.debug('ProjectView mounted');
     //the project view has its own loading UI
     markFirstScreenReady();
-    projectContext.projectCode = code;
-    projectContext.projectType = projectType;
     let openedScope: IProjectScope | undefined;
     if (projectType === 'crdt') {
       endOpeningNotice = showOpeningNotice();
       try {
-        const maybeProjectName = await projectServicesProvider.tryGetCrdtProjectName(code);
-        projectName = maybeProjectName ? maybeProjectName : code;
-        openedScope = await projectServicesProvider.openCrdtProject(code);
+        openedScope = await opening;
       } finally {
         endOpeningNotice();
       }
     } else {
-      projectName = code;
-      openedScope = await projectServicesProvider.openFwDataProject(code);
+      openedScope = await opening;
     }
     if (!openedScope) {
       notFound = true;
       return;
     }
     projectScope = openedScope;
+    if (projectType === 'crdt') forgetDeletion(code);
+    await bringBackDrafts(`${projectType}:${code}`, projectScope.projectData?.lastUserId);
     if (destroyed) {
       cleanup();
       return;
     }
     let historyService: IHistoryServiceJsInvokable | undefined = undefined;
     if (projectScope.historyService) {
-      historyService = wrapInProxy(projectScope.historyService, DotnetService.HistoryService);
+      historyService = wrapInProxy(projectScope.historyService, DotnetService.HistoryService, () => deleted);
     }
     let syncService: ISyncServiceJsInvokable | undefined = undefined;
     if (projectScope.syncService) {
-      syncService = wrapInProxy(projectScope.syncService, DotnetService.SyncService);
+      syncService = wrapInProxy(projectScope.syncService, DotnetService.SyncService, () => deleted);
     }
     let mediaFilesService: IMediaFilesServiceJsInvokable | undefined = undefined;
     if (projectScope.mediaFilesService) {
-      mediaFilesService = wrapInProxy(projectScope.mediaFilesService, DotnetService.MediaFilesService);
+      mediaFilesService = wrapInProxy(projectScope.mediaFilesService, DotnetService.MediaFilesService, () => deleted);
     }
-    const api = wrapInProxy(projectScope.miniLcm, DotnetService.MiniLcmApi);
+    const api = wrapInProxy(projectScope.miniLcm, DotnetService.MiniLcmApi, () => deleted);
     projectContext.setup({
       api,
       historyService,
       syncService,
       mediaFilesService,
-      projectName,
+      projectName: projectScope.projectName || code,
       projectCode: code,
       projectType,
       server: projectScope.server,
@@ -139,7 +150,7 @@
       <div class="font-medium">{$t`Project not found`}</div>
       <p class="text-sm text-muted-foreground">{$t`It may have been deleted from this device.`}</p>
       {#if !paratext}
-        <Button variant="outline" onclick={() => navigate('/')}>{$t`Go to home page`}</Button>
+        <Button variant="outline" onclick={() => navigate('/')}>{$t`Go to home screen`}</Button>
       {/if}
     </div>
   </div>

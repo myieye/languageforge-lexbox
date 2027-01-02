@@ -12,8 +12,10 @@
 
   let {
     entryMode = $bindable('simple'),
+    showListMode = true,
   }: {
     entryMode?: EntryListViewMode
+    showListMode?: boolean,
   } = $props();
 
   let open = $state(false);
@@ -21,11 +23,11 @@
 
 <ResponsivePopup bind:open>
   {#snippet trigger({props})}
-    <Button {...props} size="icon-xs" variant="ghost" icon="i-mdi-layers" />
+    <Button {...props} size="icon-xs" variant="ghost" icon="i-mdi-layers" aria-label={$t`View options`} title={$t`View options`} />
   {/snippet}
   <div class="space-y-3 md:space-y-4">
 
-    <div class="grid gap-2">
+    {#if showListMode}<div class="grid gap-2">
       <h3>{$t`List mode`}</h3>
       <Tabs.Root bind:value={entryMode} class="text-center">
         <Tabs.List class="w-full">
@@ -39,7 +41,7 @@
           </Tabs.Trigger>
         </Tabs.List>
       </Tabs.Root>
-    </div>
+    </div>{/if}
 
     <ViewPicker onClose={() => open = false} />
   </div>

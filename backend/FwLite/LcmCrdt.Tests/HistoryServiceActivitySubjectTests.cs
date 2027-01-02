@@ -52,6 +52,27 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
         activities.Should().Contain(a => a.Changes.Count == 1 && a.Changes[0].Info.EntryHeadword() == "nyumba" && a.Changes[0].Info.EntryHomographNumber() == 0 && a.Changes[0].Info.Sense == null);
     }
 
+    [Theory]
+    [InlineData(null, "first gloss")]
+    [InlineData("nyumba", null)]
+    public async Task ProjectActivity_ChangeInfo_ReviewMark_NamesAWordWithOnlyARecordingByItsMeaning(string? headword, string? expected)
+    {
+        var entryId = Guid.NewGuid();
+        var form = new MultiString { ["en-Zxxx-x-audio"] = "recording.wav" };
+        if (headword is not null) form["en"] = headword;
+        await DataModel.AddChange(ClientId, new CreateEntryChange(new Entry { Id = entryId, LexemeForm = form }), Meta());
+        await CreateSense(entryId, "later gloss", order: 3);
+        await CreateSense(entryId, null, order: 1);
+        await CreateSense(entryId, "first gloss", order: 2);
+        await DataModel.AddChange(ClientId, new SetReviewMarkChange(ReviewMark.IdFor(entryId), entryId, []), Meta());
+
+        var activities = await Service.ProjectActivity(0, 100, new ActivityQuery());
+
+        var info = activities.SelectMany(a => a.Changes).Single(c => c.Entity.Change is SetReviewMarkChange).Info;
+        info.EntryHeadword().Should().Be(headword);
+        info.Sense.Should().Be(expected is null ? null : new ActivitySenseName(expected, null));
+    }
+
     [Fact]
     public async Task ProjectActivity_ChangeInfo_AppliesMorphTypeMarkers()
     {
@@ -264,6 +285,32 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
     }
 
     [Fact]
+    public async Task ProjectActivity_ChangeInfo_NamesTheDefaultView_EvenAfterDelete()
+    {
+        var id = Guid.NewGuid();
+        await DataModel.AddChange(ClientId, new CreateCustomViewChange(id, new CustomView { Id = id, Name = "My View" }), Meta());
+        await DataModel.AddChange(ClientId, new SetViewAssignmentChange(ViewAssignment.EveryoneId, id.ToString()), Meta());
+        (await Target()).Should().Be("My View");
+        (await Target(take: 1)).Should().Be("My View", "the page doesn't have to hold the change that made the view");
+        (await Service.ProjectActivity(0, 1, new ActivityQuery())).Single().ChangeName.Should().Be("Set default view");
+        (await Service.ListActivityChangeTypes()).Should().Contain(t => t.Label == "Set default view");
+
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<CustomView>(id), Meta());
+        (await Target()).Should().Be("My View");
+
+        async Task<string?> Target(int take = 100) => (await Service.ProjectActivity(0, take, new ActivityQuery()))
+            .SelectMany(a => a.Changes).Single(c => c.Entity.Change is SetViewAssignmentChange).Info.Target?.Text;
+    }
+
+    [Theory, InlineData("FieldWorks"), InlineData("Later"), InlineData(null), InlineData("5f0c1f0e-7f39-4d5e-8a55-0d3f5a0c9b11")]
+    public async Task ProjectActivity_ChangeInfo_LeavesTheDefaultViewUnnamed_WhenItIsNoCustomView(string? viewId)
+    {
+        await DataModel.AddChange(ClientId, new SetViewAssignmentChange(ViewAssignment.EveryoneId, viewId), Meta());
+        (await Service.ProjectActivity(0, 100, new ActivityQuery()))
+            .SelectMany(a => a.Changes).Single(c => c.Entity.Change is SetViewAssignmentChange).Info.Target.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ProjectActivity_ChangeInfo_NamesPluginSubject_EvenAfterDelete()
     {
         var id = Guid.NewGuid();
@@ -345,7 +392,23 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
 
         activities.Should().Contain(a => a.Changes.Any(c => c.Entity.Change is JsonPatchChange<Sense>)
             && a.Changes[0].Info.SenseLabel() == "to flow fast"
-            && a.Changes[0].Info.SenseNumber() == 2);
+            && a.Changes[0].Info.SenseNumber() == "2");
+    }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_Subsense_IsNumberedBelowItsParent()
+    {
+        var entryId = await CreateEntry("run");
+        var parentId = await CreateSense(entryId, "move", 1);
+        var subsenseId = await CreateSense(entryId, "flee", 2);
+        await DataModel.AddChange(ClientId, new SetSenseParentChange(subsenseId, parentId), Meta());
+
+        var activities = await Service.ProjectActivity(0, 100, new ActivityQuery());
+
+        activities.Should().Contain(a => a.Changes[0].Entity.Change is SetSenseParentChange
+            && a.Changes[0].Info.EntryHeadword() == "run"
+            && a.Changes[0].Info.Sense!.Label == "flee"
+            && a.Changes[0].Info.SenseNumber() == "1.1");
     }
 
     [Fact]
@@ -400,7 +463,7 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
 
         activities.Should().Contain(a => a.Changes.Any(c => c.Entity.Change is CreateExampleSentenceChange)
             && a.Changes[0].Info.SenseLabel() == "to flow"
-            && a.Changes[0].Info.SenseNumber() == 2);
+            && a.Changes[0].Info.SenseNumber() == "2");
     }
 
     [Fact]
@@ -582,6 +645,37 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.TargetText() == "bird");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProjectActivity_ChangeInfo_NamesTheVariantAndWhatChanged(bool toSense)
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        Guid? senseId = toSense ? await CreateSense(mainId, gloss: "hue", order: 1.0) : null;
+        var (linkId, typeId) = (Guid.NewGuid(), Guid.NewGuid());
+        await DataModel.AddChange(ClientId, new CreateVariantTypeChange(typeId, new() { ["en"] = "Spelling" }), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new AddVariantTypeChange(linkId, typeId), Meta());
+        // Both are only left in snapshots then
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Variant>(linkId), Meta());
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<VariantType>(typeId), Meta());
+
+        var changes = (await Service.ProjectActivity(0, 100, new ActivityQuery())).SelectMany(a => a.Changes).ToArray();
+
+        ActivityChangeInfo InfoOf<T>() => changes.Single(c => c.Entity.Change is T).Info;
+        InfoOf<CreateVariantTypeChange>().ObjectName.Should().Be("Spelling");
+        InfoOf<AddVariantChange>().EntryHeadword().Should().Be("colour");
+        InfoOf<AddVariantChange>().TargetText().Should().Be("color");
+        InfoOf<AddVariantTypeChange>().EntryHeadword().Should().Be("colour");
+        InfoOf<AddVariantTypeChange>().TargetText().Should().Be("Spelling");
+        InfoOf<SIL.Harmony.Changes.DeleteChange<Variant>>().TargetText().Should().Be("color");
+
+        // Without the changes that made the words and the sense
+        var latest = (await Service.ProjectActivity(0, 2, new ActivityQuery())).SelectMany(a => a.Changes);
+        latest.Single(c => c.Entity.Change is SIL.Harmony.Changes.DeleteChange<Variant>).Info.TargetText().Should().Be("color");
+    }
+
     [Fact]
     public async Task ProjectActivity_ChangeInfo_NamesExampleSentenceSubject()
     {
@@ -656,6 +750,25 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.EntryHeadword() == "run" && a.Changes[0].Info.SenseLabel() == "to run"
             && a.Changes[0].Info.EntryId() == entryId
             && a.Changes[0].Info.TargetText() == "looks wrong");
+    }
+
+    // On a page with older changes too, those would already load the sense and entry
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_UserComment_NamesCommentedExample_WhenAloneOnAPage()
+    {
+        var entryId = await CreateEntry("run");
+        var senseId = await CreateSense(entryId, gloss: "to run", order: 1.0);
+        var exampleId = Guid.NewGuid();
+        await DataModel.AddChange(ClientId, new CreateExampleSentenceChange(new ExampleSentence { Id = exampleId, Order = 1 }, senseId), Meta());
+        var threadId = await AddCommentThread(exampleId, SubjectType.ExampleSentence);
+        await AddComment(threadId, "looks wrong");
+
+        var activity = (await Service.ProjectActivity(0, 1, new ActivityQuery())).Should().ContainSingle().Subject;
+
+        activity.Changes[0].Entity.Change.Should().BeOfType<CreateUserCommentChange>();
+        activity.Changes[0].Info.EntryId().Should().Be(entryId);
+        activity.Changes[0].Info.EntryHeadword().Should().Be("run");
+        activity.Changes[0].Info.SenseLabel().Should().Be("to run");
     }
 
     [Fact]
@@ -757,5 +870,70 @@ public class HistoryServiceActivitySubjectTests : HistoryServiceActivityTestsBas
             && a.Changes[0].Info.EntryHeadword() == "blackbird" && a.Changes[0].Info.EntryHomographNumber() == 0 && a.Changes[0].Info.Sense == null
             && a.Changes[0].Info.EntryId() == complexFormId
             && a.Changes[0].Info.TargetText() == "bird");
+    }
+
+    [Fact]
+    public async Task ProjectActivity_ChangeInfo_CustomFieldValue_NamesTheField_AlsoWhenDeleted()
+    {
+        CustomFieldDefinition[] fields =
+        [
+            .. new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence }.Select(c => new CustomFieldDefinition
+            {
+                Id = CustomFieldDefinition.MakeId(c, CustomFieldType.PlainMultiText, "Name"), Class = c, Type = CustomFieldType.PlainMultiText, Name = "Name", Label = "Label of " + c
+            })
+        ];
+        foreach (var field in fields) await Fixture.Api.CreateCustomFieldDefinition(field);
+        var entry = await Fixture.Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "run" },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = "to run" }, ExampleSentences = [new ExampleSentence { Id = Guid.NewGuid() }] }]
+        });
+        var sense = entry.Senses[0];
+        await Fixture.Api.SetCustomFieldTexts<Entry>(entry.Id, entry.Id, [new(fields[0].Id, "en", new RichString("text"))]);
+        await Fixture.Api.SetCustomFieldTexts<Sense>(entry.Id, sense.Id, [new(fields[1].Id, "en", new RichString("text"))]);
+        await Fixture.Api.SetCustomFieldTexts<ExampleSentence>(entry.Id, sense.ExampleSentences[0].Id, [new(fields[2].Id, "en", new RichString("text"))]);
+        await Fixture.Api.DeleteCustomFieldDefinition(fields[1].Id);
+
+        var activities = await Service.ProjectActivity(0, 4, new ActivityQuery());
+
+        activities.Select(a => (a.ChangeName, a.Changes[0].Info.EntryHeadword(), a.Changes[0].Info.SenseLabel(), a.Changes[0].Info.TargetText(), a.Changes[0].Info.ObjectName)).Should().Equal(
+            ("Delete custom field definition", null, null, null, "Label of LexSense"),
+            ("Edit example sentence custom field", "run", "to run", "Label of LexExampleSentence", null),
+            ("Edit sense custom field", "run", "to run", "Label of LexSense", null),
+            ("Edit entry custom field", "run", null, "Label of LexEntry", null));
+        (await Service.ListActivityChangeTypes()).Select(t => t.Label).Should().Contain(["Create custom field definition", "Edit sense custom field"]);
+    }
+
+    [Fact]
+    public async Task AMovedSense_NamesTheEntryItWasIn()
+    {
+        var (firstId, secondId, thirdId) = (await CreateEntry("first"), await CreateEntry("second"), await CreateEntry("third"));
+        var senseId = await CreateSense(firstId, "house", 1);
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, secondId, 1), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, thirdId, 1), Meta());
+        // The names are those of now, also of what is gone
+        await DataModel.AddChange(ClientId, new SIL.Harmony.Changes.DeleteChange<Entry>(firstId), Meta());
+
+        var moves = (await Service.ProjectActivity()).SelectMany(a => a.Changes).Where(c => c.Entity.Change is MoveSenseToEntryChange).Select(c => c.Info);
+
+        moves.Select(m => (m.Entry?.Headword, m.Target?.Text)).Should().Equal(("third", "second"), ("third", "first"));
+    }
+
+    [Fact]
+    public async Task AnEntryWithoutText_SaysWhetherItHasARecordingOrAPhoto()
+    {
+        var (recordedId, photoId, emptyId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await DataModel.AddChange(ClientId, new CreateEntryChange(new Entry { Id = recordedId, LexemeForm = new() { ["en-Zxxx-x-audio"] = "sil-media://example.org/1" } }), Meta());
+        await DataModel.AddChange(ClientId, new CreateEntryChange(new Entry { Id = photoId }), Meta());
+        await DataModel.AddChange(ClientId, new CreateSenseChange(new Sense { Id = Guid.NewGuid(), Pictures = [new Picture { Id = Guid.NewGuid() }] }, photoId), Meta());
+        await DataModel.AddChange(ClientId, new CreateEntryChange(new Entry { Id = emptyId }), Meta());
+        var writtenId = await CreateEntry("written");
+
+        var names = (await Service.ProjectActivity()).SelectMany(a => a.Changes).Select(c => c.Info.Entry).OfType<ActivityEntryName>().DistinctBy(e => e.Id).ToDictionary(e => e.Id, e => (e.HasRecording, e.HasPhoto));
+
+        names[recordedId].Should().Be((true, null));
+        names[photoId].Should().Be((null, true));
+        names[emptyId].Should().Be((null, null));
+        names[writtenId].Should().Be((null, null));
     }
 }

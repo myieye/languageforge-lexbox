@@ -1,0 +1,78 @@
+diff --git a/backend/FwLite/FwLiteProjectSync/MergeSync.cs b/backend/FwLite/FwLiteProjectSync/MergeSync.cs
+index f8696563a..ed12e4bdf 100644
+--- a/backend/FwLite/FwLiteProjectSync/MergeSync.cs
++++ b/backend/FwLite/FwLiteProjectSync/MergeSync.cs
+@@ -13,6 +13,8 @@ namespace FwLiteProjectSync;
+ /// </summary>
+ /// <param name="crdtApi">what the sync writes to, which records it in a dry run</param>
+ /// <param name="fwdataApi">the same for FieldWorks</param>
++internal static class Plant { public static readonly HashSet<int> On = [.. (Environment.GetEnvironmentVariable("PLANT391") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)]; public static bool Is(int n) => On.Contains(n); }
++
+ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmApi crdtApi, IMiniLcmApi fwdataApi, ILogger logger)
+ {
+     private static readonly MergedEntries _none = new(new Dictionary<Guid, Guid>(), new Dictionary<Guid, Guid>());
+@@ -108,6 +110,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+     /// </summary>
+     public async Task<(Entry[] Snapshot, Entry[] FwData)> WithWhatLiteChangedInMerged(Entry[] snapshot, Entry[] fwData)
+     {
++        if (Plant.Is(99)) return (snapshot, fwData);
+         var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms);
+         if (merges.IsEmpty) return (snapshot, fwData);
+         var now = await crdtApi.GetAllEntries().ToArrayAsync();
+@@ -115,7 +118,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+         var kept = now.Concat(snapshot).Where(e => merges.Entries.ContainsKey(e.Id) && e.Senses.Select(s => s.Id).Prepend(e.Id).Any(targetsOfLite.Contains))
+             .SelectMany(e => e.Senses.Select(s => s.Id).Prepend(e.Id)).Concat(targetsOfLite)
+             .Where(id => merges.Entries.ContainsKey(id) || merges.Senses.ContainsKey(id)).ToHashSet();
+-
++        if (Plant.Is(2)) kept = [];
+         var edited = await EditedInCrdt(snapshot, merges);
+         var editedMerges = await MergesOf(edited);
+         // What stays keeps its texts
+@@ -123,6 +126,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+         edited = [.. edited.Select(e => (kept.Contains(e.Id) ? entriesBefore[e.Id] : e) with { Senses = [.. e.Senses.Select(s => kept.Contains(s.Id) ? allSensesBefore[s.Id] : s)] })];
+         fwData = WithEditedTexts(snapshot, fwData, fwData, edited, merges, editedMerges, withCitationForms: true);
+ 
++        if (Plant.Is(98)) return (snapshot, fwData);
+         merges = new(merges.Entries.Where(m => !kept.Contains(m.Key)).ToDictionary(), merges.Senses.Where(m => !kept.Contains(m.Key)).ToDictionary());
+         (snapshot, fwData) = (Copy(snapshot), Copy(fwData));
+         // Without the contents, because those can have been in another one at the last sync. They stay where they are
+@@ -134,7 +138,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+         {
+             if (sensesBefore.FirstOrDefault(s => s.Id == sourceId) is not { } before || sensesNow.FirstOrDefault(s => s.Id == sourceId) is not { } source) continue;
+             var target = senses.First(s => s.Id == targetId);
+-            target.SemanticDomains = [.. target.SemanticDomains.UnionBy(source.SemanticDomains.ExceptBy(before.SemanticDomains.Select(d => d.Id), d => d.Id), d => d.Id)];
++            target.SemanticDomains = [.. target.SemanticDomains.UnionBy(source.SemanticDomains.ExceptBy(before.SemanticDomains.Where(_ => !Plant.Is(5)).Select(d => d.Id), d => d.Id), d => d.Id)];
+         }
+         return (snapshot, fwData);
+ 
+@@ -154,7 +158,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+             {
+                 var (parentBefore, parentInFwData) = (ParentOf(before, getId(item)), ParentOf(fwData, getId(item)));
+                 // FieldWorks moved or deleted it too, and that wins
+-                if (parentBefore?.Id != parentInFwData?.Id) continue;
++                if (!Plant.Is(1) && parentBefore?.Id != parentInFwData?.Id) continue;
+                 contents(source).Add(Take(parentBefore, item));
+                 contents(target).Add(Take(parentInFwData, item));
+             }
+@@ -162,10 +166,10 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+             {
+                 if (!parentNow.TryGetValue(getId(item), out var parentId) || parentId == sourceId) continue;
+                 // It would be deleted there with the rest
+-                if (Find(before, parentId) is not null && Find(fwData, parentId) is null) continue;
++                if (!Plant.Is(3) && Find(before, parentId) is not null && Find(fwData, parentId) is null) continue;
+                 Take(source, item);
+                 if (Find(before, targetId) is { } targetBefore) contents(targetBefore).Add(item);
+-                else Take(target, item);
++                else if (!Plant.Is(6)) Take(target, item);
+             }
+         }
+ 
+@@ -230,7 +234,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+             {
+                 var target = new MergedTexts.Target<Entry>(entriesBefore.GetValueOrDefault(entry.Id) ?? new(), mergedEntry, copy, editedEntry);
+                 Guid[] sources = [.. From(merges.Entries, entry.Id).Where(id => id != entry.Id && entriesBefore.ContainsKey(id))];
+-                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, withCitationForms);
++                isChanged |= MergedTexts.KeepFirstTexts([.. sources.Select(id => entriesBefore[id])], [.. sources.Where(id => HasMerged(editedMerges.Entries, entry.Id, [id])).Select(id => entriesBefore[id])], target, withCitationForms && !Plant.Is(4));
+             }
+             foreach (var sense in copy.Senses)
+             {

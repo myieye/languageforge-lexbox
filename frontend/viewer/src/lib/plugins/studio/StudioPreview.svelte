@@ -50,7 +50,7 @@
       previewEntry ??= entries[0];
     });
   });
-  const previewEntryLabel = $derived(previewEntry ? writingSystemService.firstHeadword(previewEntry) || $t`(no headword)` : $t`Pick an entry`);
+  const previewEntryLabel = $derived(previewEntry ? writingSystemService.firstHeadword(previewEntry) || $t`(no headword)` : $t`Select an entry`);
 </script>
 
 <div class="flex flex-wrap items-center gap-2 px-4 py-2 text-sm text-muted-foreground">

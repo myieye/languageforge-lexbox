@@ -1,3 +1,4 @@
+using LcmCrdt.Data;
 using SIL.Harmony.Config;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -224,9 +225,81 @@ public static class Json
         return guid?.ToString() ?? "";
     }
 
-    //see EntryFilterMapProvider.TranslationSeparator; char(31) is the same character
-    [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select (select group_concat(tsp.value->>'Text', '') from json_each(tr.value->'Text'->{1}->'Spans') as tsp) as t from json_each({0}) as tr) where t <> ''), '')", ServerSideOnly = true)]
-    public static string TranslationsPlainText(IEnumerable<Translation>? translations, string ws)
+    //One writing system, or several with spaces between: see EntryFilterMapProvider.WritingSystems.
+    //char(31) is EntryFilterMapProvider.TranslationSeparator
+    private const string IsOneOf = "instr(' ' || {1} || ' ', ' ' || v.key || ' ') > 0";
+
+    [Sql.Expression("(case when instr({1}, ' ') = 0 then {0}->>{1} else (select group_concat(nullif(v.value, ''), char(31)) from json_each({0}) as v where " + IsOneOf + ") end)", ServerSideOnly = true)]
+    public static string PlainText(MultiString? texts, string writingSystems)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    private const string PlainTextOfV = "(select group_concat(sp.value->>'Text', '') from json_each(v.value->'Spans') as sp)";
+
+    [Sql.Expression("(case when instr({1}, ' ') = 0 then (select group_concat(sp.value->>'Text', '') from json_each({0}->{1}->'Spans') as sp) else (select group_concat(nullif(" + PlainTextOfV + ", ''), char(31)) from json_each({0}) as v where " + IsOneOf + ") end)", ServerSideOnly = true)]
+    public static string PlainText(RichMultiString? texts, string writingSystems)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    //what char.IsWhiteSpace knows (trim() alone only knows the space), and TranslationSeparator
+    private const string WhiteSpace = "char(32,9,10,11,12,13,31,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288)";
+
+    //any depth: json_tree reads the text once, json_each in json_each again for every level.
+    //The atom of a translation's own "Text" is null, as that's an object
+    private const string SpanWithText = "json_tree({0}) as node where node.key = 'Text' and trim(node.atom, " + WhiteSpace + ") <> ''";
+
+    [Sql.Expression("trim({0}, " + WhiteSpace + ")", ServerSideOnly = true)]
+    public static string Trim(string? text)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    //null, not false: collections are compared with null
+    [Sql.Expression("(select 1 from " + SpanWithText + " limit 1)", ServerSideOnly = true, CanBeNull = true)]
+    public static int? HasTranslationOrNull(IEnumerable<Translation>? translations)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    [Sql.Expression("coalesce((select group_concat(nullif(" + PlainTextOfV + ", ''), char(31)) from json_each({0}) as tr, json_each(tr.value->'Text') as v where " + IsOneOf + "), '')", ServerSideOnly = true)]
+    public static string TranslationsPlainText(IEnumerable<Translation>? translations, string writingSystems)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    [Sql.Expression("exists (select 1 from " + SpanWithText + ")", ServerSideOnly = true, IsPredicate = true)]
+    public static bool HasPlainText(RichMultiString value)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    private const string TextEntryContains = "not (t.key like '%-zxxx-%' and (t.key like '%-audio' or t.key like '%-audio-%')) and "
+        + CustomSqliteFunctionInterceptor.ContainsFunction + "((select group_concat(s.value->>'Text', '') from json_each(t.value->'Spans') as s), {1}, {2})";
+
+    //any writing system but audio, see SqlHelpers.IsAudioWs
+    [Sql.Expression("exists (select 1 from json_each({0}) as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
+    internal static bool AnyTextContains(RichMultiString? text, string search, bool matchDiacritics)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    [Sql.Expression("exists (select 1 from json_each({0}->'Texts') as cf, json_each(cf.value) as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
+    internal static bool AnyCustomTextContains(CustomFieldValues? values, string search, bool matchDiacritics)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    [Sql.Expression("exists (select 1 from json_each({0}) as tr, json_each(tr.value->'Text') as t where " + TextEntryContains + ")", ServerSideOnly = true, IsPredicate = true)]
+    internal static bool AnyTranslationContains(IEnumerable<Translation>? translations, string search, bool matchDiacritics)
+    {
+        throw new NotImplementedException("only supported server side");
+    }
+
+    //see EntryFilterMapProvider.EntryCustomFields. A writing system with audio (WritingSystemId.IsAudio) gives only the separator
+    [Sql.Expression("coalesce((select group_concat(t, char(31)) from (select case when cf.key like '%-zxxx%-audio%' then char(31) else (select group_concat(cfs.value->>'Text', '') from json_each(cf.value->'Spans') as cfs) end as t from json_each({0}->'Texts'->{1}) as cf) where t <> ''), '')", ServerSideOnly = true)]
+    public static string CustomFieldPlainText(CustomFieldValues? values, string fieldId)
     {
         throw new NotImplementedException("only supported server side");
     }

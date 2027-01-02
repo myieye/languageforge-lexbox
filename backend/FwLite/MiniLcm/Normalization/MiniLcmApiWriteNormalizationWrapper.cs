@@ -33,7 +33,7 @@ public class MiniLcmApiWriteNormalizationWrapperFactory : IMiniLcmWrapperFactory
 ///   This prevents potential diff-noise caused by "before" being bad-data even though we expect it to always already be normalized (because we presumably served it).
 ///   Non-normalized data that is already persisted (before this wrapper was introduced) will be normalized by LibLcm. That's not something we want to fix here.
 /// - Properties that liblcm/FieldWorks does not NFD-normalize are passed through unchanged.
-///   Currently only WritingSystem properties.
+///   Currently only WritingSystem properties. A new writing system's code gets the capitals that FieldWorks gives it.
 /// - Each normalizer starts from the model's own Copy() (or `with` for records) and overwrites only the
 ///   text-bearing fields, so non-text fields — including any added later — are preserved automatically rather
 ///   than re-listed here. Copy() completeness is enforced by LcmCrdt.Tests.EntityCopyMethodTests.
@@ -53,10 +53,11 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #region WritingSystem
 
-    // Intentionally NOT normalized, because FieldWorks/LibLcm doesn't seem to either
+    // The text is intentionally NOT normalized, because FieldWorks/LibLcm doesn't seem to either.
+    // The code is: FieldWorks would change its capitals, and then the two sides wouldn't have the same one.
     public Task<WritingSystem> CreateWritingSystem(WritingSystem writingSystem, BetweenPosition<WritingSystemId?>? between = null)
     {
-        return _api.CreateWritingSystem(writingSystem, between);
+        return _api.CreateWritingSystem(writingSystem with { WsId = writingSystem.WsId.WithStandardCapitals() }, between);
     }
 
     public Task<WritingSystem> UpdateWritingSystem(WritingSystemId id, WritingSystemType type, UpdateObjectInput<WritingSystem> update)
@@ -233,6 +234,43 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
 
     #endregion
 
+    #region VariantType
+
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        return await _api.CreateVariantType(NormalizeVariantType(variantType));
+    }
+
+    public Task<VariantType> UpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        return _api.UpdateVariantType(id, NormalizePatch(update));
+    }
+
+    public async Task SubmitUpdateVariantType(Guid id, UpdateObjectInput<VariantType> update)
+    {
+        await _api.SubmitUpdateVariantType(id, NormalizePatch(update));
+    }
+
+    public async Task<VariantType> UpdateVariantType(VariantType before, VariantType after, IMiniLcmApi? api = null)
+    {
+        return await _api.UpdateVariantType(NormalizeVariantType(before), NormalizeVariantType(after), api);
+    }
+
+    public Task DeleteVariantType(Guid id)
+    {
+        return _api.DeleteVariantType(id);
+    }
+
+    private static VariantType NormalizeVariantType(VariantType variantType)
+    {
+        return variantType with
+        {
+            Name = StringNormalizer.Normalize(variantType.Name)
+        };
+    }
+
+    #endregion
+
     #region MorphType
 
     public async Task<MorphType> CreateMorphType(MorphType morphType)
@@ -282,14 +320,24 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     }
 
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api = null)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi? api, Entry? onlyIfStill)
     {
-        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api);
+        return await _api.UpdateEntry(NormalizeEntry(before), NormalizeEntry(after), api, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
     }
 
-    public Task DeleteEntry(Guid id)
+    public Task DeleteEntry(Guid id, Entry? onlyIfStill)
     {
-        return _api.DeleteEntry(id);
+        return _api.DeleteEntry(id, onlyIfStill is null ? null : NormalizeEntry(onlyIfStill));
+    }
+
+    public async Task<Entry> MergeEntries(Entry source, Entry target, Entry result, IReadOnlyDictionary<Guid, Guid>? combinedSenses = null, bool customTextsChosen = false)
+    {
+        return await _api.MergeEntries(NormalizeEntry(source), NormalizeEntry(target), NormalizeEntry(result), combinedSenses, customTextsChosen);
+    }
+
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
+    {
+        return _api.UndoMergeEntries(mergedEntryId);
     }
 
     public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent, BetweenPosition<ComplexFormComponent>? position = null)
@@ -357,7 +405,10 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
             Note = StringNormalizer.Normalize(entry.Note),
             Senses = [.. entry.Senses.Select(NormalizeSense)],
             Components = [.. entry.Components.Select(NormalizeComplexFormComponent)],
-            ComplexForms = [.. entry.ComplexForms.Select(NormalizeComplexFormComponent)]
+            ComplexForms = [.. entry.ComplexForms.Select(NormalizeComplexFormComponent)],
+            VariantOf = [.. entry.VariantOf.Select(NormalizeVariant)],
+            Variants = [.. entry.Variants.Select(NormalizeVariant)],
+            CustomFields = NormalizeCustomFields(entry.CustomFields)
         };
     }
 
@@ -367,6 +418,60 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         {
             ComplexFormHeadword = StringNormalizer.Normalize(cfc.ComplexFormHeadword),
             ComponentHeadword = StringNormalizer.Normalize(cfc.ComponentHeadword)
+        };
+    }
+
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
+    {
+        return _api.AddAllomorph(entryId, id, StringNormalizer.Normalize(form), morphType);
+    }
+
+    #endregion
+
+    #region Variant
+
+    public async Task<Variant> CreateVariant(Variant variant)
+    {
+        return await _api.CreateVariant(NormalizeVariant(variant));
+    }
+
+    public async Task SubmitCreateVariant(Variant variant)
+    {
+        await _api.SubmitCreateVariant(NormalizeVariant(variant));
+    }
+
+    public async Task<Variant> UpdateVariant(Variant before, Variant after, IMiniLcmApi? api = null)
+    {
+        return await _api.UpdateVariant(NormalizeVariant(before), NormalizeVariant(after), api);
+    }
+
+    public async Task SubmitUpdateVariant(Variant variant, UpdateObjectInput<Variant> update)
+    {
+        await _api.SubmitUpdateVariant(variant, NormalizePatch(update));
+    }
+
+    public Task DeleteVariant(Variant variant)
+    {
+        return _api.DeleteVariant(variant);
+    }
+
+    public Task AddVariantType(Variant variant, Guid variantTypeId)
+    {
+        return _api.AddVariantType(variant, variantTypeId);
+    }
+
+    public Task RemoveVariantType(Variant variant, Guid variantTypeId)
+    {
+        return _api.RemoveVariantType(variant, variantTypeId);
+    }
+
+    private static Variant NormalizeVariant(Variant variant)
+    {
+        return variant with
+        {
+            VariantHeadword = StringNormalizer.Normalize(variant.VariantHeadword),
+            MainHeadword = StringNormalizer.Normalize(variant.MainHeadword),
+            Comment = StringNormalizer.Normalize(variant.Comment)
         };
     }
 
@@ -434,6 +539,7 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         copy.SemanticDomains = [.. sense.SemanticDomains.Select(NormalizeSemanticDomain)];
         copy.Pictures = [.. sense.Pictures.Select(NormalizePicture)];
         copy.ExampleSentences = [.. sense.ExampleSentences.Select(NormalizeExampleSentence)];
+        copy.CustomFields = NormalizeCustomFields(sense.CustomFields);
         return copy;
     }
 
@@ -498,9 +604,13 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         var copy = example.Copy();
         copy.Sentence = StringNormalizer.Normalize(example.Sentence);
         copy.Translations = [.. example.Translations.Select(NormalizeTranslation)];
-        copy.Reference = StringNormalizer.Normalize(example.Reference);
+        copy.Reference = NormalizeReference(example.Reference);
+        copy.CustomFields = NormalizeCustomFields(example.CustomFields);
         return copy;
     }
+
+    /// <summary>One without text is no reference, as in FieldWorks</summary>
+    private static RichString? NormalizeReference(RichString? reference) => reference is { IsEmpty: false } ? StringNormalizer.Normalize(reference) : null;
 
     private static Translation NormalizeTranslation(Translation translation)
     {
@@ -518,6 +628,8 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
     {
         var copy = picture.Copy();
         copy.Caption = StringNormalizer.Normalize(picture.Caption);
+        // No validator refuses them, and FieldWorks stores none
+        foreach (var (ws, _) in picture.Caption.Where(c => c.Value.IsEmpty)) copy.Caption.Remove(ws);
         // Normalizing MediaUri might change the filename, we want to accept whatever FW Classic gives us even if it's wrong
         return copy;
     }
@@ -601,14 +713,39 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         return await _api.CreateCustomView(customView);
     }
 
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before = null)
     {
-        return await _api.UpdateCustomView(customView);
+        return await _api.UpdateCustomView(customView, before);
     }
 
     public Task DeleteCustomView(Guid id)
     {
         return _api.DeleteCustomView(id);
+    }
+
+    public Task SetDefaultView(string? viewId)
+    {
+        return _api.SetDefaultView(viewId);
+    }
+
+    #endregion
+
+    #region ReversalEntry
+
+    // Written by the sync only, which passes on what FieldWorks has
+    public Task CreateReversalEntries(IReadOnlyCollection<ReversalEntry> reversalEntries)
+    {
+        return _api.CreateReversalEntries(reversalEntries);
+    }
+
+    public Task UpdateReversalEntries(IReadOnlyCollection<(ReversalEntry Before, ReversalEntry After)> updates)
+    {
+        return _api.UpdateReversalEntries(updates);
+    }
+
+    public Task DeleteReversalEntries(IReadOnlyCollection<Guid> ids)
+    {
+        return _api.DeleteReversalEntries(ids);
     }
 
     #endregion
@@ -680,9 +817,14 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         return _api.MarkCommentThreadRead(threadId);
     }
 
-    public Task MarkAllCommentsRead()
+    public Task<Guid[]> MarkAllCommentsRead()
     {
         return _api.MarkAllCommentsRead();
+    }
+
+    public Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        return _api.MarkCommentsUnread(commentIds);
     }
 
     private static UserComment NormalizeUserComment(UserComment comment)
@@ -691,6 +833,20 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         {
             Text = StringNormalizer.Normalize(comment.Text)
         };
+    }
+
+    #endregion
+
+    #region Review
+
+    public Task<int> MarkReviewed(IReadOnlyCollection<CheckedEntry> entries)
+    {
+        return _api.MarkReviewed(entries);
+    }
+
+    public Task RemoveReviewMark(Guid entryId)
+    {
+        return _api.RemoveReviewMark(entryId);
     }
 
     #endregion
@@ -719,18 +875,29 @@ public partial class MiniLcmApiWriteNormalizationWrapper(IMiniLcmApi api) : IMin
         var normalizedPatch = new SystemTextJsonPatch.JsonPatchDocument<T>();
         foreach (var op in update.Patch.Operations)
         {
-            var normalizedValue = NormalizePatchValue(op.Value);
+            var normalizedValue = typeof(T) == typeof(ExampleSentence) && op is { Path: $"/{nameof(ExampleSentence.Reference)}", Value: RichString reference }
+                ? NormalizeReference(reference)
+                : NormalizePatchValue(op.Value);
+            // Such as /LexemeForm/en. Without text it is none, as when the whole object is saved
+            var removes = op.Op is "add" or "replace" && op.Path?.Count(c => c == '/') == 2 && HasNoText(normalizedValue);
             var normalizedOp = new SystemTextJsonPatch.Operations.Operation<T>
             {
-                Op = op.Op,
+                Op = removes ? "remove" : op.Op,
                 Path = op.Path,
                 From = op.From,
-                Value = normalizedValue,
+                Value = removes ? null : normalizedValue,
             };
             normalizedPatch.Operations.Add(normalizedOp);
         }
         return new UpdateObjectInput<T>(normalizedPatch);
     }
+
+    private static bool HasNoText(object? value) => value switch
+    {
+        string text => text.Length == 0 || StringNormalizer.IsOnlySpace(text),
+        RichString text => text.IsEmpty,
+        _ => false,
+    };
 
     [return: NotNullIfNotNull(nameof(value))]
     private static object? NormalizePatchValue(object? value)

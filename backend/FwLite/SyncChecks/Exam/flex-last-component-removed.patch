@@ -1,0 +1,14 @@
+Planted: when the last component of a complex form is removed, sync deletes the whole reference in FLEx, with the type and everything else in it.
+Test: FullyQualifiedName~ComplexFormTests.AllComponentsOfAComplexFormWithAType_RemovedInFwLite
+Finding: Damaged: LexEntryRef.(deleted)
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1387,6 +1387,7 @@
+         foreach (var entryRef in lexEntry.ComplexFormEntryRefs)
+         {
+             entryRef.ComponentLexemesRS.Remove(lexComponent);
++            if (entryRef.ComponentLexemesRS.Count == 0) { lexEntry.EntryRefsOS.Remove(entryRef); return; }
+         }
+         //not throwing to match CRDT behavior
+     }

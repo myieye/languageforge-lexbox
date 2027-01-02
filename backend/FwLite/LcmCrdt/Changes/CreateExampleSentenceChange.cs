@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
+using LcmCrdt.Changes.Merging;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
@@ -16,6 +17,11 @@ public class CreateExampleSentenceChange: CreateChange<ExampleSentence>, ISelfNa
         SenseId = senseId;
         Order = exampleSentence.Order;
         Sentence = exampleSentence.Sentence;
+        // only when authoring: replaying a stored change must give the same ids on every device
+        foreach (var translation in exampleSentence.Translations)
+        {
+            if (translation.Id == Guid.Empty) translation.Id = Guid.NewGuid();
+        }
         Translations = exampleSentence.Translations;
         Reference = exampleSentence.Reference;
     }
@@ -44,15 +50,17 @@ public class CreateExampleSentenceChange: CreateChange<ExampleSentence>, ISelfNa
             ? [MiniLcm.Models.Translation.FromMultiString(Translation)]
             : []);
 #pragma warning restore CS0618 // Type or member is obsolete
+        var senseId = await context.FollowMerges(SenseId, new MovedByMerge(EntityId, Order));
         return new ExampleSentence
         {
             Id = EntityId,
-            SenseId = SenseId,
+            SenseId = senseId,
             Order = Order,
             Sentence = Sentence ?? new(),
             Translations = translations,
             Reference = Reference,
-            DeletedAt = await context.IsObjectDeleted(SenseId) ? commit.DateTime : (DateTime?)null
+            CustomFields = await context.CustomFieldsBeforeDelete<ExampleSentence>(EntityId),
+            DeletedAt = await context.IsObjectDeleted(senseId) ? commit.DateTime : (DateTime?)null
         };
     }
 }

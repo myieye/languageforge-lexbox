@@ -1,6 +1,7 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {getErrorStack, processErrorIntoDetails, unifyErrorEvent} from './global-errors';
+import {AppNotification} from '$lib/notifications/notifications';
+import {getErrorStack, onErrorEvent, processErrorIntoDetails, unifyErrorEvent} from './global-errors';
 
 describe('processErrorIntoDetails', () => {
   it('splits a .NET error at the first stack frame', () => {
@@ -100,5 +101,37 @@ describe('getErrorStack', () => {
     const {detail} = processErrorIntoDetails(unified);
 
     expect(getErrorStack(unified, detail)).toBe('at FwLiteShared.Foo.Bar()');
+  });
+});
+
+describe('onErrorEvent', () => {
+  const notConnected = new Error(`Cannot send data if the connection is not in the 'Connected' State.`);
+  const connection = (state: 'lost' | 'restored') => window.dispatchEvent(new Event(`fwlite-connection-${state}`));
+
+  afterEach(() => {
+    connection('restored');
+    vi.restoreAllMocks();
+  });
+
+  it('leaves out calls that fail because the connection is lost, but no other error', () => {
+    const shown = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+
+    connection('lost');
+    onErrorEvent(notConnected);
+    expect(shown).not.toHaveBeenCalled();
+
+    onErrorEvent(new Error('Something else'));
+    expect(shown).toHaveBeenCalledTimes(1);
+
+    connection('restored');
+    onErrorEvent(notConnected);
+    expect(shown).toHaveBeenCalledTimes(2);
+  });
+  it('shows the sentence of a .NET error without its type, and keeps that for the copy button', () => {
+    const shown = vi.spyOn(AppNotification, 'error').mockReturnValue(() => {});
+
+    onErrorEvent(new Error('LcmCrdt.RemoteSync.CrdtSyncException: The sync failed.\n   at LcmCrdt.Foo.Bar()'));
+
+    expect(shown).toHaveBeenCalledWith('The sync failed.', expect.stringMatching(/^LcmCrdt\.RemoteSync\.CrdtSyncException\nat LcmCrdt\.Foo\.Bar\(\)/));
   });
 });

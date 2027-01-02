@@ -1,3 +1,4 @@
+using LexCore.Entities;
 using LexData;
 using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Core;
@@ -31,6 +32,11 @@ public class ProjectLookupService(LexBoxDbContext dbContext) : IProjectLookupSer
     public virtual async Task<bool> IsCrdtProject(Guid projectId)
     {
         return await dbContext.Set<ServerCommit>().AnyAsync(c => c.ProjectId == projectId);
+    }
+
+    public virtual async Task<bool> IsBeingReset(Guid projectId)
+    {
+        return await dbContext.Projects.AnyAsync(p => p.Id == projectId && p.ResetStatus != ResetStatus.None);
     }
 
     public virtual async Task<Guid?> GetProjectId(string projectCode)

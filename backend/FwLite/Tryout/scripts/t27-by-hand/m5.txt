@@ -1,0 +1,15 @@
+await B.goto('/project/lab/browse');await A.goto('/project/lab/browse');await sleep(6000);await api(A,'getWritingSystems');await api(B,'getWritingSystems');
+await x('A','B','A');lab('sync');await x('A','B');
+const T5=process.env.T5; const [sw,tw]=g.pair; const s=await E(B,sw),t=await E(B,tw); g.sid=s.id;g.did=t.id; g.V=Object.keys(s.lexemeForm)[0];
+// B merges s into t on the screen, joining the first meanings
+await B.goto(`/project/lab/merge?entryId=${t.id}&otherId=${s.id}`);await B.getByRole('button',{name:'Merge words'}).waitFor();await sleep(1500);
+await B.getByRole('button',{name:/Join with another meaning/}).first().click();await sleep(500);await B.getByRole('menuitem').or(B.getByRole('option')).first().click();await sleep(600);await shot(B,'n1');
+await B.getByRole('button',{name:'Merge words'}).click();await sleep(1800);
+// A offline
+await edit(A,sw,e=>{e.senses[0].gloss.fr='A fr of source';e.senses[0].definition.fr=rich('A def fr','fr').fr;e.note.fr={spans:[{text:'A note fr',ws:'fr'}]};e.customFields.texts[Object.keys(e.customFields.texts)[0]]={en:{spans:[{text:'A elder',ws:'en'}]}};});
+const id2=uid();await api(A,'createSense',s.id,{id:id2,entryId:s.id,gloss:{en:'A second meaning'},definition:{},semanticDomains:[],exampleSentences:[],pictures:[]});
+await api(A,'createExampleSentence',s.id,id2,{id:uid(),senseId:id2,sentence:{[V]:{spans:[{text:'A example',ws:V}]}},translations:[{id:uid(),text:rich('A transl')}]});
+await api(A,'createPicture',s.id,s.senses[0].id,{id:uid(),mediaUri:(await words('A')).flatMap(e=>e.senses).flatMap(s=>s.pictures)[0].mediaUri,caption:{en:{spans:[{text:'A pic',ws:'en'}]}}});
+await edit(A,tw,e=>{e.senses[0].gloss.en='A gloss of target'});
+await x('A','B','A');lab('sync');await x('A','B');lab('check');
+g.see=async d=>{for(const id of [sid,did])log(d,brief((await words(d)).find(e=>e.id===id)))};await see('A');await see('B');

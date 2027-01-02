@@ -30,6 +30,19 @@ function glossInput(dialog: Locator): Locator {
 const duplicatesSummary = /already exist/i;
 const newWordIndicator = /no similar (entries|words) found/i;
 
+/**
+ * The answer has no height until it has slid in, which takes a few drawn frames. WebKit on CI can need seconds for each,
+ * so only the answer itself has to come within the usual time.
+ */
+async function expectAnswer(dialog: Locator, answer: RegExp) {
+  const line = dialog.getByText(answer);
+  await expect(line).toBeAttached();
+  await line.evaluate(async element => {
+    while (element.getAnimations().length) await new Promise(requestAnimationFrame);
+  });
+  await expect(line).toBeVisible();
+}
+
 /** The duplicate strip's header — .first() because the jump pill repeats the message when the strip is out of view. */
 function stripSummary(dialog: Locator): Locator {
   return dialog.getByText(duplicatesSummary).first();
@@ -69,8 +82,36 @@ test.describe('New entry possible duplicates', () => {
 
     const dialog = await openNewEntryDialog(page);
     await lexemeInput(dialog).fill('zyzzyvazz');
-    await expect(dialog.getByText(newWordIndicator)).toBeVisible();
+    await expectAnswer(dialog, newWordIndicator);
     await expect(stripSummary(dialog)).toBeHidden();
+  });
+
+  test('a lost connection is not taken for a new word, and the check runs again afterwards', async ({page}) => {
+    const projectPage = new DemoProjectPage(page);
+    await projectPage.goto();
+    const connection = (state: 'lost' | 'restored') =>
+      page.evaluate((state) => window.dispatchEvent(new Event(`fwlite-connection-${state}`)), state);
+    // Blazor never settles a call made while the connection is lost
+    await page.evaluate(() => {
+      const api = window.__PLAYWRIGHT_UTILS__.demoApi;
+      const searchEntries = api.searchEntries.bind(api);
+      let lost = false;
+      window.addEventListener('fwlite-connection-lost', () => lost = true);
+      window.addEventListener('fwlite-connection-restored', () => lost = false);
+      api.searchEntries = (...args) => lost ? new Promise(() => {}) : searchEntries(...args);
+    });
+
+    const dialog = await openNewEntryDialog(page);
+    await lexemeInput(dialog).fill('zyzzyvazz');
+    await expectAnswer(dialog, newWordIndicator);
+
+    await connection('lost');
+    await lexemeInput(dialog).fill(existingLexeme);
+    await expectAnswer(dialog, /could not check for similar (entries|words)/i);
+    await expect(dialog.getByText(newWordIndicator)).toBeHidden();
+
+    await connection('restored');
+    await expect(stripSummary(dialog)).toBeVisible();
   });
 
   test('Enter inside the duplicate strip expands the row without creating the entry', async ({page}) => {
@@ -144,10 +185,7 @@ test.describe('New entry possible duplicates', () => {
     await expect(dialog.getByText(/similar (gloss|meaning)/i).first()).toBeVisible();
   });
 
-  test('an out-of-view duplicate strip surfaces a jump pill', async ({page, browserName}) => {
-    // In WebKit the IntersectionObserver that dismisses the pill doesn't report the widget as
-    // intersecting after the smooth scroll settles, so the pill lingers. Tracked in #2678.
-    test.skip(browserName === 'webkit', 'WebKit jump-pill IntersectionObserver after smooth scroll — see #2678');
+  test('an out-of-view duplicate strip surfaces a jump pill', async ({page}) => {
     // small viewport so the duplicate strip (below the editor grid) starts outside the dialog's scroll view
     await page.setViewportSize({width: 1024, height: 560});
     const projectPage = new DemoProjectPage(page);
@@ -161,6 +199,8 @@ test.describe('New entry possible duplicates', () => {
     await expect(pill).toBeVisible();
     await expect(duplicateRows(dialog).first()).not.toBeInViewport();
     await pill.click();
+    // names the fault if the scroll never starts, as it once didn't in WebKit
+    await expect.poll(() => dialog.evaluate((el) => el.querySelector('.overflow-y-auto')!.scrollTop), 'the dialog should scroll').toBeGreaterThan(0);
 
     // jumping scrolls the strip into view, which dismisses the pill and shows the match rows
     await expect(duplicateRows(dialog).first()).toBeInViewport();

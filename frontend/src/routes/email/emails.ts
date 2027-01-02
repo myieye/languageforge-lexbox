@@ -7,6 +7,7 @@ import JoinFwLiteBetaRequest from '$lib/email/JoinFwLiteBetaRequest.svelte';
 import CreateProjectRequest from '$lib/email/CreateProjectRequest.svelte';
 import type {CreateProjectInput} from '$lib/gql/generated/graphql';
 import ApproveProjectRequest from '$lib/email/ApproveProjectRequest.svelte';
+import PeopleWaiting from '$lib/email/PeopleWaiting.svelte';
 import UserAdded from '$lib/email/UserAdded.svelte';
 import CreateAccountRequestOrg from '$lib/email/CreateAccountRequestOrg.svelte';
 import CreateAccountRequestProject from '$lib/email/CreateAccountRequestProject.svelte';
@@ -24,6 +25,7 @@ export const enum EmailTemplate {
     ApproveProjectRequest = 'APPROVE_PROJECT_REQUEST',
     JoinFwLiteBetaRequest = 'JOIN_FW_LITE_BETA_REQUEST',
     UserAdded = 'USER_ADDED',
+    PeopleWaiting = 'PEOPLE_WAITING',
 }
 
 export const componentMap = {
@@ -38,6 +40,7 @@ export const componentMap = {
     [EmailTemplate.ApproveProjectRequest]: ApproveProjectRequest,
     [EmailTemplate.JoinFwLiteBetaRequest]: JoinFwLiteBetaRequest,
     [EmailTemplate.UserAdded]: UserAdded,
+    [EmailTemplate.PeopleWaiting]: PeopleWaiting,
 } satisfies Record<EmailTemplate, Component<never>>;
 // Note: Foo<never> means "Foo<T> but I don't care what T is" and is apparently preferred over Foo<any> in modern Typescript
 
@@ -100,6 +103,12 @@ interface UserAddedProps extends EmailTemplatePropsBase<EmailTemplate.UserAdded>
   projectCode: string;
 }
 
+interface PeopleWaitingProps extends EmailTemplatePropsBase<EmailTemplate.PeopleWaiting> {
+  projectName: string;
+  projectCode: string;
+  count: number;
+}
+
 interface JoinFwLiteBetaRequestProps extends EmailTemplatePropsBase<EmailTemplate.JoinFwLiteBetaRequest> {
   name: string;
   email: string;
@@ -115,5 +124,6 @@ export type EmailTemplateProps =
     | CreateProjectProps
     | ApproveProjectProps
     | UserAddedProps
+    | PeopleWaitingProps
     | JoinFwLiteBetaRequestProps
     | EmailTemplatePropsBase<EmailTemplate>;

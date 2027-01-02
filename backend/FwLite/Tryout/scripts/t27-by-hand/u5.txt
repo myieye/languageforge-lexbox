@@ -1,0 +1,7 @@
+const t=(await words('A')).find(e=>e.id===did);
+await api(A,'createExampleSentence',did,t.senses[0].id,{id:uid(),senseId:t.senses[0].id,sentence:{[V]:{spans:[{text:'after merge A',ws:V}]}},translations:[]});
+const f=structuredClone(t);f.senses[0].gloss.fr='A new fr';f.note.en=rich('A new note').en;f.senses.find(s=>s.gloss.en==='A second meaning').definition=rich('second def');await api(A,'updateEntry',t,f);
+const pic=t.senses[0].pictures.find(p=>p.caption.en?.spans?.[0]?.text==='A pic');if(pic)await api(A,'updatePicture',did,t.senses[0].id,pic,{...pic,caption:rich('A pic after')});
+await open(B,did);await openMenu(B,/History/);await sleep(1500);await shot(B,'n2');await txt(B,500,'[role=dialog] >> nth=-1');
+await B.getByRole('dialog').getByRole('button',{name:'Undo merge'}).click();await sleep(1500);await shot(B,'n3');
+await x('B','A','B');await see('A');log('same',JSON.stringify(await words('A'))===JSON.stringify(await words('B')));lab('sync');await x('A','B');lab('check');lab('replay','A');

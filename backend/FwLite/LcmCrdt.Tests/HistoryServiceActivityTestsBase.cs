@@ -5,7 +5,9 @@ using LcmCrdt.Utils;
 using Microsoft.EntityFrameworkCore;
 using MiniLcm.Tests.AutoFakerHelpers;
 using SIL.Harmony.Core;
+using SIL.Harmony.Db;
 using Soenneker.Utils.AutoBogus;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests;
 
@@ -122,6 +124,22 @@ public abstract class HistoryServiceActivityTestsBase : IAsyncLifetime, IAsyncDi
         }), metadata);
     }
 
+    protected static JsonPatchChange<Entry> RenameChange(Guid entryId, string headword)
+    {
+        var rename = new JsonPatchDocument<Entry>();
+        rename.Replace(e => e.LexemeForm["en"], headword);
+        return new JsonPatchChange<Entry>(entryId, rename);
+    }
+
+    /// <summary>the commits that changed the entity, oldest first</summary>
+    protected IQueryable<Commit> CommitsOf(Guid entityId)
+    {
+        ICrdtDbContext db = Fixture.DbContext;
+        return db.Commits.AsNoTracking()
+            .Where(c => c.ChangeEntities.Any(ce => ce.EntityId == entityId))
+            .DefaultOrder();
+    }
+
     protected async Task SetSyncDate(Guid commitId, DateTimeOffset syncDate)
     {
         var db = _fixture.DbContext;
@@ -139,7 +157,7 @@ internal static class ActivityChangeInfoTestExtensions
     public static string? EntryHeadword(this ActivityChangeInfo info) => info.Entry?.Headword;
     public static int? EntryHomographNumber(this ActivityChangeInfo info) => info.Entry?.HomographNumber;
     public static string? SenseLabel(this ActivityChangeInfo info) => info.Sense?.Label;
-    public static int? SenseNumber(this ActivityChangeInfo info) => info.Sense?.Number;
+    public static string? SenseNumber(this ActivityChangeInfo info) => info.Sense?.Number;
     public static string? TargetText(this ActivityChangeInfo info) => info.Target?.Text;
     public static int? TargetHomographNumber(this ActivityChangeInfo info) => info.Target?.HomographNumber;
 }

@@ -6,6 +6,7 @@
   import {entityConfig} from '$lib/views/entity-config';
   import {tvt} from '$lib/views/view-text';
   import {cn} from '$lib/utils';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import {asString, useWritingSystemService} from '$project/data';
   import {t} from 'svelte-i18n-lingui';
   import DiffRichText from './DiffRichText.svelte';
@@ -15,6 +16,7 @@
   import DiffNoVisibleChanges from './DiffNoVisibleChanges.svelte';
   import {exampleAnchor} from './anchor-text';
   import DiffCollapsed from './DiffCollapsed.svelte';
+  import DiffCustomFields from './DiffCustomFields.svelte';
   import {provideDiffFocus} from './diff-focus.svelte';
   import {changedFieldIds, changesOnly, showChangedFields, type DiffMode} from './changed-fields';
   import {exampleCompareAs} from './compare-as';
@@ -84,9 +86,11 @@
     <Editor.Field.Title name={$tvt(entityConfig.example.reference.label)} helpId={entityConfig.example.reference.helpId} />
     <Editor.Field.Body>
       <DiffShell>
-        <DiffText before={asString(before?.reference)} after={asString(after?.reference)} />
+        <DiffText before={asString(before?.reference)} after={asString(after?.reference)} dir={directionFor(writingSystemService.defaultAnalysis)} />
       </DiffShell>
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <DiffCustomFields fields={exampleFields} {before} {after} />
 </Editor.SubGrid>
 <DiffCollapsed focus={diffFocus} unchanged={focus.unchanged} />

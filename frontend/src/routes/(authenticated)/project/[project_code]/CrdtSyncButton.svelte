@@ -10,6 +10,7 @@
   import {Modal} from '$lib/components/modals';
   import {NewTabLinkMarkdown} from '$lib/components/Markdown';
   import {Duration} from '$lib/util/time';
+  import {syncErrorForUser} from './sync-error';
 
   interface Props {
     project: Project;
@@ -18,7 +19,7 @@
   }
 
   const { project, isEmpty, canManageProject }: Props = $props();
-  type SyncResult = { crdtChanges: number; fwdataChanges: number };
+  type SyncResult = { crdtChanges: number; fwdataChanges: number; refusedMerges?: number };
   type SyncJobResult = { status: string; error?: string; syncResult?: SyncResult };
 
   const { notifySuccess, notifyWarning } = useNotifications();
@@ -42,16 +43,18 @@
         }
         await _refreshProjectRepoInfo(project.code);
         if (syncResults.syncResult) {
+          const { fwdataChanges, crdtChanges, refusedMerges } = syncResults.syncResult;
           notifySuccess(
             $t('project.crdt.sync_result', {
-              fwdataChanges: $number(syncResults.syncResult.fwdataChanges),
-              crdtChanges: $number(syncResults.syncResult.crdtChanges),
+              fwdataChanges: $number(fwdataChanges),
+              crdtChanges: $number(crdtChanges),
             }),
             Duration.Persistent,
           );
+          if (refusedMerges) notifyWarning($t('project.crdt.refused_merges', { count: refusedMerges }), Duration.Persistent);
           done = true;
         } else if (syncResults.error) {
-          return syncResults.error;
+          return errorForUser(syncResults);
         }
         return;
       }
@@ -62,6 +65,13 @@
     } finally {
       syncing = false;
     }
+  }
+
+  function errorForUser({ status, error }: SyncJobResult): string {
+    const message = syncErrorForUser(status, error!);
+    if (message) return message;
+    console.error(error);
+    return $t('project.crdt.sync_failed');
   }
 
   async function extractErrorMessage(response: Response): Promise<string> {

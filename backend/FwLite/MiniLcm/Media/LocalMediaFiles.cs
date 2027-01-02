@@ -53,21 +53,37 @@ public static class LocalMediaFiles
     /// The files among <paramref name="targetPath"/> and its taken "name-1.ext", "name-2.ext"…
     /// whose content equals <paramref name="sourcePath"/>, i.e. earlier saves of the same file.
     /// </summary>
-    public static IEnumerable<string> ExistingCopies(string sourcePath, string targetPath)
+    /// <param name="ownedPaths">from <see cref="PathSet"/>, see <see cref="MoveToFreePath"/></param>
+    public static IEnumerable<string> ExistingCopies(string sourcePath, string targetPath, HashSet<string> ownedPaths)
     {
-        return Candidates(targetPath).Select(ExistingSpelling).TakeWhile(existing => existing is not null).OfType<string>()
+        return Candidates(targetPath)
+            .Select(candidate => (Existing: ExistingSpelling(candidate), Owned: ownedPaths.Contains(Comparable(candidate))))
+            .TakeWhile(candidate => candidate.Existing is not null || candidate.Owned)
+            .Select(candidate => candidate.Existing).OfType<string>()
             .Where(existing => ContentEquals(sourcePath, existing));
     }
+
+    /// <summary>
+    /// LCM stores NFD paths, and two names that differ only in case are the same file on Windows and macOS.
+    /// </summary>
+    public static HashSet<string> PathSet(IEnumerable<string> paths) =>
+        paths.Select(Comparable).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static string Comparable(string path) => Path.GetFullPath(path).Normalize(NormalizationForm.FormC);
 
     /// <summary>
     /// Moves <paramref name="sourcePath"/> to <paramref name="targetPath"/>, or to the first free
     /// "name-1.ext", "name-2.ext"… beside it. Never overwrites, even if another save claims the
     /// same name concurrently.
     /// </summary>
+    /// <param name="ownedPaths">
+    /// From <see cref="PathSet"/>: paths that already belong to other media, so they aren't free even if their file is missing.
+    /// </param>
     /// <returns>The path the file was moved to.</returns>
-    public static string MoveToFreePath(string sourcePath, string targetPath)
+    public static string MoveToFreePath(string sourcePath, string targetPath, HashSet<string> ownedPaths)
     {
-        return Candidates(targetPath).First(candidate => TryMove(sourcePath, candidate));
+        return Candidates(targetPath)
+            .First(candidate => !ownedPaths.Contains(Comparable(candidate)) && TryMove(sourcePath, candidate));
     }
 
     private static bool TryMove(string sourcePath, string targetPath)

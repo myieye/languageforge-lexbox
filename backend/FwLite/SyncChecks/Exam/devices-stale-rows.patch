@@ -1,0 +1,17 @@
+Made up: when a late commit takes back what a later one did to an object that neither names, the object's row stays in the app's tables as it was.
+Test: FullyQualifiedName~DevicesWithTheSameCommits_AreEqual
+Finding: DevicesDiffer: Table ExampleSentence (on one side only)
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs b/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs
+index 790335d42..2ef89e94b 100644
+--- a/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs
++++ b/backend/harmony/src/SIL.Harmony/SnapshotReplay.cs
+@@ -84,7 +84,7 @@ internal class SnapshotReplay(IOptions<HarmonyConfig> config, ILogger<SnapshotWo
+         await PreloadTouched(baseline, commitsToApply);
+         var replay = await SnapshotWorker.ComputeNewSnapshotsAndCheckpoints(baseline, commitsToApply, Config, logger, policy);
+         var staleRows = await RowsTheReplayLeftStale(baseline, rewoundIds, rewoundRoots, replay);
+-        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, staleRows, PreBatchSnapshots(replay, rewound));
++        await repo.AddSnapshots(replay.Snapshots, replay.CheckpointFlags, null, PreBatchSnapshots(replay, rewound));
+         await repo.RememberSkipped(replay.FirstSkipped);
+     }
+ 

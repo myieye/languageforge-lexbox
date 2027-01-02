@@ -52,6 +52,7 @@ public class TranslationChangeDeserializationTests
         change.Should().NotBeNull();
         var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
         mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+        mockContext.Setup(c => c.GetSnapshot(It.IsAny<Guid>())).ReturnsAsync((SIL.Harmony.Core.IObjectSnapshot?)null);
 
         // act
         var adapter = await change.NewEntity(null!, mockContext.Object);
@@ -83,10 +84,29 @@ public class TranslationChangeDeserializationTests
 
         var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
         mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+        mockContext.Setup(c => c.GetSnapshot(It.IsAny<Guid>())).ReturnsAsync((SIL.Harmony.Core.IObjectSnapshot?)null);
         var exampleSentence = await ((CreateExampleSentenceChange)roundTripped).NewEntity(null!, mockContext.Object);
         var translation = exampleSentence.Translations.Should().ContainSingle().Subject;
         translation.Id.Should().Be(translationId);
         translation.Text["en"].Should().BeEquivalentTo(new RichString("translation", "en"));
+    }
+
+    [Fact]
+    public async Task StoredCreateExampleChange_ReplaysAnEmptyTranslationIdUnchanged()
+    {
+        // older versions stored empty ids; giving them one on replay would make devices differ
+        var stored = JsonSerializer.Serialize<IChange>(new CreateExampleSentenceChange(new ExampleSentence { Id = Guid.NewGuid() }, Guid.NewGuid())
+        {
+            Translations = [new Translation { Text = { ["en"] = new RichString("translation", "en") } }]
+        }, _options);
+        var mockContext = new Mock<IChangeContext>(MockBehavior.Strict);
+        mockContext.Setup(c => c.IsObjectDeleted(It.IsAny<Guid>())).ReturnsAsync(false);
+        mockContext.Setup(c => c.GetSnapshot(It.IsAny<Guid>())).ReturnsAsync((SIL.Harmony.Core.IObjectSnapshot?)null);
+
+        var change = JsonSerializer.Deserialize<IChange>(stored, _options).Should().BeOfType<CreateExampleSentenceChange>().Subject;
+        var exampleSentence = await change.NewEntity(null!, mockContext.Object);
+
+        exampleSentence.Translations.Should().ContainSingle().Which.Id.Should().Be(Guid.Empty);
     }
 
     private const string JsonPatchTranslationAdd = /*lang=json,strict*/ """

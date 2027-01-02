@@ -82,9 +82,11 @@ A subject may have many comment threads. There is no uniqueness constraint on `(
 _Avoid_: One thread per entry/sense/example (not a v1 rule)
 
 **Subject deletion**:
-When a subject is soft-deleted, its comment threads are soft-deleted via Harmony reference cascade, and their comments are soft-deleted in turn. Threads do not survive as orphans.
-_Future_: If subject merge were supported, comments would move with the subject; out of scope for v1.
-_Avoid_: Orphan threads on deleted subjects
+A comment thread outlives its subject: `SubjectId` isn't a Harmony reference, so nothing cascades. A thread about a deleted sense or example stays with the entry its subject was in last (`CommentSubjectQueries`), and is shown there as being about something deleted. Threads of a deleted entry are hidden and not counted as unread until it is restored. A moved sense or example takes its threads along.
+_Avoid_: Closing or deleting threads because their subject is gone
+
+**Entry of a thread**:
+The entry that shows, counts and is filtered by the thread: the subject itself, or the entry of its sense or example.
 
 **PreviousCommentId**:
 The comment the author had seen when writing this reply. Used to detect parallel forks under sync — not the sole source of display order.
@@ -103,6 +105,7 @@ _Avoid_: Assuming FwData parity, LF import as sync
 
 **Read status**:
 Per-device, non-synced seen-comment records keyed by `CommentId`. Account switching on the same OS user is out of scope; project data is already per OS user.
+Comments that come with a download start read; ones that arrive in later syncs start unread.
 _Avoid_: Per-user read sync, cross-device read continuity
 
 **Open thread (read side effect)**:

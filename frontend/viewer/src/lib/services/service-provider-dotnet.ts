@@ -2,6 +2,8 @@
 import './service-declaration';
 //do not import as a value, we need to use the object defined on window
 import type {DotNet} from '@microsoft/dotnet-js-interop';
+import {untrack} from 'svelte';
+import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
 import {type LexboxServiceRegistry, SERVICE_KEYS, type ServiceKey} from './service-provider';
 
 declare global {
@@ -53,7 +55,10 @@ export class DotNetServiceProvider {
   }
 }
 
-export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObject, serviceName: K): LexboxServiceRegistry[K] {
+/**
+ * @param isGone Once true, calls never settle and don't reach .NET: whoever makes them is about to be torn down.
+ */
+export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObject, serviceName: K, isGone?: () => boolean): LexboxServiceRegistry[K] {
   return new Proxy(dotnetObject, {
     get(target: DotNet.DotNetObject, prop: unknown) {
       if (typeof prop !== 'string') return undefined;
@@ -63,12 +68,13 @@ export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObj
       if (prop === 'then') return undefined;
       const dotnetMethodName = uppercaseFirstLetter(prop);
       return async function proxyHandler(...args: unknown[]) {
-        console.debug(`[Dotnet Proxy] Calling ${serviceName} method ${dotnetMethodName}`, args);
+        if (isGone?.()) return new Promise(() => {});
+        console.debug(`[Dotnet Proxy] Calling ${serviceName} method ${dotnetMethodName}`, ...forConsole(args));
         args = transformArgs(args);
         try {
           let result = await target.invokeMethodAsync(dotnetMethodName, ...args);
           if (result === null) result = undefined;//ensure that if the return is null rewrite it to undefined to match the contract
-          console.debug(`[Dotnet Proxy] ${serviceName} method ${dotnetMethodName} returned`, result);
+          console.debug(`[Dotnet Proxy] ${serviceName} method ${dotnetMethodName} returned`, ...forConsole(result));
           return result;
         } catch (error) {
           console.error(`[Dotnet Proxy] ${serviceName} method ${dotnetMethodName} failed`, error);
@@ -77,6 +83,11 @@ export function wrapInProxy<K extends ServiceKey>(dotnetObject: DotNet.DotNetObj
       };
     },
   }) as unknown as LexboxServiceRegistry[K];
+}
+
+/** Chromium keeps the last 1,000 messages with everything in them, also when nobody ever opens the console. */
+function forConsole(value: unknown): unknown[] {
+  return import.meta.env.DEV || untrack(() => featureFlags.isDev) ? [value] : [];
 }
 
 function uppercaseFirstLetter(str: string): string {

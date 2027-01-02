@@ -12,13 +12,15 @@ in with their own accounts. Teams should not share one login.
 | --- | --- | --- | --- |
 | **Manager** | See the project; manage members, name, description and settings | Yes | Edit and comment |
 | **Editor** | See the project and its members | Yes | Edit and comment |
+| **Editor Lite** | See the project and its members | No | Edit and comment, but not press **Sync** for FieldWorks, or add and rename parts of speech |
 | **Commenter** | See the project and its members | No | View and comment, no editing |
 | **Viewer** | See the project and its members | No | View only |
 
-Commenter and Viewer are **FieldWorks Lite only** roles. They're offered only on projects
-that use FieldWorks Lite, and people with them can't Send/Receive from FieldWorks. A
+Editor Lite, Commenter and Viewer are **FieldWorks Lite only** roles: people with them can't
+Send/Receive from FieldWorks. A
 Commenter can start comments, reply, and change or delete their own comments. Resolving
-or reopening a comment needs an Editor or Manager.
+or reopening a comment needs someone who can edit, and so does
+[marking a word as reviewed](/fw-lite/review-words).
 
 ## Add people
 
@@ -44,7 +46,8 @@ role and choose **Add Member**.
 
 Each member's menu lets you **Change Role** or **Remove** them. Anyone can leave a project
 themselves (**Leave Project**, under **More settings**), except the last manager, who must
-first hand the project to someone else.
+first hand the project to someone else. In FieldWorks Lite the project stays on that person's
+device, and the app tells them that it no longer syncs.
 
 ## Confidential projects
 

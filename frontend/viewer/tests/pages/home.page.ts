@@ -28,15 +28,15 @@ export class HomePage {
   }
 
   loginButton(server: Server) {
-    return this.serverSection(server).locator('a:has-text("Login")');
+    return this.serverSection(server).getByRole('button', {name: 'Log in'});
   }
 
   serverProjects(server: Server) {
-    return this.serverSection(server).getByRole('row');
+    return this.serverSection(server).getByRole('button', {name: 'Download'});
   }
 
   // Only downloaded (local) projects render as anchors to `/project/{code}`;
-  // server-side projects appear as rows inside their server section.
+  // server-side projects appear as download buttons inside their server section.
   localProjectLink(projectCode: string) {
     return this.page.locator(`a[href="/project/${projectCode}"]`);
   }
@@ -46,9 +46,13 @@ export class HomePage {
     if (await this.userIndicator(server).isVisible()) return;
 
     await this.loginButton(server).click();
-    await expect(this.page).toHaveURL(url => url.href.startsWith(`${serverUrl(server)}/login`));
-
+    // A browser that is still logged in to Lexbox comes straight back
     const loginPage = new LoginPage(this.page);
+    await expect(async () => {
+      if (await this.userIndicator(server).isVisible()) return;
+      expect(this.page.url()).toMatch(new RegExp(`^${serverUrl(server)}/login`));
+    }).toPass({timeout: 30_000});
+    if (await this.userIndicator(server).isVisible()) return;
     await loginPage.waitFor();
     await loginPage.fillForm(username, password);
     await loginPage.submit();
@@ -67,13 +71,13 @@ export class HomePage {
     if (!(await this.userIndicator(server).isVisible())) return;
 
     await this.userIndicator(server).click();
-    await this.page.getByRole('menuitem', {name: 'Logout'}).click();
+    await this.page.getByRole('menuitem', {name: 'Log out'}).click();
     await this.loginButton(server).waitFor({state: 'visible'});
   }
 
   async downloadProject(server: Server, projectCode: string) {
     // Refresh the list to ensure any newly-available project appears
-    const refreshBtn = this.serverSection(server).getByRole('button', {name: 'Refresh Projects'});
+    const refreshBtn = this.serverSection(server).getByRole('button', {name: 'Refresh projects'});
     if (await refreshBtn.isVisible().catch(() => false)) await refreshBtn.click();
 
     const projectRow = this.serverProjects(server).filter({hasText: projectCode}).first();
@@ -87,5 +91,14 @@ export class HomePage {
 
   async openLocalProject(projectCode: string) {
     await this.localProjectLink(projectCode).click();
+  }
+
+  async deleteLocalProject(projectCode: string) {
+    await this.localProjectLink(projectCode).click({button: 'right'});
+    await this.page.getByRole('menuitem', {name: 'Delete'}).click();
+    const dialog = this.page.getByRole('alertdialog');
+    await dialog.getByRole('switch', {name: "I understand that this can't be undone"}).click();
+    await dialog.getByRole('button', {name: 'Delete Project'}).click();
+    await expect(this.localProjectLink(projectCode)).toHaveCount(0);
   }
 }

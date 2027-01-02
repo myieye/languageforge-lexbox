@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import type {IEntry, IWritingSystem} from '$lib/dotnet-types';
+import type {IAllomorph, IEntry, IWritingSystem} from '$lib/dotnet-types';
 import {MorphTypeKind} from '$lib/dotnet-types';
 import {
   classifyDuplicateCheckResults,
@@ -58,13 +58,20 @@ function vernQueries(...texts: string[]): DuplicateCheckQueries {
 }
 
 function analysisQuery(gloss: string): DuplicateCheckQueries {
-  return {vernacular: [], analysis: [normalizeForLooseCompare(gloss)]};
+  return {vernacular: [], analysis: [{bare: normalizeForLooseCompare(gloss), exact: normalizeForExactCompare(gloss)}]};
 }
 
 describe('normalizeForLooseCompare', () => {
   it('case-folds and strips diacritics', () => {
     expect(normalizeForLooseCompare('Ñumbá ')).toBe('numba');
     expect(normalizeForLooseCompare('CAFÉ')).toBe('cafe');
+  });
+
+  it('folds like search does, so a loose match is one a search would find', () => {
+    expect(normalizeForLooseCompare('Đà')).toBe('da');
+    expect(normalizeForLooseCompare('Straße')).toBe('strasse');
+    // Cyrillic й is a letter of its own, not и with a diacritic
+    expect(normalizeForLooseCompare('мой')).not.toBe(normalizeForLooseCompare('мои'));
   });
 
   it('treats a missing value as empty', () => {
@@ -94,7 +101,15 @@ describe('getDuplicateCheckQueries', () => {
       {bare: 'nyumba', exact: 'Ñyumba'.normalize('NFD'), wsId: 'seh'},
       {bare: 'casa', exact: 'casa', wsId: 'por'},
     ]);
-    expect(queries.analysis).toEqual(['house', 'alle']);
+    expect(queries.analysis).toEqual([
+      {bare: 'house', exact: 'house'},
+      {bare: 'alle', exact: 'Allé'.normalize('NFD')},
+    ]);
+  });
+
+  it('keeps the gloss as typed for the search, whose index may not equate what the comparison does', () => {
+    const queries = getDuplicateCheckQueries({lexemeForm: {}, citationForm: {}}, {gloss: {en: 'Straße '}}, writingSystems);
+    expect(queries.analysis).toEqual([{bare: 'strasse', exact: 'Straße'}]);
   });
 
   it('skips blank and whitespace-only values', () => {
@@ -162,6 +177,18 @@ describe('isSimilarWord', () => {
 });
 
 describe('classifyQueryResults', () => {
+  it('takes an identical allomorph for the same word, but not a similar one', () => {
+    const [go, wend] = [makeEntry({lexemeForm: {seh: 'go'}}), makeEntry({lexemeForm: {seh: 'wend'}})];
+    const allomorphs = new Map([
+      [go.id, [{form: {seh: 'wént'}} as unknown as IAllomorph]],
+      [wend.id, [{form: {seh: 'wents'}} as unknown as IAllomorph]],
+    ]);
+
+    expect(classifyDuplicateCheckResults([go, wend], vernQueries('wént'), writingSystems, allomorphs))
+      .toEqual([{entry: go, kind: 'same-word', field: 'allomorph'}]);
+    expect(classifyDuplicateCheckResults([go, wend], vernQueries('wént'), writingSystems)).toEqual([]);
+  });
+
 
   it('classifies exact headword matches as same-word, even via lexeme form or in other ws', () => {
     const byLexeme = makeEntry({lexemeForm: {seh: 'nyumba'}});
@@ -256,7 +283,7 @@ describe('classifyQueryResults', () => {
     const exact = makeEntry({lexemeForm: {seh: 'nyumba'}});
     const queries = {
       vernacular: [{bare: 'nyumba', exact: 'nyumba', wsId: 'seh'}],
-      analysis: ['house'],
+      analysis: [{bare: 'house', exact: 'house'}],
     };
     const result = classifyDuplicateCheckResults([meaning, similarA, similarB, exact], queries, writingSystems);
     expect(result.map(m => m.entry.id)).toEqual([exact.id, similarA.id, similarB.id, meaning.id]);

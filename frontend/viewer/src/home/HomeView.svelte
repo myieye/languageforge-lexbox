@@ -12,37 +12,38 @@
   import {t} from 'svelte-i18n-lingui';
   import LocalizationPicker from '$lib/i18n/LocalizationPicker.svelte';
   import type {IProjectModel} from '$lib/dotnet-types';
+  import {deleteProjectAndUnsaved, hasUnsavedOnDevice, localProjects as loadLocalProjects} from '$lib/open-project/unsaved-on-device';
   import ThemePicker from '$lib/components/ThemePicker.svelte';
   import {Button} from '$lib/components/ui/button';
   import FwLiteLogo from '$lib/components/FwLiteLogo.svelte';
   import * as ResponsiveMenu from '$lib/components/responsive-menu';
   import {Icon} from '$lib/components/ui/icon';
-  import ProjectListItem from './ProjectListItem.svelte';
-  import ListItem from '$lib/components/ListItem.svelte';
-  import {crossfade} from 'svelte/transition';
-  import {cubicOut} from 'svelte/easing';
-  import {transitionContext} from './transitions';
-  import Anchor from '$lib/components/ui/anchor/anchor.svelte';
   import FeedbackDialog from '$lib/about/FeedbackDialog.svelte';
   import PrivacyDialog from '$lib/about/PrivacyDialog.svelte';
   import DeleteDialog from '$lib/entry-editor/DeleteDialog.svelte';
-  import CreateProjectDialog from './CreateProjectDialog.svelte';
+  import NewDictionaryDialog from './new-dictionary/NewDictionaryDialog.svelte';
+  import FlagContent from '$lib/feature-flags/FlagContent.svelte';
   import NameDialog from '$lib/author/NameDialog.svelte';
   import {useLocalAuthorName} from '$lib/author/local-author-name.svelte';
   import {featureFlags} from '$lib/feature-flags/feature-flags.svelte';
+  import HomeMessage from './HomeMessage.svelte';
+  import HomeRow from './HomeRow.svelte';
+  import HomeRowPlaceholders from './HomeRowPlaceholders.svelte';
+  import HomeSectionHeading from './HomeSectionHeading.svelte';
+  import {Loader} from './loader.svelte';
   import OpenFromFolderItem from './OpenFromFolderItem.svelte';
+  import {docsUrl} from '$lib/updates/utils';
+  import {guideStartPage} from '$project/guide-pages';
   import UpdateDialog from '$lib/updates/UpdateDialog.svelte';
+  import WhatsNewDialog from '$lib/whats-new/WhatsNewDialog.svelte';
+  import WhatsNewHomeRow from '$lib/whats-new/WhatsNewHomeRow.svelte';
   import {SYNC_DIALOG_QUERY_PARAM} from '../project/SyncDialog.svelte';
   import {markFirstScreenReady} from '$lib/first-screen';
+  import {SvelteSet} from 'svelte/reactivity';
 
   const projectsService = useProjectsService();
   const importFwdataService = useImportFwdataService();
   const exampleProjectName = 'Example-Project';
-  const [send, receive] = crossfade({
-    duration: 500,
-    easing: cubicOut,
-  });
-  transitionContext.set([send, receive]);
   let createDemoProjectLoading = $state(false);
 
   async function createDemoProject() {
@@ -55,25 +56,37 @@
     }
   }
 
-  let createProjectDialog = $state<CreateProjectDialog>();
+  let newDictionaryDialog = $state<NewDictionaryDialog>();
   let nameDialog = $state<NameDialog>();
   const authorName = useLocalAuthorName();
 
-  let deletingProject = $state<string>();
+  const deleting = new SvelteSet<string>();
+
+  /** Its data couldn't be read, so its server isn't known */
+  function mayBeOnLexbox(project: IProjectModel): boolean {
+    return !project.server && (!project.id || project.lexbox);
+  }
 
   async function deleteProject(project: IProjectModel) {
     if (!deleteDialog) throw new Error('Delete dialog not initialized');
+    const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
+    if (!await deleteDialog.prompt($t`project`, $t`${project.name}`, {
+      isDangerous: true,
+      warning: await hasUnsavedOnDevice('crdt', project.code)
+        ? $t`Some of what was typed or recorded here isn't saved in the project yet. It will be deleted too. To save it, whoever typed or recorded it has to open the project first.`
+        : undefined,
+      details: project.server
+        ? $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`
+        : mayBeOnLexbox(project)
+          ? $t`FieldWorks Lite doesn't know if this project is on Lexbox. If this is the only copy, all its words will be lost.`
+          : $t`This project isn't on Lexbox. If this is the only copy, all its words will be lost.`,
+    })) return;
+    deleting.add(project.code);
     try {
-      const syncDialogUrl = `/project/${project.code}/browse?${SYNC_DIALOG_QUERY_PARAM}=true`;
-      if (!await deleteDialog.prompt($t`Project`, $t`${project.name}`, {
-        isDangerous: true,
-        details: $t`Make sure your [changes are synced](${syncDialogUrl}) to Lexbox.`,
-      })) return;
-      deletingProject = project.code;
-      await projectsService.deleteProject(project.code);
-      await refreshProjects();
+      await deleteProjectAndUnsaved(projectsService, project.code);
     } finally {
-      deletingProject = undefined;
+      await refreshProjects();
+      deleting.delete(project.code);
     }
   }
 
@@ -90,34 +103,44 @@
     }
   }
 
-  let projectsPromise = $state(projectsService
-    .localProjects()
-    .then((projects) => projects.sort((p1, p2) => p1.name.localeCompare(p2.name)))
-    .finally(markFirstScreenReady));
+  const localProjects = new Loader(async () =>
+    (await loadLocalProjects(projectsService)).sort((p1, p2) => p1.name.localeCompare(p2.name)));
+  const refreshProjects = () => localProjects.load();
+  void refreshProjects().finally(markFirstScreenReady);
 
-  async function refreshProjects() {
-    let promise = projectsService.localProjects().then((p) => p.sort((p1, p2) => p1.name.localeCompare(p2.name)));
-    await promise; //avoids clearing out the list until the new list is fetched
-    projectsPromise = promise;
-  }
+  const status = $derived.by(() => {
+    if (!localProjects.value && localProjects.loading) return $t`Loading projects...`;
+    if (deleting.size) return $t`Deleting...`;
+    if (createDemoProjectLoading) return $t`Creating...`;
+    if (importing) return $t`Importing...`;
+  });
 
   let troubleshootDialog = $state<TroubleshootDialog>();
 
   let feedbackOpen = $state(false);
   let updateDialogOpen = $state(false);
+  let whatsNewOpen = $state(false);
+  let menuTrigger = $state<HTMLElement | null>(null);
   let privacyOpen = $state(false);
 
   let deleteDialog = $state<DeleteDialog>();
 </script>
 
+{#snippet projectIcon()}
+  <FwLiteLogo/>
+{/snippet}
+{#snippet openArrow()}
+  <Icon icon="i-mdi-chevron-right"/>
+{/snippet}
+
 <DeleteDialog bind:this={deleteDialog}/>
-<CreateProjectDialog bind:this={createProjectDialog} {refreshProjects}/>
+<NewDictionaryDialog bind:this={newDictionaryDialog}/>
 
 <AppBar tabTitle={$t`Dictionaries`}>
   {#snippet title()}
-    <div class="text-lg flex gap-2 items-center">
+    <div class="text-lg flex gap-2 items-center min-w-0">
       <FwLiteLogo {@attach devModeToggle} size={32}/>
-      <h3>{$t`Dictionaries`}</h3>
+      <h1 class="truncate">{$t`Dictionaries`}</h1>
     </div>
   {/snippet}
 
@@ -134,7 +157,7 @@
       <LocalizationPicker/>
       <ThemePicker />
       <ResponsiveMenu.Root>
-        <ResponsiveMenu.Trigger/>
+        <ResponsiveMenu.Trigger bind:ref={menuTrigger}/>
         <ResponsiveMenu.Content>
           <!-- the name is first asked for where it's needed, so there's nothing to change before that -->
           {#if authorName.current || featureFlags.isDev}
@@ -142,11 +165,18 @@
               {$t`Your name`}
             </ResponsiveMenu.Item>
           {/if}
+          <ResponsiveMenu.Item href={docsUrl(guideStartPage)} target="_blank" icon="i-mdi-book-open-page-variant">
+            {$t`User guide`}
+            <Icon icon="i-mdi-open-in-new" class="ms-auto size-4" />
+          </ResponsiveMenu.Item>
+          <ResponsiveMenu.Item onSelect={() => whatsNewOpen = true} icon="i-mdi-gift-outline">
+            {$t`What's new`}
+          </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => updateDialogOpen = true} icon="i-mdi-update">
             {$t`Updates`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => feedbackOpen = true} icon="i-mdi-message">
-            {$t`Feedback & Support`}
+            {$t`Feedback & support`}
           </ResponsiveMenu.Item>
           <ResponsiveMenu.Item onSelect={() => privacyOpen = true} icon="i-mdi-shield-account-outline">
             {$t`Privacy`}
@@ -158,6 +188,7 @@
           </ResponsiveMenu.Item>
         </ResponsiveMenu.Content>
       </ResponsiveMenu.Root>
+      <WhatsNewDialog bind:open={whatsNewOpen} returnFocusTo={menuTrigger}/>
       <UpdateDialog bind:open={updateDialogOpen}/>
       <NameDialog bind:this={nameDialog}/>
       <FeedbackDialog bind:open={feedbackOpen}/>
@@ -166,122 +197,110 @@
     </div>
     {/snippet}
 </AppBar>
-<div class="mx-auto md:w-full md:py-4 max-w-2xl">
+<main class="mx-auto md:w-full md:py-4 max-w-2xl">
   <div class="grow hidden md:block"></div>
-  <div class="project-list">
-    {#await projectsPromise}
-      <p>{$t`loading...`}</p>
-    {:then projects}
-      <div class="space-y-4 md:space-y-8">
-        <div>
-          <div class="flex flex-row items-end">
-            <p class="sub-title">{$t`Local`}</p>
-            <div class="grow"></div>
-
-            <Button icon="i-mdi-refresh"
-                    title={$t`Refresh Projects`}
-                    class="mb-2"
-                    size="icon"
-                    variant="ghost"
-                    onclick={() => refreshProjects()}/>
-          </div>
-          <div>
-            {#each projects.filter((p) => p.crdt) as project (project.code)}
-              {@const server = project.server}
-              {@const loading = deletingProject === project.code}
-              <div out:send={{key: 'project-' + project.code}} in:receive={{key: 'project-' + project.code}}>
-                <ResponsiveMenu.Root contextMenu>
-                  <ResponsiveMenu.Trigger>
-                    {#snippet child({props})}
-                      <Anchor {...props} href={`/project/${project.code}`}>
-                        <ProjectListItem {project}
-                                         {loading}
-                                         subtitle={!server ? $t`Local only` : $t`Synced with ${server.displayName}`}
-                        >
-                          {#snippet icon()}
-                            <FwLiteLogo/>
-                          {/snippet}
-                          {#snippet actions()}
-                            <div class="flex items-center">
-                              <Icon icon="i-mdi-chevron-right" class="p-2"/>
-                            </div>
-                          {/snippet}
-                        </ProjectListItem>
-                      </Anchor>
-                    {/snippet}
-                  </ResponsiveMenu.Trigger>
-                  <ResponsiveMenu.Content>
-                    <ResponsiveMenu.Item icon="i-mdi-bug" onSelect={() => troubleshootDialog?.open(project.code)}>
-                      {$t`Troubleshoot`}
-                    </ResponsiveMenu.Item>
-                    <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={() => void deleteProject(project)}>
-                      {$t`Delete`}
-                    </ResponsiveMenu.Item>
-                  </ResponsiveMenu.Content>
-                </ResponsiveMenu.Root>
-              </div>
-            {/each}
-            <DevContent>
-              <Anchor href="/testing/project-view">
-                <ProjectListItem icon="i-mdi-test-tube" project={{ name: 'Test Project', code: 'Test Project' }}>
-                  {#snippet actions()}
-                    <Icon icon="i-mdi-chevron-right" class="p-2"/>
-                  {/snippet}
-                </ProjectListItem>
-              </Anchor>
-            </DevContent>
-            {#if !projects.some(p => p.name === exampleProjectName)}
-              <ListItem icon="i-mdi-book-plus-outline" class="mb-2" onclick={() => createDemoProject()} loading={createDemoProjectLoading}>
-                <span>{$t`Create Example Project`}</span>
-              </ListItem>
-            {/if}
-            <OpenFromFolderItem {refreshProjects}/>
-            <DevContent>
-              <ListItem
-                icon="i-mdi-book-plus-outline"
-                class="mb-2 bg-transparent shadow-none hover:shadow-none border-2 border-dashed border-muted-foreground/40"
-                onclick={() => createProjectDialog?.openDialog()}>
-                <span>{$t`New Project (Local only)`}</span>
-                <span class="text-sm text-muted-foreground">{$t`Create a new FieldWorks Lite project`}</span>
-              </ListItem>
-            </DevContent>
-          </div>
-        </div>
-        <ServersList localProjects={projects} {refreshProjects}/>
-        {#if projects.some((p) => p.fwdata)}
-          <div>
-            <p class="sub-title">{$t`Classic FieldWorks Projects`}</p>
-            <div>
-              {#each projects.filter((p) => p.fwdata) as project (project.code)}
-                <Anchor href={`/fwdata/${project.code}`}>
-                  <ProjectListItem {project}>
-                    {#snippet icon()}
-                      <Icon src={flexLogo} alt={$t`FieldWorks logo`}/>
-                    {/snippet}
-                    {#snippet actions()}
-                      <DevContent invisible>
-                        <Button loading={importing === project.code}
-                                icon="i-mdi-book-arrow-left-outline"
-                                size="icon"
-                                variant="ghost"
-                                title={$t`Import`}
-                                disabled={!!importing}
-                                onclick={async (e) => {
-                          e.preventDefault();
-                          await importFwDataProject(project.code);
-                        }} class="hover:bg-primary/20"></Button>
-                      </DevContent>
-                    {/snippet}
-                  </ProjectListItem>
-                </Anchor>
-              {/each}
-            </div>
-          </div>
+  <div class="space-y-4 md:space-y-8">
+    {#if localProjects.value}
+      <WhatsNewHomeRow onOpen={() => whatsNewOpen = true} onHide={() => menuTrigger?.focus()}/>
+      {#if !localProjects.value.length}
+        <p class="mx-2 mt-4 md:mt-0">
+          {$t`Is your dictionary on Lexbox? You can download it below. To look around first, create the example project.`}
+        </p>
+      {/if}
+    {/if}
+    <section>
+      <HomeSectionHeading title={$t`Local`}>
+        <Button icon="i-mdi-refresh"
+                title={$t`Refresh local projects`}
+                loading={localProjects.loading}
+                size="icon"
+                variant="ghost"
+                onclick={() => void refreshProjects()}/>
+      </HomeSectionHeading>
+      <span role="status" class="sr-only">{status}</span>
+      {#if localProjects.value}
+        {#each localProjects.value.filter((p) => p.crdt) as project (project.code)}
+          {@const row = {
+            icon: projectIcon,
+            title: project.name,
+            code: project.code,
+            subtitle: project.server ? $t`Syncs with ${project.server.displayName}` : mayBeOnLexbox(project) ? undefined : $t`Only on this device`,
+          }}
+          {#if deleting.has(project.code)}
+            <HomeRow {...row} busy={$t`Deleting...`}/>
+          {:else}
+            <ResponsiveMenu.Root contextMenu>
+              <ResponsiveMenu.Trigger>
+                {#snippet child({props})}
+                  <!-- tabindex: the menu's trigger takes itself out of the tab order -->
+                  <HomeRow {...props} tabindex={0} {...row} action={openArrow} href={`/project/${project.code}`}/>
+                {/snippet}
+              </ResponsiveMenu.Trigger>
+              <ResponsiveMenu.Content>
+                <ResponsiveMenu.Item icon="i-mdi-bug" onSelect={() => troubleshootDialog?.open(project.code)}>
+                  {$t`Troubleshoot`}
+                </ResponsiveMenu.Item>
+                <ResponsiveMenu.Item icon="i-mdi-delete" onSelect={() => void deleteProject(project)}>
+                  {$t`Delete`}
+                </ResponsiveMenu.Item>
+              </ResponsiveMenu.Content>
+            </ResponsiveMenu.Root>
+          {/if}
+        {/each}
+        <DevContent>
+          <HomeRow href="/testing/project-view" icon="i-mdi-test-tube" title="Test Project" action={openArrow}/>
+        </DevContent>
+        <FlagContent flag="new-dictionary">
+          <HomeRow icon="i-mdi-book-plus-outline"
+                   title={$t`New dictionary`}
+                   subtitle={$t`Start an empty dictionary on this device`}
+                   onclick={() => newDictionaryDialog?.openDialog()}/>
+        </FlagContent>
+        {#if !localProjects.value.some(p => p.name === exampleProjectName)}
+          <HomeRow icon="i-mdi-book-plus-outline"
+                   title={$t`Create example project`}
+                   busy={createDemoProjectLoading ? $t`Creating...` : undefined}
+                   onclick={() => void createDemoProject()}/>
         {/if}
-      </div>
-    {:catch error}
-      <p>Error: {error.message}</p>
-    {/await}
+        <OpenFromFolderItem {refreshProjects}/>
+      {:else if localProjects.failed}
+        <HomeMessage message={$t`The projects on this device couldn't be loaded.`}>
+          <Button variant="secondary" icon="i-mdi-refresh" loading={localProjects.loading} onclick={() => void refreshProjects()}>
+            {$t`Try again`}
+          </Button>
+        </HomeMessage>
+      {:else}
+        <HomeRowPlaceholders/>
+      {/if}
+    </section>
+    {#if localProjects.value}
+      <ServersList localProjects={localProjects.value} {refreshProjects}/>
+      {#if localProjects.value.some((p) => p.fwdata)}
+        <section>
+          <HomeSectionHeading title={$t`Classic FieldWorks projects`}/>
+          {#each localProjects.value.filter((p) => p.fwdata) as project (project.code)}
+            <HomeRow href={`/fwdata/${project.code}`}
+                     title={project.name}
+                     code={project.code}
+                     busy={importing === project.code ? $t`Importing...` : undefined}>
+              {#snippet icon()}
+                <Icon src={flexLogo} alt={$t`FieldWorks logo`}/>
+              {/snippet}
+              {#snippet extra()}
+                <DevContent invisible>
+                  <Button icon="i-mdi-book-arrow-left-outline"
+                          size="icon"
+                          variant="ghost"
+                          title={$t`Import`}
+                          disabled={!!importing}
+                          onclick={() => void importFwDataProject(project.code)}/>
+                </DevContent>
+              {/snippet}
+            </HomeRow>
+          {/each}
+        </section>
+      {/if}
+    {/if}
   </div>
 
   <div class="md:grow-2"></div>
@@ -292,17 +311,4 @@
       {$t`Learn more`}
     </button>
   </p>
-</div>
-
-<style lang="postcss">
-  @reference "#app.css";
-  .project-list {
-    display: flex;
-    flex-direction: column;
-
-    :global(.sub-title) {
-      @apply m-2;
-      @apply text-sm text-muted-foreground;
-    }
-  }
-</style>
+</main>

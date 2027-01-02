@@ -1,7 +1,9 @@
 <script lang="ts">
   import {Button} from '$lib/components/ui/button';
   import {Textarea} from '$lib/components/ui/textarea';
-  import {useProjectContext} from '$project/project-context.svelte';
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
+  import {useCommentAuthor} from '$project/data';
+  import {tick} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
 
@@ -21,23 +23,28 @@
     onSubmit: (text: string) => void | Promise<void>;
   } = $props();
 
-  const projectContext = useProjectContext();
-  const authorId = $derived(projectContext.projectData?.lastUserId);
-  const authorName = $derived(projectContext.projectData?.lastUserName);
+  const commentAuthor = useCommentAuthor();
+  const authorId = $derived(commentAuthor.current?.id);
+  const authorName = $derived(commentAuthor.current?.name);
 
   let focused = $state(false);
   let textareaEl = $state<HTMLTextAreaElement | null>(null);
 
-  const replyPlaceholder = $derived(placeholder ?? $t`Reply…`);
+  const replyPlaceholder = $derived(placeholder ?? $t`Reply...`);
   const showActions = $derived(focused || value.trim().length > 0);
+  reportUnsavedText(() => !!value.trim());
   const canSend = $derived(Boolean(value.trim()) && !saving);
 
-  async function submit(): Promise<void> {
+  async function submit(withKeyboard: boolean): Promise<void> {
     if (!canSend) return;
     const text = value.trim();
     if (!text) return;
     await onSubmit(text);
-    value = '';
+    if (withKeyboard) {
+      await tick(); // it can't have the focus while it saves
+      textareaEl?.focus();
+      return;
+    }
     focused = false;
     textareaEl?.blur();
   }
@@ -57,11 +64,11 @@
   function onKeyDown(e: KeyboardEvent): void {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      void submit();
+      void submit(true);
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      cancel();
+      textareaEl?.blur();
     }
   }
 </script>
@@ -75,6 +82,7 @@
       bind:value
       placeholder={replyPlaceholder}
       rows={1}
+      dir="auto"
       disabled={saving}
       class="min-h-9 max-h-40 flex-1 overflow-y-auto py-[7px] text-sm leading-5 md:text-sm"
       onkeydown={onKeyDown}
@@ -85,7 +93,7 @@
       class="size-9 max-h-9 max-w-9 min-h-9 min-w-9 shrink-0"
       icon="i-mdi-send"
       aria-label={$t`Reply`}
-      onclick={() => void submit()}
+      onclick={(e) => void submit(e.detail === 0)}
       disabled={!canSend}
       loading={saving}
     />
@@ -100,6 +108,7 @@
         bind:value
         placeholder={replyPlaceholder}
         rows={1}
+        dir="auto"
         disabled={saving}
         class="min-h-8 max-h-40 overflow-y-auto py-1.5 text-sm"
         onkeydown={onKeyDown}
@@ -109,7 +118,7 @@
           <Button variant="outline" size="sm" onclick={cancel} disabled={saving}>
             {$t`Cancel`}
           </Button>
-          <Button size="sm" onclick={() => void submit()} disabled={!canSend} loading={saving}>
+          <Button size="sm" onclick={(e) => void submit(e.detail === 0)} disabled={!canSend} loading={saving}>
             {$t`Reply`}
           </Button>
         </div>

@@ -24,6 +24,8 @@ public class UpdateDiffTests
                 .Excluding(x => x.DeletedAt).Excluding(x => x.Senses)
                 .Excluding(x => x.Components)
                 .Excluding(x => x.ComplexForms)
+                .Excluding(x => x.VariantOf)
+                .Excluding(x => x.Variants)
                 .Excluding(x => x.ComplexFormTypes)
                 .Excluding(x => x.PublishIn);
         });
@@ -39,6 +41,8 @@ public class UpdateDiffTests
         senseDiffToUpdate.Apply(before);
         before.Should().BeEquivalentTo(after, options => options.Excluding(x => x.Id)
             .Excluding(x => x.EntryId)
+            // FieldWorks owns the tree: the sync copies it at the end, so that a comparison can never move a sense in it
+            .Excluding(x => x.ParentSenseId)
             .Excluding(x => x.DeletedAt)
             .Excluding(x => x.ExampleSentences)
             .Excluding(x => x.Pictures)
@@ -101,5 +105,76 @@ public class UpdateDiffTests
             .Excluding(x => x.Id)
             .Excluding(x => x.DeletedAt)
             .Excluding(x => x.Predefined));
+    }
+
+    [Fact]
+    public void PartOfSpeechDiffShouldUpdateAllFields()
+    {
+        var before = new PartOfSpeech();
+        var after = AutoFaker.Generate<PartOfSpeech>();
+        var partOfSpeechDiffToUpdate = PartOfSpeechSync.PartOfSpeechDiffToUpdate(before, after);
+        ArgumentNullException.ThrowIfNull(partOfSpeechDiffToUpdate);
+        partOfSpeechDiffToUpdate.Apply(before);
+        before.Should().BeEquivalentTo(after, options => options
+            .Excluding(x => x.Id)
+            .Excluding(x => x.DeletedAt)
+            .Excluding(x => x.Predefined));
+    }
+
+    [Fact]
+    public void PublicationDiffShouldUpdateAllFields()
+    {
+        var before = new Publication { Id = Guid.NewGuid() };
+        var after = AutoFaker.Generate<Publication>();
+        after.IsMain = true;
+        var publicationDiffToUpdate = PublicationSync.DiffToUpdate(before, after);
+        ArgumentNullException.ThrowIfNull(publicationDiffToUpdate);
+        publicationDiffToUpdate.Apply(before);
+        before.Should().BeEquivalentTo(after, options => options
+            .Excluding(x => x.Id)
+            .Excluding(x => x.DeletedAt));
+    }
+
+    [Fact]
+    public void ComplexFormTypeDiffShouldUpdateAllFields()
+    {
+        var before = new ComplexFormType { Name = new() };
+        var after = AutoFaker.Generate<ComplexFormType>();
+        var complexFormTypeDiffToUpdate = ComplexFormTypeSync.ComplexFormTypeDiffToUpdate(before, after);
+        ArgumentNullException.ThrowIfNull(complexFormTypeDiffToUpdate);
+        complexFormTypeDiffToUpdate.Apply(before);
+        before.Should().BeEquivalentTo(after, options => options
+            .Excluding(x => x.Id)
+            .Excluding(x => x.DeletedAt));
+    }
+
+    [Fact]
+    public void PictureDiffShouldUpdateAllFields()
+    {
+        var before = new Picture();
+        var after = AutoFaker.Generate<Picture>();
+        var pictureDiffToUpdate = PictureSync.DiffToUpdate(before, after);
+        ArgumentNullException.ThrowIfNull(pictureDiffToUpdate);
+        pictureDiffToUpdate.Apply(before);
+        before.Should().BeEquivalentTo(after, options => options
+            .Excluding(x => x.Id)
+            .Excluding(x => x.Order));
+    }
+
+    [Fact]
+    public void WritingSystemDiffShouldUpdateAllFields()
+    {
+        var after = AutoFaker.Generate<WritingSystem>();
+        var before = new WritingSystem
+        {
+            Id = after.Id, WsId = after.WsId, Type = after.Type, Name = "", Abbreviation = "", Font = ""
+        };
+        var writingSystemDiffToUpdate = WritingSystemSync.WritingSystemDiffToUpdate(before, after);
+        ArgumentNullException.ThrowIfNull(writingSystemDiffToUpdate);
+        writingSystemDiffToUpdate.Apply(before);
+        before.Should().BeEquivalentTo(after, options => options
+            .Excluding(x => x.DeletedAt)
+            .Excluding(x => x.Order)
+            .Excluding(x => x.Exemplars));
     }
 }

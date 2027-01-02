@@ -5,6 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 @custom-variant pointer (@media (hover: hover));
 @custom-variant paratext (&:is([data-paratext="true"] *));
+/* Little is left above the keyboard of a phone: see is-short.svelte.ts */
+@custom-variant short (&:is([data-short] *));
 
 /* Bundled whole, since Google's subsets leave out most combining marks (e.g. U+032F in IPA).
    See lib/assets/fonts/noto-sans/README.md */
@@ -22,6 +24,14 @@
   font-weight: 400 700;
   font-display: swap;
   src: url('./lib/assets/fonts/noto-sans/NotoSans-Italic-Variable.woff2') format('woff2');
+}
+
+/* Keeps emoji and flags in the device's emoji font when a project's fonts have plain versions of them.
+   Used by lib/writing-system/writing-system-fonts.ts */
+@font-face {
+  font-family: 'System Emoji';
+  src: local('Noto Color Emoji'), local('Segoe UI Emoji'), local('Apple Color Emoji');
+  unicode-range: U+1F000-1FAFF;
 }
 
 @keyframes shimmer {

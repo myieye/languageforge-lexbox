@@ -1,12 +1,13 @@
 <script module lang="ts">
   /** Fake service calls still running, so a play function can wait until the screen has settled. */
-  export const fakeCalls = {pending: 0, serverProjects: 0};
+  export const fakeCalls = {pending: 0, serverRefreshes: 0};
 </script>
 
 <script lang="ts">
   // Renders the real home screen on top of fake project/auth services, so it can be shown (and
   // screenshotted for the docs) without a .NET host or a Lexbox login.
   import HomeView from '../../home/HomeView.svelte';
+  import {searchDemoLanguages} from '$project/demo/demo-languages';
   import {Router} from 'svelte-routing';
   import {DotnetService, LoginResult} from '$lib/dotnet-types';
   import type {IAuthService, ILexboxServer, IProjectModel, IServerStatus} from '$lib/dotnet-types';
@@ -67,12 +68,13 @@
   // svelte-ignore state_referenced_locally
   let downloaded = [...localProjects];
   function serverProjects({server, loggedIn}: IServerStatus) {
-    return {server, projects: loggedIn ? copy(demoRemoteProjects) : [], canDownloadByCode: false};
+    return {server, projects: loggedIn ? copy(demoRemoteProjects) : [], canDownloadByCode: false, unreachable: false};
   }
 
   const authService: IAuthService = {
     servers: () => respond(() => statuses.map(s => ({...s}))),
     signInWebView: () => Promise.resolve(LoginResult.Success),
+    signInWithAnotherAccount: () => Promise.resolve(LoginResult.Success),
     useSystemWebView: () => Promise.resolve(true),
     logout: () => Promise.resolve(),
   };
@@ -80,15 +82,16 @@
     supportsFwData: () => Promise.resolve(false),
     localProjects: () => respond(() => copy(downloaded)),
     remoteProjects: () => respond(() => statuses.map(serverProjects)),
-    serverProjects: (id) => respond(() => {
-      fakeCalls.serverProjects++;
+    serverProjects: (id, forceRefresh) => respond(() => {
+      if (forceRefresh) fakeCalls.serverRefreshes++;
       return serverProjects(statuses.find(s => s.server.id === id)!);
     }),
     downloadProject: (project) => respond(() => {
       downloaded = [...downloaded, project];
     }, 200),
     downloadProjectByCode: () => Promise.resolve(DownloadProjectByCodeResult.Success),
-    createProject: () => Promise.resolve(),
+    searchLanguages: query => Promise.resolve(searchDemoLanguages(query)),
+    createProject: () => Promise.resolve('demo'),
     knownLexboxAccount: () => Promise.resolve(undefined),
     uploadCrdtProject: () => Promise.resolve(),
     createDemoProject: () => Promise.resolve(),

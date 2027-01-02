@@ -7,4 +7,5 @@
 </script>
 
 <!-- The diff colors and strikethrough don't reach screen readers. For a whole created or deleted entity the badge says it once. -->
-<span class="sr-only in-[.diff-gone]:hidden in-[.diff-new]:hidden">{`${label}: `}</span>
+<!-- bdi: or its letters would decide the direction of the text after it -->
+<bdi class="sr-only in-[.diff-gone]:hidden in-[.diff-new]:hidden">{`${label}: `}</bdi>

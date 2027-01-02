@@ -25,8 +25,10 @@ function makeResults(refreshId: number, ids: string[], loadedIds: string[]): Ent
     query: {search: '', sort: undefined, gridifyFilter: undefined, matchDiacritics: false},
     count: ids.length,
     entries: new Map(),
+  rowIds: new Map(),
     indexById: new Map(loadedIds.map(id => [id, ids.indexOf(id)])),
     refreshId,
+    queryKey: '',
   };
 }
 
@@ -36,6 +38,7 @@ async function setup({search = '', selectedEntryId = undefined as string | undef
   let latestRefreshId = 0;
   const state = $state({selectedEntryId, search, loading: true, error: undefined as Error | undefined, selectionNotifications: 0});
   let results = $state.raw<EntryResults>();
+  let listShown = $state(true);
 
   const list = {
     getScrollOffset: () => scrollOffset,
@@ -57,7 +60,7 @@ async function setup({search = '', selectedEntryId = undefined as string | undef
   let follower!: SelectedEntryFollower;
   cleanup = $effect.root(() => {
     follower = new SelectedEntryFollower({
-      list: () => list,
+      list: () => listShown ? list : undefined,
       loader: () => loader,
       selectedEntryId: () => {
         void state.selectionNotifications;
@@ -112,9 +115,20 @@ async function setup({search = '', selectedEntryId = undefined as string | undef
     await settle();
   }
 
+  async function moveWithoutEnd(offset: number) {
+    scrollOffset = offset;
+    follower.onLayoutChange();
+    await settle();
+  }
+
+  async function showList(shown: boolean) {
+    listShown = shown;
+    await settle();
+  }
+
   await load();
   loader.getOrLoadEntryIndex.mockClear();
-  return {follower, list, loader, elem, state, load, select, userScrollTo, startRefresh, dataChange, ownScrollEnds, scrollOffset: () => scrollOffset};
+  return {follower, list, loader, showList, moveWithoutEnd, elem, state, load, select, userScrollTo, startRefresh, dataChange, ownScrollEnds, scrollOffset: () => scrollOffset};
 }
 
 function entryIds(count: number, first = 0): string[] {
@@ -174,6 +188,32 @@ describe('SelectedEntryFollower', () => {
     await select('e50');
     await new Promise(resolve => setTimeout(resolve, 400));
     flushSync();
+    expect(follower.showSelectedDirection).toBe('below');
+  });
+
+  it.each(['the view closes', 'an error replaces the list'])('does not read the list anymore when %s right after its own scroll', async (reason) => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true});
+    try {
+      const {list, select, showList} = await setup();
+      await select('e50');
+      expect(list.scrollToIndex).toHaveBeenCalledOnce();
+      if (reason === 'the view closes') cleanup?.();
+      else await showList(false);
+      const getScrollOffset = vi.spyOn(list, 'getScrollOffset');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getScrollOffset).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers Show selected in a list that comes back after it went away during a scroll', async () => {
+    const {follower, select, showList, moveWithoutEnd} = await setup();
+    await select('e50');
+    await showList(false);
+    await showList(true);
+    // the entry is on screen, so the new list has nothing to scroll and no scroll ends
+    await moveWithoutEnd(0);
     expect(follower.showSelectedDirection).toBe('below');
   });
 
@@ -331,6 +371,17 @@ describe('SelectedEntryFollower', () => {
     loader.getOrLoadEntryIndex.mockReturnValueOnce(lookup.promise);
     await select('e50');
     elem.dispatchEvent(new Event(event));
+    lookup.resolve(50);
+    await settle();
+    expect(list.scrollToIndex).not.toHaveBeenCalled();
+  });
+
+  it('leaves the list alone when the user picks a letter during the lookup', async () => {
+    const {follower, list, loader, select} = await setup();
+    const lookup = Promise.withResolvers<number>();
+    loader.getOrLoadEntryIndex.mockReturnValueOnce(lookup.promise);
+    await select('e50');
+    follower.onUserScroll();
     lookup.resolve(50);
     await settle();
     expect(list.scrollToIndex).not.toHaveBeenCalled();

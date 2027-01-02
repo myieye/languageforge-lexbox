@@ -1,0 +1,126 @@
+## read
+open: the first in the process                       | 3138 (3133-3215) cpu 3154          | 3587 (3303-3806) cpu 3589           <<<
+open: again                                          | 3 (3-4) cpu 3                      | 3 (3-4) cpu 3                     
+phase:open                                           | 3202 (3194-3275) cpu 256           | 3660 (3368-3877) cpu 276            <<<
+list: first 50 words                                 | 43 (42-43) cpu 43                  | 58 (56-62) cpu 60                 
+list: first 50 words, default filter of Lite         | 52 (51-52) cpu 52                  | 58 (57-60) cpu 59                 
+list: count, default filter of Lite                  | 7 (7-7) cpu 7                      | 7 (7-8) cpu 7                     
+list: count                                          | 1 (1-1) cpu 1                      | 1 (1-1) cpu 1                     
+scroll: 50 words in the middle                       | 97 (90-111) cpu 108                | 101 (96-104) cpu 114              
+scroll: the last 50 words                            | 139 (118-162) cpu 216              | 148 (133-155) cpu 208             
+list: place of a word                                | 129 (95-131) cpu 154               | 118 (90-132) cpu 161              
+search: one letter, best match                       | 272 (253-288) cpu 428              | 420 (364-446) cpu 704               <<<
+search: one letter, count                            | 160 (143-201) cpu 279              | 141 (135-150) cpu 278             
+search: two letters, best match                      | 197 (193-240) cpu 372              | 369 (354-400) cpu 630               <<<
+search: two letters, count                           | 192 (173-242) cpu 336              | 219 (216-324) cpu 434             
+search: three letters, best match                    | 224 (223-231) cpu 436              | 116 (113-121) cpu 178             
+search: three letters, count                         | 147 (97-148) cpu 295               | 46 (45-47) cpu 89                 
+search: part of a word, best match                   | 9 (9-9) cpu 18                     | 12 (12-12) cpu 24                 
+search: part of a word, count                        | 4 (4-4) cpu 8                      | 5 (5-5) cpu 9                     
+search: nothing found, best match                    | 4 (4-5) cpu 8                      | 5 (5-5) cpu 9                     
+search: nothing found, count                         | 3 (3-3) cpu 7                      | 3 (3-3) cpu 6                     
+search: three letters, by headword                   | 111 (109-114) cpu 221              | 65 (62-73) cpu 128                
+search: three letters, accents matter                | 144 (144-148) cpu 288              | 114 (108-119) cpu 227             
+filter: no domain, 50 words                          | 87 (82-87) cpu 163                 | 95 (92-96) cpu 184                
+filter: no domain, count                             | 42 (41-44) cpu 43                  | 45 (43-60) cpu 89                 
+filter: no part of speech, 50 words                  | 63 (63-65) cpu 126                 | 77 (69-92) cpu 152                
+filter: no part of speech, count                     | 43 (42-45) cpu 85                  | 50 (42-59) cpu 97                 
+filter: no publication, 50 words                     | 14 (14-14) cpu 14                  | 18 (18-22) cpu 18                 
+filter: no publication, count                        | 5 (5-5) cpu 9                      | 6 (5-8) cpu 11                    
+filter: no meaning, 50 words                         | 26 (25-26) cpu 26                  | 30 (30-35) cpu 31                 
+filter: no meaning, count                            | 9 (9-10) cpu 17                    | 9 (9-15) cpu 19                   
+filter: no example, 50 words                         | 123 (121-125) cpu 153              | 227 (219-328) cpu 365               <<<
+filter: no example, count                            | 76 (73-77) cpu 78                  | 159 (152-166) cpu 159               <<<
+filter: no picture, 50 words                         | [("GridifyMapperException Mapping 'Senses.Pictures' not found", None)] | 130 (128-134) cpu 134               <<<
+filter: no picture, count                            | [("GridifyMapperException Mapping 'Senses.Pictures' not found", None)] | 40 (39-42) cpu 43                 
+filter: no translation, 50 words                     | 174 (170-176) cpu 175              | 335 (328-340) cpu 337               <<<
+filter: no translation, count                        | 109 (109-118) cpu 113              | 246 (244-247) cpu 255               <<<
+filter: domain, 50 words                             | 130 (126-132) cpu 135              | 119 (116-123) cpu 139             
+filter: domain, count                                | 116 (116-122) cpu 118              | 104 (101-105) cpu 104             
+filter: domain and below, 50 words                   | 141 (139-143) cpu 147              | 135 (130-141) cpu 143             
+filter: domain and below, count                      | 113 (109-113) cpu 114              | 102 (102-104) cpu 103             
+filter: publication, 50 words                        | 50 (50-51) cpu 51                  | 58 (56-59) cpu 61                 
+filter: publication, count                           | 18 (17-19) cpu 18                  | 19 (18-19) cpu 19                 
+filter: comments, 50 words                           | 24 (24-24) cpu 24                  | 29 (28-30) cpu 30                 
+filter: comments, count                              | 10 (6-10) cpu 18                   | 7 (7-7) cpu 7                     
+filter: unread comments, 50 words                    | 19 (18-19) cpu 19                  | 9 (9-9) cpu 9                     
+filter: unread comments, count                       | 11 (10-12) cpu 11                  | 5 (4-5) cpu 11                    
+filter: open comments, 50 words                      | 23 (22-23) cpu 43                  | 26 (26-27) cpu 27                 
+filter: open comments, count                         | 7 (7-12) cpu 15                    | 6 (6-7) cpu 6                     
+filter: lexeme form contains, 50 words               | 37 (36-38) cpu 38                  | 44 (42-45) cpu 45                 
+filter: lexeme form contains, count                  | 20 (19-26) cpu 21                  | 21 (21-22) cpu 21                 
+filter: gloss contains, 50 words                     | 91 (88-92) cpu 91                  | 99 (99-100) cpu 100               
+filter: gloss contains, count                        | 74 (72-78) cpu 76                  | 76 (75-78) cpu 76                 
+filter: gloss equals, 50 words                       | 61 (59-65) cpu 61                  | 69 (66-69) cpu 69                 
+filter: gloss equals, count                          | 56 (55-58) cpu 57                  | 60 (59-62) cpu 60                 
+filter: lexeme form starts with, 50 words            | 30 (29-30) cpu 30                  | 33 (33-34) cpu 33                 
+filter: lexeme form starts with, count               | 20 (19-21) cpu 20                  | 21 (20-21) cpu 21                 
+filter: task: no gloss, 50 words                     | 79 (78-80) cpu 79                  | 86 (80-87) cpu 87                 
+filter: task: no gloss, count                        | 72 (70-72) cpu 72                  | 73 (73-75) cpu 74                 
+filter: task: no example sentence, 50 words          | 235 (233-236) cpu 236              | 302 (298-306) cpu 305               <<<
+filter: task: no example sentence, count             | 231 (229-236) cpu 231              | 288 (287-290) cpu 289             
+word: open                                           | 3 (3-3) cpu 3                      | 5 (5-5) cpu 5                     
+word: open one with links                            | 3 (3-3) cpu 3                      | 5 (5-5) cpu 5                     
+word: its comments                                   | 0 (0-0) cpu 0                      | 0 (0-0) cpu 0                     
+comments: count of unread                            | 0 (0-0) cpu 0                      | 6 (6-6) cpu 6                     
+history: of one word                                 | 228 (222-234) cpu 323              | 190 (184-195) cpu 375             
+phase:read                                           | 30388 (30086-31730) cpu 346        | 53656 (52804-54118) cpu 457         <<<
+ours: letters                                        | []                                 | 74 (71-74) cpu 74                 
+ours: letters, default filter of Lite                | []                                 | 77 (67-103) cpu 140               
+ours: by gloss, first 50                             | []                                 | 159 (155-163) cpu 194             
+ours: by gloss, middle 50                            | []                                 | 228 (220-243) cpu 230             
+ours: by gloss, count                                | []                                 | 62 (62-66) cpu 63                 
+ours: by gloss, letters                              | []                                 | 226 (225-228) cpu 225             
+ours: morph type counts                              | []                                 | 8 (7-8) cpu 8                     
+ours: search All, 50 words                           | []                                 | 505 (494-553) cpu 515             
+ours: search All, count                              | []                                 | 20 (19-21) cpu 29                 
+ours: search AllOnly, 50 words                       | []                                 | 211 (204-233) cpu 212             
+ours: search AllOnly, count                          | []                                 | 19 (19-20) cpu 19                 
+ours: word with its review                           | []                                 | 10 (10-11) cpu 10                 
+ours: reviews of 50 words                            | []                                 | 8 (8-9) cpu 8                     
+ours: any review marks                               | []                                 | 0 (0-0) cpu 0                     
+ours: needs review, 50 words                         | []                                 | 46 (45-50) cpu 47                 
+ours: reversal entries of a sense                    | []                                 | 1 (1-1) cpu 1                     
+ours: reversal indexes                               | []                                 | 4 (4-5) cpu 4                     
+ours: reversal index, ids                            | []                                 | 99 (82-99) cpu 169                
+ours: reversal index, search                         | []                                 | 47 (44-47) cpu 68                 
+ours: filter custom field Source empty               | []                                 | 132 (121-141) cpu 133             
+ours: filter custom field Source contains            | []                                 | 72 (71-82) cpu 72                 
+ours: filter custom field Usage empty                | []                                 | 222 (221-242) cpu 223             
+ours: filter custom field Usage contains             | []                                 | 136 (134-141) cpu 136             
+## sync-new
+sync: 1,000 changes, remote-new.json                 | 8975 (8453-10327) cpu 11588        | 3777 (3555-4244) cpu 3971           <<<
+phase:sync-new                                       | 11616 (11102-13299) cpu 308        | 6701 (6655-7400) cpu 329            <<<
+## edit
+edit: a gloss                                        | 23 (22-28) cpu 23                  | 30 (28-34) cpu 29                 
+edit: a note of the word                             | 28 (28-34) cpu 27                  | 47 (37-48) cpu 46                 
+edit: rename a word                                  | 28 (27-30) cpu 27                  | 78 (72-82) cpu 79                 
+edit: rename a word with links                       | 35 (31-35) cpu 34                  | 72 (68-81) cpu 72                 
+edit: new word                                       | 54 (53-66) cpu 75                  | 59 (55-61) cpu 58                 
+edit: new word with a homograph                      | 52 (52-54) cpu 64                  | 60 (56-64) cpu 59                 
+edit: new meaning                                    | 27 (24-28) cpu 26                  | 36 (34-40) cpu 36                 
+edit: new example                                    | 12 (11-13) cpu 12                  | 36 (33-37) cpu 35                 
+edit: a domain                                       | 21 (20-23) cpu 21                  | 12 (11-13) cpu 12                 
+edit: a component link                               | 69 (69-74) cpu 69                  | 19 (18-21) cpu 18                 
+edit: delete a meaning                               | 80 (77-80) cpu 127                 | 67 (67-67) cpu 107                
+edit: delete a word                                  | 316 (307-349) cpu 484              | 273 (256-301) cpu 382             
+edit: a comment                                      | 10 (10-10) cpu 9                   | 14 (13-14) cpu 13                 
+edit: rename a part of speech                        | 25 (25-26) cpu 25                  | 2794 (2625-2906) cpu 4536           <<<
+edit: delete a part of speech                        | 15742 (15710-18326) cpu 20496      | 1456 (1251-1641) cpu 2326           <<<
+phase:edit                                           | 26403 (26370-29246) cpu 398        | 16790 (16173-17866) cpu 419         <<<
+ours: a variant link                                 | []                                 | 11 (11-16) cpu 11                 
+ours: an edit, then the list of what needs review    | []                                 | 43 (42-47) cpu 43                 
+ours: mark reviewed                                  | []                                 | 27 (26-28) cpu 27                 
+## word
+word: open                                           | 9 (9-9) cpu 8                      | 12 (12-13) cpu 15                 
+word: save a gloss                                   | 46 (45-47) cpu 50                  | 65 (63-67) cpu 82                 
+word: save a gloss, may be refused                   | 51 (44-58) cpu 72                  | 73 (71-76) cpu 114                
+word with 5 meanings: save a gloss                   | 47 (41-53) cpu 66                  | 55 (51-58) cpu 87                 
+word with 5 meanings: save a gloss, may be refused   | 40 (32-48) cpu 63                  | 54 (52-57) cpu 90                 
+word: add a meaning and an example                   | 37 (28-47) cpu 55                  | 51 (48-54) cpu 83                 
+word: put a new meaning between two                  | 24 (19-28) cpu 36                  | 28 (24-32) cpu 48                 
+word list: 100 words                                 | 6718 (5164-8271) cpu 9688          | 6604 (6365-6843) cpu 10442          <<<
+phase:word                                           | 30319 (29186-31453) cpu 384        | 39214 (39145-39282) cpu 411         <<<
+## sync-late
+sync: 1,000 changes, remote-late.json                | 13542 (12660-14423) cpu 16746      | 28689 (26767-30612) cpu 32497       <<<
+phase:sync-late                                      | 17568 (16353-18783) cpu 334        | 31909 (29923-33894) cpu 878         <<<

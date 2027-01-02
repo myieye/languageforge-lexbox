@@ -9,5 +9,5 @@
 </script>
 
 <Button icon="i-mdi-book-plus-outline" variant="outline" {...restProps}>
-  {pt($t`Create entry`, $t`Add new word`, viewService.currentView)}
+  {pt($t`New entry`, $t`New word`, viewService.currentView)}
 </Button>

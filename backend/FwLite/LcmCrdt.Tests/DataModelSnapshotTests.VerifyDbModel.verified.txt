@@ -1,4 +1,17 @@
 ﻿Model: 
+  EntityType: ReversalEntrySense
+    Properties: 
+      SenseId (Guid) Required PK AfterSave:Throw
+      ReversalEntryId (Guid) Required PK AfterSave:Throw
+    Keys: 
+      SenseId, ReversalEntryId PK
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReversalEntrySense
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: UnreadComment
     Properties: 
       CommentId (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -19,10 +32,16 @@
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
       CitationForm (string) Required
+      CustomFields (string) Required
       Definition (string) Required
+      Example (string) Required
+      FoldedCore (string) Required
+      FoldedExtra (string) Required
       Gloss (string) Required
       Headword (string) Required
       LexemeForm (string) Required
+      Note (string) Required
+      Translation (string) Required
     Keys: 
       Id PK
     Annotations: 
@@ -90,7 +109,7 @@
       ComplexFormHeadword (string)
       ComponentEntryId (Guid) Required FK Index
       ComponentHeadword (string)
-      ComponentSenseId (Guid?) FK Index
+      ComponentSenseId (Guid?) Index
         Annotations: 
           Relational:ColumnName: ComponentSenseId
       DeletedAt (DateTimeOffset?)
@@ -99,13 +118,11 @@
     Keys: 
       Id PK
     Foreign keys: 
-      ComplexFormComponent {'ComplexFormEntryId'} -> Entry {'Id'} Required Cascade ToDependent: Components
-      ComplexFormComponent {'ComponentEntryId'} -> Entry {'Id'} Required Cascade ToDependent: ComplexForms
-      ComplexFormComponent {'ComponentSenseId'} -> Sense {'Id'} Cascade
+      ComplexFormComponent {'ComplexFormEntryId'} -> Entry {'Id'} Required ToDependent: Components
+      ComplexFormComponent {'ComponentEntryId'} -> Entry {'Id'} Required ToDependent: ComplexForms
       ComplexFormComponent {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       ComponentEntryId
-      ComponentSenseId
       SnapshotId Unique
       ComplexFormEntryId, ComponentEntryId Unique
         Annotations: 
@@ -139,6 +156,33 @@
       Relational:Schema: 
       Relational:SqlQuery: 
       Relational:TableName: ComplexFormType
+      Relational:ViewName: 
+      Relational:ViewSchema: 
+  EntityType: CustomFieldDefinition
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Class (string) Required
+      DeletedAt (DateTimeOffset?)
+      DestinationClass (string)
+      Help (string)
+      Label (string) Required
+      ListId (Guid?)
+      Name (string) Required
+      SnapshotId (no field, Guid?) Shadow FK Index
+      Type (string) Required
+      ValuesAreSynced (bool) Required
+      WsSelector (int) Required
+    Keys: 
+      Id PK
+    Foreign keys: 
+      CustomFieldDefinition {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: CustomFieldDefinition
       Relational:ViewName: 
       Relational:ViewSchema: 
   EntityType: CustomView
@@ -185,6 +229,10 @@
       ComplexFormTypes (List<ComplexFormType>) Required
         Annotations: 
           Relational:ColumnType: jsonb
+      CustomFields (CustomFieldValues) Required ValueGenerated.OnAdd
+        Annotations: 
+          Relational:ColumnType: jsonb
+          Relational:DefaultValueSql: '{}'
       DeletedAt (DateTimeOffset?)
       HomographNumber (int) Required
       LexemeForm (MultiString) Required
@@ -205,6 +253,8 @@
       ComplexForms (List<ComplexFormComponent>) Collection ToDependent ComplexFormComponent
       Components (List<ComplexFormComponent>) Collection ToDependent ComplexFormComponent
       Senses (List<Sense>) Collection ToDependent Sense
+      VariantOf (List<Variant>) Collection ToDependent Variant
+      Variants (List<Variant>) Collection ToDependent Variant
     Keys: 
       Id PK
     Foreign keys: 
@@ -221,6 +271,10 @@
   EntityType: ExampleSentence
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CustomFields (CustomFieldValues) Required ValueGenerated.OnAdd
+        Annotations: 
+          Relational:ColumnType: jsonb
+          Relational:DefaultValueSql: '{}'
       DeletedAt (DateTimeOffset?)
       Order (double) Required
       Reference (RichString)
@@ -237,7 +291,7 @@
     Keys: 
       Id PK
     Foreign keys: 
-      ExampleSentence {'SenseId'} -> Sense {'Id'} Required Cascade ToDependent: ExampleSentences
+      ExampleSentence {'SenseId'} -> Sense {'Id'} Required ToDependent: ExampleSentences
       ExampleSentence {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       SenseId
@@ -356,6 +410,61 @@
       Relational:TableName: Publication
       Relational:ViewName: 
       Relational:ViewSchema: 
+  EntityType: ReversalEntry
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      DeletedAt (DateTimeOffset?)
+      Form (MultiString) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      Order (double) Required
+      ParentId (Guid?)
+      PartOfSpeechId (Guid?)
+      SenseIds (List<Guid>) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      SnapshotId (no field, Guid?) Shadow FK Index
+      WritingSystem (WritingSystemId) Required
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ReversalEntry {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReversalEntry
+      Relational:ViewName: 
+      Relational:ViewSchema: 
+  EntityType: ReviewMark
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      AuthorId (string)
+      AuthorName (string)
+      CommitId (Guid) Required
+      DeletedAt (DateTimeOffset?)
+      EntryId (Guid) Required Index
+      ReviewedAt (DateTimeOffset) Required
+      Seen (Guid[])
+        Annotations: 
+          Relational:ColumnType: jsonb
+      SnapshotId (no field, Guid?) Shadow FK Index
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ReviewMark {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      EntryId
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ReviewMark
+      Relational:ViewName: 
+      Relational:ViewSchema: 
   EntityType: SemanticDomain
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
@@ -390,6 +499,10 @@
   EntityType: Sense
     Properties: 
       Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      CustomFields (CustomFieldValues) Required ValueGenerated.OnAdd
+        Annotations: 
+          Relational:ColumnType: jsonb
+          Relational:DefaultValueSql: '{}'
       Definition (RichMultiString) Required
         Annotations: 
           Relational:ColumnType: jsonb
@@ -399,6 +512,7 @@
         Annotations: 
           Relational:ColumnType: jsonb
       Order (double) Required
+      ParentSenseId (Guid?)
       PartOfSpeechId (Guid?) FK Index
       Pictures (List<Picture>) Required ValueGenerated.OnAdd
         Annotations: 
@@ -414,8 +528,8 @@
     Keys: 
       Id PK
     Foreign keys: 
-      Sense {'EntryId'} -> Entry {'Id'} Required Cascade ToDependent: Senses
-      Sense {'PartOfSpeechId'} -> PartOfSpeech {'Id'} SetNull ToPrincipal: PartOfSpeech
+      Sense {'EntryId'} -> Entry {'Id'} Required ToDependent: Senses
+      Sense {'PartOfSpeechId'} -> PartOfSpeech {'Id'} ToPrincipal: PartOfSpeech
       Sense {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       EntryId
@@ -443,7 +557,7 @@
     Keys: 
       Id PK
     Foreign keys: 
-      UserComment {'CommentThreadId'} -> CommentThread {'Id'} Required Cascade ToDependent: Comments
+      UserComment {'CommentThreadId'} -> CommentThread {'Id'} Required ToDependent: Comments
       UserComment {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
     Indexes: 
       CommentThreadId
@@ -454,6 +568,82 @@
       Relational:Schema: 
       Relational:SqlQuery: 
       Relational:TableName: UserComment
+      Relational:ViewName: 
+      Relational:ViewSchema: 
+  EntityType: Variant
+    Properties: 
+      Id (_id, Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      Comment (RichMultiString) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      DeletedAt (DateTimeOffset?)
+      HideMinorEntry (bool) Required
+      MainEntryId (Guid) Required FK Index
+      MainHeadword (string)
+      MainSenseId (Guid?) FK Index
+      SnapshotId (no field, Guid?) Shadow FK Index
+      Types (List<VariantTypeRef>) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      VariantEntryId (Guid) Required FK Index
+      VariantHeadword (string)
+    Keys: 
+      Id PK
+    Foreign keys: 
+      Variant {'MainEntryId'} -> Entry {'Id'} Required ToDependent: Variants
+      Variant {'MainSenseId'} -> Sense {'Id'}
+      Variant {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+      Variant {'VariantEntryId'} -> Entry {'Id'} Required ToDependent: VariantOf
+    Indexes: 
+      MainEntryId
+      MainSenseId
+      SnapshotId Unique
+      VariantEntryId
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: Variants
+      Relational:ViewName: 
+      Relational:ViewSchema: 
+  EntityType: VariantType
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      DeletedAt (DateTimeOffset?)
+      Name (MultiString) Required
+        Annotations: 
+          Relational:ColumnType: jsonb
+      SnapshotId (no field, Guid?) Shadow FK Index
+    Keys: 
+      Id PK
+    Foreign keys: 
+      VariantType {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: VariantType
+      Relational:ViewName: 
+      Relational:ViewSchema: 
+  EntityType: ViewAssignment
+    Properties: 
+      Id (Guid) Required PK AfterSave:Throw ValueGenerated.OnAdd
+      DeletedAt (DateTimeOffset?)
+      SnapshotId (no field, Guid?) Shadow FK Index
+      ViewId (string)
+    Keys: 
+      Id PK
+    Foreign keys: 
+      ViewAssignment {'SnapshotId'} -> ObjectSnapshot {'Id'} Unique SetNull
+    Indexes: 
+      SnapshotId Unique
+    Annotations: 
+      Relational:FunctionName: 
+      Relational:Schema: 
+      Relational:SqlQuery: 
+      Relational:TableName: ViewAssignment
       Relational:ViewName: 
       Relational:ViewSchema: 
   EntityType: WritingSystem
@@ -531,11 +721,13 @@
       Change (IChange)
         Annotations: 
           Relational:ColumnType: jsonb
-      EntityId (Guid) Required
+      EntityId (Guid) Required Index
     Keys: 
       CommitId, Index PK
     Foreign keys: 
       ChangeEntity<IChange> {'CommitId'} -> Commit {'Id'} Required Cascade ToDependent: ChangeEntities
+    Indexes: 
+      EntityId
     Annotations: 
       Relational:FunctionName: 
       Relational:Schema: 
@@ -566,10 +758,10 @@
       EntityId (Guid) Required Index
       EntityIsDeleted (bool) Required
       IsRoot (bool) Required
-      References (Guid[]) Required Element type: Guid Required
+      References (Guid[]) Required Index Element type: Guid Required
         Annotations: 
           ElementType: Element type: Guid Required
-      TypeName (string) Required
+      TypeName (string) Required Index
     Navigations: 
       Commit (Commit) Required ToPrincipal Commit Inverse: Snapshots
     Keys: 
@@ -578,7 +770,11 @@
       ObjectSnapshot {'CommitId'} -> Commit {'Id'} Required Cascade ToDependent: Snapshots ToPrincipal: Commit
     Indexes: 
       EntityId
+      TypeName
+        Annotations: 
+          Relational:Filter: EntityIsDeleted
       CommitId, EntityId Unique
+      TypeName, EntityId, References
     Annotations: 
       Relational:FunctionName: 
       Relational:Schema: 

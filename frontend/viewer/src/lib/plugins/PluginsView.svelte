@@ -82,7 +82,7 @@
   }
 
   async function onDelete(plugin: IPlugin) {
-    const shouldDelete = await dialogsService.promptDelete($t`Plugin`, plugin.name, {
+    const shouldDelete = await dialogsService.promptDelete($t`plugin`, plugin.name, {
       isDangerous: true,
       details: $t`This removes the plugin for everyone on this project.`,
     });
@@ -342,7 +342,7 @@
                   variant="outline"
                   size="sm"
                   icon="i-mdi-play-outline"
-                  aria-label={$t`Try ${example.name}`}
+                  aria-label={$t`Try it: ${example.name}`}
                   onclick={() => tryExample(example)}
                 >
                   {$t`Try it`}

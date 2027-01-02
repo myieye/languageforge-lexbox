@@ -33,7 +33,7 @@ describe('toGridifyFilter', () => {
 
   it('translates missingExampleWs', () => {
     expect(toGridifyFilter({missingExampleWs: 'seh-fonipa'}))
-      .toEqual({gridifyFilter: '(Senses.ExampleSentences=null|Senses.ExampleSentences.Sentence[seh-fonipa]=)'});
+      .toEqual({gridifyFilter: '(Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[seh-fonipa]=)'});
   });
 
   it('translates missingPartOfSpeech only when true', () => {

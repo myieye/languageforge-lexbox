@@ -2,6 +2,7 @@ using FwLiteProjectSync.Tests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
 using MiniLcm.Models;
 using MiniLcm;
+using SIL.LCModel.Core.KernelInterfaces;
 
 namespace FwLiteProjectSync.Tests;
 
@@ -105,12 +106,10 @@ public class WritingSystemSyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
     }
 
     // In FLEx a writing system code has ONE definition shared by the vernacular and analysis lists,
-    // while the CRDT stores a separate row per (code, type). The tests below assert that after a single
-    // sync both sides agree on every row of a code that is in both lists. They currently fail because
-    // FwDataMiniLcmApi writes the shared definition from one row and the other CRDT row is left behind.
-    private const string SharedWsSkipReason = "Shared vernacular/analysis writing systems are not kept in sync yet: https://github.com/sillsdev/languageforge-lexbox/issues/2770";
+    // while the CRDT stores a separate row per (code, type). After a single sync, both sides agree on every row
+    // of a code that is in both lists.
 
-    [Fact(Skip = SharedWsSkipReason)]
+    [Fact]
     public async Task SyncWs_EditingAnalysisAbbreviation_KeepsSharedWsConsistent()
     {
         // "en" is both a vernacular and an analysis WS in the fixture project
@@ -129,7 +128,7 @@ public class WritingSystemSyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await AssertWritingSystemsInSync("en");
     }
 
-    [Fact(Skip = SharedWsSkipReason)]
+    [Fact]
     public async Task SyncWs_ConflictingEditsOnSharedWs_KeepsSharedWsConsistent()
     {
         var crdtAnalysisEn = await _fixture.CrdtApi.GetWritingSystem("en", WritingSystemType.Analysis);
@@ -150,7 +149,7 @@ public class WritingSystemSyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await AssertWritingSystemsInSync("en");
     }
 
-    [Fact(Skip = SharedWsSkipReason)]
+    [Fact]
     public async Task SyncWs_CreatingAnalysisWsThatExistsAsVernacular_KeepsSharedWsConsistent()
     {
         // "fr" exists only as a vernacular WS (abbreviation "fr")
@@ -175,8 +174,89 @@ public class WritingSystemSyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
         await AssertWritingSystemsInSync("fr");
     }
 
+    /// <summary>FieldWorks picks its own font for a new one</summary>
+    [Theory]
+    [InlineData("pt", "Portuguese")]
+    [InlineData("qaa-x-made", "Made")]
+    [InlineData("fr-Zxxx-x-audio", "French")]
+    public async Task SyncWs_CreatedInFwLite_LeavesNothingForTheNextSync(string code, string name)
+    {
+        var order = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular.Select(ws => ws.WsId.Code).ToArray();
+        await _fixture.CrdtApi.CreateWritingSystem(new WritingSystem
+        {
+            Id = Guid.NewGuid(),
+            Type = WritingSystemType.Vernacular,
+            WsId = code,
+            Name = name,
+            Abbreviation = "New",
+            Font = "Some font"
+        }, new(order[0], order[1]));
+
+        await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await GetSnapshot());
+
+        await AssertNothingLeftToSync();
+        var crdt = (await _fixture.CrdtApi.GetWritingSystems()).Vernacular;
+        var fwdata = (await _fixture.FwDataApi.GetWritingSystems()).Vernacular;
+        crdt.Select(ws => ws.WsId.Code).Should().Equal([order[0], code, .. order[1..]]);
+        crdt.Select(ws => (ws.WsId, ws.Font, ws.Abbreviation)).Should().Equal(fwdata.Select(ws => (ws.WsId, ws.Font, ws.Abbreviation)));
+        crdt.Single(ws => ws.WsId == code).Name.Should().Be(name);
+        crdt.Single(ws => ws.WsId == code).Abbreviation.Should().Be("New");
+    }
+
+    [Fact]
+    public async Task SyncWs_EditThatArrivesDuringTheSync_IsNotOverwritten()
+    {
+        var entry = await _fixture.CrdtApi.GetAllEntries().FirstAsync();
+        await _fixture.CrdtApi.UpdateEntry(entry.Id, new UpdateObjectInput<Entry>().Set(e => e.LexemeForm["en"], "Edited"));
+        // Entries are synced after the writing systems
+        var onWrite = new OnWrite(async () =>
+        {
+            await _fixture.CrdtApi.UpdateWritingSystem("en", WritingSystemType.Analysis, new UpdateObjectInput<WritingSystem>().Set(ws => ws.Abbreviation, "Late"));
+        });
+        _fixture.FwDataApi.Cache.DomainDataByFlid.AddNotification(onWrite);
+
+        try
+        {
+            await _syncService.Sync(_fixture.CrdtApi, _fixture.FwDataApi, await GetSnapshot());
+        }
+        finally
+        {
+            _fixture.FwDataApi.Cache.DomainDataByFlid.RemoveNotification(onWrite);
+        }
+
+        onWrite.WasCalled.Should().BeTrue();
+        (await _fixture.CrdtApi.GetWritingSystem("en", WritingSystemType.Analysis))!.Abbreviation.Should().Be("Late");
+    }
+
+    private class OnWrite(Func<Task> action) : IVwNotifyChange
+    {
+        public bool WasCalled { get; private set; }
+
+        public void PropChanged(int hvo, int tag, int ivMin, int cvIns, int cvDel)
+        {
+            if (WasCalled) return;
+            WasCalled = true;
+            Task.Run(action).GetAwaiter().GetResult();
+        }
+    }
+
+    [Fact]
+    public async Task SyncWs_DryRun_ChangesNeitherSide()
+    {
+        await _fixture.CrdtApi.UpdateWritingSystem("en", WritingSystemType.Analysis, new UpdateObjectInput<WritingSystem>().Set(ws => ws.Abbreviation, "Ana"));
+        var crdt = await _fixture.CrdtApi.GetWritingSystems();
+        var fwdata = await _fixture.FwDataApi.GetWritingSystems();
+
+        var result = await _syncService.SyncDryRun(_fixture.CrdtApi, _fixture.FwDataApi, await GetSnapshot());
+
+        (result.CrdtChanges, result.FwdataChanges).Should().Be((0, 1));
+        (await _fixture.CrdtApi.GetWritingSystems()).Should().BeEquivalentTo(crdt);
+        (await _fixture.FwDataApi.GetWritingSystems()).Should().BeEquivalentTo(fwdata);
+    }
+
     private async Task AssertWritingSystemsInSync(WritingSystemId wsId)
     {
+        await AssertNothingLeftToSync();
         foreach (var type in new[] { WritingSystemType.Vernacular, WritingSystemType.Analysis })
         {
             var fwWs = await _fixture.FwDataApi.GetWritingSystem(wsId, type);
@@ -186,6 +266,13 @@ public class WritingSystemSyncTests : IClassFixture<SyncFixture>, IAsyncLifetime
             crdtWs.Abbreviation.Should().Be(fwWs.Abbreviation, $"{type} {wsId} abbreviation should match fwdata after sync");
             crdtWs.Font.Should().Be(fwWs.Font, $"{type} {wsId} font should match fwdata after sync");
         }
+    }
+
+    private async Task AssertNothingLeftToSync()
+    {
+        await _snapshotService.RegenerateProjectSnapshot(_fixture.CrdtApi, _fixture.FwDataApi.Project, keepBackup: false);
+        var next = await _syncService.SyncDryRun(_fixture.CrdtApi, _fixture.FwDataApi, await GetSnapshot());
+        (next.CrdtChanges, next.FwdataChanges).Should().Be((0, 0));
     }
 
     private async Task<ProjectSnapshot> GetSnapshot()

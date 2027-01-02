@@ -1,10 +1,18 @@
 using LcmCrdt.Utils;
+using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony;
 
 namespace LcmCrdt.Data;
 
-public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> dbContextFactory)
+public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> dbContextFactory, DataModel dataModel)
 {
+    /// <summary>
+    /// Waits for its turn like every other write. SQLite's own waiting blocks the thread, which can be the UI thread, and many saves in
+    /// a row leave it hardly a chance, so that it gives up after 30 seconds.
+    /// </summary>
+    private Task<IDisposable> WaitForOtherWrites() => dataModel.LockForTransaction();
+
     public async Task<UserComment[]> GetUnreadComments(Guid? threadId = null)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
@@ -25,17 +33,33 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
         return await query.ToArrayAsync();
     }
 
+    public async Task<UserComment[]> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var id = entryId.AsText();
+        return await UnreadComments(dbContext).ToLinqToDB()
+            .Where(c => CommentSubjectQueries.IsThreadOfEntry(c.CommentThreadId, id))
+            .ToArrayAsyncLinqToDB();
+    }
+
     public async Task<int> CountUnreadComments(Guid? threadId = null)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-        var query = UnreadComments(dbContext);
         if (threadId is not null)
-            query = query.Where(c => c.CommentThreadId == threadId);
-        return await query.CountAsync();
+            return await UnreadComments(dbContext).CountAsync(c => c.CommentThreadId == threadId);
+        return await UnreadCommentsInEntries(dbContext).CountAsyncLinqToDB();
+    }
+
+    // What the filter for unread comments finds. Those of a deleted entry come back with it
+    private static IQueryable<UserComment> UnreadCommentsInEntries(LcmCrdtDbContext dbContext)
+    {
+        return UnreadComments(dbContext).ToLinqToDB()
+            .Where(c => CommentSubjectQueries.IsThreadOfExistingEntry(c.CommentThreadId));
     }
 
     public async Task MarkCommentRead(Guid commentId)
     {
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments
             .Where(c => c.CommentId == commentId)
@@ -57,16 +81,31 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
 
     public async Task MarkThreadRead(Guid threadId)
     {
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments
             .Where(c => c.CommentThreadId == threadId)
             .ExecuteDeleteAsync();
     }
 
-    public async Task MarkAllRead()
+    /// <returns>The ids of the comments that were unread.</returns>
+    public async Task<Guid[]> MarkAllRead()
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-        await dbContext.UnreadComments.ExecuteDeleteAsync();
+        // Not one delete of everything: it may have to wait for a sync, and would then also take the comments that one brought
+        var commentIds = await UnreadCommentsInEntries(dbContext).Select(c => c.Id).ToArrayAsyncLinqToDB();
+        await RemoveUnreadComments(commentIds);
+        return commentIds;
+    }
+
+    public async Task MarkCommentsUnread(Guid[] commentIds)
+    {
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
+        var comments = await dbContext.UserComments
+            .Where(c => commentIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.CommentThreadId })
+            .ToArrayAsync();
+        await MarkCommentsUnread(comments.Select(c => (c.Id, c.CommentThreadId)));
     }
 
     public async Task RemoveUnreadComments(IEnumerable<Guid> commentIds)
@@ -74,6 +113,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
         var ids = commentIds.Distinct().ToArray();
         if (ids.Length == 0) return;
 
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         await dbContext.UnreadComments
             .Where(c => ids.Contains(c.CommentId))
@@ -87,6 +127,7 @@ public class LocalCommentReadStatusService(IDbContextFactory<LcmCrdtDbContext> d
             .ToArray();
         if (commentsToMark.Length == 0) return;
 
+        using var locked = await WaitForOtherWrites();
         await using var dbContext = await dbContextFactory.CreateDbContextAsync();
         var commentIds = commentsToMark.Select(c => c.CommentId).ToArray();
         var alreadyUnread = await dbContext.UnreadComments

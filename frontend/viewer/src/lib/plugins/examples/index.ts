@@ -54,7 +54,7 @@ export const examplePlugins: ExamplePlugin[] = [
   {
     key: 'wordlist',
     name: 'Wordlist',
-    description: 'Elicit words for a comparative wordlist (Swadesh or your own), creating an entry for each meaning.',
+    description: 'Collect words from a list of meanings (Swadesh or your own). To say them instead of typing, use "Add words" in the side menu.',
     functions: ['collect'],
     loadHtml: async () => (await import('./wordlist.html?raw')).default,
   },

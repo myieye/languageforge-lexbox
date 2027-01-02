@@ -5,6 +5,7 @@ using FwLiteShared.LocalSync;
 using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
+using LcmCrdt.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SIL.Harmony.Core;
@@ -19,6 +20,7 @@ public static class LocalSyncTestHelpers
         services.AddSingleton<ProjectEventBus>();
         services.AddScoped<SyncResultsProcessor>();
         services.AddScoped<LocalSyncHost>();
+        services.AddScoped<LocalSyncMediaHost>();
         services.AddScoped<LocalSyncService>();
         services.AddScoped<FolderSyncService>();
         services.AddScoped<MediaCopier>();
@@ -50,6 +52,12 @@ public static class LocalSyncTestHelpers
         var projectService = fixture.GetService<CurrentProjectService>();
         await projectService.UpdateLastUser(userId, userId);
         await projectService.UpdateUserRole(UserProjectRole.Editor);
+    }
+
+    public static async Task MarkAllCommitsSynced(MiniLcmApiFixture fixture)
+    {
+        var syncRepository = fixture.GetService<SyncRepository>();
+        await syncRepository.UpdateSyncDate(DateTimeOffset.UtcNow, (await syncRepository.GetUnsyncedCommits()).Select(c => c.Id));
     }
 
     public static RecordingKeepAwakePlatform HostingKeepAwake(MiniLcmApiFixture fixture) =>

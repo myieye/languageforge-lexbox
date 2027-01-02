@@ -11,10 +11,12 @@ export interface IFwLiteConfig
 	devAssetsPort: number;
 	appVersion: string;
 	os: FwLitePlatform;
+	uiLanguage?: string;
 	feedbackUrl: string;
 	overrideUpdateUrl?: string;
 	edition: number;
 	updateCheckCondition: number;
 	updateCheckInterval: unknown;
+	offerMergingInCrdtProjects: boolean;
 }
 /* eslint-enable */

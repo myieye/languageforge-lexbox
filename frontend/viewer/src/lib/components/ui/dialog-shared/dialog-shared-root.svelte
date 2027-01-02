@@ -14,19 +14,25 @@
   export function getOpenDialogCount(): number {
     return openLayers.length;
   }
+
+  /** Like getOpenDialogCount() > 0, but not for the overlay sidebar */
+  export function isDialogOpen(): boolean {
+    return openLayers.some((layer) => layer.dataset.isSheet === undefined);
+  }
 </script>
 
 <script lang="ts">
   import {BitsConfig} from 'bits-ui';
   import {watch} from 'runed';
-  import {onDestroy, type Snippet} from 'svelte';
+  import {onDestroy, untrack, type Snippet} from 'svelte';
 
   type Props = {
     open: boolean;
+    isSheet?: boolean;
     children?: Snippet;
   };
 
-  let {open, children}: Props = $props();
+  let {open, isSheet = false, children}: Props = $props();
 
   // bits-ui portals mount when the component mounts, not when the layer opens, so without this a layer
   // that was mounted first renders below one that was mounted later, whichever opened last.
@@ -34,6 +40,9 @@
   // and the host moves to the end of <body> whenever the layer opens, so DOM order is open order.
   const portalHost = document.createElement('div');
   portalHost.dataset.slot = 'layer-host';
+  untrack(() => {
+    if (isSheet) portalHost.dataset.isSheet = '';
+  });
   portalHost.style.display = 'contents';
 
   // pre: the host has to be in place before the opened content renders into it

@@ -39,6 +39,8 @@
     },
     complexForms: [],
     complexFormTypes: [],
+    variantOf: [],
+    variants: [],
     components: [],
     publishIn: [],
     senses: [],

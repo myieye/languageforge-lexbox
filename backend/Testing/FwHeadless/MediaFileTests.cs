@@ -406,6 +406,7 @@ public class MediaFileTests : IClassFixture<MediaFileTestFixture>
             Fixture.CreateDummyFile(dummyPath, 1024 * 1024 * 120); // 120 MB
             result = await Fixture.PutFile(dummyPath, fileId, overrideFilename: TestRepoZipFilename);
             result.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+            (await result.Content.ReadAsStringAsync()).Should().Contain("Max upload size");
             var (metadata, mResult) = await Fixture.GetFileMetadata(fileId, loginAs: "admin");
             mResult.ShouldBeSuccessful();
             metadata.Should().NotBeNull();

@@ -1,0 +1,17 @@
+Made up, to prove that a field sync stops carrying doesn't pass as one FwLite doesn't support yet.
+Test: DisplayName~725b25a20628&DisplayName~c2ca67ab6157
+Finding: NotApplied: LexSense.Definition
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/SenseSync.cs b/backend/FwLite/MiniLcm/SyncHelpers/SenseSync.cs
+index e91da2ab..75e0ac45 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/SenseSync.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/SenseSync.cs
+@@ -41,9 +41,6 @@ public static class SenseSync
+         JsonPatchDocument<Sense> patchDocument = new();
+         patchDocument.Operations.AddRange(
+             MultiStringDiff.GetMultiStringDiff<Sense>(nameof(Sense.Gloss), beforeSense.Gloss, afterSense.Gloss));
+-        patchDocument.Operations.AddRange(MultiStringDiff.GetMultiStringDiff<Sense>(nameof(Sense.Definition),
+-            beforeSense.Definition,
+-            afterSense.Definition));
+ 
+         if (patchDocument.Operations.Count == 0) return null;
+         return new UpdateObjectInput<Sense>(patchDocument);

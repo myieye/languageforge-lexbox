@@ -4,17 +4,18 @@
   import {Debounced, resource} from 'runed';
   import ListItem from '$lib/components/ListItem.svelte';
   import {VList} from 'virtua/svelte';
+  import {moveBetweenRows} from '$lib/utils/move-between-rows';
   import {FormatRelativeDate} from '$lib/components/ui/format';
   import ActivityItem from './ActivityItem.svelte';
   import ActivityFilter from './ActivityFilter.svelte';
   import Loading from '$lib/components/Loading.svelte';
   import {Icon} from '$lib/components/ui/icon';
-  import {XButton} from '$lib/components/ui/button';
+  import {Button, XButton} from '$lib/components/ui/button';
   import {AppNotification} from '$lib/notifications/notifications';
-  import type {IProjectActivity} from '$lib/dotnet-types';
+  import {ActivitySort, type IProjectActivity} from '$lib/dotnet-types';
   import ActivityViewPicker from './ActivityViewPicker.svelte';
   import ChangeSummary from './ChangeSummary.svelte';
-  import {summarizeActivity, groupByOwningEntry, factCategory, commitBadge, type CommitBadge} from './change-summary';
+  import {changeType, summarizeActivity, groupByOwningEntry, factCategory, commitBadge, type CommitBadge} from './change-summary';
   import type {IconClass} from '$lib/icon-class';
   import type {ChangeFact, ChangeFactWithInfo} from './change-summary';
   import {FACT_GLYPH} from './fact-glyph';
@@ -23,20 +24,29 @@
     emptyActivityLoad,
     hasActiveServerSideFilters,
     MIN_VISIBLE_FILTERED,
-    serverQueryKey,
     toServerQuery,
     type ActivityFilters,
     type ActivityLoad,
   } from './utils';
   import AuthorLabel from './AuthorLabel.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
+  import {changeTypeLabel} from './change-labels';
+  import {pt, tvt} from '$lib/views/view-text';
+  import {useProjectContext} from '$project/project-context.svelte';
+  import {useViewService} from '$lib/views/view-service.svelte';
   import HomographNumber from '$lib/components/dictionary/HomographNumber.svelte';
   import MasterDetailView from '$lib/components/master-detail/MasterDetailView.svelte';
   import ViewErrorBoundary from '$lib/layout/ViewErrorBoundary.svelte';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {ActivityParam} from '$lib/utils/search-params';
   import {tick} from 'svelte';
+  import {useWritingSystemService} from '$project/data';
 
   const historyService = useHistoryService();
+  const projectContext = useProjectContext();
+  const viewService = useViewService();
+  const writingSystemService = useWritingSystemService();
+  const wsIds = $derived(writingSystemService.wsIds);
 
   function glyphFor(fact: ChangeFact) {
     return FACT_GLYPH[factCategory(fact)];
@@ -73,12 +83,16 @@
   let filters = $state<ActivityFilters>(createDefaultActivityFilters());
   let pageCount = $state(1);
 
-  const queryKey = $derived.by(() => serverQueryKey(filters));
-  const serverQuery = $derived.by(() => toServerQuery(filters));
+  // Ticking several types in a row makes one request; the other filters apply at once
+  const changeTypeKeys = new Debounced(() => filters.changeTypeFilterKeys, 300);
+  const serverQuery = $derived(toServerQuery({...filters, changeTypeFilterKeys: changeTypeKeys.current}));
+  const queryKey = $derived(JSON.stringify(serverQuery));
 
   const activity = resource(
-    [() => queryKey, () => pageCount, () => serverQuery, () => historyService.loaded],
-    async ([key, pages, query, loaded], _previous, current): Promise<ActivityLoad> => {
+    // serverQuery is read untracked: a new but equal query object must not refetch (and re-append) the page
+    [() => queryKey, () => pageCount, () => historyService.loaded],
+    async ([key, pages, loaded], _previous, current): Promise<ActivityLoad> => {
+      const query = serverQuery;
       if (!loaded) return emptyActivityLoad;
 
       if (pages > 1 && current.data?.queryKey !== key) {
@@ -94,18 +108,38 @@
         console.error('Invalid history data', data);
         return {items: [], hasMorePages: false, queryKey: key};
       }
-      const prev =
+      const prev: IProjectActivity[] =
         pages > 1 && current.data?.queryKey === key
           ? current.data.items
           : [];
       return {
-        items: [...prev, ...data],
+        items: [...prev, ...unknown(data, prev)],
         hasMorePages: data.length >= BATCH_SIZE,
         queryKey: key,
       };
     },
     {initialValue: emptyActivityLoad},
   );
+
+  /** Not a refetch: that has only the first page, and the open commit can be further down */
+  async function addNewest() {
+    const key = queryKey;
+    const newestIsLast = filters.sort === ActivitySort.OldestFirst || filters.sort === ActivitySort.SyncedOldestFirst;
+    if (newestIsLast && hasMorePages) return; // it comes with the last page
+    const data = await historyService.activity(newestIsLast ? (pageCount - 1) * BATCH_SIZE : 0, BATCH_SIZE, serverQuery);
+    const shown = activity.current;
+    if (!Array.isArray(data) || key !== queryKey || shown?.queryKey !== key) return;
+    const added = unknown(data, shown.items);
+    activity.mutate(newestIsLast
+      ? {...shown, items: [...shown.items, ...added], hasMorePages: data.length >= BATCH_SIZE}
+      : {...shown, items: [...added, ...shown.items]});
+  }
+
+  /** Commits that arrived since the last page push known ones into the next, and a repeated key breaks the list */
+  function unknown(data: IProjectActivity[], shown: IProjectActivity[]): IProjectActivity[] {
+    const known = new Set(shown.map((a) => a.commitId));
+    return data.filter((a) => !known.has(a.commitId));
+  }
 
   const loading = new Debounced(() => activity.loading, 0);
   const loadedQueryKey = $derived(activity.current?.queryKey ?? '');
@@ -153,6 +187,11 @@
       pageCount += 1;
     }
   });
+
+  function clearFilters() {
+    filters = {...createDefaultActivityFilters(), sort: filters.sort};
+    changeTypeKeys.setImmediately(filters.changeTypeFilterKeys);
+  }
 
   let prevQueryKey = '';
   $effect.pre(() => {
@@ -224,21 +263,23 @@
               <Loading class="size-8 text-muted-foreground" aria-label={$t`Loading activity`} />
             </div>
           {:else if visibleActivity && visibleActivity.length}
-            <VList bind:this={vlist} data={visibleActivity}
+            <VList bind:this={vlist} data={visibleActivity} role="grid" aria-label={$t`Activity`} onkeydown={moveBetweenRows}
+                   aria-rowcount={hasMorePages ? -1 : visibleActivity.length}
                    class="h-full p-0.5 md:pr-3 after:h-12 after:block"
                    onscroll={onListScroll}
                    getKey={row => row.commitId} bufferSize={400}>
-              {#snippet children(row)}
-                {@const summary = summarizeActivity(row.changes)}
+              {#snippet children(row, index)}
+                {@const summary = summarizeActivity(row.changes, row.metadata, wsIds)}
                 <!-- The badge replaces the inline glyph on single-fact rows (it IS that fact's glyph,
                      relocated). Multi-fact commits get no badge — see commitBadge — and keep per-fact glyphs. -->
                 {@const badge = commitBadge(summary)}
                 <ListItem
+                  aria-rowindex={index + 1}
                   onclick={() => select(row.commitId)}
                   selected={selectedRow?.commitId === row.commitId}
                   class="mb-2 relative overflow-hidden">
                   {#if summary.entries.length === 0}
-                    <span>{row.changeName}</span>
+                    <span>{row.changes.length ? pt($tvt(changeTypeLabel(changeType(row.changes[0].entity.change))), viewService.currentView) : $t`No changes`}</span>
                   {:else}
                     <!-- Facts group by the entry tree they touch: the header line is the group's `lead` (the
                          entry's own create/delete — the main event) when the commit contains one, else the bare
@@ -258,7 +299,7 @@
                           </div>
                         {:else if group.entry && group.facts.length > 1}
                           <div>
-                            <div class="font-semibold text-foreground">{group.entry.headword}<HomographNumber homographNumber={group.entry.homographNumber} /></div>
+                            <div class="font-semibold text-foreground"><bdi>{group.entry.headword}<HomographNumber homographNumber={group.entry.homographNumber} /></bdi></div>
                             <div class="ms-1 space-y-0.5 border-s border-muted-foreground/40 ps-2">
                               {#each group.facts as entry, i (i)}
                                 {@render factLine(entry, true)}
@@ -284,10 +325,11 @@
                       <Icon icon={BADGE_ICON[badge.category]} class="size-3.5 {badgeColor(badge)}" />
                     </span>
                   {/if}
+                  <KeptAfterMergeNote metadata={row.metadata} keptFrom={row.changes.find(c => c.info.keptFrom)?.info.keptFrom} />
                   <div class="mt-2 text-sm text-muted-foreground flex flex-wrap gap-x-2 justify-between items-center">
                     <AuthorLabel class="min-w-0" authorId={row.metadata.authorId} authorName={row.metadata.authorName} />
                     <span class="flex items-center gap-1">
-                      {#if !row.metadata.extraMetadata['SyncDate']}
+                      {#if !row.metadata.extraMetadata['SyncDate'] && !projectContext.isLocalOnly}
                         <Icon
                           icon="i-mdi-cloud-off-outline"
                           class="size-4 shrink-0 text-muted-foreground"
@@ -301,7 +343,15 @@
               {/snippet}
             </VList>
           {:else if !loading.current}
-            <div class="p-4 text-center opacity-75">{$t`No activity matches these filters`}</div>
+            <div class="flex flex-col items-center gap-2 p-4 text-center opacity-75">
+              <span>{$t`No activity matches these filters`}</span>
+              {#if hasActiveServerSideFilters(filters)}
+                <Button variant="outline" size="sm"
+                  onclick={clearFilters}>
+                  {$t`Clear filters`}
+                </Button>
+              {/if}
+            </div>
           {/if}
         </div>
       </div>
@@ -318,7 +368,7 @@
 {#snippet activityDetail(close?: () => void, showClose = false)}
   {#if selectedRow}
     <div class="h-full p-2 md:p-4">
-      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} />
+      <ActivityItem activity={selectedRow} showHistoryButton {showClose} onClose={close} onundone={() => void addNewest()} />
     </div>
   {:else}
     <div class="h-full flex flex-col p-2">

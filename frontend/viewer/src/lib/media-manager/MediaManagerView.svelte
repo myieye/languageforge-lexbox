@@ -4,13 +4,14 @@
   import * as Drawer from '$lib/components/ui/drawer';
   import {SidebarTrigger} from '$lib/components/ui/sidebar';
   import type {IHarmonyResource} from '$lib/dotnet-types/generated-types/SIL/Harmony/Resource/IHarmonyResource';
+  import {ConnectionStatus} from '$lib/dotnet-types/generated-types/MiniLcm/Project/ConnectionStatus';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import {AppNotification} from '$lib/notifications/notifications';
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
   import {resource} from 'runed';
   import {SvelteSet} from 'svelte/reactivity';
-  import {t} from 'svelte-i18n-lingui';
+  import {plural, t} from 'svelte-i18n-lingui';
   import MediaFileDetail from './MediaFileDetail.svelte';
   import {mediaFileDisplayName, mediaFileLocation, mediaFileLocationLabel} from './media-file-utils';
 
@@ -29,6 +30,10 @@
 
   const loadingFileCount = $derived(
     mediaFiles.current.filter((file) => file.remote && !file.local).length,
+  );
+
+  const pendingUploadCount = $derived(
+    mediaFiles.current.filter((file) => mediaFileLocation(file) === 'local').length,
   );
 
   let loadingFiles = $state(false);
@@ -89,13 +94,42 @@
 
     uploading = true;
     try {
-      await service.uploadPendingResources();
+      const status = await service.uploadPendingResources();
       await mediaFiles.refetch();
-      AppNotification.display($t`Uploaded pending files`, {timeout: 'short'});
+      showUploadResult(status);
     } catch (error) {
       AppNotification.error($t`Failed to upload files`, error instanceof Error ? error.message : String(error));
     } finally {
       uploading = false;
+    }
+  }
+
+  function showUploadResult(status: ConnectionStatus) {
+    switch (status) {
+      case ConnectionStatus.Online:
+        if (pendingUploadCount) {
+          AppNotification.display($plural(pendingUploadCount, {
+            one: "# file wasn't uploaded, because it is damaged or missing on this device.",
+            other: "# files weren't uploaded, because they are damaged or missing on this device.",
+          }), {type: 'warning', timeout: 'long'});
+          break;
+        }
+        AppNotification.display($t`Uploaded pending files`, {timeout: 'short'});
+        break;
+      case ConnectionStatus.NoServer:
+        AppNotification.display($t`Nothing was uploaded: this project isn't on Lexbox`, {
+          type: 'warning', timeout: 'long', description: $t`Your files are saved on this device.`,
+        });
+        break;
+      case ConnectionStatus.NotLoggedIn:
+        AppNotification.display($t`Nothing was uploaded: you are not logged in`, {
+          type: 'warning', timeout: 'long', description: $t`Your files are saved on this device and will be uploaded once you log in and sync.`,
+        });
+        break;
+      default:
+        AppNotification.display($t`Nothing was uploaded: couldn't connect to the server`, {
+          type: 'warning', timeout: 'long', description: $t`Your files are saved on this device and will be uploaded the next time you sync.`,
+        });
     }
   }
 </script>
@@ -104,7 +138,7 @@
   <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
     <div class="flex min-w-0 items-center gap-2">
       <SidebarTrigger icon="i-mdi-menu" class="aspect-square shrink-0 p-0" />
-      <h1 class="truncate text-lg font-semibold sm:text-xl">{$t`Media Manager`}</h1>
+      <h1 class="truncate text-lg font-semibold sm:text-xl">{$t`Media manager`}</h1>
     </div>
     <div class="grid grid-cols-2 gap-2 sm:ms-auto sm:flex sm:flex-wrap sm:items-center">
       <Button
@@ -121,7 +155,7 @@
         variant="outline"
         icon="i-mdi-cloud-upload-outline"
         class="col-span-1 min-h-10 w-full sm:w-auto"
-        disabled={uploading || mediaFiles.loading}
+        disabled={pendingUploadCount === 0 || uploading || mediaFiles.loading}
         loading={uploading}
         onclick={() => void uploadPending()}
       >

@@ -127,11 +127,11 @@ export class DashboardStats {
 
     const primary = Promise.all([
       api.countEntries(undefined, {filter: {gridifyFilter: 'Senses=null'}}).then(missing => totalEntries - missing),
-      api.countEntries(undefined, {filter: {gridifyFilter: 'Senses.ExampleSentences=null'}}).then(missing => totalEntries - missing),
+      api.countEntries(undefined, {filter: {gridifyFilter: 'Senses=null|Senses.ExampleSentences=null'}}).then(missing => totalEntries - missing),
     ]).then(([withSenses, withExamples]) => {
       if (fresh()) {
         this.entriesWithSenses = completion(totalEntries, withSenses);
-        this.entriesWithExamples = completion(totalEntries, withExamples);
+        this.entriesWithExamples = completion(withSenses, withExamples);
       }
       return [withSenses] as const;
     });
@@ -173,14 +173,15 @@ export class DashboardStats {
     }
 
     // Count part of speech, domains and translations against the entries that can have them.
-    // The part of speech filter skips entries without senses; the semantic domain filter matches them.
+    // An entry counts as soon as one of its senses lacks it, so only entries where every sense has it are filled.
+    // The filters for part of speech and example sentences skip entries without senses; the semantic domain filter matches them.
     await Promise.all([
       filledField(taskFilter('partOfSpeechId'), f => { this.entriesWithPartOfSpeech = f; }, withSenses),
       filledField(taskFilter('semanticDomains'), f => { this.entriesWithSemanticDomains = f; }, withSenses, totalEntries - withSenses),
       ...vernacularRows.flatMap(row => [
         filledField(taskFilter('lexemeForm', row.wsId), f => this.#patchVernacularRow(row.wsId, {lexemeForm: f})),
         filledField(taskFilter('citationForm', row.wsId), f => this.#patchVernacularRow(row.wsId, {citationForm: f})),
-        filledField(taskFilter('sentence', row.wsId), f => this.#patchVernacularRow(row.wsId, {exampleSentence: f})),
+        filledField(taskFilter('sentence', row.wsId), f => this.#patchVernacularRow(row.wsId, {exampleSentence: f}), withSenses),
       ]),
       ...analysisRows.flatMap(row => [
         filledField(taskFilter('gloss', row.wsId), f => this.#patchAnalysisRow(row.wsId, {gloss: f})),

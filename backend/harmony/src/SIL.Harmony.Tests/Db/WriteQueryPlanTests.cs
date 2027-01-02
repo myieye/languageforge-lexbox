@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using SIL.Harmony.Config;
 using SIL.Harmony.Db;
 using SIL.Harmony.Sample;
 
@@ -25,6 +26,9 @@ public class WriteQueryPlanTests
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
             if (withProjectedEntityInterceptor) services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //this is about Harmony's own queries: the sample's antonym-text reaction looks up what references a word
+            //whose text changed, which scans the snapshots like the delete below does
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordIds = Enumerable.Range(0, entityCount).Select(_ => Guid.NewGuid()).ToArray();
         //the first write has no checkpoint to resume from, so it loads the whole (empty) history, which is a scan
@@ -35,8 +39,7 @@ public class WriteQueryPlanTests
 
         plans.Steps.Should().Contain(step => step.Sql.Contains("json_each"), "the write should prefetch");
         ShouldReadSnapshotsByIndexWheneverScanningS(plans);
-        plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
-            .Select(step => step.Plan).Distinct()
+        ScansOf(plans)
             .Should().BeSubsetOf([
                 //the prefetched rows, and the json_each over the id list
                 "SCAN s",
@@ -61,10 +64,9 @@ public class WriteQueryPlanTests
         plans.Steps.Should().Contain(step => step.Sql.Contains("instr(\"References\""), "the delete should look up what references the word");
         ShouldReadSnapshotsByIndexWheneverScanningS(plans);
         //scanning the snapshots for the id is the point; grouping every entity's history is what this guards against
-        plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
-            .Select(step => step.Plan).Distinct()
+        ScansOf(plans)
             .Should().BeSubsetOf([
-                "SCAN Snapshots",
+                "SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References",
                 "SCAN s",
                 "SCAN r VIRTUAL TABLE INDEX 1:",
                 "SCAN json_each VIRTUAL TABLE INDEX 1:",
@@ -72,14 +74,42 @@ public class WriteQueryPlanTests
             ]);
     }
 
+    /// <summary>A reaction can look these up at every change, and the entities make the table big. A lookup by key is one by reference</summary>
     [Fact]
-    public async Task RewindingWithAnInterceptor_DoesNotGroupTheWholeHistory()
+    public async Task FindingByTypeOrReference_DoesNotReadTheTable()
+    {
+        var plans = new QueryPlanRecorder();
+        await using var dataModelTest = new DataModelTestBase(configure: services =>
+            services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans)));
+        await dataModelTest.WriteNextChange(dataModelTest.SetWord(Guid.NewGuid(), "word"));
+        plans.Steps.Clear();
+        var view = new DbSnapshotView(dataModelTest.DbContext, upToInclusive: null);
+
+        (await view.WhereTypeName("Word", includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SEARCH Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References (TypeName=?)");
+        plans.Steps.Clear();
+
+        (await view.WhereReferences(Guid.NewGuid(), includeDeleted: false).CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SCAN Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References");
+        plans.Steps.Clear();
+
+        (await view.WhereReferences(Guid.NewGuid(), includeDeleted: false, ["Tag", "WordTag"]).CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        plans.Steps.Select(step => step.Plan).Should().Contain("SEARCH Snapshots USING COVERING INDEX IX_Snapshots_TypeName_EntityId_References (TypeName=?)");
+        plans.Steps.Select(step => step.Plan).Should().NotContain(plan => plan.StartsWith("SCAN Snapshots", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rewinding_DoesNotGroupTheWholeHistory(bool withProjectedEntityInterceptor)
     {
         var plans = new QueryPlanRecorder();
         await using var dataModelTest = new DataModelTestBase(configure: services =>
         {
             services.ConfigureDbContext<SampleDbContext>(builder => builder.AddInterceptors(plans));
-            services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            if (withProjectedEntityInterceptor) services.AddScoped<IProjectedEntityInterceptor, NoOpInterceptor>();
+            //the replayed text changes would set off the sample's antonym-text reaction, whose referrer lookup scans the snapshots
+            services.Configure<HarmonyConfig>(config => config.Reactions.Clear());
         });
         var wordId = Guid.NewGuid();
         var first = await dataModelTest.WriteNextChange(dataModelTest.SetWord(wordId, "first"));
@@ -90,14 +120,23 @@ public class WriteQueryPlanTests
 
         plans.Steps.Should().Contain(step => step.Sql.Contains("json_each"), "the rewound entities' current snapshots should be read by id");
         ShouldReadSnapshotsByIndexWheneverScanningS(plans);
-        plans.Steps.Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal))
-            .Select(step => step.Plan).Distinct()
+        ScansOf(plans)
             .Should().BeSubsetOf([
                 "SCAN s",
                 "SCAN json_each VIRTUAL TABLE INDEX 1:",
                 "SCAN CONSTANT ROW",
             ]);
     }
+
+    private static IEnumerable<string> ScansOf(QueryPlanRecorder plans) => plans.Steps
+        .Where(step => step.Plan.StartsWith("SCAN", StringComparison.Ordinal) && !ReadsOnlyTheNewestCommit(step))
+        .Select(step => step.Plan).Distinct();
+
+    /// <summary>SQLite calls it a scan, but with no filter the first index entry is the answer, so it stops there whatever the size of the history</summary>
+    private static bool ReadsOnlyTheNewestCommit(PlanStep step) =>
+        step.Plan == "SCAN c USING COVERING INDEX IX_Commits_DateTime_Counter_Id"
+        && step.Sql.EndsWith("LIMIT 1", StringComparison.Ordinal)
+        && !step.Sql.Contains("WHERE", StringComparison.Ordinal);
 
     private sealed class NoOpInterceptor : IProjectedEntityInterceptor
     {

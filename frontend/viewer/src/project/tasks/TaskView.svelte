@@ -1,6 +1,6 @@
 <script lang="ts">
-  import {useTasksService} from './tasks-service';
-  import {type IEntry, SortField} from '$lib/dotnet-types';
+  import {canDoTask, TASK_SORT, useTasksService} from './tasks-service';
+  import type {IEntry} from '$lib/dotnet-types';
   import EntriesList from '../browse/EntriesList.svelte';
   import {Button} from '$lib/components/ui/button';
   import {Icon} from '$lib/components/ui/icon';
@@ -15,6 +15,8 @@
   import {cn} from '$lib/utils';
   import {useProjectContext} from '$project/project-context.svelte';
   import {tick} from 'svelte';
+  import {useEntryAutosave} from '$lib/entry-editor/entry-autosave.svelte';
+  import {findObject, objectOf} from './task-edit.svelte';
 
   const TASK_SUBJECT_COUNT = 10;
   const projectContext = useProjectContext();
@@ -40,6 +42,18 @@
   let showDone = $state(false);
   let allCompletedSubjects = $state<TaskSubject[]>([]);
 
+  // The answer comes after the next word is shown
+  useEntryAutosave().onGivenUp((edited, stored) => {
+    const isSaved = (subject: TaskSubject) => {
+      if (subject.entry.id !== edited.id || !task) return true;
+      const object = stored && findObject(stored, subject);
+      return !!object && task.getSubjectValue(object as IEntry) === task.getSubjectValue(objectOf(subject));
+    };
+    completedSubjects = completedSubjects.filter(isSaved);
+    allCompletedSubjects = allCompletedSubjects.filter(isSaved);
+    if (!allCompletedSubjects.length) showDone = false;
+  });
+
   async function onDone() {
     if (allCompletedSubjects.length === 0) {
       // Close the entry drawer first so it drops its history entry, or Back would reopen the task.
@@ -56,7 +70,15 @@
   }
 </script>
 <div class="flex flex-col h-full gap-4 overflow-auto">
-  {#if task}
+  {#if task && !canDoTask(task, viewService.currentView)}
+    {@const viewName = viewService.currentView.name}
+    <!-- From a link, or after choosing another view -->
+    <div class="flex grow flex-col items-center justify-center gap-3 p-4 text-center">
+      <Icon icon="i-mdi-lock-outline" class="text-muted-foreground size-16" />
+      <p class="max-w-sm">{$t`The view "${viewName}" doesn't let you change this field. To do this task, choose another view.`}</p>
+      <Button variant="outline" icon="i-mdi-arrow-left" iconProps={{class: 'rtl:rotate-180'}} onclick={onClose} class="mt-2">{$t`Back to tasks`}</Button>
+    </div>
+  {:else if task}
     {#if !showDone}
       <DevContent>
         <details class="max-h-30 overflow-auto">
@@ -75,29 +97,31 @@
       <div class={cn('contents', entryCount === 0 && 'hidden')}>
         <EntriesList bind:this={entriesList}
                      bind:entryCount
-                     sort={{field: SortField.Headword, dir: 'asc'}}
+                     sort={TASK_SORT}
                      gridifyFilter={task?.gridifyFilter}
                      disableNewEntry
                      onSelectEntry={e => entry = e} selectedEntryId={entry?.id}/>
         <Button onclick={onDone}>{$t`Done`}</Button>
         {#if projectContext.maybeApi}
-          <SubjectPopup
-            bind:entry
-            {task}
-            completed={completedSubjects.length}
-            total={TASK_SUBJECT_COUNT}
-            onNextEntry={async () => {
-              const next = await entriesList?.selectNextEntry();
-              if (!next) await onDone();
-            }}
-            onCompletedSubject={subject => {
-              completedSubjects.push(subject);
-              allCompletedSubjects.push(subject);
-              if (completedSubjects.length === TASK_SUBJECT_COUNT) {
-                void onDone();
-              }
-            }}
-          />
+          {#key task.id}
+            <SubjectPopup
+              bind:entry
+              {task}
+              completed={completedSubjects.length}
+              total={TASK_SUBJECT_COUNT}
+              onNextEntry={async () => {
+                const next = await entriesList?.selectNextEntry();
+                if (!next) await onDone();
+              }}
+              onCompletedSubject={subject => {
+                completedSubjects.push(subject);
+                allCompletedSubjects.push(subject);
+                if (completedSubjects.length === TASK_SUBJECT_COUNT) {
+                  void onDone();
+                }
+              }}
+            />
+          {/key}
         {/if}
       </div>
     {:else}

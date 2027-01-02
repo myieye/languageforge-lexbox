@@ -83,6 +83,63 @@ public class MediaDownloadTests : IAsyncLifetime
         file.Result.Should().Be(ReadFileResult.NotLoggedIn);
     }
 
+    [Fact]
+    public async Task AFileThatANearbyDeviceSendsDuringItsDownload_Opens()
+    {
+        var fileId = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(fileId, fileId.ToString()));
+        _server.Content = new StringContent("from Lexbox");
+        _server.BeforeDownload = async () =>
+            (await MediaService.AddLocalCopy(fileId, new MemoryStream("from nearby"u8.ToArray()), "photo.jpg")).Should().BeTrue();
+
+        var file = await MediaService.GetFileStream(fileId);
+
+        file.Result.Should().Be(ReadFileResult.Success);
+        using var reader = new StreamReader(file.Stream!);
+        (await reader.ReadToEndAsync()).Should().Be("from nearby");
+    }
+
+    [Fact]
+    public async Task AFileThatANearbyDeviceSendsWhileAllAreDownloaded_DoesNotStopTheOthers()
+    {
+        var sentNearby = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(sentNearby, sentNearby.ToString()));
+        _server.Content = new StringContent("from Lexbox");
+        _server.BeforeDownload = async () => await MediaService.AddLocalCopy(sentNearby, new MemoryStream("from nearby"u8.ToArray()), "photo.jpg");
+
+        await MediaService.DownloadResources([sentNearby]);
+
+        var file = await MediaService.GetFileStream(sentNearby, downloadIfMissing: false);
+        using var reader = new StreamReader(file.Stream!);
+        (await reader.ReadToEndAsync()).Should().Be("from nearby");
+    }
+
+    [Fact]
+    public async Task ADownloadedFileThatIsLost_IsDownloadedAgain()
+    {
+        var fileId = Guid.NewGuid();
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateRemoteResourceChange<LcmFileMetadata>(fileId, fileId.ToString()));
+        _server.FileName = "photo.jpg";
+        _server.Content = new StringContent("first");
+        (await MediaService.GetFileStream(fileId)).Stream!.Dispose();
+        File.Delete(Path.Combine(MediaFolder, "photo.jpg"));
+
+        (await MediaService.GetFileStream(fileId, downloadIfMissing: false)).Result.Should().Be(ReadFileResult.NotFound);
+        _httpClientProvider.Status = ConnectionStatus.NotLoggedIn;
+        (await MediaService.GetFileStream(fileId)).Result.Should().Be(ReadFileResult.NotLoggedIn);
+        _httpClientProvider.Status = ConnectionStatus.Online;
+        _server.Content = new StringContent("again");
+        // as the page can ask for it more than once
+        var files = await Task.WhenAll(MediaService.GetFileStream(fileId), MediaService.GetFileStream(fileId));
+
+        foreach (var file in files)
+        {
+            using var reader = new StreamReader(file.Stream!);
+            (await reader.ReadToEndAsync()).Should().Be("again");
+        }
+        Directory.GetFiles(MediaFolder).Should().ContainSingle();
+    }
+
     private class FailsAfterFirstRead(string firstRead) : Stream
     {
         private readonly byte[] _firstRead = Encoding.UTF8.GetBytes(firstRead);
@@ -131,11 +188,13 @@ public class MediaDownloadTests : IAsyncLifetime
     {
         public HttpContent Content { get; set; } = new StringContent("");
         public string FileName { get; set; } = "file";
+        public Func<Task> BeforeDownload { get; set; } = () => Task.CompletedTask;
 
-        public Task<HttpResponseMessage> DownloadFile(Guid fileId)
+        public async Task<HttpResponseMessage> DownloadFile(Guid fileId)
         {
+            await BeforeDownload();
             Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = FileName };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = Content });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = Content };
         }
 
         public Task<MediaUploadFileResponse> UploadFile(MultipartItem file, Guid projectId, string fileId,

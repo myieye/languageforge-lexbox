@@ -1,0 +1,25 @@
+1 ["(the second sync still changed 1/0)"]
+2 equal
+3 equal
+4 equal
+5 equal
+6 equal
+7 equal
+8 equal
+9 equal
+10 equal
+11 equal
+12 equal
+13 ["(the second sync still changed 2/0)"]
+14 equal
+15 equal
+16 equal
+17 equal
+18 equal
+19 equal
+20 equal
+21 equal
+22 equal
+23 ["(the second sync still changed 1/0)"]
+24 equal
+25 equal

@@ -1,13 +1,14 @@
 <script lang="ts">
-  import {taskLabel, useTasksService, type Task} from './tasks-service';
+  import {taskLabel, useTasksService} from './tasks-service';
   import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import {tick} from 'svelte';
   import {plural, t} from 'svelte-i18n-lingui';
   import {useDebounce, watch} from 'runed';
   import {useProjectEventBus} from '$lib/services/event-bus';
   import {QueryParamState} from '$lib/utils/url.svelte';
   import {useWritingSystemService} from '$project/data';
-  import {type IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
+  import {WritingSystemType} from '$lib/dotnet-types';
   import {useTasksStats} from './tasks-stats.svelte';
   import TaskView from './TaskView.svelte';
   import TaskList from './TaskList.svelte';
@@ -61,13 +62,7 @@
     if (!current && previous) lastTask = {id: previous, origin: lastOrigin};
   });
 
-  function writingSystemOf(task: Task): IWritingSystem | undefined {
-    if (!task.subjectWritingSystemId) return undefined;
-    const writingSystems = task.subjectWritingSystemType === WritingSystemType.Vernacular
-      ? writingSystemService.vernacular : writingSystemService.analysis;
-    return writingSystems.find(ws => ws.wsId === task.subjectWritingSystemId);
-  }
-  const selectedWs = $derived(selectedTask && writingSystemOf(selectedTask));
+  const selectedWs = $derived(selectedTask && tasksService.writingSystemOf(selectedTask));
 
   // Same value the list's "N to go" chip shows; ticks down as entries get filled.
   const stats = $derived(statsResource.current);
@@ -79,6 +74,12 @@
       $plural(count, {one: '# word to go', other: '# words to go'}),
       viewService.currentView);
   }
+
+  let heading = $state<HTMLElement>();
+  // What was pressed to open or leave the task is gone
+  watch(() => openTask.current, () => {
+    void tick().then(() => { if (document.activeElement === document.body) heading?.focus(); });
+  }, {lazy: true});
 </script>
 
 <div class="flex flex-col h-full p-4 gap-4">
@@ -91,7 +92,7 @@
          a poor proxy) and drops the least-important parts as it narrows, in order: full name + dash, then the
          count. Field name and writing-system abbreviation always stay; the field name ellipsis-truncates last. -->
     <div class="@container flex min-w-0 flex-1 items-baseline gap-x-2">
-      <h1 class="min-w-0 truncate text-xl font-semibold">{selectedTask ? pt($tvt(taskLabel(selectedTask)), viewService.currentView) : $t`Tasks`}</h1>
+      <h1 bind:this={heading} tabindex="-1" class="min-w-0 truncate text-xl font-semibold outline-none">{selectedTask ? pt($tvt(taskLabel(selectedTask)), viewService.currentView) : $t`Tasks`}</h1>
       {#if selectedWs}
         <span class="flex shrink-0 items-baseline gap-x-2 text-xl font-normal">
           <!-- Dash and full name only when the header is wide enough; otherwise the abbreviation is the label. -->

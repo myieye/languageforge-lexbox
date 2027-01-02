@@ -14,7 +14,7 @@ public class CrdtPartsOfSpeechApi(MiniLcmRepositoryFactory repoFactory, HarmonyC
     public async IAsyncEnumerable<PartOfSpeech> GetPartsOfSpeech()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var partOfSpeech in repo.PartsOfSpeech.AsAsyncEnumerable())
+        foreach (var partOfSpeech in await repo.SortByName(repo.PartsOfSpeech, p => p.Name))
         {
             yield return partOfSpeech;
         }

@@ -2,6 +2,7 @@ using Microsoft.JSInterop;
 using LcmCrdt.MediaServer;
 using SIL.Harmony.Resource;
 using MiniLcm.Media;
+using MiniLcm.Project;
 
 namespace FwLiteShared.Services;
 
@@ -10,7 +11,7 @@ public class MediaFilesServiceJsInvokable(LcmMediaService mediaService)
     [JSInvokable]
     public async Task<HarmonyResource<LcmFileMetadata>[]> AllResources()
     {
-        return await mediaService.AllResources();
+        return await mediaService.ResourcesInProject();
     }
 
     [JSInvokable]
@@ -20,9 +21,9 @@ public class MediaFilesServiceJsInvokable(LcmMediaService mediaService)
     }
 
     [JSInvokable]
-    public async Task UploadPendingResources()
+    public async Task<ConnectionStatus> UploadPendingResources()
     {
-        await mediaService.UploadPendingResources();
+        return await mediaService.UploadPendingResources();
     }
 
     [JSInvokable]

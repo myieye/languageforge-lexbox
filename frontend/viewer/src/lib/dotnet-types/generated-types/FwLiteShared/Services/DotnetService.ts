@@ -22,6 +22,7 @@ export enum DotnetService {
 	UpdateService = "UpdateService",
 	PreferencesService = "PreferencesService",
 	PlatformFeaturesService = "PlatformFeaturesService",
-	AnalyticsService = "AnalyticsService"
+	AnalyticsService = "AnalyticsService",
+	OpenProjectService = "OpenProjectService"
 }
 /* eslint-enable */

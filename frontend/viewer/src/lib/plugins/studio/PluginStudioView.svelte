@@ -6,6 +6,7 @@
   import {usePluginService} from '$project/data/plugin-service.svelte';
   import {useProjectContext} from '$project/project-context.svelte';
   import {useBackHandler} from '$lib/utils/back-handler.svelte';
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {setLeaveGuard} from '$lib/utils/leave-guard';
   import {IsMobile} from '$lib/hooks/is-mobile.svelte';
   import type {StudioMode} from './plugin-studio-draft.svelte';
@@ -52,6 +53,7 @@
 
   // ---- Leaving: the sidebar, browser/Android back and closing the window all ask first ----
 
+  reportUnsavedText(() => studio.hasUnsavedWork);
   $effect(() => setLeaveGuard(() => studio.confirmLeave()));
 
   // Staying re-arms the back guard.

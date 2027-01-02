@@ -1,10 +1,30 @@
+using System.Text.Json.Serialization;
+using MiniLcm.Attributes;
 
 namespace MiniLcm.Models;
 
-public record Entry : IObjectWithId<Entry>
+public record Entry : IObjectWithId<Entry>, IHasCustomFields, IMergeable
 {
     public Guid Id { get; set; }
-    public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>
+    /// Another delete keeps the time of the first one: what was deleted together with something has the same time, and an undo of a merge brings that back.
+    /// Whatever brings the object back also ends its merge, so that a later delete is an ordinary one again.
+    /// </summary>
+    public DateTimeOffset? DeletedAt
+    {
+        get;
+        set
+        {
+            field = value is null ? null : field ?? value;
+            if (value is null) Merged = null;
+        }
+    }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MergedInto? Merged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<Guid, Guid[]>? FromMerged { get; set; }
+    [MiniLcmInternal, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[]? MergedHere { get; set; }
 
     public virtual MultiString LexemeForm { get; set; } = new();
 
@@ -29,7 +49,19 @@ public record Entry : IObjectWithId<Entry>
 
     public virtual List<ComplexFormType> ComplexFormTypes { get; set; } = [];
 
+    /// <summary>
+    /// This entry is a variant of these entries or senses
+    /// </summary>
+    public virtual List<Variant> VariantOf { get; set; } = [];
+
+    /// <summary>
+    /// These are variants of this entry or of one of its senses
+    /// </summary>
+    public virtual List<Variant> Variants { get; set; } = [];
+
     public virtual List<Publication> PublishIn { get; set; } = [];
+
+    public virtual CustomFieldValues? CustomFields { get; set; }
 
     public const string UnknownHeadword = "(Unknown)";
 
@@ -39,9 +71,15 @@ public record Entry : IObjectWithId<Entry>
         //todo choose ws by preference based on ws order/default
         //todo this does not apply morph tokens — see #1284
         //https://github.com/sillsdev/languageforge-lexbox/issues/1284
-        var word = CitationForm.Values.OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
-        if (string.IsNullOrEmpty(word)) word = LexemeForm.Values.OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
+        var word = FirstWrittenForm(CitationForm);
+        if (string.IsNullOrEmpty(word)) word = FirstWrittenForm(LexemeForm);
         return string.IsNullOrEmpty(word) ? UnknownHeadword : word;
+    }
+
+    //a recording holds the address of its file, which is not a name
+    private static string? FirstWrittenForm(MultiString form)
+    {
+        return form.Values.Where(kvp => !kvp.Key.IsAudio && !string.IsNullOrWhiteSpace(kvp.Value)).OrderBy(kvp => kvp.Key.Code).FirstOrDefault().Value?.Trim();
     }
 
     /// <summary>
@@ -76,6 +114,9 @@ public record Entry : IObjectWithId<Entry>
         {
             Id = Id,
             DeletedAt = DeletedAt,
+            Merged = Merged,
+            FromMerged = FromMerged?.ToDictionary(item => item.Key, Guid[] (item) => [.. item.Value]),
+            MergedHere = MergedHere,
             LexemeForm = LexemeForm.Copy(),
             CitationForm = CitationForm.Copy(),
             LiteralMeaning = LiteralMeaning.Copy(),
@@ -95,30 +136,24 @@ public record Entry : IObjectWithId<Entry>
             [
                 ..ComplexFormTypes.Select(cft => cft.Copy())
             ],
-            PublishIn = [ ..PublishIn.Select(p => p.Copy())]
+            VariantOf = [..VariantOf.Select(v => v.Copy())],
+            Variants = [..Variants.Select(v => v.Copy())],
+            PublishIn = [ ..PublishIn.Select(p => p.Copy())],
+            CustomFields = CustomFields?.Copy()
         };
     }
 
     public Guid[] GetReferences()
     {
-        return [];
+        // PublishIn and ComplexFormTypes hold copies, so the entry references what they copy:
+        // a delete removes the copy, and a rename finds the entries whose copy it must update
+        return [..PublishIn.Select(p => p.Id), ..ComplexFormTypes.Select(t => t.Id), ..CustomFields?.GetReferences() ?? []];
     }
 
     public void RemoveReference(Guid id, DateTimeOffset time)
     {
+        PublishIn.RemoveAll(p => p.Id == id);
+        ComplexFormTypes.RemoveAll(t => t.Id == id);
+        CustomFields?.RemoveReference(id);
     }
-}
-
-public class Variants
-{
-    public Guid Id { get; set; }
-    public IList<ComplexFormComponent> VariantsOf { get; set; } = [];
-    public IList<VariantType> Types { get; set; } = [];
-}
-
-
-public class VariantType
-{
-    public required Guid Id { get; set; }
-    public required MultiString Name { get; set; }
 }

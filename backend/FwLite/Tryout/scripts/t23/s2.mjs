@@ -1,0 +1,22 @@
+import {start,shot,sleep,log,words,find,brief,open,openMenu,exchange,put,fld,btns,cli,T} from './lib.mjs'; import fs from 'fs';
+const ops=(...l)=>{fs.writeFileSync(T+'/ops.txt',l.join('\n'));return cli('fw','all',T+'/ops.txt')};
+const by=async(d,id)=>(await words(d)).find(e=>e.id===id); const tree=e=>e&&e.senses.map(s=>`${s.gloss.en}${s.parentSenseId?'<'+(e.senses.find(x=>x.id===s.parentSenseId)?.gloss.en??'?'):''}`).join(', ');
+await exchange('A','B'); cli('sync');
+ops('sub|nyumba|house|hut','sub|nyumba|hut|small hut','sub|nyumba|house|room','sub|moto|sw3x|spark'.replace('sw3x','fire B'),'rev|dwelling||nyumba|house','rev|dwelling|cabin|nyumba|hut','rev|flame||moto|spark','tree|nyumba','tree|moto');
+cli('sync'); await exchange('A','B');
+const ny=(await find('B','nyumba'))[0], mo=(await find('B','moto'))[0];
+for(const d of ['A','B']) log(d,tree(await by(d,ny.id)),'|',tree(await by(d,mo.id)));
+const b=await start('B'), a=await start('A'); const B=b.page,A=a.page;
+await open(B,ny.id); await shot(B,'s2-0'); log(await B.getByRole('heading').allInnerTexts());
+await B.goto('/project/lab/reversal'); await sleep(2500); await shot(B,'s2-rev'); log(B.url());
+// B edits the gloss of 'hut' and its definition; A deletes 'house' offline; FW puts 'small hut' to the top
+const sense=(p,g)=>p.locator('[data-field-id="gloss"]').filter({has:p.locator('input')}).locator('input');
+const gi=async(p,g)=>{const l=p.locator('[data-field-id="gloss"] input');for(let i=0;i<await l.count();i++)if(await l.nth(i).inputValue()===g)return l.nth(i);throw new Error('no gloss '+g)};
+await open(B,ny.id); await put(B,await gi(B,'hut'),'hut Lite'); 
+const n=await B.getByRole('heading').allInnerTexts();
+await open(A,ny.id); await A.getByRole('button',{name:'Delete Meaning 1',exact:true}).click(); await sleep(500); await shot(A,'s2-del'); await btns(A.getByRole('alertdialog').or(A.getByRole('dialog')).last()); await A.getByRole('alertdialog').or(A.getByRole('dialog')).last().getByRole('button',{name:/Delete/}).first().click(); await sleep(900); await shot(A,'s2-del2');
+log('A after delete',tree(await by('A',ny.id)));
+ops('nest|nyumba|small hut','glossof|nyumba|house|house FW');
+await exchange('B','A','B'); cli('sync'); await exchange('A','B'); cli('sync');
+for(const d of ['A','B']) log(d,tree(await by(d,ny.id))); ops('tree|nyumba'); cli('check'); cli('replay','A');
+await b.ctx.close(); await a.ctx.close();

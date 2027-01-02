@@ -1,0 +1,15 @@
+Planted: sync creates an example sentence in FLEx but doesn't put it in its sense.
+Test: FullyQualifiedName~FlexJudgeGeneratedTests.FilledIn
+Finding: RejectedByFlex: Create, liblcm: LexExampleSentence without an owner
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index cb10d6f07..44bd02d7f 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1607,7 +1607,6 @@ public class FwDataMiniLcmApi(
+             return;
+         }
+ 
+-        lexSense.ExamplesOS.Add(lexExample);
+     }
+ 
+     private void ApplySenseToLexSense(Sense sense, ILexSense lexSense)

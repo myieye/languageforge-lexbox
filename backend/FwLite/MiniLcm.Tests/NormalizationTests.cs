@@ -56,6 +56,13 @@ public class NormalizationTests
     }
 
     [Fact]
+    public void FindReversalEntriesIsNormalized()
+    {
+        _ = NormalizingApi.FindReversalEntries("en", NFCString);
+        Mock.Get(MockApi).Verify(api => api.FindReversalEntries("en", NFDString, false));
+    }
+
+    [Fact]
     public void CountEntriesIsNormalized()
     {
         NormalizingApi.Should().BeOfType<MiniLcmApiQueryNormalizationWrapper>();

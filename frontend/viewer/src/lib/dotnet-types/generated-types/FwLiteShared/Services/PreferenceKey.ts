@@ -9,6 +9,10 @@ export enum PreferenceKey {
 	AnalyticsUserId = "AnalyticsUserId",
 	AnalyticsOptOut = "AnalyticsOptOut",
 	LocalAuthorId = "LocalAuthorId",
-	LocalAuthorName = "LocalAuthorName"
+	LocalAuthorName = "LocalAuthorName",
+	SidebarOpen = "SidebarOpen",
+	StartView = "StartView",
+	PendingOpenProject = "PendingOpenProject",
+	InstallReferrerReadFor = "InstallReferrerReadFor"
 }
 /* eslint-enable */

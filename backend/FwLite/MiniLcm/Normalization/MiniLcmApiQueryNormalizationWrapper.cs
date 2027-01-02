@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
@@ -26,12 +27,12 @@ public partial class MiniLcmApiQueryNormalizationWrapper(
 
     public IAsyncEnumerable<Entry> SearchEntries(string query, QueryOptions? options = null)
     {
-        return _api.SearchEntries(query.Normalize(Form), options?.Normalized(Form));
+        return _api.SearchEntries(NormalizeQuery(query), options?.Normalized(Form));
     }
 
     public Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
-        return _api.CountEntries(query?.Normalize(Form), options?.Normalized(Form));
+        return _api.CountEntries(NormalizeQuery(query), options?.Normalized(Form));
     }
 
     public IAsyncEnumerable<Entry> GetEntries(QueryOptions? options = null)
@@ -41,7 +42,44 @@ public partial class MiniLcmApiQueryNormalizationWrapper(
 
     public Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
     {
-        return _api.GetEntryIndex(entryId, query?.Normalize(Form), options?.Normalized(Form));
+        return _api.GetEntryIndex(entryId, NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.GetGlossRows(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.CountGlossRows(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.GetGlossRowIndex(entryId, senseId, NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        return _api.GetGlossLetters(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    public Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        return _api.GetEntryLetters(NormalizeQuery(query), options?.Normalized(Form));
+    }
+
+    /// <summary>A space typed before or after the search text is not part of what the user is looking for.</summary>
+    [return: NotNullIfNotNull(nameof(query))]
+    private static string? NormalizeQuery(string? query)
+    {
+        return query?.Trim().Normalize(Form);
+    }
+
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string? query = null, bool matchDiacritics = false)
+    {
+        return _api.FindReversalEntries(writingSystem, query?.Normalize(Form), matchDiacritics);
     }
 
     void IDisposable.Dispose()

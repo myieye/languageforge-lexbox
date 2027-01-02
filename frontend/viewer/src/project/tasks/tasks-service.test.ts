@@ -1,7 +1,8 @@
 import {describe, it, expect} from 'vitest';
 import {type IEntry, type IExampleSentence, type ISemanticDomain, type ISense, type IWritingSystem, ViewBase, WritingSystemType} from '$lib/dotnet-types';
 import {defaultEntry, defaultExampleSentence, defaultSense} from '$lib/utils';
-import {TasksService} from './tasks-service';
+import {canDoTask, TasksService} from './tasks-service';
+import {FW_LITE_VIEW} from '$lib/views/view-data';
 import type {WritingSystemService} from '$project/data';
 import {pt, type ViewText} from '$lib/views/view-text';
 
@@ -56,6 +57,30 @@ function semanticDomain(code: string): ISemanticDomain {
   return {code} as ISemanticDomain;
 }
 
+describe('canDoTask', () => {
+  function readOnly(...ids: string[]) {
+    const mark = <T extends {fieldId: string}>(fields: T[]) => fields.map(f => ({...f, show: true, isReadOnly: ids.includes(f.fieldId)}));
+    const {entryFields, senseFields, exampleFields} = FW_LITE_VIEW;
+    return {...FW_LITE_VIEW, entryFields: mark(entryFields), senseFields: mark(senseFields), exampleFields: mark(exampleFields)};
+  }
+
+  it('leaves out only the tasks of the read-only field', () => {
+    const tasks = [headwordTask, lexemeFormTask, citationFormTask, senseTask, semanticDomainTask, exampleTask, translationTask];
+    expect(tasks.filter(t => !canDoTask(t, readOnly('gloss')))).toEqual([senseTask]);
+    expect(tasks.filter(t => !canDoTask(t, readOnly('semanticDomains', 'translations')))).toEqual([semanticDomainTask, translationTask]);
+    expect(tasks.filter(t => !canDoTask(t, readOnly()))).toEqual([]);
+  });
+
+  it('offers Headword as long as one of its two fields can be filled in', () => {
+    expect(canDoTask(headwordTask, readOnly('lexemeForm'))).toBe(true);
+    expect(canDoTask(headwordTask, readOnly('lexemeForm', 'citationForm'))).toBe(false);
+  });
+
+  it('still offers a task for a field that the view hides', () => {
+    expect(canDoTask(senseTask, {...readOnly(), senseFields: []})).toBe(true);
+  });
+});
+
 const vernacularWs = ws(WritingSystemType.Vernacular);
 const analysisWs = ws(WritingSystemType.Analysis);
 
@@ -84,23 +109,31 @@ describe('tasks service', () => {
         expect(subject.sense).toStrictEqual(sense);
         expect(subject.exampleSentence).toStrictEqual(example);
       });
-      it('should skip filled examples', () => {
+      function written(wsId = 'en') {
+        return newExample({sentence: {[wsId]: {spans: [{text: 'hello', ws: wsId}]}}});
+      }
+      function blank() {
+        return newExample({sentence: {en: {spans: [{text: ' ', ws: 'en'}]}}});
+      }
+      function examplesToDo(...exampleSentences: IExampleSentence[]) {
+        return TasksService.subjects(exampleTask, newEntry({senses: [newSense({exampleSentences})]})).map(s => s.exampleSentence!.id);
+      }
 
-        let example: IExampleSentence;
-        const entry = newEntry({
-          senses: [newSense({
-            exampleSentences: [
-              newExample({
-                sentence: {
-                  en: {spans: [{text: 'hello', ws: 'en'}]}
-                }
-              }),
-              example = newExample({})
-            ]
-          })]
-        });
-        const [subject] = TasksService.subjects(exampleTask, entry);
-        expect(subject.exampleSentence).toStrictEqual(example);
+      it('should skip filled examples', () => {
+        const other = written('fr');
+        expect(examplesToDo(written(), other)).toStrictEqual([other.id]);
+      });
+      it('asks for nothing when an empty example is beside a filled one', () => {
+        expect(examplesToDo(written(), newExample({}))).toStrictEqual([]);
+        expect(examplesToDo(blank(), written())).toStrictEqual([]);
+      });
+      it('asks for one sentence when all examples are empty, in one of them', () => {
+        const first = blank();
+        expect(examplesToDo(first, newExample({}))).toStrictEqual([first.id]);
+        expect(exampleTask.isComplete(first)).toBe(false);
+      });
+      it('filters on examples with a sentence', () => {
+        expect(exampleTask.gridifyFilter).toBe('Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[en]=');
       });
       it('should skip filled senses with examples', () => {
         let sense: ISense;
@@ -178,7 +211,7 @@ describe('tasks service', () => {
       });
 
       it('is not complete with only a translation in another writing system', () => {
-        expect(translationTask.isComplete(newExample({translations: [translation('fr', 'bonjour')]}))).toBe(false);
+        expect(translationTask.isComplete(newExample({translations: [translation('fr', 'bonjour'), translation('en', ' ')]}))).toBe(false);
       });
 
       it('should not create an example when none exist', () => {
@@ -187,7 +220,7 @@ describe('tasks service', () => {
       });
 
       it('skips an example with no sentence, as there is nothing to translate', () => {
-        const entry = newEntry({senses: [newSense({exampleSentences: [newExample({})]})]});
+        const entry = newEntry({senses: [newSense({exampleSentences: [newExample({}), newExample({sentence: sentence('en', ' ')})]})]});
         expect(TasksService.subjects(translationTask, entry)).toStrictEqual([]);
       });
 
@@ -199,9 +232,9 @@ describe('tasks service', () => {
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['sentence', ['fr']]]);
       });
 
-      it('filters on the translation text of examples with a sentence', () => {
+      it('filters on examples with a sentence', () => {
         expect(translationTask.gridifyFilter)
-          .toBe('(Senses.ExampleSentences.Sentence[en]!=), Senses.ExampleSentences.Translations.Text[en]=');
+          .toBe('(Senses.ExampleSentences.ExistingSentence[en]!=), Senses.ExampleSentences.SentenceTranslation[en]=');
       });
     });
 
@@ -213,6 +246,14 @@ describe('tasks service', () => {
         const [subject] = TasksService.subjects(senseTask, entry);
         const fields = TasksService.contextFields(senseTask, subject, {vernacular: [vernacularWs], analysis: [analysisWs, fr]});
         expect(fields.map(f => [f.fieldId, f.writingSystems.map(ws => ws.wsId)])).toStrictEqual([['gloss', ['fr']]]);
+      });
+
+      it('knows which context fields hold rich text', () => {
+        const entry = newEntry({senses: [newSense({gloss: {fr: 'mot'}, definition: {fr: {spans: [{text: 'un mot', ws: 'fr'}]}}})]});
+        const [subject] = TasksService.subjects(senseTask, entry);
+        const fr = {...analysisWs, id: 'fr', wsId: 'fr'};
+        const fields = TasksService.contextFields(senseTask, subject, {vernacular: [], analysis: [fr]});
+        expect(fields.map(f => [f.fieldId, f.entity, f.rich])).toStrictEqual([['gloss', 'sense', false], ['definition', 'sense', true]]);
       });
 
       it('should return a sense', () => {

@@ -1,6 +1,7 @@
 import {AppNotification} from '$lib/notifications/notifications';
 import type {IJsInvokableLogger} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IJsInvokableLogger';
 import {delay} from '$lib/utils/time';
+import {isConnectionLost} from '$lib/services/backend-connection';
 import {useJsInvokableLogger} from '$lib/services/js-invokable-logger';
 
 type UnifiedErrorEvent = {
@@ -25,6 +26,8 @@ export function unifyErrorEvent(event: ErrorEvent | PromiseRejectionEvent | Erro
   }
 }
 
+const NOT_CONNECTED = `Cannot send data if the connection is not in the 'Connected' State`;
+
 function shouldIgnoreError(message: string): boolean {
   if (message.includes('Perhaps the DotNetObjectReference instance was already disposed')) return true;
   // Blazor WebView completing a JS->.NET call whose JS-side registry was already torn down (e.g. page refresh).
@@ -35,6 +38,8 @@ function shouldIgnoreError(message: string): boolean {
   // Harmless error that seems to be caused by animate-out css inside a portal that is removed from the DOM.
   // Tried hard to make a repro for bits-ui, but failed. Occurs whenever a dropdown (e.g.) is open during navigation or similar.
   if (message.includes('this.opts.onOpenChangeComplete.current')) return true;
+  // Blazor rejects one of its own promises for every call made meanwhile, and the page already says that the connection is lost.
+  if (isConnectionLost() && message.includes(NOT_CONNECTED)) return true;
   return false;
 }
 
@@ -54,6 +59,12 @@ export function processErrorIntoDetails(event: UnifiedErrorEvent): {message: str
   // stackFrames drops the leading "Error: <message>" header so the message isn't shown in both slots.
   else if (event.error instanceof Error) return {message, detail: stackFrames(event.error)};
   else return {message};
+}
+
+/** Many .NET messages are sentences for people. The type goes to the detail, so that the copy button keeps it. */
+function withoutType(message: string, detail: string | undefined): {message: string, detail?: string} {
+  const type = /^(?:Error: )?([\w.+`]+Exception): (?=\S)/.exec(message);
+  return type ? {message: message.slice(type[0].length), detail: `${type[1]}\n${detail}`} : {message, detail};
 }
 
 function stackFrames(error: Error): string | undefined {
@@ -82,7 +93,15 @@ export function onErrorEvent(event: ErrorEvent | PromiseRejectionEvent | Error) 
   if (shouldIgnoreError(errorEvent.message)) return;
   const {message: simpleMessage, detail} = processErrorIntoDetails(errorEvent);
   void tryLogErrorToDotNet(errorEvent, simpleMessage, detail);
-  AppNotification.error(simpleMessage, detail);
+  const shown = dotnetErrorRegex.test(errorEvent.message) ? withoutType(simpleMessage, detail) : {message: simpleMessage, detail};
+  AppNotification.error(shown.message, shown.detail);
+}
+
+/** For an error the user already gets a better message about. */
+export function logError(error: unknown): void {
+  const errorEvent = unifyErrorEvent(error instanceof Error ? error : new Error(String(error)));
+  const {message, detail} = processErrorIntoDetails(errorEvent);
+  void tryLogErrorToDotNet(errorEvent, message, detail);
 }
 
 // .NET writes it to the log file and reports it to Mixpanel (scrubbed, unless the user opted out of analytics)
@@ -103,7 +122,7 @@ function safeToLogErrorToDotNet(details: string): boolean {
   if (details.includes('JsInvokableLogger')) return false;
   if (details.includes('tryLogErrorToDotNet')) return false;
   // dotnet is not available (can also be cyclical)
-  if (details.includes('Cannot send data if the connection is not in the \'Connected\' State')) return false;
+  if (details.includes(NOT_CONNECTED)) return false;
   return true;
 }
 

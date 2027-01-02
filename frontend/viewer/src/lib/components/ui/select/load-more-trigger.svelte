@@ -1,5 +1,6 @@
 <script lang="ts">
-  import {useIntersectionObserver, watch} from 'runed';
+  import {useIntersectionObserver} from 'runed';
+  import {useKeepHighlight} from './keep-highlight.svelte';
 
   /**
    * Option rows are slow to mount (hundreds of ms per 100 on a phone), so long selects render a page at a time and
@@ -14,32 +15,17 @@
 
   let element = $state<HTMLElement | null>(null);
 
-  // bits-ui highlights the first item whenever items register, then a tick later scrolls to whatever is
-  // highlighted. Only that reset is undone: the highlight as soon as it happens, the scroll position after
-  // bits-ui's scroll. Both expire after a frame, leaving the user's own key presses alone.
-  let undo: {highlighted: string; scrollTop: number; reset: boolean} | undefined;
-  function loadMore() {
-    const saved = (undo = {highlighted, scrollTop: root?.scrollTop ?? 0, reset: false});
-    onLoadMore();
-    requestAnimationFrame(() => {
-      if (saved.reset && root) root.scrollTop = saved.scrollTop;
-      if (undo === saved) undo = undefined;
-    });
-  }
-  watch(
+  const keepHighlight = useKeepHighlight(
+    () => root,
     () => highlighted,
-    () => {
-      if (!undo || undo.reset || highlighted === undo.highlighted) return;
-      undo.reset = true;
-      if (undo.highlighted) highlighted = undo.highlighted;
-    },
+    (value) => (highlighted = value),
   );
 
   // The margin also loads when arrowing down to the last row.
   useIntersectionObserver(
     () => element,
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) loadMore();
+      if (entries.some((entry) => entry.isIntersecting)) keepHighlight(onLoadMore);
     },
     {root: () => root, rootMargin: '0px 0px 150px 0px'},
   );

@@ -6,7 +6,10 @@ using FwLiteShared.LocalSync;
 using FwLiteShared.Services;
 using FwLiteShared.Sync;
 using LcmCrdt;
+using LcmCrdt.RemoteSync;
+using LcmCrdt.Project;
 using LexCore.Entities;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MiniLcm.Models;
@@ -43,7 +46,7 @@ public record ProjectModel(
         };
 }
 
-public record ServerProjects(LexboxServer Server, ProjectModel[] Projects, bool CanDownloadByCode);
+public record ServerProjects(LexboxServer Server, ProjectModel[] Projects, bool CanDownloadByCode, bool Unreachable);
 public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     CrdtProjectsService crdtProjectsService,
     IEnumerable<IProjectProvider> projectProviders,
@@ -52,8 +55,14 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
     IKeepAwake keepAwake,
     ProjectEventBus projectEventBus,
     StartupProjectWarmup startupProjectWarmup,
+    IMemoryCache cache,
+    ProjectSaveQueue saveQueue,
+    BackgroundSyncService backgroundSyncService,
+    LanguageCatalog languageCatalog,
+    ProjectDownloads projectDownloads,
     IServiceProvider serviceProvider)
 {
+    private readonly SemaphoreSlim _createProjectLock = new(1, 1);
     private IProjectProvider? FwDataProjectProvider => projectProviders.FirstOrDefault(p => p.DataFormat == ProjectDataFormat.FwData);
     [JSInvokable]
     public bool SupportsFwData() => FwDataProjectProvider is not null;
@@ -75,6 +84,12 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         if (forceRefresh)
             lexboxProjectService.InvalidateProjectsCache(server);
         var lexboxProjects = await lexboxProjectService.GetLexboxProjects(server);
+        if (lexboxProjects is null)
+        {
+            // Signed in but the list failed to load: most likely offline, not logged out
+            var unreachable = await oAuthClientFactory.GetClient(server).IsSignedIn();
+            return new(server, [], false, unreachable);
+        }
         var user = await lexboxProjectService.GetLexboxUser(server);
         // Can migrate a project's db and replay its whole history, so keep it off the UI thread
         await Task.Run(async () => await UpdateProjectServerInfo(lexboxProjects.Projects, user));
@@ -88,7 +103,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 server,
                 p.Id))
             .ToArray();
-        return new(server, projectModels, lexboxProjects.CanDownloadByCode);
+        return new(server, projectModels, lexboxProjects.CanDownloadByCode, Unreachable: false);
     }
 
     private async Task UpdateProjectServerInfo(FieldWorksLiteProject[] lexboxProjects, LexboxUser? lexboxUser)
@@ -100,7 +115,7 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
             if (localProject?.Data?.OriginDomain is null) continue;
             var role = serverProject.Role.ToUserProjectRole();
             if (await crdtProjectsService.UpdateProjectServerInfo(localProject, lexboxUser?.Name, lexboxUser?.Id, role))
-                projectEventBus.PublishEvent(localProject, new ProjectRoleChangedEvent(role));
+                projectEventBus.PublishEvent(localProject, new ProjectRoleChangedEvent(role, localProject.Data?.LastUserId));
         }
     }
 
@@ -188,7 +203,9 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         var server = project.Server ?? throw new ArgumentNullException($"{nameof(project.Server)} is null for project '{project.Code}'");
         var projectId = project.Id ?? throw new ArgumentNullException($"{nameof(project.Id)} is null for project '{project.Code}'");
         var currentUser = await oAuthClientFactory.GetClient(server).GetCurrentUser();
-        await keepAwake.RunAsync(
+        // a failed health check is cached for half an hour, which would make every retry fail too
+        CrdtHttpSyncService.InvalidateServerHealth(cache, server.Authority.Authority);
+        await projectDownloads.Run(project, projectId, () => keepAwake.RunAsync(
             new($"Downloading project {project.Name}"),
             async () => await Task.Run(async () => await crdtProjectsService.CreateProject(new(project.Name,
                 project.Code,
@@ -196,11 +213,17 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
                 server.Authority,
                 async (provider, project) =>
                 {
-                    await provider.GetRequiredService<SyncService>().ExecuteSync(true);
+                    // a sync that can't reach the server doesn't throw, and would leave an empty project (#2292)
+                    var result = await provider.GetRequiredService<SyncService>().ExecuteSync(true);
+                    if (!result.IsSynced)
+                        // project-downloads.svelte.ts looks for "couldn't be downloaded"
+                        throw new InvalidOperationException("The project couldn't be downloaded. Check that you are online and logged in, then try again.");
                 },
                 AuthenticatedUser: currentUser?.Name,
                 AuthenticatedUserId: currentUser?.Id,
-                Role: project.Role.ToUserProjectRole()))));
+                Role: project.Role.ToUserProjectRole(),
+                // or a download that was killed would be listed as an empty project
+                HideUntilFinished: true)))));
     }
 
     /// <summary>Downloads the project in a sync folder, unless this device already has it.</summary>
@@ -219,17 +242,43 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         return FolderSyncSummary.From(result);
     }
 
-    /// <param name="authorServer">Credit edits to the account logged in to this server, else to the known Lexbox account</param>
+    /// <summary>Works offline. An empty query finds nothing, but makes the first search fast.</summary>
     [JSInvokable]
-    public Task CreateProject(string name, string code, WritingSystemId vernacularWs, LexboxServer? authorServer, WritingSystemId? analysisWs = null)
+    public Task<LanguageSuggestion[]> SearchLanguages(string query)
+    {
+        return Task.Run(() =>
+        {
+            languageCatalog.Preload();
+            return languageCatalog.Search(query);
+        });
+    }
+
+    /// <param name="words">The language that the dictionary is about</param>
+    /// <param name="meanings">The language that the words are explained in</param>
+    /// <param name="authorServer">Credit edits to the account logged in to this server, else to the known Lexbox account</param>
+    /// <returns>The code of the new project</returns>
+    [JSInvokable]
+    public Task<string> CreateProject(string name, NewProjectLanguage words, NewProjectLanguage meanings, LexboxServer? authorServer)
     {
         return Task.Run(async () =>
         {
             var author = authorServer is null ? (await FindLexboxAccount())?.User
                 : await oAuthClientFactory.GetClient(authorServer).GetCachedUser()
                     ?? throw new InvalidOperationException($"Not logged in to {authorServer.DisplayName}");
-            await crdtProjectsService.CreateProjectFromTemplate(new(name, code, Role: UserProjectRole.Manager,
-                AuthenticatedUser: author?.Name, AuthenticatedUserId: author?.Id), vernacularWs, analysisWs);
+            // Two windows could pick the same unused code
+            await _createProjectLock.WaitAsync();
+            try
+            {
+                var project = await crdtProjectsService.CreateProjectFromTemplate(
+                    new(name, crdtProjectsService.UnusedProjectCode(name, words.Code), Role: UserProjectRole.Manager,
+                        AuthenticatedUser: author?.Name, AuthenticatedUserId: author?.Id),
+                    words, meanings);
+                return project.Name;
+            }
+            finally
+            {
+                _createProjectLock.Release();
+            }
         });
     }
 
@@ -279,7 +328,10 @@ public class CombinedProjectsService(LexboxProjectService lexboxProjectService,
         return Task.Run(async () =>
         {
             await startupProjectWarmup.WaitUntilDone();
-            await crdtProjectsService.DeleteProject(code);
+            // A save that runs later would bring back an empty database file
+            if (crdtProjectsService.GetProject(code) is { } project) await saveQueue.WaitForSentSaves(project);
+            await backgroundSyncService.RunBetweenSyncs(() => crdtProjectsService.DeleteProject(code,
+                deleted => projectEventBus.PublishEvent(deleted, new ProjectDeletedEvent())));
         });
     }
 

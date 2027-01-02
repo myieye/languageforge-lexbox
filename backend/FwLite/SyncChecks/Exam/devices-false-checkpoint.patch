@@ -1,0 +1,17 @@
+Made up: commits count as checkpoints although a snapshot that was the newest one then wasn't kept. A late commit is then replayed from a wrong state.
+Test: FullyQualifiedName~DevicesWithTheSameCommits_AreEqual
+Finding: DevicesDiffer: Table Snapshots (missing at a checkpoint)
+Project: Simulator/SyncChecks.Simulator.csproj
+diff --git a/backend/harmony/src/SIL.Harmony/SnapshotCheckpointPolicy.cs b/backend/harmony/src/SIL.Harmony/SnapshotCheckpointPolicy.cs
+index b7ecf0b5b..4ff450db6 100644
+--- a/backend/harmony/src/SIL.Harmony/SnapshotCheckpointPolicy.cs
++++ b/backend/harmony/src/SIL.Harmony/SnapshotCheckpointPolicy.cs
+@@ -79,7 +79,7 @@ internal sealed class SnapshotCheckpointPolicy
+         // the entity's state is no longer stored from the older commit up to (not including) the new one
+         foreach (var commit in _chain.Between(older.Commit, by.Commit))
+         {
+-            _holes.Add(commit.Id);
++            if (commit.Id == older.CommitId) _holes.Add(commit.Id);
+         }
+ 
+         return false;

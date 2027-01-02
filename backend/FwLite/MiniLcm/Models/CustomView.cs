@@ -8,13 +8,19 @@ public enum ViewBase { FwLite, FieldWorks }
 public class ViewField
 {
     public required string FieldId { get; set; }
-    // Future possibilities: IsReadOnly, HideIfEmpty, custom writing-system selection etc.
+    /// <summary>
+    /// The view shows the field, but it can't be edited there. This guides people, it isn't a permission: they can choose another view.
+    /// The change has it in a member of its own (see EditCustomViewChange), and so must anything else that is added here.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsReadOnly { get; set; }
 
     public ViewField Copy()
     {
         return new ViewField
         {
-            FieldId = FieldId
+            FieldId = FieldId,
+            IsReadOnly = IsReadOnly
         };
     }
 }
@@ -41,7 +47,8 @@ public record CustomView : IObjectWithId<CustomView>
     public required string Name { get; set; }
     public ViewBase Base { get; set; }
 
-    // Visibility = presence in the array. Field order in the list is ignored; builtin order is used,
+    // Visibility = presence in the array. The order of custom fields ("custom-" and the id of the definition) counts.
+    // That of the built-in fields is ignored; builtin order is used, and the custom fields come after them.
     // If view-level ordering is desired, an explicit flag should be introduced on the view,
     // since project-level field ordering is more likely.
     public ViewField[] EntryFields { get; set; } = [];

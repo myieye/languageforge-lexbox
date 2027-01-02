@@ -15,7 +15,7 @@ public class CrdtComplexFormTypesApi(MiniLcmRepositoryFactory repoFactory, Harmo
     public async IAsyncEnumerable<ComplexFormType> GetComplexFormTypes()
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        await foreach (var complexFormType in repo.ComplexFormTypes.AsAsyncEnumerable())
+        foreach (var complexFormType in await repo.SortByName(repo.ComplexFormTypes, c => c.Name))
         {
             yield return complexFormType;
         }

@@ -1,0 +1,45 @@
+using System.Runtime.CompilerServices;
+using SIL.LCModel;
+using SIL.LCModel.Core.Text;
+using SIL.LCModel.DomainServices;
+using SIL.LCModel.Infrastructure;
+using SyncChecks.Projects;
+using Xunit.Abstractions;
+
+namespace SyncChecks.Replay;
+
+public class TmpControlTests(ITestOutputHelper output)
+{
+    [Fact]
+    public async Task Control()
+    {
+        var history = new ProjectHistory(await SeedProject.Elawa.GetRepository());
+        foreach (var item in Environment.GetEnvironmentVariable("CTL")!.Split(' '))
+        {
+            var (commit, id) = (item.Split('=')[0], Guid.Parse(item.Split('=')[1]));
+            foreach (var how in new[] { "correct", "retype" })
+            {
+                await using var workspace = new Workspace();
+                var flex = await workspace.AddFlexProject("ctl", p => history.CheckOut(commit, p));
+                using var cache = workspace.OpenCache(flex);
+                var repo = cache.ServiceLocator.GetInstance<ILexEntryRepository>();
+                var entry = repo.GetObject(id);
+                var ws = cache.DefaultVernWs;
+                string Numbers() => string.Join(" ", repo.CollectHomographs(entry.HomographFormKey, entry.PrimaryMorphType).Append(entry).Distinct().Select(e => $"{e.Guid.ToString()[..8]}={e.HomographNumber}"));
+                output.WriteLine($"{commit} {how} key length {entry.HomographFormKey.Length} text in default {entry.LexemeFormOA.Form.get_String(ws).Length} homograph ws {cache.LanguageProject.HomographWs} before: {Numbers()}");
+                var old = entry.LexemeFormOA.Form.get_String(ws);
+                NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () =>
+                {
+                    if (how == "correct") repo.CorrectHomographNumbers(entry);
+                    else entry.LexemeFormOA.Form.set_String(ws, TsStringUtils.MakeString("zzqx", ws));
+                });
+                if (how == "retype")
+                {
+                    output.WriteLine($"   other text: {Numbers()}");
+                    NonUndoableUnitOfWorkHelper.Do(cache.ActionHandlerAccessor, () => entry.LexemeFormOA.Form.set_String(ws, old));
+                }
+                output.WriteLine($"   after: {Numbers()}");
+            }
+        }
+    }
+}

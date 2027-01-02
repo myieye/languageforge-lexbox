@@ -48,6 +48,48 @@ describe('computeDiff', () => {
   });
 });
 
+describe('computeDiff by words', () => {
+  /** [removed|added] */
+  function shown(before: string, after: string): string {
+    return computeDiff(before, after).map(({type, value}) => type === 'equal' ? value : type === 'removed' ? `[-${value}]` : `[+${value}]`).join('');
+  }
+
+  it.each([
+    ['definition first', 'definition wrong one', 'definition [-first][+wrong one]'],
+    ['the stone', 'the house', 'the [-stone][+house]'],
+    ['a first thought', 'a wrong one', 'a [-first thought][+wrong one]'],
+    ['his book', 'her book', '[-his][+her] book'],
+    ['old houses here', 'old trees here', 'old [-houses][+trees] here'],
+    // what stayed tells more than the whole word
+    ['word', 'wórd', 'w[-o][+ó]rd'],
+    ['nation', 'station', '[-n][+st]ation'],
+    ['I walked home', 'I walks home', 'I walk[-ed][+s] home'],
+    ['go home', 'going home', 'go[+ing] home'],
+    ['cats', 'cat', 'cat[-s]'],
+    ['the house', 'the old house', 'the [+old ]house'],
+    // without spaces between the words
+    ['บ้านหลังใหญ่มาก', 'บ้านหลังเล็กมาก', 'บ้านหลัง[-ใหญ่][+เล็ก]มาก'],
+    ['我喜欢吃苹果', '我喜欢吃香蕉', '我喜欢吃[-苹果][+香蕉]'],
+    ['အိမ်ကြီး', 'အိမ်သစ်', 'အိမ်[-ကြီး][+သစ်]'],
+  ])('%j → %j', (before, after, expected) => {
+    expect(shown(before, after)).toBe(expected);
+  });
+
+  it('loses and adds nothing, whatever the texts are', () => {
+    let seed = 1;
+    const random = (max: number) => (seed = seed * 48271 % 2147483647) % max;
+    const alphabet = ['a', 'b', 'c', 'e', ' ', ' ', '.', 'e\u0301', 'ก้', '木', '\u{1F642}', 'ŋ'];
+    const text = () => Array.from({length: random(14)}, () => alphabet[random(alphabet.length)]).join('');
+    for (let i = 0; i < 4_000; i++) {
+      const [before, after] = [text(), text()];
+      const segments = computeDiff(before, after);
+      expect([rebuiltBefore(segments), rebuiltAfter(segments)]).toEqual([before, after]);
+      expect(segments.every(({value}) => value)).toBe(true);
+      if (segments.some(({type}, i) => type === segments[i + 1]?.type)) throw new Error(`${before} → ${after}: ${JSON.stringify(segments)}`);
+    }
+  });
+});
+
 describe('computeDiff without Intl.Segmenter', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

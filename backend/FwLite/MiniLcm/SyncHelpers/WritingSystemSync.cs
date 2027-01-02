@@ -27,6 +27,21 @@ public static class WritingSystemSync
         return updateObjectInput is null ? 0 : 1;
     }
 
+    /// <summary>
+    /// FieldWorks has one definition for a code that is vernacular and analysis, and doesn't take over everything we send, such as the font of a new one.
+    /// So what it has after a sync wrote to it goes into every writing system, or the next sync would do that.
+    /// </summary>
+    /// <param name="target">what was written to FieldWorks. An edit that arrived since isn't in there, and stays</param>
+    public static async Task<int> CopyDetails(WritingSystems target, WritingSystems from, IMiniLcmApi api)
+    {
+        var changes = 0;
+        foreach (var (after, all) in from.Vernacular.Select(ws => (ws, target.Vernacular)).Concat(from.Analysis.Select(ws => (ws, target.Analysis))))
+        {
+            if (Array.Find(all, ws => ws.WsId == after.WsId) is { } before) changes += await Sync(before, after, api);
+        }
+        return changes;
+    }
+
     public static UpdateObjectInput<WritingSystem>? WritingSystemDiffToUpdate(WritingSystem beforeWritingSystem, WritingSystem afterWritingSystem)
     {
         JsonPatchDocument<WritingSystem> patchDocument = new();
@@ -35,21 +50,29 @@ public static class WritingSystemSync
             // TODO: Throw? Or silently ignore?
             throw new InvalidOperationException($"Tried to change immutable WsId from {beforeWritingSystem.WsId} to {afterWritingSystem.WsId}");
         }
-        patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Name),
-            beforeWritingSystem.Name,
-            afterWritingSystem.Name));
+        // A missing name isn't an edit: the side that has one keeps it, and passes it on
+        if (afterWritingSystem.HasName())
+        {
+            patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Name),
+                beforeWritingSystem.Name,
+                afterWritingSystem.Name));
+        }
         patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Abbreviation),
             beforeWritingSystem.Abbreviation,
             afterWritingSystem.Abbreviation));
         patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.Font),
             beforeWritingSystem.Font,
             afterWritingSystem.Font));
-        patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.IcuCollationRules),
-            beforeWritingSystem.IcuCollationRules,
-            afterWritingSystem.IcuCollationRules));
-        patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.SystemCollationLocale),
-            beforeWritingSystem.SystemCollationLocale,
-            afterWritingSystem.SystemCollationLocale));
+        // FieldWorks copies the sorting of a text to its audio. Nothing uses it, so it isn't worth a change
+        if (!afterWritingSystem.IsAudio)
+        {
+            patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.IcuCollationRules),
+                beforeWritingSystem.IcuCollationRules,
+                afterWritingSystem.IcuCollationRules));
+            patchDocument.Operations.AddRange(SimpleStringDiff.GetStringDiff<WritingSystem>(nameof(WritingSystem.SystemCollationLocale),
+                beforeWritingSystem.SystemCollationLocale,
+                afterWritingSystem.SystemCollationLocale));
+        }
         // TODO: Exemplars, Order, and do we need DeletedAt?
         if (patchDocument.Operations.Count == 0) return null;
         return new UpdateObjectInput<WritingSystem>(patchDocument);
@@ -73,13 +96,27 @@ public static class WritingSystemSync
 
         public async Task<int> Add(WritingSystem value, BetweenPosition<WritingSystem> between)
         {
+            // Both sides can have added it since the last sync, or that sync stopped before it was noted as synced
+            var all = await api.GetWritingSystems();
+            var existing = value.Type == WritingSystemType.Analysis ? all.Analysis : all.Vernacular;
+            var index = IndexOf(existing, value);
+            if (index >= 0)
+            {
+                var changes = await Sync(existing[index], value, api);
+                var isBetween = (between.Previous is null || IndexOf(existing, between.Previous) < index)
+                    && (between.Next is null || IndexOf(existing, between.Next) is var next && (next < 0 || next > index));
+                return isBetween ? changes : changes + await Move(value, between);
+            }
             var betweenWsId = new BetweenPosition<WritingSystemId?>(
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
-                );
+                ) { MoreToCome = between.MoreToCome };
             await api.CreateWritingSystem(value, betweenWsId);
             return 1;
         }
+
+        private static int IndexOf(WritingSystem[] writingSystems, WritingSystem value) =>
+            Array.FindIndex(writingSystems, ws => ws.WsId == value.WsId);
 
         public Task<int> Remove(WritingSystem value)
         {
@@ -93,7 +130,7 @@ public static class WritingSystemSync
             var betweenWsId = new BetweenPosition<WritingSystemId?>(
                 between.Previous is null ? new WritingSystemId?() : between.Previous.WsId,
                 between.Next is null ? new WritingSystemId?() : between.Next.WsId
-                );
+                ) { MoreToCome = between.MoreToCome };
             await api.MoveWritingSystem(value.WsId, value.Type, betweenWsId);
             return 1;
         }

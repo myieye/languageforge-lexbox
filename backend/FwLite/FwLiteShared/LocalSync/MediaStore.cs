@@ -5,20 +5,17 @@ namespace FwLiteShared.LocalSync;
 
 /// <summary>
 /// Somewhere a device's media files (pictures, audio) are copied to and from during local sync, keyed by resource
-/// id: a sync folder, or (later) a local sync host. Only the files move; the resources themselves travel as
+/// id: a sync folder, or a local sync host. Only the files move; the resources themselves travel as
 /// commits, and their Lexbox upload state is never touched.
 /// </summary>
 public interface IMediaStore
 {
-    /// <summary>The resources this store has files for.</summary>
-    Task<IReadOnlyCollection<Guid>> ResourceIds();
-
-    /// <summary>Which of the offered resources this store doesn't have yet, so only those are sent.</summary>
-    Task<IReadOnlyCollection<Guid>> Wanted(IReadOnlyCollection<Guid> offered);
+    /// <summary>The resources this store has files for, and how long each file is, so that damaged ones can be replaced.</summary>
+    Task<IReadOnlyDictionary<Guid, long>> FileLengths();
 
     Task<StoredMedia?> Get(Guid resourceId);
 
-    /// <summary>Stores a file. Does nothing if the store already has one for this resource.</summary>
+    /// <summary>Stores a file, in place of the one the store already has for this resource, if any.</summary>
     Task Put(Guid resourceId, Stream content, string fileName);
 }
 
@@ -27,8 +24,11 @@ public sealed record StoredMedia(Stream Content, string FileName) : IAsyncDispos
     public async ValueTask DisposeAsync() => await Content.DisposeAsync();
 }
 
-/// <param name="Failed">Files that couldn't be copied (e.g. unreadable); they are retried on the next sync.</param>
+/// <param name="Failed">Files that couldn't be copied (e.g. unreadable or damaged); they are retried on the next sync.</param>
 public record MediaCopyCounts(int Copied, int Failed);
+
+/// <summary>Nothing more can be copied for now, e.g. because the other device is gone, so the other files aren't tried.</summary>
+public class MediaCopyStoppedException(string message, Exception? inner = null) : IOException(message, inner);
 
 /// <summary>
 /// Media in a sync folder: <c>media/&lt;resource id&gt;/&lt;original file name&gt;</c>. Files are written under a
@@ -38,19 +38,18 @@ public class FolderMediaStore(string syncFolderPath) : IMediaStore
 {
     private readonly string _mediaPath = Path.Combine(syncFolderPath, "media");
 
-    public Task<IReadOnlyCollection<Guid>> ResourceIds()
+    public Task<IReadOnlyDictionary<Guid, long>> FileLengths()
     {
-        if (!Directory.Exists(_mediaPath) || IsLink(_mediaPath)) return Task.FromResult<IReadOnlyCollection<Guid>>([]);
-        IReadOnlyCollection<Guid> ids = [.. Directory.EnumerateDirectories(_mediaPath)
-            .Select(dir => Guid.TryParse(Path.GetFileName(dir), out var id) && FileIn(dir) is not null ? id : (Guid?)null)
-            .OfType<Guid>()];
-        return Task.FromResult(ids);
-    }
-
-    public async Task<IReadOnlyCollection<Guid>> Wanted(IReadOnlyCollection<Guid> offered)
-    {
-        var held = (await ResourceIds()).ToHashSet();
-        return [.. offered.Where(id => !held.Contains(id))];
+        var lengths = new Dictionary<Guid, long>();
+        if (Directory.Exists(_mediaPath) && !IsLink(_mediaPath))
+        {
+            foreach (var directory in Directory.EnumerateDirectories(_mediaPath))
+            {
+                if (Guid.TryParse(Path.GetFileName(directory), out var id) && FileIn(directory) is { } file)
+                    lengths[id] = new FileInfo(file).Length;
+            }
+        }
+        return Task.FromResult<IReadOnlyDictionary<Guid, long>>(lengths);
     }
 
     public Task<StoredMedia?> Get(Guid resourceId)
@@ -63,7 +62,6 @@ public class FolderMediaStore(string syncFolderPath) : IMediaStore
     {
         var directory = ResourceDirectory(resourceId);
         if (IsLink(_mediaPath) || IsLink(directory)) throw new IOException($"'{directory}' is a link, so it's not written to");
-        if (FileIn(directory) is not null) return;
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, MediaFileNames.MakeSafe(Path.GetFileName(fileName)));
         var tempPath = Path.Combine(directory, MediaFileNames.PartialPrefix + Guid.NewGuid().ToString("N"));
@@ -72,7 +70,12 @@ public class FolderMediaStore(string syncFolderPath) : IMediaStore
             await using (var file = File.Create(tempPath))
             {
                 await content.CopyToAsync(file);
+                // people are told that they can remove the drive now. Without this, a file with the right name and
+                // length, but not all of its content, could be left on it
+                file.Flush(flushToDisk: true);
             }
+            // first, so that there are never two files, and nobody could tell which one counts
+            foreach (var replaced in FilesIn(directory).ToArray()) File.Delete(replaced);
             File.Move(tempPath, path, overwrite: true);
         }
         finally
@@ -83,12 +86,22 @@ public class FolderMediaStore(string syncFolderPath) : IMediaStore
 
     private string ResourceDirectory(Guid resourceId) => Path.Combine(_mediaPath, resourceId.ToString("N"));
 
-    /// <summary>The finished file for a resource; a leftover partial file from an interrupted copy doesn't count.</summary>
-    private static string? FileIn(string directory) =>
+    private static string? FileIn(string directory) => FilesIn(directory).FirstOrDefault();
+
+    /// <summary>
+    /// The finished files for a resource, normally one. A leftover partial file from an interrupted copy doesn't count,
+    /// nor does what an operating system puts beside the files people look at.
+    /// </summary>
+    private static IEnumerable<string> FilesIn(string directory) =>
         Directory.Exists(directory) && !IsLink(directory)
-            ? Directory.EnumerateFiles(directory)
-                .FirstOrDefault(f => !Path.GetFileName(f).StartsWith(MediaFileNames.PartialPrefix, StringComparison.Ordinal) && !IsLink(f))
-            : null;
+            ? Directory.EnumerateFiles(directory).Where(f => !IsPartialOrSystemFile(Path.GetFileName(f)) && !IsLink(f))
+            : [];
+
+    // "._name" is what macOS writes beside "name" on a FAT32 or exFAT drive
+    private static bool IsPartialOrSystemFile(string name) =>
+        name.StartsWith(MediaFileNames.PartialPrefix, StringComparison.Ordinal)
+        || name.StartsWith("._", StringComparison.Ordinal)
+        || name.ToLowerInvariant() is ".ds_store" or "thumbs.db" or "desktop.ini";
 
     /// <summary>The drive is untrusted, and a link (or junction) on it could point at any file on this machine.</summary>
     private static bool IsLink(string path) =>
@@ -100,51 +113,63 @@ public class FolderMediaStore(string syncFolderPath) : IMediaStore
 /// </summary>
 public class MediaCopier(LcmMediaService mediaService, ILogger<MediaCopier> logger)
 {
-    /// <summary>Sends the store every file it lacks. A file that fails is skipped, so it can't block the rest.</summary>
-    public async Task<MediaCopyCounts> Push(IMediaStore store)
+    /// <summary>
+    /// Sends the store every file it lacks or has a damaged copy of. A file that fails is skipped, so it can't block
+    /// the rest.
+    /// </summary>
+    /// <param name="onProgress">Called before each file with how many are done, and how many there are.</param>
+    public async Task<MediaCopyCounts> Push(IMediaStore store, Action<int, int>? onProgress = null)
     {
-        var cached = (await mediaService.MediaForLocalSync()).Cached.ToDictionary(r => r.Id);
-        var wanted = await store.Wanted([.. cached.Keys]);
+        var held = await store.FileLengths();
         var copied = 0;
         var failed = 0;
-        foreach (var resourceId in wanted)
+        var toSend = (await mediaService.MediaForLocalSync()).Cached
+            .Where(r => !held.TryGetValue(r.Id, out var length) || !LcmMediaService.CanHaveLength(r, length)).ToArray();
+        foreach (var resource in toSend)
         {
-            var resource = cached[resourceId];
+            onProgress?.Invoke(copied + failed, toSend.Length);
             try
             {
                 await using var content = File.OpenRead(resource.LocalPath!);
-                await store.Put(resourceId, content, resource.Metadata?.Filename ?? Path.GetFileName(resource.LocalPath!));
+                LcmMediaService.EnsureCanHaveLength(resource, content.Length);
+                await store.Put(resource.Id, content, resource.Metadata?.Filename ?? Path.GetFileName(resource.LocalPath!));
                 copied++;
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not (MediaCopyStoppedException or OperationCanceledException))
             {
                 failed++;
-                logger.LogWarning(e, "Failed to copy media file {ResourceId} for local sync", resourceId);
+                logger.LogWarning(e, "Failed to copy media file {ResourceId} for local sync", resource.Id);
             }
         }
         return new MediaCopyCounts(copied, failed);
     }
 
     /// <summary>
-    /// Takes every file this device lacks for resources the project uses. A file that fails is skipped, so it can't
-    /// block the rest.
+    /// Takes every file this device lacks, or has a damaged copy of, for resources the project uses. A file that fails
+    /// is skipped, so it can't block the rest.
     /// </summary>
-    public async Task<MediaCopyCounts> PullAll(IMediaStore store)
+    /// <param name="onProgress">Called before each file with how many are done, and how many there are.</param>
+    public async Task<MediaCopyCounts> PullAll(IMediaStore store, Action<int, int>? onProgress = null)
     {
-        var available = (await store.ResourceIds()).ToHashSet();
+        var available = await store.FileLengths();
         var copied = 0;
         var failed = 0;
-        foreach (var resourceId in (await mediaService.MediaForLocalSync()).NotCached.Where(available.Contains))
+        var toTake = (await mediaService.MediaForLocalSync()).Wanted.Where(r => available.ContainsKey(r.Id)).ToArray();
+        for (var i = 0; i < toTake.Length; i++)
         {
+            var resource = toTake[i];
+            onProgress?.Invoke(i, toTake.Length);
             try
             {
-                await using var media = await store.Get(resourceId);
-                if (media is not null && await mediaService.AddLocalCopy(resourceId, media.Content, media.FileName)) copied++;
+                // before the file is fetched, because that can take long
+                LcmMediaService.EnsureCanHaveLength(resource, available[resource.Id]);
+                await using var media = await store.Get(resource.Id);
+                if (media is not null && await mediaService.AddLocalCopy(resource.Id, media.Content, media.FileName)) copied++;
             }
-            catch (Exception e)
+            catch (Exception e) when (e is not (MediaCopyStoppedException or OperationCanceledException))
             {
                 failed++;
-                logger.LogWarning(e, "Failed to copy media file {ResourceId} from local sync", resourceId);
+                logger.LogWarning(e, "Failed to copy media file {ResourceId} from local sync", resource.Id);
             }
         }
         return new MediaCopyCounts(copied, failed);

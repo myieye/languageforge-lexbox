@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using LcmCrdt;
+using LcmCrdt.LocalSync;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FwLiteShared.LocalSync;
@@ -44,7 +45,10 @@ public class FolderProjectOpener(CrdtProjectsService projectsService, IServicePr
         await projectsService.EnsureProjectDataCacheIsLoaded();
         var existing = projectsService.GetProject(manifest.ProjectId);
         if (existing is not null)
-            return new OpenFromFolderResult(OpenFromFolderOutcome.AlreadyOnDevice, existing.Name, manifest.ProjectName);
+        {
+            var outcome = await DownloadIfEmpty(existing, path) ? OpenFromFolderOutcome.Downloaded : OpenFromFolderOutcome.AlreadyOnDevice;
+            return new OpenFromFolderResult(outcome, existing.Name, manifest.ProjectName);
+        }
 
         if (projectsService.ProjectExists(manifest.ProjectCode))
             return new OpenFromFolderResult(OpenFromFolderOutcome.ProjectCodeInUse, manifest.ProjectCode, manifest.ProjectName);
@@ -54,8 +58,22 @@ public class FolderProjectOpener(CrdtProjectsService projectsService, IServicePr
             manifest.ProjectCode,
             manifest.ProjectId,
             manifest.OriginDomain is null ? null : new Uri(manifest.OriginDomain),
-            AfterCreate: async (provider, _) => await provider.GetRequiredService<FolderSyncService>().DownloadFromFolder(path)));
+            AfterCreate: async (provider, _) => await provider.GetRequiredService<FolderSyncService>().DownloadFromFolder(path),
+            HideUntilFinished: true));
         return new OpenFromFolderResult(OpenFromFolderOutcome.Downloaded, manifest.ProjectCode, manifest.ProjectName);
+    }
+
+    /// <summary>
+    /// An app from before projects were hidden until they are complete leaves an empty one when it's stopped during the download.
+    /// Without commits it doesn't count as a copy of the same project, so a sync would refuse to fill it.
+    /// </summary>
+    private async Task<bool> DownloadIfEmpty(CrdtProject project, string path)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CurrentProjectService>().SetupProjectContext(project);
+        if ((await scope.ServiceProvider.GetRequiredService<ProjectIdentityService>().GetIdentity()).RootCommitId is not null) return false;
+        await scope.ServiceProvider.GetRequiredService<FolderSyncService>().DownloadFromFolder(path);
+        return true;
     }
 
     /// <summary>The "Sync now" offered after <see cref="OpenFromFolderOutcome.AlreadyOnDevice"/>.</summary>

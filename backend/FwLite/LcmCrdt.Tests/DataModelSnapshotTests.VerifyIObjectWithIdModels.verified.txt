@@ -12,6 +12,10 @@
     TypeDiscriminator: ComplexFormType
   },
   {
+    DerivedType: CustomFieldDefinition,
+    TypeDiscriminator: CustomFieldDefinition
+  },
+  {
     DerivedType: CustomView,
     TypeDiscriminator: CustomView
   },
@@ -40,6 +44,14 @@
     TypeDiscriminator: Publication
   },
   {
+    DerivedType: ReversalEntry,
+    TypeDiscriminator: ReversalEntry
+  },
+  {
+    DerivedType: ReviewMark,
+    TypeDiscriminator: ReviewMark
+  },
+  {
     DerivedType: SemanticDomain,
     TypeDiscriminator: SemanticDomain
   },
@@ -50,6 +62,18 @@
   {
     DerivedType: UserComment,
     TypeDiscriminator: UserComment
+  },
+  {
+    DerivedType: Variant,
+    TypeDiscriminator: Variant
+  },
+  {
+    DerivedType: VariantType,
+    TypeDiscriminator: VariantType
+  },
+  {
+    DerivedType: ViewAssignment,
+    TypeDiscriminator: ViewAssignment
   },
   {
     DerivedType: WritingSystem,

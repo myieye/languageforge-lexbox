@@ -32,7 +32,7 @@ public interface IProjectLoader
 public class ProjectLoader(IOptions<FwDataBridgeConfig> config) : IProjectLoader
 {
     protected string TemplatesFolder => config.Value.TemplatesFolder;
-    private static bool _init;
+    private static volatile bool _init;
     private static readonly object _initLock = new();
 
     public static void Init()
@@ -55,7 +55,10 @@ public class ProjectLoader(IOptions<FwDataBridgeConfig> config) : IProjectLoader
                 Debug.Assert(Icu.Wrapper.IcuVersion == "72.1.0.3");
             }
 
+            // Can fail, for example without access to the shared folder, and Sldr can't be initialized again on the next try
+            SharedWritingSystemStore.Register();
             Sldr.Initialize();
+            LcmStaticCaches.Fill();
             _init = true;
         }
     }

@@ -4,7 +4,7 @@
   import {Select} from '$lib/components/field-editors';
   import { t } from 'svelte-i18n-lingui';
 
-  let {value = $bindable()}: { value?: IPublication } = $props();
+  let {value = $bindable(), labelledBy}: { value?: IPublication, labelledBy?: string } = $props();
 
   const publications = usePublications();
   const writingSystemService = useWritingSystemService();
@@ -16,4 +16,5 @@
   labelSelector={(pub) => writingSystemService.pickBestAlternative(pub.name, 'analysis')}
   placeholder={$t`Any publication`}
   clearable
+  {labelledBy}
   idSelector="id" />

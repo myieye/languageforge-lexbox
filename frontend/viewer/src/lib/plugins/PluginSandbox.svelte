@@ -126,11 +126,13 @@
     }
   }
 
+  // The route makes new params on every step in the history, such as closing a dialog. A new host for the same plugin would lose its open requests.
+  const storageId = $derived(pluginId);
   const host = $derived.by(() => {
     const adapter = new PluginApiAdapter(
       projectContext.api,
       // A preview leaves no saved state behind: its storage lives as long as this host.
-      new PluginStorage(projectContext.projectCode, pluginId, writeMode === 'preview' ? createMemoryStorageBackend() : undefined),
+      new PluginStorage(projectContext.projectCode, storageId, writeMode === 'preview' ? createMemoryStorageBackend() : undefined),
       {
         permissions: manifest.permissions,
         capabilities: {comments: !!features.comments, history: !!features.history},
@@ -217,10 +219,11 @@
   {/key}
 {/if}
 
+<!-- An open entry would cover the request, so the request waits until the entry is closed. -->
 <PluginWriteConfirmDialog
   {pluginName}
   {writeMode}
-  operation={pendingWrite?.operation}
+  operation={entryDialogOpen ? undefined : pendingWrite?.operation}
   onResult={resolvePendingWrite}
 />
 

@@ -28,7 +28,7 @@ export class DemoProjectPage extends ProjectPage {
    * report the total entry count so we can convert index → scroll position.
    */
   async scrollToIndex(targetIndex: number): Promise<void> {
-    const totalCount = await this.api.countEntries();
+    const totalCount = await this.api.countListedEntries();
     if (targetIndex >= totalCount) throw new Error(`Target index ${targetIndex} exceeds total count ${totalCount}`);
 
     const targetScroll = await this.entriesList.vlist.evaluate((el, params) => {

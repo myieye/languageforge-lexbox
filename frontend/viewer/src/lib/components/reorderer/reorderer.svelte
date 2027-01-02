@@ -8,6 +8,7 @@
     readonly last: boolean;
     readonly direction: 'horizontal' | 'vertical';
     readonly getDisplayName: (item: T) => string | undefined;
+    readonly getNumbers?: (items: T[]) => string[];
     readonly onchange?: (value: T[], fromIndex: number, toIndex: number) => void;
   };
 
@@ -42,7 +43,10 @@
     items: T[];
     direction?: 'horizontal' | 'vertical';
     getDisplayName: (item: T) => string | undefined;
+    /** The items' numbers in the given order, if they aren't just 1, 2, 3 */
+    getNumbers?: (items: T[]) => string[];
     onchange?: (value: T[], fromIndex: number, toIndex: number) => void;
+    label?: string;
     children?: Snippet<[{first: boolean; last: boolean}]>;
   };
 
@@ -50,7 +54,9 @@
     item,
     items = $bindable(),
     getDisplayName,
+    getNumbers,
     onchange,
+    label,
     children,
     direction = 'horizontal',
   }: ReordererProps<T> = $props();
@@ -82,6 +88,9 @@
     get getDisplayName() {
       return getDisplayName;
     },
+    get getNumbers() {
+      return getNumbers;
+    },
     get onchange() {
       return onchange;
     },
@@ -95,7 +104,7 @@
     {@render children({first, last})}
   {:else}
     <DropdownMenu.Root>
-      <ReordererTrigger />
+      <ReordererTrigger title={label} />
       <DropdownMenu.Content>
         <ReordererItemList />
       </DropdownMenu.Content>

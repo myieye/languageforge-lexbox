@@ -65,7 +65,7 @@ async function boxAround(page: Page, targets: Locator[]) {
 /**
  * Opens a story in the Storybook iframe (no Storybook chrome) and returns the pane the story renders
  * into, for cropped component shots. `id` is the story id from the Storybook URL, e.g.
- * `home-server--server` (title `home/server`, story `Server`).
+ * `home-home-view--logged-in` (title `home/home-view`, story `Logged in`).
  */
 export async function openStory(page: Page, id: string): Promise<Locator> {
   await page.goto(`http://localhost:${storybookPort}/iframe.html?id=${id}&viewMode=story`);

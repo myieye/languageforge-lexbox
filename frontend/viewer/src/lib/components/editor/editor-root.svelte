@@ -4,7 +4,7 @@
 
   const commitHooks = new Context<Set<() => void>>('Editor.Root.commit');
 
-  // For fields whose open UI is portalled outside the root, so blurring can't reach it.
+  /** Commits the field when its editor does: blurring can't reach a portalled UI, and takes the focus. */
   export function onEditorCommit(hook: () => void): void {
     const hooks = commitHooks.getOr(undefined);
     if (!hooks) return;
@@ -25,8 +25,13 @@
 
   const hooks = commitHooks.set(new Set());
 
-  export async function commit() {
+  /** Commits all fields at once, without taking the focus from them. */
+  export function commitFields() {
     hooks.forEach((hook) => hook());
+  }
+
+  export async function commit() {
+    commitFields();
     if (ref && document.activeElement instanceof HTMLElement && ref.contains(document.activeElement)) {
       // We have change handlers that only trigger on blur and
       // (1) add WS's to spans (i.e. finalize rich-strings. It's maybe a bad idea that we currently do that lazily) and

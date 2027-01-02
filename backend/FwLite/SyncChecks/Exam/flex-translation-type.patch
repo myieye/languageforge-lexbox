@@ -1,0 +1,16 @@
+Planted: sync gives a new translation the wrong type. FLEx users see which type it is, FwLite doesn't know.
+Test: FullyQualifiedName~SameEditTests.ExampleWithTranslation_Added
+Finding: DiffersFromFlex: CmTranslation.Type
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index cb10d6f07..ee4e23990 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1817,7 +1817,7 @@ public class FwDataMiniLcmApi(
+     internal ICmTranslation CreateExampleSentenceTranslation(ILexExampleSentence parent, Translation translation)
+     {
+         if (translation.Id == default) translation.Id = Guid.NewGuid();
+-        var freeTranslationType = CmPossibilityRepository.GetObject(CmPossibilityTags.kguidTranFreeTranslation);
++        var freeTranslationType = CmPossibilityRepository.GetObject(CmPossibilityTags.kguidTranBackTranslation);
+         var cmTranslation = CmTranslationFactory.Create(parent, freeTranslationType, translation.Id);
+         UpdateLcmMultiString(cmTranslation.Translation, translation.Text);
+         return cmTranslation;

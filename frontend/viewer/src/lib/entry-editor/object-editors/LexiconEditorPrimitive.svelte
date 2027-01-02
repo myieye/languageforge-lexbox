@@ -13,7 +13,8 @@
   } = $props();
 </script>
 
-<Editor.Root>
+<!-- Boxes would look like fields to type in -->
+<Editor.Root class="[&_:is([data-slot=input],.ProseMirror,[aria-readonly=true])]:border-transparent">
   <Editor.Grid>
     {#if isEntry(object)}
       <EntryEditorPrimitive entry={object} readonly />

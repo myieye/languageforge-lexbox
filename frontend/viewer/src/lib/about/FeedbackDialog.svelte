@@ -13,7 +13,7 @@
   const mailtoUrl = `mailto:lexbox_support@groups.sil.org?subject=${encodeURIComponent('FW Lite Feedback')}&body=${encodeURIComponent(`FieldWorks Lite ${appVersion} on ${config.os.toString()}`)}`;
 </script>
 
-<ResponsiveDialog bind:open title={$t`Feedback & Support`}>
+<ResponsiveDialog bind:open title={$t`Feedback & support`}>
     <div class="flex flex-col gap-4">
       <Button variant="ghost" href={featureRequestsUrl} target="_blank" class="gap-4 p-4 h-auto text-base justify-start whitespace-normal">
         <Icon icon="i-mdi-lightbulb-on-outline" class="size-10"/>

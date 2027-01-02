@@ -34,7 +34,7 @@ public class FolderMediaStoreTests
         var name = await PutAndGetName(store, "session.tmp");
 
         name.Should().Be("session.tmp");
-        (await store.ResourceIds()).Should().Equal(ResourceId);
+        (await store.FileLengths()).Keys.Should().Equal(ResourceId);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class FolderMediaStoreTests
         File.CreateSymbolicLink(Path.Combine(resourceDirectory, "picture.jpg"), secret);
         var store = new FolderMediaStore(folder.Path);
 
-        (await store.ResourceIds()).Should().BeEmpty();
+        (await store.FileLengths()).Should().BeEmpty();
         (await store.Get(ResourceId)).Should().BeNull();
     }
 
@@ -66,5 +66,40 @@ public class FolderMediaStoreTests
 
         await put.Should().ThrowAsync<IOException>();
         Directory.EnumerateFileSystemEntries(outside.Path).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AFileIsReplaced_AlsoWhenItHadAnotherName()
+    {
+        using var folder = new TempFolder();
+        var store = new FolderMediaStore(folder.Path);
+        await store.Put(ResourceId, new MemoryStream([1]), "old name.jpg");
+
+        await store.Put(ResourceId, new MemoryStream([1, 2, 3]), "apple.jpg");
+
+        (await store.FileLengths()).Should().Equal(new Dictionary<Guid, long> { [ResourceId] = 3 });
+        Directory.EnumerateFiles(Path.Combine(folder.Path, "media", ResourceId.ToString("N"))).Select(Path.GetFileName)
+            .Should().Equal("apple.jpg");
+    }
+
+    [Theory]
+    [InlineData("._apple.jpg")]
+    [InlineData(".DS_Store")]
+    [InlineData("Thumbs.db")]
+    [InlineData("desktop.ini")]
+    public async Task FilesOfTheOperatingSystem_AreNotTakenForTheMediaFile(string systemFile)
+    {
+        using var folder = new TempFolder();
+        var store = new FolderMediaStore(folder.Path);
+        var directory = Directory.CreateDirectory(Path.Combine(folder.Path, "media", ResourceId.ToString("N")));
+        await File.WriteAllBytesAsync(Path.Combine(directory.FullName, systemFile), [1, 2]);
+        (await store.FileLengths()).Should().BeEmpty();
+
+        await store.Put(ResourceId, new MemoryStream([1, 2, 3]), "zebra.jpg");
+
+        (await store.FileLengths())[ResourceId].Should().Be(3);
+        await using var stored = await store.Get(ResourceId);
+        stored!.FileName.Should().Be("zebra.jpg");
+        File.Exists(Path.Combine(directory.FullName, systemFile)).Should().BeTrue();
     }
 }

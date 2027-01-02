@@ -51,6 +51,38 @@ public class SingleInstanceTests
     }
 
     [Fact]
+    public async Task ALaunchWaitsForAnAppThatIsStillClosing()
+    {
+        var closingApp = new NamedPipeServerStream(SingleInstance.PipeName(_dataDir), PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var exited = new CancellationTokenSource();
+        var answering = Task.Run(async () =>
+        {
+            while (true)
+            {
+                await closingApp.WaitForConnectionAsync(exited.Token);
+                //the pipe has no buffer, so an answer has to wait until the launch has sent its arguments
+                await closingApp.ReadExactlyAsync(new byte["[]\n".Length], exited.Token);
+                await closingApp.WriteAsync(new byte[] { 0 }, exited.Token);
+                //a launch closes its end once it has read the answer
+                await closingApp.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, exited.Token);
+                closingApp.Disconnect();
+            }
+        });
+        var launch = Task.Factory.StartNew(() => SingleInstance.HandOffToRunningApp([], _dataDir),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        //longer than an app that doesn't answer gets
+        await Task.WhenAny(launch, answering, Task.Delay(TimeSpan.FromSeconds(20)));
+        answering.IsCompleted.Should().BeFalse();
+        launch.IsCompleted.Should().BeFalse();
+
+        await exited.CancelAsync();
+        await closingApp.DisposeAsync();
+        (await launch.WaitAsync(TimeSpan.FromSeconds(30))).Should().BeFalse();
+    }
+
+    [Fact]
     public void PipeName_IsTheSameForEverySpellingOfAFolder()
     {
         SingleInstance.PipeName(@"C:\Data\FwLite").Should().Be(SingleInstance.PipeName(@"c:\data\other\..\fwlite\"));

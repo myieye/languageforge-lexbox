@@ -20,6 +20,24 @@ public class HistoryServiceActivityTests : HistoryServiceActivityTestsBase
             && a.FirstCommitDate == bobFirst.HybridDateTime.DateTime);
     }
 
+    /// <summary>The list is keyed by the author id. Somebody without a Lexbox account gives a name only before their first comment, and a name can change</summary>
+    [Fact]
+    public async Task ListActivityAuthors_ListsSomebodyOnce_WithTheirLatestName()
+    {
+        var first = await AddEntryCommit(new CommitMetadata { AuthorId = "ann-id" });
+        await AddEntryCommit(new CommitMetadata { AuthorId = "ann-id", AuthorName = "Zoe" });
+        await AddEntryCommit(new CommitMetadata { AuthorId = "ann-id", AuthorName = "Ann" });
+        await AddEntryCommit(new CommitMetadata { AuthorId = "ann-id" });
+        await AddEntryCommit(new CommitMetadata { AuthorName = "Ann" });
+        await AddEntryCommit(new CommitMetadata { AuthorName = "Bob", AuthorId = "" });
+
+        var authors = await Service.ListActivityAuthors();
+
+        authors.Where(a => a.AuthorId == "ann-id").Should().Equal(new ActivityAuthor("ann-id", "Ann", 4, first.HybridDateTime.DateTime));
+        // Without an id the name is all there is
+        authors.Where(a => string.IsNullOrEmpty(a.AuthorId) && a.AuthorName != null).Select(a => (a.AuthorName, a.CommitCount)).Should().Equal(("Ann", 1), ("Bob", 1));
+    }
+
     [Fact]
     public async Task LoadChangeContext_LinksACommentOnASenseToItsEntry()
     {

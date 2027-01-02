@@ -16,5 +16,9 @@ export interface IMiniLcmFeatures
 	commentWrite?: boolean;
 	fieldWorksSync?: boolean;
 	plugins?: boolean;
+	mergeEntries?: boolean;
+	undoMergeEntries?: boolean;
+	reviews?: boolean;
+	allomorphs?: boolean;
 }
 /* eslint-enable */

@@ -21,6 +21,6 @@
     icon="i-mdi-cog-outline"
     onclick={() => { onClose?.(); dialogsService.openManageCustomViews(); }}
   >
-    {$t`Manage custom views`}
+    {$t`Manage views`}
   </Button>
 {/if}

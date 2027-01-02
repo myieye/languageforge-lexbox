@@ -1,0 +1,16 @@
+Made up: sync no longer fills in an empty list of morph types in an old synced state. What FLEx changed in them since is turned back.
+Test: DisplayName~OldSyncedStateRestored
+Finding: Damaged: FLEx MoMorphType.Name
+diff --git a/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs b/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
+index 70cf3fd15..236db5348 100644
+--- a/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
++++ b/backend/FwLite/FwLiteProjectSync/CrdtFwdataProjectSyncService.cs
+@@ -95,7 +95,7 @@ public class CrdtFwdataProjectSyncService(MiniLcmImport miniLcmImport,
+             // Patch legacy snapshots that were created before morph-type support (MorphTypes is null or []).
+             // If the CRDT has morph-types, the diff would otherwise see them all as "new" and try to re-add them.
+             // If it has none, this still replaces null with [] so the morph-type sync doesn't crash.
+-            if (projectSnapshot.MorphTypes is null or [])
++            if (projectSnapshot.MorphTypes is null)
+             {
+                 var currentCrdtMorphTypes = await crdt.GetMorphTypes().ToArrayAsync();
+                 projectSnapshot = projectSnapshot with { MorphTypes = currentCrdtMorphTypes };

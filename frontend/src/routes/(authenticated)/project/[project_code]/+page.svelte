@@ -49,6 +49,7 @@
   import MembersList from './MembersList.svelte';
   import DetailsPage from '$lib/layout/DetailsPage.svelte';
   import OrgList from './OrgList.svelte';
+  import ProjectLinkModal from './ProjectLinkModal.svelte';
   import AddOrganization from './AddOrganization.svelte';
   import AddPurpose from './AddPurpose.svelte';
   import WritingSystemList from '$lib/components/Projects/WritingSystemList.svelte';
@@ -465,7 +466,7 @@
             <FormatRetentionPolicy policy={project.retentionPolicy} />
           </Badge>
         {/if}
-        {#if project.resetStatus === ResetStatus.InProgress}
+        {#if project.resetStatus === ResetStatus.InProgress || project.resetStatus === ResetStatus.Starting}
           <button
             class:tooltip={user.isAdmin}
             data-tip={$t('project_page.reset_project_modal.click_to_continue')}
@@ -613,6 +614,9 @@
 
           <AddProjectMember bind:this={addProjectMember} {project} />
           <BulkAddProjectMembers projectId={project.id} userLocale={user.locale} />
+          {#if canManage && project.hasHarmonyCommits}
+            <ProjectLinkModal {project} />
+          {/if}
         {/snippet}
         <UserModal bind:this={userModal} />
 
@@ -706,7 +710,7 @@
               {$t('project_page.reset_project_modal.submit')}
               <CircleArrowIcon />
             </button>
-            <ResetProjectModal bind:this={resetProjectModal} />
+            <ResetProjectModal bind:this={resetProjectModal} usesFwLite={project.hasHarmonyCommits} />
             <Modal bind:this={hgCommandResultModal} closeOnClickOutside={false}>
               <div class="card">
                 <div class="card-body overflow-auto">

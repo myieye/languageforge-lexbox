@@ -46,7 +46,7 @@
         <Button variant="secondary" onclick={reset}>{$t`Try again`}</Button>
         <Button variant="outline" class="paratext:hidden" onclick={() => navigate('/')}>
           <Icon icon="i-mdi-close" />
-          {$t`Close Dictionary`}
+          {$t`Close dictionary`}
         </Button>
       </div>
     </div>

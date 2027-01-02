@@ -6,6 +6,7 @@
 export enum ReadFileResult {
 	Success = "Success",
 	NotFound = "NotFound",
+	NotUploaded = "NotUploaded",
 	Offline = "Offline",
 	NotLoggedIn = "NotLoggedIn",
 	NotSupported = "NotSupported",

@@ -23,12 +23,19 @@
 
 <script lang="ts">
   const {class: className, ...restProps}: IconProps = $props();
+  // Hidden, or the space below would be the name of a button that has only an icon and a title
+  const label = $derived(restProps['aria-label'] ?? restProps.title);
 </script>
 
 {#if 'src' in restProps}
   <img {...restProps} class={cn(iconVariants(), className)} />
 {:else}
-  <span {...restProps} class={cn(iconVariants(), className, restProps.icon)}>
+  <span
+    role={label ? 'img' : undefined}
+    aria-hidden={label ? undefined : 'true'}
+    {...restProps}
+    class={cn(iconVariants(), className, restProps.icon)}
+  >
     <!-- ensures that baseline alignment works for consumers of this component -->
     &nbsp;
   </span>

@@ -1,0 +1,55 @@
+crdt open                                   3666 (3424-4032)     4315 (3723-5454)     <<<
+crdt first key in search                    1076 (1072-1138)     2542 (2126-2588)     <<<
+crdt search mbo                             797 (774-860)        1550 (1255-1579)     <<<
+crdt clear search                           274 (263-305)        306 (287-324)        
+crdt filter: missing Example sentences      456 (422-474)        614 (559-715)        
+crdt filter: missing Example translations   555 (538-651)        887 (737-902)        <<<
+crdt filter: missing Part of speech         351 (320-355)        390 (344-414)        
+crdt reset filters                          281 (277-305)        355 (294-376)        
+crdt scroll to the middle                   511 (475-522)        510 (509-536)        
+crdt scroll to the end                      400 (386-444)        433 (409-489)        
+crdt scroll back                            68 (66-68)           69 (68-76)           
+crdt open a word                            257 (212-290)        405 (359-435)        
+crdt open the next word                     128 (122-149)        230 (196-235)        
+crdt save a gloss                           909 (844-997)        1320 (1129-1323)     <<<
+crdt rename the word                        112 (80-138)         543 (365-546)        <<<
+crdt page: Dashboard                        1573 (1330-1602)     2349 (2146-2384)     <<<
+crdt page: Tasks                            1181 (1067-1262)     1734 (1731-1864)     <<<
+crdt open a task                            642 (560-661)        1408 (1284-1501)     <<<
+crdt page: Activity                         92 (86-102)          99 (86-125)          
+crdt page: Browse                           184 (153-191)        187 (163-190)        
+crdt delete a meaning                       531 (507-566)        672 (595-689)        
+crdt history of the word                    658 (639-736)        714 (674-838)        
+crdt delete the word                        1067 (1063-1184)     986 (891-1057)       
+crdt page: Meaning index                    -                    402 (392-419)        
+crdt restore the meaning                    -                    889 (822-951)        
+crdt merge: open the picker                 -                    419 (382-420)        
+crdt merge: find mbo                        -                    216 (185-303)        
+crdt merge: compare                         -                    166 (146-174)        
+crdt merge                                  -                    638 (613-648)        
+crdt undo the merge                         -                    396 (360-449)        
+fw   open                                   8266 (7102-8483)     8088 (8020-8246)     <<<
+fw   first key in search                    2661 (2258-2667)     3789 (3613-4207)     <<<
+fw   search mbo                             1206 (1091-1221)     914 (913-941)        
+fw   clear search                           343 (262-395)        276 (266-277)        
+fw   filter: missing Example sentences      388 (378-492)        1370 (1367-1439)     <<<
+fw   filter: missing Example translations   1613 (1570-1628)     1482 (1474-1482)     <<<
+fw   filter: missing Part of speech         1378 (1361-1386)     1119 (1047-1123)     <<<
+fw   reset filters                          295 (274-330)        469 (295-503)        
+fw   scroll to the middle                   479 (383-482)        375 (373-564)        
+fw   scroll to the end                      340 (335-358)        338 (333-351)        
+fw   scroll back                            69 (68-69)           68 (68-69)           
+fw   open a word                            205 (170-215)        262 (246-284)        
+fw   open the next word                     130 (121-141)        174 (170-180)        
+fw   save a gloss                           267 (256-276)        310 (309-326)        
+fw   rename the word                        113 (111-239)        143 (135-216)        
+fw   page: Dashboard                        1759 (1711-1792)     1090 (1079-1213)     <<<
+fw   page: Tasks                            682 (556-746)        531 (464-582)        
+fw   open a task                            267 (238-281)        292 (286-378)        
+fw   page: Browse                           163 (150-168)        62 (58-73)           
+fw   delete a meaning                       415 (404-452)        479 (431-484)        
+fw   delete the word                        768 (737-847)        -                    
+fw   merge: open the picker                 -                    363 (362-396)        
+fw   merge: find mbo                        -                    194 (186-218)        
+fw   merge: compare                         -                    130 (123-138)        
+fw   merge                                  -                    224 (209-258)        

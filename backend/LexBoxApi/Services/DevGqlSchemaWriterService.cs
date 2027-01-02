@@ -3,6 +3,7 @@ using LexBoxApi.Auth;
 using LexBoxApi.GraphQL;
 using LexBoxApi.GraphQL.CustomTypes;
 using LexBoxApi.Services.Email;
+using LexBoxApi.Services.ProjectLinks;
 using LexCore.Analytics;
 using LexCore.ServiceInterfaces;
 using LexData;
@@ -33,6 +34,7 @@ public class DevGqlSchemaWriterService : IHostedService
             .AddScoped<LexBoxDbContext>()
             .AddScoped<IPermissionService, PermissionService>()
             .AddScoped<ProjectService>()
+            .AddScoped<ProjectLinkService>()
             .AddScoped<FwHeadlessClient>()
             .AddScoped<UserService>()
             .AddScoped<LexAuthService>()

@@ -1,0 +1,3 @@
+#!/bin/bash
+# bg.sh <log> cmd...
+l=$1; shift; setsid timeout 900 "$@" > /scratch/t27/$l.log 2>&1 </dev/null &

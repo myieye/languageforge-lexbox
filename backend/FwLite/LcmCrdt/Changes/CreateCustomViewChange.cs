@@ -12,9 +12,12 @@ public class CreateCustomViewChange : CreateChange<CustomView>, ISelfNamedType<C
     {
         Name = customView.Name;
         Base = customView.Base;
-        EntryFields = customView.EntryFields;
-        SenseFields = customView.SenseFields;
-        ExampleFields = customView.ExampleFields;
+        EntryFields = ReadOnlyFields.Without(customView.EntryFields);
+        ReadOnlyEntryFields = ReadOnlyFields.IdsOrNull(customView.EntryFields);
+        SenseFields = ReadOnlyFields.Without(customView.SenseFields);
+        ReadOnlySenseFields = ReadOnlyFields.IdsOrNull(customView.SenseFields);
+        ExampleFields = ReadOnlyFields.Without(customView.ExampleFields);
+        ReadOnlyExampleFields = ReadOnlyFields.IdsOrNull(customView.ExampleFields);
         Vernacular = customView.Vernacular;
         Analysis = customView.Analysis;
     }
@@ -32,6 +35,11 @@ public class CreateCustomViewChange : CreateChange<CustomView>, ISelfNamedType<C
     public ViewWritingSystem[]? Vernacular { get; set; }
     public ViewWritingSystem[]? Analysis { get; set; }
 
+    /// <inheritdoc cref="EditCustomViewChange.ReadOnlyEntryFields"/>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ReadOnlyEntryFields { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ReadOnlySenseFields { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ReadOnlyExampleFields { get; set; }
+
     public override ValueTask<CustomView> NewEntity(Commit commit, IChangeContext context)
     {
         return ValueTask.FromResult(new CustomView
@@ -39,9 +47,9 @@ public class CreateCustomViewChange : CreateChange<CustomView>, ISelfNamedType<C
             Id = EntityId,
             Name = Name,
             Base = Base,
-            EntryFields = EntryFields,
-            SenseFields = SenseFields,
-            ExampleFields = ExampleFields,
+            EntryFields = ReadOnlyFields.With(EntryFields, ReadOnlyEntryFields),
+            SenseFields = ReadOnlyFields.With(SenseFields, ReadOnlySenseFields),
+            ExampleFields = ReadOnlyFields.With(ExampleFields, ReadOnlyExampleFields),
             Vernacular = Vernacular,
             Analysis = Analysis,
         });

@@ -1,0 +1,17 @@
+Planted: to change a part of speech, sync deletes the old grammatical info first. FLEx then can't move the word analyses that use it to the new one.
+Test: FullyQualifiedName~SameEditTests.AnalysedSenses_Edited
+Finding: DiffersFromFlex: WfiMorphBundle.Msa
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+index cb10d6f07..485009ce2 100644
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1763,7 +1763,8 @@ public class FwDataMiniLcmApi(
+             }
+             else
+             {
+-                lexSense.MorphoSyntaxAnalysisRA.SetMsaPartOfSpeech(partOfSpeech);
++                lexSense.Entry.MorphoSyntaxAnalysesOC.Remove(lexSense.MorphoSyntaxAnalysisRA);
++                lexSense.SandboxMSA = SandboxGenericMSA.Create(lexSense.GetDesiredMsaType(), partOfSpeech);
+             }
+         }
+         else

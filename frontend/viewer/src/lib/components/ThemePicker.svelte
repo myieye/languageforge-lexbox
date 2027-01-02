@@ -34,7 +34,7 @@
           icon="i-mdi-weather-night"
           class="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 {triggerClass}"
         />
-        <span class="sr-only">{$t`Choose theme`}</span>
+        <span class="sr-only">{$t`Select theme`}</span>
       </Button>
     {/snippet}
   </Popover.Trigger>

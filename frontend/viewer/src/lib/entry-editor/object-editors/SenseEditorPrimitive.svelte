@@ -1,17 +1,21 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
   import type {EditorSubGridProps} from '$lib/components/editor/editor-sub-grid.svelte';
-  import {MultiSelect, MultiWsInput, RichMultiWsInput, Select} from '$lib/components/field-editors';
+  import {MultiSelect, MultiWsInput, RichMultiWsInput} from '$lib/components/field-editors';
   import type {IEntry, ISense} from '$lib/dotnet-types';
   import {initSubjectContext} from '$lib/entry-editor/object-editors/subject-context';
   import {cn} from '$lib/utils';
   import {objectTemplateAreas, showsSenseComplexForms, useViewService} from '$lib/views/view-service.svelte';
   import {fieldRecord} from '$lib/views/view-data';
-  import {usePartsOfSpeech, useSemanticDomains, useWritingSystemService} from '$project/data';
+  import {useSemanticDomainSearch, useSemanticDomains, useWritingSystemService} from '$project/data';
   import {mergeProps} from 'bits-ui';
   import type {Snippet} from 'svelte';
   import {entityConfig, type EntityFields} from '../../views/entity-config';
+  import type {CustomFieldId} from '$lib/views/custom-fields';
+  import CustomFieldRows from './CustomFieldRows.svelte';
+  import {ShownFields} from './shown-fields.svelte';
   import {tvt} from '$lib/views/view-text';
+  import PartOfSpeechPicker from '../field-editors/PartOfSpeechPicker.svelte';
   import PicturesEditor from '../field-editors/PicturesEditor.svelte';
   import ComplexForms from '../field-editors/ComplexForms.svelte';
 
@@ -21,7 +25,7 @@
     entry?: IEntry;
     readonly?: boolean;
     modalMode?: boolean;
-    onchange?: (sense: ISense, field: EntityFields<'sense'>) => void;
+    onchange?: (sense: ISense, field: EntityFields<'sense'> | CustomFieldId) => void;
     partOfSpeechDescription?: Snippet;
     semanticDomainsDescription?: Snippet;
   };
@@ -38,15 +42,16 @@
   }: Props = $props();
 
   const writingSystemService = useWritingSystemService();
-  const partsOfSpeech = usePartsOfSpeech();
   const semanticDomains = useSemanticDomains();
+  const domainSearch = useSemanticDomainSearch();
   const viewService = useViewService();
   initSubjectContext(() => sense);
-  function onFieldChanged(field: EntityFields<'sense'>) {
+  function onFieldChanged(field: EntityFields<'sense'> | CustomFieldId) {
     onchange?.(sense, field);
   }
 
-  const senseFields = $derived(viewService.currentView.senseFields);
+  const shownFields = new ShownFields(() => sense, () => viewService.currentView.senseFields);
+  const senseFields = $derived(shownFields.current);
   const fields = $derived(fieldRecord(senseFields));
   // They're stored on the entry, so they need it; modals leave them out
   const showComplexForms = $derived(!!entry && !modalMode && showsSenseComplexForms(viewService.currentView));
@@ -84,16 +89,12 @@
   <Editor.Field.Root fieldId="partOfSpeechId" class={cn(fields.partOfSpeechId?.show || 'hidden')}>
     <Editor.Field.Title name={$tvt(entityConfig.sense.partOfSpeechId.label)} helpId={entityConfig.sense.partOfSpeechId.helpId}/>
     <Editor.Field.Body>
-      <Select
+      <PartOfSpeechPicker
           onchange={() => {
             sense.partOfSpeechId = sense.partOfSpeech?.id;
             onFieldChanged('partOfSpeechId');
           }}
           bind:value={sense.partOfSpeech}
-          options={partsOfSpeech.current}
-          labelSelector={(pos) => partsOfSpeech.getLabel(pos)}
-          clearable="row"
-          idSelector="id"
           {readonly} />
       {@render partOfSpeechDescription?.()}
     </Editor.Field.Body>
@@ -106,7 +107,9 @@
           onchange={() => onFieldChanged('semanticDomains')}
           bind:values={sense.semanticDomains}
           options={semanticDomains.current}
-          labelSelector={(sd) => `${sd.code} ${writingSystemService.pickBestAlternative(sd.name, 'analysis')}`}
+          labelSelector={domainSearch.label}
+          search={domainSearch.search}
+          tree={domainSearch.tree}
           idSelector="id"
           sortValuesBy="optionOrder"
           {readonly} />
@@ -133,4 +136,6 @@
       <PicturesEditor bind:pictures={() => sense.pictures ?? [], (v) => (sense.pictures = v)} entryId={sense.entryId} senseId={sense.id} {readonly} />
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <CustomFieldRows object={sense} {shownFields} {readonly} onchange={onFieldChanged} />
 </Editor.SubGrid>

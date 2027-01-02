@@ -50,13 +50,17 @@ with the **Editor** role for people who will edit. Then send them
 downloading the project. For team members without an email address, see
 [People without an email address](/lexbox/manage-members#people-without-an-email-address).
 
+The first time they open a project, FieldWorks Lite asks how the dictionary should look
+([the two choices](/fw-lite/getting-started#choose-your-view)). The choice decides what the
+fields are called, so if your instructions name fields, tell your team which one to choose.
+
 ## Keep the two sides in step
 
 FieldWorks Lite users don't need to do anything. If some of the team still uses FieldWorks,
 make this part of the team's rhythm:
 
 1. FieldWorks users **Send/Receive** as usual.
-2. An Editor or Manager presses **Sync** in FieldWorks Lite, under **Sync Changes** → **FieldWorks Classic (in Lexbox)** (or
+2. An Editor or Manager presses **Sync** in FieldWorks Lite, under **Sync changes** → **FieldWorks Classic (in Lexbox)** (or
    **Sync FieldWorks Lite** on the project page). Once started, it runs on Lexbox, so you
    can close the app or the page.
 3. FieldWorks users **Send/Receive** again to pick up the FieldWorks Lite work.
@@ -68,6 +72,21 @@ make this part of the team's rhythm:
 Some changes in FieldWorks, such as adding a custom field, ask everyone on the team to
 Send/Receive first. Count FieldWorks Lite as one more team member: do steps 1 to 3 above,
 make the change, then do steps 1 to 3 again.
+
+### Before a project is reset
+
+Sometimes a Lexbox admin has to reset a project: they empty it on Lexbox and put a backup back.
+A reset doesn't touch the FieldWorks Lite copy of the project. If the backup is older than the
+last sync, **Sync FieldWorks Lite** stops with a message and changes nothing. Otherwise it would delete
+the newer words in FieldWorks Lite. The same happens if the project is left empty and someone sends an
+older copy from FieldWorks.
+
+So press **Sync FieldWorks Lite** before the admin downloads the backup, and don't restore an
+older one. If it has happened, someone who did a Send/Receive in FieldWorks after the last sync
+can do another one. Then sync again. If nobody has such a copy, or it still stops, write to
+[lexbox_support@groups.sil.org](mailto:lexbox_support@groups.sil.org): the newer words are still in
+FieldWorks Lite and can be sent back to FieldWorks. Say so if the team has added
+audio or pictures since the backup, because those need extra care.
 
 ## Questions {/* #if-something-goes-wrong */}
 

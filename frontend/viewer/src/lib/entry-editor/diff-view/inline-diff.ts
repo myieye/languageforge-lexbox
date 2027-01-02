@@ -1,4 +1,4 @@
-import {makeDiff, cleanupSemantic, DIFF_DELETE, DIFF_INSERT} from '@sanity/diff-match-patch';
+import {makeDiff, cleanupSemantic, DIFF_DELETE, DIFF_EQUAL, DIFF_INSERT, type Diff} from '@sanity/diff-match-patch';
 
 export type DiffSegmentType = 'equal' | 'added' | 'removed';
 
@@ -28,11 +28,71 @@ function units(s: string): string[] {
  */
 export function computeDiff(before: string, after: string): DiffSegment[] {
   const codec = graphemeCodec(before + after);
-  const diffs = cleanupSemantic(makeDiff(codec.encode(before), codec.encode(after)));
+  const diffs = replaceWholeWords(cleanupSemantic(makeDiff(codec.encode(before), codec.encode(after))), codec.decode);
   return diffs.map(([op, value]) => ({
     value: codec.decode(value),
     type: op === DIFF_INSERT ? 'added' : op === DIFF_DELETE ? 'removed' : 'equal',
   }));
+}
+
+/** Longer ones tell which part of a word stayed. And in a script without spaces a whole sentence is one word here, so only little may go to the change. */
+const MAX_LEFTOVER = 3;
+
+/**
+ * Of a word that was replaced by another one, a letter or two can be in both by chance, as the last one of "stone" and "house".
+ * Such a leftover goes to the change beside it if it is shorter than what changed in its word. One char per grapheme here.
+ */
+function replaceWholeWords(diffs: Diff[], decode: (s: string) => string): Diff[] {
+  // equal, removed, added, equal, removed, added, ..., equal
+  const parts = [''];
+  for (const [op, value] of diffs) {
+    if (op === DIFF_EQUAL && parts.length % 3 === 1) parts[parts.length - 1] += value;
+    else if (op === DIFF_EQUAL) parts.push(value);
+    else {
+      if (parts.length % 3 === 1) parts.push('', '');
+      parts[parts.length - (op === DIFF_DELETE ? 2 : 1)] += value;
+    }
+  }
+  if (parts.length % 3 === 0) parts.push('');
+
+  const isLetter = (char: string) => !/^[\s\p{P}]/u.test(decode(char));
+  const countLetters = (chars: string[]) => {
+    const end = chars.findIndex(char => !isLetter(char));
+    return end < 0 ? chars.length : end;
+  };
+  const start = (s: string) => countLetters(s.split(''));
+  const end = (s: string) => countLetters(s.split('').reverse());
+  const isLeftover = (length: number, removed: number, added: number) => length > 0 && length <= MAX_LEFTOVER && length < Math.max(removed, added);
+
+  for (let i = 1; i < parts.length;) {
+    const [before, removed, added, after] = parts.slice(i - 1, i + 3);
+    if (removed && added) {
+      const head = start(after);
+      if (isLeftover(head, end(removed), end(added))) {
+        const leftover = after.slice(0, head);
+        parts.splice(i, 3, removed + leftover, added + leftover, after.slice(head));
+        joinIfTouching(parts, i + 2);
+        continue;
+      }
+      const tail = end(before);
+      if (isLeftover(tail, start(removed), start(added))) {
+        const leftover = before.slice(before.length - tail);
+        parts.splice(i - 1, 3, before.slice(0, before.length - tail), leftover + removed, leftover + added);
+        if (joinIfTouching(parts, i - 1)) i -= 3;
+        continue;
+      }
+    }
+    i += 3;
+  }
+  return parts.map((value, i): Diff => [i % 3 === 0 ? DIFF_EQUAL : i % 3 === 1 ? DIFF_DELETE : DIFF_INSERT, value]).filter(([, value]) => value);
+}
+
+/** Two changes with nothing left between them are one. */
+function joinIfTouching(parts: string[], equal: number): boolean {
+  if (parts[equal] || equal === 0 || equal === parts.length - 1) return false;
+  const [removed, added, , moreRemoved, moreAdded] = parts.slice(equal - 2, equal + 3);
+  parts.splice(equal - 2, 5, removed + moreRemoved, added + moreAdded);
+  return true;
 }
 
 export function hasChanges(segments: DiffSegment[]): boolean {

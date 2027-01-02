@@ -1,6 +1,7 @@
 using System.Data.Common;
 using AppAny.Quartz.EntityFrameworkCore.Migrations;
 using AppAny.Quartz.EntityFrameworkCore.Migrations.PostgreSQL;
+using LexBoxApi.Config;
 using LexBoxApi.Jobs;
 using LexData;
 using LexData.Configuration;
@@ -52,6 +53,15 @@ public static class ScheduledTasksKernel
                 .WithIdentity("WeeklyCleanupTrigger")
                 //every sunday at 2am
                 .WithCronSchedule("0 0 2 ? * 1", builder => builder.WithMisfireInstruction(CronTriggerMisfireInstruction.FireAndProceed)));
+
+            // switched off, nothing is added to the scheduler's tables
+            if (configuration.GetSection("ProjectLinks").GetValue<bool>(nameof(ProjectLinksConfig.Enabled)))
+            {
+                q.AddJob<ProjectLinkMailJob>(j => j.WithIdentity(ProjectLinkMailJob.Key));
+                q.AddTrigger(opts => opts.ForJob(ProjectLinkMailJob.Key)
+                    .WithIdentity("ProjectLinkMailTrigger")
+                    .WithCronSchedule("0 0/15 * * * ?", builder => builder.WithMisfireInstruction(CronTriggerMisfireInstruction.DoNothing)));
+            }
         });
         services.AddQuartzHostedService();
         services.AddHealthChecks().AddQuartz();

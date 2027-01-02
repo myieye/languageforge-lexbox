@@ -37,9 +37,18 @@
   import {Button, XButton} from '$lib/components/ui/button';
   import HistoryView from '$lib/history/HistoryView.svelte';
   import {Icon} from '$lib/components/ui/icon';
+  import {useProjectContext} from '$project/project-context.svelte';
   import {useViewService} from '$lib/views/view-service.svelte';
+  import KeptAfterMergeNote from '$lib/merge/KeptAfterMergeNote.svelte';
+  import UndoMergeButton from '$lib/merge/UndoMergeButton.svelte';
+  import {isMerge} from '$lib/merge/merge-change';
+  import ChangeOutcome from './ChangeOutcome.svelte';
   import {sinceThen} from './since-then';
+  import {changeLabel} from './change-labels';
+  import {pt, tvt} from '$lib/views/view-text';
+  import {changeType} from './change-summary';
 
+  const projectContext = useProjectContext();
   const viewService = useViewService();
 
   type Props = HTMLAttributes<HTMLDivElement> & {
@@ -47,6 +56,8 @@
     showHistoryButton?: boolean;
     showClose?: boolean;
     onClose?: () => void;
+    /** After "Undo merge", which is a new activity */
+    onundone?: () => void;
     hideEntryActions?: boolean;
   }
 
@@ -56,6 +67,7 @@
     showHistoryButton = false,
     showClose = false,
     onClose,
+    onundone,
     class: className,
     ...restProps
   }: Props = $props();
@@ -63,12 +75,16 @@
   const historyService = useHistoryService();
   let openHistory = $state<{entityId: string, changeIndex: number}>()
 
-  const changes = $derived(!historyService.loaded ? undefined : activity.changes.map(({entity, info}) => {
+  // The new comment's card says it all; the list hides thread creation for the same reason (see change-summary.ts)
+  const shownChanges = $derived(activity.changes.some(c => changeType(c.entity.change) === 'CreateUserCommentChange')
+    ? activity.changes.filter(c => changeType(c.entity.change) !== 'CreateCommentThreadChange')
+    : activity.changes);
+  const changes = $derived(!historyService.loaded ? undefined : shownChanges.map(({entity, info}) => {
     return new ChangeWithLazyContext(entity, activity, info, () => historyService.loadChangeContext(activity.commitId, entity.index));
   }));
 </script>
 
-<div {...restProps} class={cn(className, 'grid gap-2 grid-rows-[auto_1fr] h-full')}>
+<div {...restProps} class={cn(className, 'grid gap-2 grid-rows-[auto_minmax(0,1fr)] h-full')}>
   {#if activity}
     <div class="flex items-center gap-2">
       {#if showClose && onClose}
@@ -80,8 +96,8 @@
             {$t`Author:`}
             <AuthorLabel class="font-semibold" authorId={activity.metadata.authorId} authorName={activity.metadata.authorName} />
           </span>
-          {#if activity.changes.length > 1}
-            <span>{$t`– (${activity.changes.length} changes)`}</span>
+          {#if shownChanges.length > 1}
+            <span>{$t`– (${shownChanges.length} changes)`}</span>
           {/if}
         </span>
         <span>
@@ -105,17 +121,22 @@
                   </span>
                 </Popover.InfoTrigger>
                 <Popover.Content class="w-auto p-2 text-sm text-center max-w-48">
+                  <div class="font-semibold mb-1">
+                    <FormatDate date={activity.metadata.extraMetadata['SyncDate']} options={{dateStyle: 'medium', timeStyle: 'medium'}} />
+                  </div>
                   {$t`The time when you uploaded or downloaded these changes`}
                 </Popover.Content>
               </Popover.Root>
             </span>
-          {:else}
+          {:else if !projectContext.isLocalOnly}
             <span class="inline-flex gap-2 items-center font-semibold" title={$t`These changes have not been uploaded yet. Ensure you're online and logged in to share your changes.`}>
               <Icon icon="i-mdi-cloud-off-outline" class="size-4 shrink-0 text-muted-foreground" />
               {$t`Not synced`}
             </span>
           {/if}
         </span>
+        <KeptAfterMergeNote metadata={activity.metadata} keptFrom={activity.changes.find(c => c.info.keptFrom)?.info.keptFrom} />
+        <UndoMergeButton changes={activity.changes.map(({entity}) => entity)} {onundone} />
       </div>
     </div>
 
@@ -146,7 +167,7 @@
                 {@const sinceOpen = !!since && !noLaterChanges}
                 <div class="change">
                   <div class="px-4 pt-2 flex font-semibold items-center">
-                    <span class="grow">{context.changeName}</span>
+                    <span class="grow">{pt($tvt(changeLabel(change, context)), viewService.currentView)}</span>
 
                     {#if showHistoryButton}
                       <!-- change.entityId, not context.snapshot.id: some snapshots (e.g. writing systems) don't expose their id to JS -->
@@ -181,7 +202,10 @@
                     </Tabs.List>
                     <div class="pt-1 pb-4 px-2">
                       <Tabs.Content value="preview">
-                        <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} />
+                        <ChangeOutcome {context} {change} {hideEntryActions}>
+                          <ActivityItemChangePreview {context} {change} {info} {hideEntryActions} isMerged={isMerge(change)}
+                                                     synced={!!activity.metadata.extraMetadata['SyncDate']} />
+                        </ChangeOutcome>
                       </Tabs.Content>
                       {#if sinceOpen}
                         <Tabs.Content value="since">

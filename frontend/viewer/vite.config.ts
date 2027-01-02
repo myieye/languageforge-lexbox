@@ -4,6 +4,7 @@ import {defineConfig, searchForWorkspaceRoot} from 'vite';
 import {lingui} from '@lingui/vite-plugin';
 import {svelte} from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
+import {translatedLocales} from './vite-plugin-translated-locales.ts';
 
 const ssl = false;
 
@@ -51,6 +52,7 @@ export default defineConfig(({command}) => ({
       tailwindcss(),
       svelte(),
       lingui(),
+      translatedLocales(),
       ssl ? basicSsl() : null, // crypto.subtle is only available on secure connections
     ],
   server: {

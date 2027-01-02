@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -13,6 +14,14 @@ using SIL.Harmony.Core;
 
 namespace FwLiteShared.Projects;
 
+public enum ProjectAccess
+{
+    /// <summary>Lexbox couldn't be asked, or its answers don't fit together</summary>
+    Unknown,
+    Allowed,
+    None
+}
+
 public class LexboxProjectService : IDisposable
 {
     private readonly OAuthClientFactory clientFactory;
@@ -21,6 +30,8 @@ public class LexboxProjectService : IDisposable
     private readonly IMemoryCache cache;
     private readonly LexboxProjectChangeListener projectChangeListener;
     private readonly IDisposable authChangedSubscription;
+    private readonly Lock cacheLock = new();
+    private int invalidations;
 
     public LexboxProjectService(
         OAuthClientFactory clientFactory,
@@ -76,24 +87,63 @@ public class LexboxProjectService : IDisposable
         }
     };
 
-    public async Task<ListProjectsResult> GetLexboxProjects(LexboxServer server)
+    /// <returns>null when the list couldn't be loaded (logged out, offline or a server error). Failures aren't cached.</returns>
+    public async Task<ListProjectsResult?> GetLexboxProjects(LexboxServer server)
     {
-        return await cache.GetOrCreateAsync(ProjectListCacheKey(server),
-            async entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
-                var httpClient = await clientFactory.GetClient(server).CreateHttpClient();
-                if (httpClient is null) return new([], false);
-                try
-                {
-                    return await httpClient.GetFromJsonAsync<ListProjectsResult>("api/crdt/listProjectsV2", ListProjectsJsonOptions) ?? new([], false);
-                }
-                catch (Exception e)
-                {
-                    logger.LogError(e, "Error getting lexbox projects");
-                    return new([], false);
-                }
-            }) ?? new([], false);
+        var key = ProjectListCacheKey(server);
+        if (cache.TryGetValue(key, out ListProjectsResult? cached)) return cached;
+        var invalidationsBefore = invalidations;
+        var result = await FetchLexboxProjects(server);
+        lock (cacheLock)
+        {
+            // an answer from before an invalidation may be outdated or belong to the previous account
+            if (result is not null && invalidations == invalidationsBefore)
+                cache.Set(key, result, TimeSpan.FromMinutes(5));
+        }
+        return result;
+    }
+
+    internal virtual async Task<ListProjectsResult?> FetchLexboxProjects(LexboxServer server)
+    {
+        var httpClient = await clientFactory.GetClient(server).CreateHttpClient();
+        if (httpClient is null) return null;
+        try
+        {
+            return await httpClient.GetFromJsonAsync<ListProjectsResult>("api/crdt/listProjectsV2", ListProjectsJsonOptions);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Error getting lexbox projects");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Asks Lexbox whether the user can open the project. An error, a rejected login or an outdated one never counts as no access.
+    /// Lexbox doesn't say whether the user was removed or the project was deleted.
+    /// </summary>
+    public async Task<ProjectAccess> CheckProjectAccess(LexboxServer server, Guid projectId)
+    {
+        try
+        {
+            var client = clientFactory.GetClient(server);
+            if (!await client.RefreshToken()) return ProjectAccess.Unknown;
+            var httpClient = await client.CreateHttpClient();
+            if (httpClient is null) return ProjectAccess.Unknown;
+
+            using var response = await httpClient.GetAsync($"api/crdt/{projectId}/get");
+            if (response.IsSuccessStatusCode) return ProjectAccess.Allowed;
+            if (response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)) return ProjectAccess.Unknown;
+
+            // Getting the list shows that it's the project that Lexbox refuses, not the login
+            var projects = await httpClient.GetFromJsonAsync<ListProjectsResult>("api/crdt/listProjectsV2", ListProjectsJsonOptions);
+            return projects?.Projects.All(p => p.Id != projectId) == true ? ProjectAccess.None : ProjectAccess.Unknown;
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Failed to check the access to project {ProjectId}", projectId);
+            return ProjectAccess.Unknown;
+        }
     }
 
     public async Task<LexboxUser?> GetLexboxUser(LexboxServer server)
@@ -226,7 +276,11 @@ public class LexboxProjectService : IDisposable
 
     public void InvalidateProjectsCache(LexboxServer server)
     {
-        cache.Remove(ProjectListCacheKey(server));
+        lock (cacheLock)
+        {
+            invalidations++;
+            cache.Remove(ProjectListCacheKey(server));
+        }
     }
 
     public Task ListenForProjectChanges(ProjectData projectData, CancellationToken stoppingToken, bool kickReconnecting = false) =>

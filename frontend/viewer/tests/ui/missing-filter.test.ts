@@ -35,6 +35,8 @@ test.describe('Missing filter', () => {
         components: [],
         complexForms: [],
         complexFormTypes: [],
+        variantOf: [],
+        variants: [],
         publishIn: [],
         homographNumber: 0,
       }, {includeComplexFormsAndComponents: true, autoAddMainPublication: false});
@@ -45,9 +47,9 @@ test.describe('Missing filter', () => {
   async function filterMissing(label: string): Promise<void> {
     const {page} = projectPage;
     await page.getByRole('button', {name: 'Toggle filters'}).click();
-    await page.getByRole('button', {name: 'Entries missing...'}).click();
+    await page.getByRole('button', {name: 'Words missing...'}).click();
     await page.getByRole('option', {name: label}).click();
-    await expect(page.getByRole('button', {name: `Missing: ${label}`})).toBeVisible();
+    await expect(page.getByRole('button', {name: `Missing: ${label}`, exact: true})).toBeVisible();
     await page.keyboard.press('Escape');
   }
 
@@ -89,7 +91,7 @@ test.describe('Missing filter', () => {
     const headword = 'qmisssense';
     const entryId = await createEntry(headword, false);
     await projectPage.entriesList.filterByText('qmisssen');
-    await filterMissing('Senses');
+    await filterMissing('Meanings');
     await expect(entryRow(headword)).toHaveCount(1);
 
     await entryRow(headword).click();
@@ -97,5 +99,16 @@ test.describe('Missing filter', () => {
     await expect.poll(() => projectPage.api.getEntrySenseCount(entryId)).toBe(1);
 
     await expect(entryRow(headword)).toHaveCount(0);
+  });
+
+  test('the options and the chosen one follow the language', async () => {
+    const {page} = projectPage;
+    await page.evaluate(() => localStorage.setItem('locale', 'fr'));
+    await page.reload();
+    await page.getByRole('button', {name: 'Basculer les filtres'}).click();
+    await page.getByRole('button', {name: /^(Words missing|Mots manquants)/}).click(); // English until Crowdin has it
+    await expect(page.getByRole('option', {name: 'Semantic domain'})).toHaveCount(0);
+    await page.getByRole('option', {name: 'Domaine sémantique'}).click();
+    await expect(page.getByRole('button', {name: /^Manquant.*Domaine sémantique$/})).toBeVisible();
   });
 });

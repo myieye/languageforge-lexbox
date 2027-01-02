@@ -28,7 +28,8 @@
 
   // Param keys and history strategy are fixed at mount (same as prior BrowseView behavior).
   const urlState = untrack(() => new MasterDetailUrlState(idParam, openParam));
-  // Seed from URL before watches run so we don't clear an existing deep link.
+  // Seed from URL before watches run so we don't clear an existing deep link. Without one, the parent's selection is restored.
+  if (selectedId && !urlState.selectedId.current) untrack(() => urlState.restore(selectedId));
   selectedId = urlState.selectedId.current;
 
   watch(
@@ -48,8 +49,31 @@
     },
   );
 
-  function select(id: string) {
+  // On mobile, closing the detail brings back the URL from when it was opened, with the item selected then.
+  // The list has to show the one that was open last. With the X, the URL follows a moment after the detail closes.
+  let lastOpenId = '';
+  watch(
+    () => [urlState.detailOpen.current, urlState.selectedId.current] as const,
+    ([open, id]) => {
+      if (!IsMobile.value) return;
+      if (open) {
+        lastOpenId = id;
+      } else if (lastOpenId && id !== lastOpenId) {
+        const restoreId = lastOpenId;
+        lastOpenId = '';
+        // without an id, it was cleared or this is another page
+        if (id) urlState.restore(restoreId);
+      }
+    },
+  );
+
+  export function select(id: string) {
     urlState.select(id);
+  }
+
+  /** Unlike writing selectedId, never goes back in the history, which would undo other parameters that changed since */
+  export function clear() {
+    urlState.restore('');
   }
 
   function close() {

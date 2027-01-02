@@ -423,6 +423,8 @@ public class RichTextTests(ITestOutputHelper output)
             yield return (FwTextPropType.ktptObjData, null, span => span.ObjData.Should().BeNull());
             yield return (FwTextPropType.ktptObjData, ((char)invalidType) + "shouldNotBeRoundTripped", span => span.ObjData.Should().BeNull());
             yield return (FwTextPropType.ktptObjData, ((char)FwObjDataTypes.kodtExternalPathName) + "https://google.com", span => span.ObjData.Should().BeEquivalentTo(new RichTextObjectData { Type = RichTextObjectDataType.ExternalPathName, Value = "https://google.com" }));
+            //only the types with an id are read as one
+            yield return (FwTextPropType.ktptObjData, ((char)FwObjDataTypes.kodtExternalPathName) + "d8001234-1234-4321-8765-123456789abc", span => span.ObjData.Should().BeEquivalentTo(new RichTextObjectData { Type = RichTextObjectDataType.ExternalPathName, Value = "d8001234-1234-4321-8765-123456789abc" }));
             yield return (FwTextPropType.ktptObjData, ((char)FwObjDataTypes.kodtEmbeddedObjectData) + "<some-xml>value</some-xml>", span => span.ObjData.Should().BeEquivalentTo(new RichTextObjectData { Type = RichTextObjectDataType.EmbeddedObjectData, Value = "<some-xml>value</some-xml>" }));
 
             //LCM says this is only used in tests, so we'll just round trip the string and not worry about the format
@@ -447,11 +449,13 @@ public class RichTextTests(ITestOutputHelper output)
                     FwObjDataTypes.kodtGuidMoveableObjDisp => RichTextObjectDataType.GuidMoveableObjDisp,
                     _ => throw new ArgumentException("Unknown guid type")
                 };
-                var guid = Guid.NewGuid();
-                var rawObjDataString = GetRawObjDataString(type, guid);
-                var dataString = rawObjDataString.Substring(1);
+                //raw, which is how most ids are stored
+                var rawObjDataString = GetRawObjDataString(type, new Guid("3b88fba7-10c7-4e14-9ee0-3f0dda060a0d"));
+                yield return (FwTextPropType.ktptObjData, rawObjDataString, span => span.ObjData.Should().BeEquivalentTo(new RichTextObjectData() { Type = richType, Value = rawObjDataString.Substring(1) }));
 
-                yield return (FwTextPropType.ktptObjData, rawObjDataString, span => span.ObjData.Should().BeEquivalentTo(new RichTextObjectData() { Type = richType, Value = dataString }));
+                //the raw form of this one has half a surrogate pair, which JSON can't hold
+                const string idAsText = "d8001234-1234-4321-8765-123456789abc";
+                yield return (FwTextPropType.ktptObjData, GetRawObjDataString(type, new Guid(idAsText)), span => span.ObjData.Should().BeEquivalentTo(new RichTextObjectData() { Type = richType, Value = idAsText }));
             }
 
             yield return (FwTextPropType.ktptCustomBullet, null, span => span.CustomBullet.Should().BeNull());

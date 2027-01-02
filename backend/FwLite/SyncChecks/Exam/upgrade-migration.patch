@@ -1,0 +1,16 @@
+Made up: a migration that renames a column by adding a new one, which loses the values. The next sync clears them in FLEx.
+Test: DisplayName~EditsOnBothSides
+Finding: Damaged: FLEx LexEntry.LiteralMeaning
+diff --git a/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs b/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs
+index ef6c2e038..e0c4bb67d 100644
+--- a/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs
++++ b/backend/FwLite/LcmCrdt/Migrations/20261216122032_RemoveCommitHashChain.cs
+@@ -15,6 +15,8 @@ namespace LcmCrdt.Migrations
+             // to a migrated project. Like ChangeTranslationColumn, LcmCrdt migrations only move forward.
+             migrationBuilder.Sql("""ALTER TABLE "Commits" DROP COLUMN "Hash";""");
+             migrationBuilder.Sql("""ALTER TABLE "Commits" DROP COLUMN "ParentHash";""");
++            migrationBuilder.Sql("""ALTER TABLE "Entry" DROP COLUMN "LiteralMeaning";""");
++            migrationBuilder.Sql("""ALTER TABLE "Entry" ADD COLUMN "LiteralMeaning" jsonb NOT NULL DEFAULT '{}';""");
+         }
+ 
+         /// <inheritdoc />

@@ -1,19 +1,26 @@
+import {vt, type ViewText} from '$lib/views/view-text';
 import {msg} from 'svelte-i18n-lingui';
 import type {
+  ICommentThread,
   IComplexFormType,
+  ICustomFieldDefinition,
   ICustomView,
   IMorphType,
   IPartOfSpeech,
   IPlugin,
   IPublication,
+  IReversalEntry,
   ISemanticDomain,
+  IUserComment,
+  IVariantType,
+  IViewAssignment,
   IWritingSystem,
 } from '$lib/dotnet-types';
 import type {EntityType} from '$lib/views/entity-config';
 
 // 'text' is diffed character by character; the other scalars are replaced whole.
-export type DiffRow = {label: string} & (
-  | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'wsList' | 'stringList'}
+export type DiffRow = {label: ViewText} & (
+  | {kind: 'text' | 'multiString' | 'richMultiString' | 'boolean' | 'wsType' | 'viewBase' | 'view' | 'wsList' | 'stringList' | 'threadStatus'}
   | {kind: 'viewFields'; entity: EntityType}
 );
 
@@ -35,9 +42,13 @@ export const objectDiffRows: {
   SemanticDomain: DiffRows<ISemanticDomain>;
   Publication: DiffRows<IPublication>;
   ComplexFormType: DiffRows<IComplexFormType>;
+  VariantType: DiffRows<IVariantType>;
   MorphType: DiffRows<IMorphType>;
   WritingSystem: DiffRows<IWritingSystem>;
+  ReversalEntry: DiffRows<IReversalEntry>;
   CustomView: DiffRows<ICustomView>;
+  CustomFieldDefinition: DiffRows<ICustomFieldDefinition>;
+  ViewAssignment: DiffRows<IViewAssignment>;
   Plugin: DiffRows<IPlugin>;
 } = {
   PartOfSpeech: {name, id: null, deletedAt: null, predefined: null},
@@ -54,6 +65,7 @@ export const objectDiffRows: {
   },
   Publication: {name, isMain: {label: msg`Main publication`, kind: 'boolean'}, id: null, deletedAt: null},
   ComplexFormType: {name, id: null, deletedAt: null},
+  VariantType: {name, id: null, deletedAt: null},
   MorphType: {
     name,
     abbreviation,
@@ -79,17 +91,42 @@ export const objectDiffRows: {
     id: null,
     deletedAt: null,
   },
+  ReversalEntry: {
+    form: {label: msg`Form`, kind: 'multiString'},
+    writingSystem: {label: msg`Writing system code`, kind: 'text'},
+    // Only ids, which say nothing to a reader
+    parentId: null,
+    partOfSpeechId: null,
+    senseIds: null,
+    id: null,
+    deletedAt: null,
+  },
   CustomView: {
     name: {label: msg`Name`, kind: 'text'},
     base: {label: msg`Base view`, kind: 'viewBase'},
-    entryFields: {label: msg`Entry fields`, kind: 'viewFields', entity: 'entry'},
-    senseFields: {label: msg`Sense fields`, kind: 'viewFields', entity: 'sense'},
+    entryFields: {label: vt(msg`Entry fields`, msg`Word fields`), kind: 'viewFields', entity: 'entry'},
+    senseFields: {label: vt(msg`Sense fields`, msg`Meaning fields`), kind: 'viewFields', entity: 'sense'},
     exampleFields: {label: msg`Example fields`, kind: 'viewFields', entity: 'example'},
     vernacular: {label: msg`Vernacular writing systems`, kind: 'wsList'},
     analysis: {label: msg`Analysis writing systems`, kind: 'wsList'},
     id: null,
     deletedAt: null,
   },
+  CustomFieldDefinition: {
+    label: {label: msg`Name`, kind: 'text'},
+    help: {label: msg`Description`, kind: 'text'},
+    // Part of its identity, or FieldWorks's own names and numbers
+    name: null,
+    class: null,
+    type: null,
+    wsSelector: null,
+    destinationClass: null,
+    listId: null,
+    valuesAreSynced: null,
+    id: null,
+    deletedAt: null,
+  },
+  ViewAssignment: {viewId: {label: msg`View`, kind: 'view'}, id: null, deletedAt: null},
   Plugin: {
     name: {label: msg`Name`, kind: 'text'},
     description: {label: msg`Description`, kind: 'text'},
@@ -102,10 +139,52 @@ export const objectDiffRows: {
     deletedAt: null,
   },
 };
+
+/** Rows for a comment and its conversation. Not objects: they belong to an entry, not the project's lists. */
+export const commentDiffRows: {
+  UserComment: DiffRows<IUserComment>;
+  CommentThread: DiffRows<ICommentThread>;
+} = {
+  UserComment: {
+    text: {label: msg({message: 'Comment', context: 'noun'}), kind: 'text'},
+    id: null,
+    deletedAt: null,
+    commentThreadId: null,
+    previousCommentId: null,
+    authorId: null,
+    authorName: null,
+    createdAt: null,
+    updatedAt: null,
+  },
+  CommentThread: {
+    status: {label: msg`Status`, kind: 'threadStatus'},
+    id: null,
+    deletedAt: null,
+    subjectId: null,
+    subjectType: null,
+    authorId: null,
+    authorName: null,
+    createdAt: null,
+    updatedAt: null,
+    comments: null,
+  },
+};
 /* eslint-enable @typescript-eslint/naming-convention */
 
 export type ObjectType = keyof typeof objectDiffRows;
+export type CommentType = keyof typeof commentDiffRows;
 
 export function isObjectType(entityType: string): entityType is ObjectType {
   return Object.hasOwn(objectDiffRows, entityType);
+}
+
+export function isCommentType(entityType: string): entityType is CommentType {
+  return Object.hasOwn(commentDiffRows, entityType);
+}
+
+/** The rows that diff an entity without its own diff component, if it has any. */
+export function diffRowsFor(entityType: string): Readonly<Record<string, DiffRow | null>> | undefined {
+  if (isObjectType(entityType)) return objectDiffRows[entityType];
+  if (isCommentType(entityType)) return commentDiffRows[entityType];
+  return undefined;
 }

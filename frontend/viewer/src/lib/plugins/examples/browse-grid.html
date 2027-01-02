@@ -398,7 +398,9 @@
 
     var examples = 0, glossBag = [];
     senses.forEach(function (s) {
-      examples += (s.exampleSentences || []).length;
+      examples += (s.exampleSentences || []).filter(function (example) {
+        return Object.values(example.sentence || {}).some(function (text) { return fwlite.asText(text).trim(); });
+      }).length;
       var g = firstValue(s.gloss, state.analysisIds);
       if (g) glossBag.push(g);
     });

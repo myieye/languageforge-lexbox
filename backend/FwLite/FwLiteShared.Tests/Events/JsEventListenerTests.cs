@@ -17,7 +17,7 @@ public class JsEventListenerTests
         _bus.PublishEvent(new UserNotificationEvent("second"));
         _bus.PublishEvent(new UserNotificationEvent("third"));
 
-        var events = await listener.NextEventsAsync();
+        var events = await listener.NextEventsAsync(1);
 
         Messages(events).Should().Equal("first", "second", "third");
     }
@@ -27,7 +27,7 @@ public class JsEventListenerTests
     {
         using var listener = new JsEventListener(_logger, _bus);
 
-        var pending = listener.NextEventsAsync().AsTask();
+        var pending = listener.NextEventsAsync(1).AsTask();
         pending.IsCompleted.Should().BeFalse();
 
         _bus.PublishEvent(new UserNotificationEvent("late"));
@@ -42,7 +42,7 @@ public class JsEventListenerTests
         for (var i = 1; i <= 105; i++)
             _bus.PublishEvent(new UserNotificationEvent($"event {i}"));
 
-        var events = await listener.NextEventsAsync();
+        var events = await listener.NextEventsAsync(1);
 
         var expected = Enumerable.Range(1, 100).Select(i => $"event {i}");
         Messages(events).Should().Equal(expected);
@@ -56,9 +56,9 @@ public class JsEventListenerTests
     {
         using var listener = new JsEventListener(_logger, _bus);
         for (var i = 0; i < 101; i++) _bus.PublishEvent(new UserNotificationEvent("first spell"));
-        await listener.NextEventsAsync();
+        await listener.NextEventsAsync(1);
         for (var i = 0; i < 101; i++) _bus.PublishEvent(new UserNotificationEvent("second spell"));
-        await listener.NextEventsAsync();
+        await listener.NextEventsAsync(2);
 
         _logger.Entries.Should().Equal(
             (LogLevel.Error, "JS event queue is full (100), dropping events until JS catches up"),
@@ -71,7 +71,7 @@ public class JsEventListenerTests
     public async Task NextEventsAsync_ReturnsEmpty_OnceDisposed()
     {
         var listener = new JsEventListener(_logger, _bus);
-        var pending = listener.NextEventsAsync().AsTask();
+        var pending = listener.NextEventsAsync(1).AsTask();
 
         listener.Dispose();
 
@@ -88,6 +88,61 @@ public class JsEventListenerTests
         await cancellation.CancelAsync();
 
         (await pending).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task NextEventsAsync_ReturnsTheSameEvents_WhenAskedAgain()
+    {
+        using var listener = new JsEventListener(_logger, _bus);
+        _bus.PublishEvent(new UserNotificationEvent("answer lost with the connection"));
+        await listener.NextEventsAsync(1);
+        _bus.PublishEvent(new UserNotificationEvent("later"));
+
+        Messages(await listener.NextEventsAsync(1)).Should().Equal("answer lost with the connection");
+        Messages(await listener.NextEventsAsync(1)).Should().Equal("answer lost with the connection");
+        Messages(await listener.NextEventsAsync(2)).Should().Equal("later");
+    }
+
+    [Fact]
+    public async Task NextEventsAsync_AnswersEveryReadWithTheSameNumber_WhicheverArrivedLast()
+    {
+        using var listener = new JsEventListener(_logger, _bus);
+        var afterReconnect = listener.NextEventsAsync(1).AsTask();
+        // Sent before the connection dropped, but only read by the server now
+        var beforeReconnect = listener.NextEventsAsync(1).AsTask();
+
+        _bus.PublishEvent(new UserNotificationEvent("event"));
+
+        Messages(await afterReconnect.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("event");
+        Messages(await beforeReconnect.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("event");
+    }
+
+    [Fact]
+    public async Task NextEventsAsync_GivesTheNextReadTheEvents_WhenTheOneBeforeStillWaits()
+    {
+        using var listener = new JsEventListener(_logger, _bus);
+        _ = listener.NextEventsAsync(1).AsTask();
+        var next = listener.NextEventsAsync(2).AsTask();
+
+        _bus.PublishEvent(new UserNotificationEvent("event"));
+
+        Messages(await next.WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("event");
+        Messages(await listener.NextEventsAsync(2)).Should().Equal("event");
+    }
+
+    [Fact]
+    public async Task NextEventsAsync_TakesNoEvents_ForAReadThatArrivesAfterALaterOne()
+    {
+        using var listener = new JsEventListener(_logger, _bus);
+        _bus.PublishEvent(new UserNotificationEvent("first"));
+        await listener.NextEventsAsync(1);
+        _bus.PublishEvent(new UserNotificationEvent("second"));
+        await listener.NextEventsAsync(2);
+        _bus.PublishEvent(new UserNotificationEvent("third"));
+
+        await listener.NextEventsAsync(1);
+
+        Messages(await listener.NextEventsAsync(3).AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Should().Equal("third");
     }
 
     private static string[] Messages(IFwEvent[] events) =>

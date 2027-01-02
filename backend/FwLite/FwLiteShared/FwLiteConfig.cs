@@ -15,6 +15,11 @@ public class FwLiteConfig
         PlatformID.MacOSX => FwLitePlatform.Mac,
         _ => FwLitePlatform.Other
     };
+    /// <summary>
+    /// The display language of the operating system. Only set where the web view doesn't tell the viewer itself, and
+    /// never in FwLiteWeb, whose browser can be on another computer.
+    /// </summary>
+    public string? UiLanguage { get; set; }
     public string FeedbackUrl => $"https://docs.google.com/forms/d/e/1FAIpQLSetM5LIjrwZ8ibmxz9gHwYDqTqpEzsr3ILzrf_dW1rOoRf9rw/viewform?usp=pp_url&entry.1159558932={AppVersion}&entry.866582270={Os}";
 
     /// <summary>
@@ -46,6 +51,19 @@ public class FwLiteConfig
     //can be configured with env FwLite__UpdateCheckCondition
     public UpdateCheckCondition UpdateCheckCondition { get; set; } = UpdateCheckCondition.OnInterval;
     public TimeSpan UpdateCheckInterval { get; set; } = TimeSpan.FromHours(8);
+
+    /// <summary>
+    /// Whether the app offers to merge words in CRDT projects. To release it, make this true everywhere, as the last step:
+    /// Lexbox and FwHeadless must know the changes of a merge first, then a release of the app with this still off must have reached most devices.
+    /// Until an app is updated, it shows both words. Somebody who deletes the remaining one there undoes the merge, and what was added to it since is gone.
+    /// FieldWorks projects opened directly always offer it. Can be configured with env FwLite__OfferMergingInCrdtProjects
+    /// </summary>
+    public bool OfferMergingInCrdtProjects { get; set; } =
+#if DEBUG
+        true;
+#else
+        false;
+#endif
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

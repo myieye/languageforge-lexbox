@@ -1,11 +1,10 @@
 using System.Collections.Concurrent;
 using FwLiteShared.Sync;
 using LcmCrdt;
+using LcmCrdt.Data;
 using LcmCrdt.Utils;
-using Microsoft.EntityFrameworkCore;
 using SIL.Harmony;
 using SIL.Harmony.Core;
-using SIL.Harmony.Db;
 
 namespace FwLiteShared.LocalSync;
 
@@ -18,7 +17,7 @@ namespace FwLiteShared.LocalSync;
 public class LocalSyncHost(
     DataModel dataModel,
     CurrentProjectService currentProjectService,
-    IDbContextFactory<LcmCrdtDbContext> dbContextFactory,
+    SyncRepository syncRepository,
     SyncResultsProcessor syncResultsProcessor)
 {
     // Handlers are resolved per request, so the lock is shared by hosted project Id.
@@ -46,12 +45,14 @@ public class LocalSyncHost(
         await addLock.WaitAsync();
         try
         {
-            var newCommits = await WithoutKnownCommits([.. commits]);
+            var newCommits = await syncRepository.WithoutKnownCommits([.. commits]);
             if (newCommits.Length == 0) return;
             // the joiner's Lexbox upload date isn't ours; keeping it would report a Lexbox sync this device never did
             foreach (var commit in newCommits) commit.SetSyncDate(null);
+            await syncResultsProcessor.MarkCommentsUnreadAhead(newCommits);
             await ((ISyncable)dataModel).AddRangeFromSync(newCommits);
             var results = new SyncResults(newCommits, [], true);
+            await syncResultsProcessor.RestoreLateParts(remote: null, results, newCommits);
             await syncResultsProcessor.ApplyCommentReadStatus(results);
             await syncResultsProcessor.SendNotifications(results);
         }
@@ -61,21 +62,11 @@ public class LocalSyncHost(
         }
     }
 
-    private async Task<Commit[]> WithoutKnownCommits(Commit[] commits)
-    {
-        var ids = commits.Select(c => c.Id).ToArray();
-        await using var dbContext = await dbContextFactory.CreateDbContextAsync();
-        var known = await ((ICrdtDbContext)dbContext).Commits
-            .Where(c => ids.Contains(c.Id))
-            .Select(c => c.Id)
-            .ToHashSetAsync();
-        return [.. commits.Where(c => !known.Contains(c.Id))];
-    }
-
     private void AssertHosted(Guid projectId)
     {
         var hostedId = currentProjectService.ProjectData.Id;
         if (projectId != hostedId) throw new LocalSyncProjectNotFoundException(projectId, hostedId);
+        currentProjectService.ThrowIfUpgradeFailed();
     }
 }
 

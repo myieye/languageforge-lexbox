@@ -136,7 +136,7 @@ export async function login(userId: string, password: string): Promise<LoginResu
 }
 
 export type RegisterResponse = { error?: { turnstile?: boolean, accountExists?: boolean, invalidInput?: boolean }, user?: LexAuthUser };
-export async function createUser(endpoint: string, password: string, name: string, email: string, locale: string, turnstileToken: string, optedOutOfAnalytics: boolean): Promise<RegisterResponse> {
+export async function createUser(endpoint: string, password: string, name: string, email: string, locale: string, turnstileToken: string, optedOutOfAnalytics: boolean, returnTo?: string): Promise<RegisterResponse> {
   const passwordStrength = await measurePasswordStrength(password);
   const response = await fetch(endpoint, {
     method: 'post',
@@ -151,6 +151,7 @@ export async function createUser(endpoint: string, password: string, name: strin
       passwordStrength,
       passwordHash: await hash(password),
       optedOutOfAnalytics,
+      returnTo,
     })
   });
 
@@ -164,8 +165,9 @@ export async function createUser(endpoint: string, password: string, name: strin
   const userJson: LexAuthUser = jwtToUser(responseJson);
   return { user: userJson };
 }
-export function register(password: string, name: string, email: string, locale: string, turnstileToken: string, optedOutOfAnalytics: boolean): Promise<RegisterResponse> {
-  return createUser('/api/User/registerAccount', password, name, email, locale, turnstileToken, optedOutOfAnalytics);
+/** @param returnTo the page that the verification email leads back to */
+export function register(password: string, name: string, email: string, locale: string, turnstileToken: string, optedOutOfAnalytics: boolean, returnTo?: string): Promise<RegisterResponse> {
+  return createUser('/api/User/registerAccount', password, name, email, locale, turnstileToken, optedOutOfAnalytics, returnTo);
 }
 export function acceptInvitation(password: string, name: string, email: string, locale: string, turnstileToken: string, optedOutOfAnalytics: boolean): Promise<RegisterResponse> {
   return createUser('/api/User/acceptInvitation', password, name, email, locale, turnstileToken, optedOutOfAnalytics);

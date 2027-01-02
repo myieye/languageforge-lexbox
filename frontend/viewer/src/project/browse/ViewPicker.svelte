@@ -5,19 +5,35 @@
   import {delay} from '$lib/utils/time';
   import {useViewService} from '$lib/views/view-service.svelte';
   import ManageCustomViewsButton from '$lib/views/custom/ManageCustomViewsButton.svelte';
+  import TurnOnAudioButton from '$lib/components/audio/TurnOnAudioButton.svelte';
   import Markdown from 'svelte-exmarkdown';
+  import {onMount} from 'svelte';
   import {t} from 'svelte-i18n-lingui';
   import {isCustomView} from '$lib/views/view-data';
   import {ViewBase} from '$lib/dotnet-types';
+  import {isCustomFieldId} from '$lib/views/custom-fields';
+  import {useCustomFieldService} from '$project/data';
 
   let {onClose}: {onClose?: () => void} = $props();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
+
+  const leavesOutCustomFields = $derived.by(() => {
+    const view = viewService.currentView;
+    return isCustomView(view) && customFieldService.current.some((field) => field.valuesAreSynced)
+      && ![...view.entryFields, ...view.senseFields, ...view.exampleFields].some((field) => field.show && isCustomFieldId(field.fieldId));
+  });
+  onMount(() => void viewService.refreshDefaultView());
 
   function getCurrentView() {
-    return viewService.currentView.id;
+    return viewService.ready ? viewService.currentView.id : '';
   }
   function setCurrentView(id: string) {
     viewService.selectView(id);
+  }
+  // The group doesn't report a click on the checked view, but it decides too whether that one is their own choice
+  function chooseAgain(id: string) {
+    if (id === getCurrentView()) viewService.selectView(id);
   }
 
   let popoverContent = $state<HTMLElement | null>(null);
@@ -49,17 +65,27 @@
 
 <RadioGroup.Root bind:value={getCurrentView, setCurrentView}>
   {#each viewService.views as view (view.id)}
-    <RadioGroup.Option value={view.id}>
+    <RadioGroup.Option value={view.id} onclick={() => chooseAgain(view.id)}>
       <span>
         {view.name}
         {#if isCustomView(view)}
           <span class="text-muted-foreground">({view.base === ViewBase.FieldWorks ? 'Classic' : 'Lite'})</span>
+        {/if}
+        {#if view.id === viewService.defaultView?.id}
+          <span class="text-muted-foreground">· {$t`Project default`}</span>
         {/if}
       </span>
     </RadioGroup.Option>
   {/each}
 </RadioGroup.Root>
 
-<div class="not-empty:mt-1">
+{#if leavesOutCustomFields}
+  <p class="max-w-80 text-xs text-muted-foreground">
+    {$t`This view doesn't show your project's custom fields. A manager can add them to the view.`}
+  </p>
+{/if}
+
+<div class="not-empty:mt-1 space-y-2">
   <ManageCustomViewsButton {onClose} />
+  <TurnOnAudioButton {onClose} />
 </div>

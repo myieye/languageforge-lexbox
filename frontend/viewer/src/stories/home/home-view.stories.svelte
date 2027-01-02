@@ -49,13 +49,19 @@
   <HomeViewStory loggedIn={false} />
 </Story>
 
+<Story name="First start" play={async ({canvasElement}) => {
+  await expect(await within(canvasElement).findByText(/Is your dictionary on Lexbox/)).toBeInTheDocument();
+}}>
+  <HomeViewStory loggedIn={false} localProjects={[]} />
+</Story>
+
 <Story name="Nothing downloaded">
   <HomeViewStory loggedIn localProjects={[]} />
 </Story>
 
 <Story name="Download keeps other rows" play={async ({canvasElement}) => {
   const canvas = within(canvasElement);
-  await expectRowsStay(canvasElement, ['Sena 3', 'Training Project', 'Login to see projects'],
+  await expectRowsStay(canvasElement, ['Sena 3', 'Training Project', 'Log in to see projects'],
     () => userEvent.click(canvas.getByText('Example Dictionary')),
     () => expect(canvas.getByRole('link', {name: /Example Dictionary/})).toBeInTheDocument());
 }}>
@@ -63,10 +69,10 @@
 </Story>
 
 <Story name="Server refresh keeps rows" play={async ({canvasElement}) => {
-  const refreshes = fakeCalls.serverProjects;
-  await expectRowsStay(canvasElement, ['Sena 3', 'Example Dictionary', 'Training Project', 'Login to see projects'],
-    () => userEvent.click(lexbox(canvasElement).getByRole('button', {name: 'Refresh Projects'})),
-    () => expect(fakeCalls.serverProjects).toBe(refreshes + 1));
+  const refreshes = fakeCalls.serverRefreshes;
+  await expectRowsStay(canvasElement, ['Sena 3', 'Example Dictionary', 'Training Project', 'Log in to see projects'],
+    () => userEvent.click(lexbox(canvasElement).getByRole('button', {name: 'Refresh projects'})),
+    () => expect(fakeCalls.serverRefreshes).toBe(refreshes + 1));
 }}>
   <HomeViewStory loggedIn otherServer />
 </Story>
@@ -74,12 +80,12 @@
 <Story name="Delete keeps other rows" play={async ({canvasElement}) => {
   const canvas = within(canvasElement);
   const page = within(document.body);
-  await expectRowsStay(canvasElement, ['Example Dictionary', 'Training Project', 'Login to see projects'],
+  await expectRowsStay(canvasElement, ['Example Dictionary', 'Training Project', 'Log in to see projects'],
     async () => {
       await userEvent.pointer({keys: '[MouseRight]', target: await canvas.findByRole('link', {name: /Sena 3/})});
       await userEvent.click(await page.findByRole('menuitem', {name: 'Delete'}));
       await userEvent.click(await page.findByRole('switch'));
-      await userEvent.click(page.getByRole('button', {name: 'Delete Project'}));
+      await userEvent.click(page.getByRole('button', {name: 'Delete project'}));
     },
     () => expect(lexbox(canvasElement).getByText('Sena 3')).toBeInTheDocument());
 }}>

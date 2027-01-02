@@ -4,6 +4,8 @@
   import {t} from 'svelte-i18n-lingui';
   import {useDashboardStats, type FieldCompletion} from './dashboard-stats.svelte';
   import {useWritingSystemService} from '$project/data';
+  import type {IWritingSystem} from '$lib/dotnet-types';
+  import {shortLabel} from '$lib/writing-system/short-label';
   import {formatNumber} from '$lib/components/ui/format';
   import * as Card from '$lib/components/ui/card';
   import {Progress} from '$lib/components/ui/progress';
@@ -13,11 +15,11 @@
   import {Button} from '$lib/components/ui/button';
   import {dashboardSuggestionUrl} from '$lib/about/community-links';
   import {Link} from 'svelte-routing';
-  import {useTasksService} from '$project/tasks/tasks-service';
-  import type {FieldId} from '$lib/views/entity-config';
+  import {canDoTask, useTasksService, type Task} from '$project/tasks/tasks-service';
+  import {entityConfig, type FieldId} from '$lib/views/entity-config';
   import {useFeatures} from '$lib/services/feature-service';
   import {onErrorEvent} from '$lib/errors/global-errors';
-  import {pt} from '$lib/views/view-text';
+  import {pt, tvt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
 
   const stats = useDashboardStats();
@@ -32,6 +34,13 @@
   // Matches the Tasks list: the editors hide audio writing systems when the feature is off.
   function canFill(wsId: string): boolean {
     return !!features.write && (features.audio || !writingSystemService.allWritingSystems().find(ws => ws.wsId === wsId)?.isAudio);
+  }
+  function findTask(field: FieldId, wsId?: string): Task | undefined {
+    const task = tasksService.findTask(field, wsId);
+    return task && canDoTask(task, viewService.currentView) ? task : undefined;
+  }
+  function fieldLabel(field: 'lexemeForm' | 'citationForm'): string {
+    return pt($tvt(entityConfig.entry[field].label), viewService.currentView);
   }
   // Not $derived: the resource's factory always resolves to the same DashboardStats instance,
   // so this reference never changes — reactivity comes from that instance's own $state fields.
@@ -60,7 +69,7 @@
   ws: {wsId: string, abbreviation: string},
   taskField: FieldId,
 )}
-  {@const task = field && field.filled < field.total && canFill(ws.wsId) ? tasksService.findTask(taskField, ws.wsId) : undefined}
+  {@const task = field && field.filled < field.total && canFill(ws.wsId) ? findTask(taskField, ws.wsId) : undefined}
   {#if task}
     <Link
       to="./tasks?taskId={encodeURIComponent(task.id)}"
@@ -99,12 +108,20 @@
   {/if}
 {/snippet}
 
+{#snippet wsTitle(wsId: string, all: IWritingSystem[], wsColorClass: string)}
+  {@const ws = all.find(ws => ws.wsId === wsId)}
+  <Card.Title class="flex items-center gap-1.5 {wsColorClass}">
+    {ws ? shortLabel(ws, all) : wsId}
+    {#if ws?.isAudio}<Icon icon="i-mdi-microphone" class="size-4" /><span class="sr-only">{$t`Audio`}</span>{/if}
+  </Card.Title>
+{/snippet}
+
 {#snippet noValue(className: string)}
   <span class="text-muted-foreground {className}" aria-hidden="true">–</span>
 {/snippet}
 
 {#snippet summaryCard(title: string, field: FieldCompletion | undefined, taskField?: FieldId)}
-  {@const task = taskField && field && field.filled < field.total && features.write ? tasksService.findTask(taskField) : undefined}
+  {@const task = taskField && field && field.filled < field.total && features.write ? findTask(taskField) : undefined}
   {#if task}
     <Link to="./tasks?taskId={encodeURIComponent(task.id)}" class="group rounded-xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {@render summaryCardBody(title, field, 'group-hover:bg-accent')}
@@ -148,14 +165,14 @@
       <Card.Root class="border-primary/30 bg-primary/5">
         {#if dashboard.totalEntries === undefined}
           <Card.Header>
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
               <Icon icon="i-mdi-trending-up" class="size-6 self-center text-primary" />
               {#if failed}
                 {@render noValue('text-4xl')}
               {:else}
                 <Skeleton class="h-10 w-28 self-center" />
               {/if}
-              <Card.Description>{$t`Total entries`}</Card.Description>
+              <Card.Description>{pt($t`Total entries`, $t`Total words`, viewService.currentView)}</Card.Description>
             </div>
           </Card.Header>
           {#if !failed}
@@ -170,30 +187,30 @@
               <Icon icon="i-mdi-sprout-outline" class="size-6 text-primary" />
               {$t`Your dictionary starts here`}
             </Card.Title>
-            <Card.Description>{$t`Add your first entry to start building your dictionary.`}</Card.Description>
+            <Card.Description>{pt($t`Add your first entry to start building your dictionary.`, $t`Add your first word to start building your dictionary.`, viewService.currentView)}</Card.Description>
           </Card.Header>
         {:else if milestone}
           {@const targetFormatted = formatNumber(milestone.target)}
           {@const remainingFormatted = formatNumber(milestone.remaining)}
           <Card.Header>
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
               <Icon icon="i-mdi-trending-up" class="size-6 self-center text-primary" />
               <Card.Title data-testid="total-entries" class="text-4xl font-semibold tabular-nums">{formatNumber(dashboard.totalEntries)}</Card.Title>
-              <Card.Description>{$t`Total entries`}</Card.Description>
+              <Card.Description>{pt($t`Total entries`, $t`Total words`, viewService.currentView)}</Card.Description>
             </div>
           </Card.Header>
           <Card.Content class="space-y-2">
-            <Progress value={milestone.percent} max={100} />
+            <Progress value={milestone.percent} max={100} aria-label={$t`Next milestone`} />
             <p class="text-sm text-muted-foreground">
               {$t`Next milestone: ${targetFormatted}. ${remainingFormatted} to go.`}
             </p>
           </Card.Content>
         {:else}
           <Card.Header>
-            <div class="flex items-baseline gap-2">
+            <div class="flex flex-wrap items-baseline gap-2">
               <Icon icon="i-mdi-trophy-outline" class="size-6 self-center text-primary" />
               <Card.Title data-testid="total-entries" class="text-4xl font-semibold tabular-nums">{formatNumber(dashboard.totalEntries)}</Card.Title>
-              <Card.Description>{$t`Total entries`}</Card.Description>
+              <Card.Description>{pt($t`Total entries`, $t`Total words`, viewService.currentView)}</Card.Description>
             </div>
           </Card.Header>
           <Card.Content>
@@ -203,15 +220,15 @@
       </Card.Root>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        {@render summaryCard($t`Entries with senses`, dashboard.entriesWithSenses)}
-        {@render summaryCard($t`Entries with examples`, dashboard.entriesWithExamples)}
-        {@render summaryCard(pt($t`Entries with grammatical info.`, $t`Entries with a part of speech`, viewService.currentView), dashboard.entriesWithPartOfSpeech, 'partOfSpeechId')}
-        {@render summaryCard($t`Entries with semantic domains`, dashboard.entriesWithSemanticDomains, 'semanticDomains')}
+        {@render summaryCard(pt($t`Entries with senses`, $t`Words with meanings`, viewService.currentView), dashboard.entriesWithSenses)}
+        {@render summaryCard(pt($t`Entries with examples for every sense`, $t`Words with examples for every meaning`, viewService.currentView), dashboard.entriesWithExamples)}
+        {@render summaryCard(pt($t`Entries with grammatical info. for every sense`, $t`Words with a part of speech for every meaning`, viewService.currentView), dashboard.entriesWithPartOfSpeech, 'partOfSpeechId')}
+        {@render summaryCard(pt($t`Entries with semantic domains for every sense`, $t`Words with semantic domains for every meaning`, viewService.currentView), dashboard.entriesWithSemanticDomains, 'semanticDomains')}
       </div>
       </div>
 
       <section class="space-y-4">
-        <h2 class="text-lg font-semibold">{$t`Vernacular writing systems`}</h2>
+        <h2 class="text-lg font-semibold">{pt($t`Vernacular writing systems`, $t`Languages of the words`, viewService.currentView)}</h2>
         {#if !dashboard.vernacular}
           {#if failed}
             {@render noValue('text-sm')}
@@ -221,18 +238,18 @@
             </div>
           {/if}
         {:else if dashboard.vernacular.length === 0}
-          <p class="text-sm text-muted-foreground">{$t`No vernacular writing systems configured.`}</p>
+          <p class="text-sm text-muted-foreground">{pt($t`No vernacular writing systems configured.`, $t`No language set up for the words.`, viewService.currentView)}</p>
         {:else}
           <div class="grid gap-4 lg:grid-cols-2">
             {#each dashboard.vernacular as ws (ws.wsId)}
               {@const wsColorClass = writingSystemService.wsColor(ws.wsId, 'vernacular')}
               <Card.Root>
                 <Card.Header>
-                  <Card.Title class={wsColorClass}>{ws.abbreviation}</Card.Title>
+                  {@render wsTitle(ws.wsId, writingSystemService.vernacular, wsColorClass)}
                 </Card.Header>
                 <Card.Content class={fieldStatGridClass}>
-                  {@render fieldStatRow($t`Lexeme form`, ws.lexemeForm, wsColorClass, ws, 'lexemeForm')}
-                  {@render fieldStatRow($t`Citation form`, ws.citationForm, wsColorClass, ws, 'citationForm')}
+                  {@render fieldStatRow(fieldLabel('lexemeForm'), ws.lexemeForm, wsColorClass, ws, 'lexemeForm')}
+                  {@render fieldStatRow(fieldLabel('citationForm'), ws.citationForm, wsColorClass, ws, 'citationForm')}
                   {@render fieldStatRow($t`Example sentences`, ws.exampleSentence, wsColorClass, ws, 'sentence')}
                 </Card.Content>
               </Card.Root>
@@ -242,7 +259,7 @@
       </section>
 
       <section class="space-y-4">
-        <h2 class="text-lg font-semibold">{$t`Analysis writing systems`}</h2>
+        <h2 class="text-lg font-semibold">{pt($t`Analysis writing systems`, $t`Languages of the meanings`, viewService.currentView)}</h2>
         {#if !dashboard.analysis}
           {#if failed}
             {@render noValue('text-sm')}
@@ -252,14 +269,14 @@
             </div>
           {/if}
         {:else if dashboard.analysis.length === 0}
-          <p class="text-sm text-muted-foreground">{$t`No analysis writing systems configured.`}</p>
+          <p class="text-sm text-muted-foreground">{pt($t`No analysis writing systems configured.`, $t`No language set up for the meanings.`, viewService.currentView)}</p>
         {:else}
           <div class="grid gap-4 lg:grid-cols-2">
             {#each dashboard.analysis as ws (ws.wsId)}
               {@const wsColorClass = writingSystemService.wsColor(ws.wsId, 'analysis')}
               <Card.Root>
                 <Card.Header>
-                  <Card.Title class={wsColorClass}>{ws.abbreviation}</Card.Title>
+                  {@render wsTitle(ws.wsId, writingSystemService.analysis, wsColorClass)}
                 </Card.Header>
                 <Card.Content class={fieldStatGridClass}>
                   {@render fieldStatRow($t`Gloss`, ws.gloss, wsColorClass, ws, 'gloss')}

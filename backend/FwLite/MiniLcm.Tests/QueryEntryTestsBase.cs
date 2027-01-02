@@ -1,4 +1,5 @@
 using System.Text;
+using MiniLcm.Media;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
 
@@ -174,6 +175,34 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterByPartOfSpeech()
+    {
+        var noun = await Api.GetPartsOfSpeech().SingleAsync(p => p.Name["en"] == "Noun");
+        async Task<string[]> Filter(string filter) =>
+            await Api.GetEntries(new(Filter: new() { GridifyFilter = filter })).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+
+        (await Filter($"Senses.PartOfSpeechId={noun.Id}")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Filter($"Senses.PartOfSpeechId={noun.Id.ToString().ToUpperInvariant()}")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Filter($"Senses.PartOfSpeechId!={noun.Id}")).Should().BeEquivalentTo(Peach);
+        (await Filter($"Senses.PartOfSpeechId={Guid.NewGuid()}")).Should().BeEmpty();
+        (await Filter("Senses.PartOfSpeechId=")).Should().BeEquivalentTo(Peach);
+        (await Filter("Senses.PartOfSpeechId!=")).Should().BeEquivalentTo(Banana, Kiwi);
+        (await Api.CountEntries(null, new(Filter: new() { GridifyFilter = $"Senses.PartOfSpeechId={noun.Id}" }))).Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("Senses.PartOfSpeechId=Noun")]
+    [InlineData("Senses.PartOfSpeechId!=Noun")]
+    [InlineData("Senses.PartOfSpeechId!=null")]
+    [InlineData("Senses.PartOfSpeechId=*4d2")]
+    public async Task FilterByPartOfSpeech_RefusesWhatIsNotAnId(string filter)
+    {
+        var query = async () => await Api.GetEntries(new(Filter: new() { GridifyFilter = filter })).ToArrayAsync();
+
+        await query.Should().ThrowAsync<Gridify.GridifyFilteringException>();
+    }
+
+    [Fact]
     public async Task CanFilterToMissingPartOfSpeech()
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.PartOfSpeechId=" })).ToArrayAsync();
@@ -314,6 +343,90 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterToSentencesWithoutTranslation()
+    {
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "es", Name = "Spanish", Abbreviation = "Es", Font = "Arial", Type = WritingSystemType.Vernacular });
+        ExampleSentence NoSentence() => new();
+        var blankSentence = new ExampleSentence { Sentence = { { "en", new RichString("") } } };
+        var onlyTranslation = new ExampleSentence { Translations = [new Translation { Text = { { "en", new RichString("no sentence yet") } } }] };
+        var sentenceInAnotherWritingSystem = new ExampleSentence { Sentence = { { "es", new RichString("una frase") } } };
+        // nothing to translate, though each has an example without a translation
+        await CreateEntryWithExamples("DoneButOneHasNoSentence", ExampleWith("translated"), NoSentence(), blankSentence);
+        await CreateEntryWithExamples("NoSentence", NoSentence());
+        await CreateEntryWithExamples("OnlyTranslation", onlyTranslation);
+        // something to translate
+        await CreateEntryWithExamples("OneLeft", ExampleWith("translated"), NoSentence(), ExampleWith());
+        await CreateEntryWithExamples("BlankTranslation", ExampleWith(""));
+        await CreateEntryWithExamples("AnotherWritingSystem", sentenceInAnotherWritingSystem);
+
+        QueryOptions options = new(Filter: new() { GridifyFilter = "Senses.ExampleSentences.SentenceTranslation[en]=" });
+        var results = await Api.GetEntries(options).ToArrayAsync();
+        results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Banana, "OneLeft", "BlankTranslation", "AnotherWritingSystem");
+        (await Api.CountEntries(null, options)).Should().Be(4);
+    }
+
+    private static readonly ExampleSentence[] ExamplesWithoutSentence =
+    [
+        new(),
+        new() { Sentence = { { "en", new RichString("") } } },
+        new() { Sentence = { { "en", new RichString(" \t\u00a0") } } },
+        new() { Translations = [new Translation { Text = { { "en", new RichString("only a translation") } } }] },
+    ];
+
+    private async Task ShouldFind(string filter, params string[] lexemes)
+    {
+        QueryOptions options = new(Filter: new() { GridifyFilter = filter });
+        var results = await Api.GetEntries(options).ToArrayAsync();
+        results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(lexemes);
+        (await Api.CountEntries(null, options)).Should().Be(lexemes.Length);
+    }
+
+    private static ExampleSentence[] WithoutSentence() => [.. ExamplesWithoutSentence.Select(e => { var copy = e.Copy(); copy.Id = Guid.NewGuid(); return copy; })];
+
+    [Fact]
+    public async Task ExamplesWithoutSentence_DoNotCountAsExamples()
+    {
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "es", Name = "Spanish", Abbreviation = "Es", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await CreateEntryWithExamples("OnlyEmpty", WithoutSentence());
+        await CreateEntryWithExamples("OneWritten", [.. WithoutSentence(), ExampleWith("translated")]);
+        await CreateEntryWithExamples("AnotherWritingSystem", new ExampleSentence { Sentence = { { "es", new RichString("una frase") } } });
+
+        await ShouldFind("Senses.ExampleSentences=null", Peach, Banana, "OnlyEmpty");
+        await ShouldFind("Senses.ExampleSentences=[]", Peach, Banana, "OnlyEmpty");
+        await ShouldFind("Senses.ExampleSentences!=null", Banana, Kiwi, "OneWritten", "AnotherWritingSystem");
+        await ShouldFind("Senses.ExampleSentences.ExistingSentence[en]=", "AnotherWritingSystem");
+        await ShouldFind("Senses.ExampleSentences.ExistingSentence[en]!=", Banana, Kiwi, "OneWritten");
+    }
+
+    /// <summary>The text that stands for a recording</summary>
+    protected virtual Task<string> Recording() => Task.FromResult("sil-media://localhost/00000000-0000-0000-0000-000000000001");
+
+    [Fact]
+    public async Task ARecordingCountsAsAnExample()
+    {
+        const string audio = "en-Zxxx-x-audio";
+        await BaseApi.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = audio, Name = "English audio", Abbreviation = "EnA", Font = "Arial", Type = WritingSystemType.Vernacular });
+        await CreateEntryWithExamples("Recorded", new ExampleSentence { Sentence = { { audio, new RichString(await Recording()) } } });
+
+        await ShouldFind("Senses.ExampleSentences=null", Peach, Banana);
+        await ShouldFind("Senses.ExampleSentences.ExistingSentence[en]=", "Recorded");
+    }
+
+    [Fact]
+    public async Task OnlyASentenceCanMissATranslation()
+    {
+        await CreateEntryWithExamples("OnlyEmpty", WithoutSentence());
+        await CreateEntryWithExamples("OneLeft", [.. WithoutSentence(), ExampleWith("translated"), ExampleWith()]);
+        await CreateEntryWithExamples("EmptyTranslation", ExampleWith(""));
+        await CreateEntryWithExamples("BlankTranslation", ExampleWith(" \t"));
+
+        await ShouldFind("Senses.ExampleSentences.Translations=null", Banana, "OneLeft", "EmptyTranslation", "BlankTranslation");
+        await ShouldFind("Senses.ExampleSentences.Translations=[]", Banana, "OneLeft", "EmptyTranslation", "BlankTranslation");
+        await ShouldFind("Senses.ExampleSentences.Translations!=null", Kiwi, "OneLeft");
+        await ShouldFind("Senses.ExampleSentences.SentenceTranslation[en]=", Banana, "OneLeft", "EmptyTranslation", "BlankTranslation");
+    }
+
+    [Fact]
     public async Task CanFilterTranslationText_ContainsDoesNotMatchAcrossTranslations()
     {
         await CreateEntryWithExamples("TwoTranslations", ExampleWith("first", "second"));
@@ -351,6 +464,21 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Fact]
+    public async Task CanFilterSemanticDomainsById()
+    {
+        var domains = new[] { new SemanticDomain { Id = Guid.NewGuid() }, new SemanticDomain { Id = Guid.NewGuid() } };
+        foreach (var domain in domains)
+        {
+            await Api.CreateSemanticDomain(domain);
+            await Api.CreateEntry(new Entry { LexemeForm = { { "en", domain.Id.ToString() } }, Senses = [new() { SemanticDomains = [domain] }] });
+        }
+
+        var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = $"Senses.SemanticDomains.Id={domains[0].Id}" })).ToArrayAsync();
+
+        results.Select(e => e.LexemeForm["en"]).Should().Equal(domains[0].Id.ToString());
+    }
+
+    [Fact]
     public async Task CanFilterToMissingSemanticDomains_AndSearch()
     {
         var results = await Api.SearchEntries(Peach, new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=null" })).ToArrayAsync();
@@ -362,6 +490,24 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     {
         var results = await Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.SemanticDomains=[]" })).ToArrayAsync();
         results.Select(e => e.LexemeForm["en"]).Should().BeEquivalentTo(Peach);
+    }
+
+    [Fact]
+    public async Task CanFilterByMissingPictures()
+    {
+        // like the other fields of a sense: an entry matches when any of its senses has none
+        await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "Illustrated" } },
+            Senses = [new Sense { Gloss = { { "en", "Fruit" } }, Pictures = [new Picture { Id = Guid.NewGuid(), MediaUri = new MediaUri(Guid.NewGuid(), "localhost") }] }],
+        }, CreateEntryOptions.AsIs);
+
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().BeEquivalentTo(Peach, Banana, Kiwi);
+        (await Headwords(Api.SearchEntries("Fruit", new(Filter: new() { GridifyFilter = "Senses.Pictures=null" })))).Should().NotContain("Illustrated");
+        (await Headwords(Api.GetEntries(new(Filter: new() { GridifyFilter = "Senses.Pictures!=null" })))).Should().BeEquivalentTo("Illustrated");
+
+        static async Task<string[]> Headwords(IAsyncEnumerable<Entry> entries) =>
+            await entries.Select(e => e.LexemeForm["en"]).ToArrayAsync();
     }
 
     [Fact]
@@ -891,6 +1037,28 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
     }
 
     [Theory]
+    [InlineData("words ")]
+    [InlineData(" neele")]
+    [InlineData("\t neele \u00A0")]
+    [InlineData("ne ")] //crdt fts only kicks in at 3 chars
+    [InlineData("two words ")]
+    public async Task SpacesAroundTheSearchTextAreIgnored(string searchTerm)
+    {
+        var entry = await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "neele two words" } });
+        (await Api.SearchEntries(searchTerm).Select(e => e.Id).ToArrayAsync()).Should().Equal(entry.Id);
+        (await Api.CountEntries(searchTerm)).Should().Be(1);
+        (await Api.GetEntryIndex(entry.Id, searchTerm)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OnlySpacesIsNoSearch()
+    {
+        var all = await Api.CountEntries();
+        (await Api.CountEntries("  ")).Should().Be(all);
+        (await Api.SearchEntries("  ").CountAsync()).Should().Be(all);
+    }
+
+    [Theory]
     [InlineData("a", "a", true)]
     [InlineData("a", "A", true)]
     [InlineData("a", "Ã", false)]
@@ -997,6 +1165,130 @@ public abstract class QueryEntryTestsBase : MiniLcmTestBase
             .Select(e => e.LexemeForm["en"])
             .ToArrayAsync();
         string.Join(",", result).Should().Be(expectedOrder);
+    }
+
+    // "word:gloss|word:gloss/another gloss", listed in the wanted order. The words are named so that ordering them by length or alphabet fails.
+    [Theory]
+    [InlineData("house", "bbbb:house|aa:big house")]
+    [InlineData("HOUSE", "bbb:House|aa:houses")]
+    [InlineData("ete", "bbb:\u00E9t\u00E9|aa:eter")]
+    [InlineData("\u00E9t\u00E9", "bbb:ete|aa:\u00E9t\u00E9s")]
+    [InlineData("flor", "bbb:flor|aa:fl\u00F3r|a:flor, rosa")] // exact diacritics first, as in the word
+    [InlineData("big house", "bbb:big house|aa:a big house")]
+    [InlineData("house", "longhouse|longhouses:shed|aa:house")] // matches in the word stay first
+    // the best gloss of a word counts
+    [InlineData("house", "bbb:a very long gloss with house/house|aa:houses")]
+    [InlineData("house", "bbb:fr=house|aa:en=houses")]
+    // a gloss can be a list; one that is exactly the search goes before that
+    [InlineData("house", "ccc:house|bbb:house; hut|bbbb:hut, house|bbbbb:hut\u060C house|aa:houses")]
+    [InlineData("hut, house", "bbb:hut, house|aa:a hut, house")]
+    // then the less there is besides the search
+    [InlineData("berr", "bbb:berry|aa:cranberry")]
+    [InlineData("house", "ccc:houses|bbb:hut, warehouse|aa:a house that belongs to the chief")]
+    // a whole word before a part of another one
+    [InlineData("eat", "ccc:eat|bbb:to eat|aa:heat")]
+    [InlineData("eat", "bbb:heat eat|aa:beaters")]
+    [InlineData("eau", "bbb:de l'eau|aa:beau")]
+    [InlineData("tage", "bbb:un tage|aa:e\u0301tage")]
+    [InlineData("go", "bbb:to go|aa:goat")]
+    // the same gloss: shorter words, then alphabetical
+    [InlineData("house", "a:house|ab:house|ac:House|bbb:house")]
+    // too short for the full text search
+    [InlineData("ox", "bbb:ox|cccc:cow, ox|aa:foxes")]
+    [InlineData("x", "bbb:x|aa:ox")]
+    public async Task RankedOrder_Glosses(string searchTerm, string wordsAndGlosses)
+    {
+        if (wordsAndGlosses.Contains("fr="))
+            await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
+        var entries = wordsAndGlosses.Split('|').Select(w => w.Split(':')).Select(w => new Entry
+        {
+            Id = Guid.NewGuid(),
+            LexemeForm = { ["en"] = w[0] },
+            Senses = [.. w.Skip(1).SelectMany(glosses => glosses.Split('/')).Select(g => g.Split('=')).Select(g => new Sense { Gloss = { [g.Length > 1 ? g[0] : "en"] = g[^1] } })],
+        }).ToArray();
+        foreach (var entry in Faker.Faker.Random.Shuffle(entries)) await Api.CreateEntry(entry);
+
+        var options = new QueryOptions(new(SortField.SearchRelevance));
+        var expected = entries.Select(e => e.LexemeForm["en"]).ToArray();
+        (await Api.SearchEntries(searchTerm, options).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal(expected);
+        for (var i = 0; i < expected.Length; i++)
+        {
+            (await Api.SearchEntries(searchTerm, options with { Offset = i, Count = 1 }).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal(expected[i]);
+            (await Api.GetEntryIndex(entries[i].Id, searchTerm, new IndexQueryOptions(options.Order))).Should().Be(i);
+        }
+    }
+
+    [Fact]
+    public async Task RankedOrder_TheBestLanguageOfAGlossCounts()
+    {
+        await Api.CreateWritingSystem(new WritingSystem { Id = Guid.NewGuid(), WsId = "fr", Name = "fr", Abbreviation = "fr", Font = "Arial", Type = WritingSystemType.Analysis });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = "houses" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "house", ["fr"] = "a large house for many" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "ccc" }, Senses = [new Sense { Gloss = { ["en"] = "a large house for many", ["fr"] = "house" } }] });
+
+        (await Api.SearchEntries("house", new QueryOptions(new(SortField.SearchRelevance))).Select(e => e.LexemeForm["en"]).ToArrayAsync()).Should().Equal("bbb", "ccc", "aa");
+    }
+
+    [Theory]
+    [InlineData("house")]
+    [InlineData("ho")] // too short for the full text search
+    public async Task RankedOrder_OtherFormsOfTheWordComeBeforeGlosses(string searchTerm)
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = searchTerm } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a housing, not a houseboat" }, CitationForm = { ["en"] = "ccc" } });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "house" }, CitationForm = { ["en"] = "bbbb" }, Senses = [new Sense { Gloss = { ["en"] = "a house" } }] });
+
+        var results = await Api.SearchEntries(searchTerm, new(new(SortField.SearchRelevance))).Select(e => e.CitationForm["en"] ?? "").ToArrayAsync();
+        results.Should().Equal("ccc", "bbbb", "");
+    }
+
+    [Theory]
+    [InlineData("house", ExtraSearchFields.None)]
+    [InlineData("ho", ExtraSearchFields.None)] // too short for the full text search
+    [InlineData("house", ExtraSearchFields.Definition)]
+    public async Task RankedOrder_WordsThatLookTheSame_AreInTheOrderOfTheirMorphTypes(string searchTerm, ExtraSearchFields fields)
+    {
+        MorphTypeKind[] morphTypes = [MorphTypeKind.Stem, MorphTypeKind.Prefix, MorphTypeKind.Suffix];
+        // the ids are in the opposite order
+        foreach (var (i, morphType) in morphTypes.Index())
+        {
+            await Api.CreateEntry(new Entry
+            {
+                Id = new Guid(9 - i, 0, 0, new byte[8]), MorphType = morphType, LexemeForm = { ["en"] = "aa" },
+                Senses = [new Sense { Gloss = { ["en"] = "house" } }],
+            });
+        }
+
+        var options = new QueryOptions(new(SortField.SearchRelevance)) { SearchFields = fields };
+        (await Api.SearchEntries(searchTerm, options).Select(e => e.MorphType).ToArrayAsync()).Should().Equal(morphTypes);
+    }
+
+    [Fact]
+    public async Task RankedOrder_MatchDiacritics_AppliesToGlosses()
+    {
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "aa" }, Senses = [new Sense { Gloss = { ["en"] = "ete" } }, new Sense { Gloss = { ["en"] = "un \u00E9t\u00E9" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "\u00E9t\u00E9" } }] });
+
+        var results = await Api.SearchEntries("\u00E9t\u00E9", new(new(SortField.SearchRelevance), MatchDiacritics: true)).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+        results.Should().Equal("bbb", "aa");
+    }
+
+    [Fact]
+    public async Task RankedOrder_OtherFieldsDoNotMoveGlosses()
+    {
+        var text = new RichString(string.Join(" ", Enumerable.Repeat("a long text about something else", 20)), "en");
+        await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { ["en"] = "aa" },
+            Senses = [new Sense { Gloss = { ["en"] = "house" }, Definition = { ["en"] = text }, ExampleSentences = [new ExampleSentence { Sentence = { ["en"] = text } }] }]
+        });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "bbb" }, Senses = [new Sense { Gloss = { ["en"] = "house" } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "a" }, Senses = [new Sense { Definition = { ["en"] = new RichString("house", "en") } }] });
+        await Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "cccc" }, Senses = [new Sense { Gloss = { ["en"] = "a house of many words" } }] });
+
+        var options = new QueryOptions(new(SortField.SearchRelevance)) { SearchFields = ExtraSearchFields.All };
+        var results = await Api.SearchEntries("house", options).Select(e => e.LexemeForm["en"]).ToArrayAsync();
+        results.Should().Equal("aa", "bbb", "cccc", "a");
     }
 
     [Theory]

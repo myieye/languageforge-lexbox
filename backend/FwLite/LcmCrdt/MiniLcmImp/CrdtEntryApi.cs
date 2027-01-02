@@ -1,5 +1,9 @@
+using SIL.Harmony;
 using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
+using SystemTextJsonPatch;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.Entries;
 using LcmCrdt.Data;
 using LcmCrdt.Harmony;
@@ -15,10 +19,15 @@ namespace LcmCrdt.MiniLcmImp;
 public class CrdtEntryApi(
     MiniLcmRepositoryFactory repoFactory,
     HarmonyChangeWriter harmonyChangeWriter,
+    CrdtVariantTypesApi variantTypesApi,
     ILogger<CrdtEntryApi> logger)
 {
     // Flush threshold (in accumulated IChange records) for BulkCreateEntries; internal so tests can force multi-batch behavior.
-    internal int BulkCreateBatchSize { get; set; } = 1000;
+    // Each batch goes through all snapshots once to look for homographs, so small ones make a large import slow.
+    internal int BulkCreateBatchSize { get; set; } = 10_000;
+
+    // The entry that someone is editing, as they saw it. Not set for the sync with FieldWorks, which only calls SubmitUpdateEntry
+    private readonly AsyncLocal<Entry?> _shown = new();
 
     public async Task<int> CountEntries(string? query = null, FilterQueryOptions? options = null)
     {
@@ -46,10 +55,29 @@ public class CrdtEntryApi(
         return await repo.GetEntry(id);
     }
 
+    /// <inheritdoc cref="MovedIntoDeleted"/>
+    public async Task<MovedIntoDeleted> FindMovedIntoDeleted(IEnumerable<Guid> ids, IReadOnlyDictionary<Guid, Guid> leftInFieldWorks)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.FindMovedIntoDeleted(ids, leftInFieldWorks);
+    }
+
     public async Task<Entry[]> GetEntriesByIds(IReadOnlyCollection<Guid> ids)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.GetEntriesByIds(ids);
+    }
+
+    public async Task<Guid[]> GetEntriesChangedWith(Guid entryId)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntriesChangedWith(entryId);
+    }
+
+    public async Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntryOutlines(offset, count);
     }
 
     public async Task<int> GetEntryIndex(Guid entryId, string? query = null, IndexQueryOptions? options = null)
@@ -58,19 +86,61 @@ public class CrdtEntryApi(
         return await repo.GetEntryIndex(entryId, query, options);
     }
 
+    public async IAsyncEnumerable<GlossRow> GetGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        foreach (var row in await repo.GetGlossRows(query, options ?? GlossRowOptions.Default)) yield return row;
+    }
+
+    public async Task<GlossRowCount> CountGlossRows(string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.CountGlossRows(query, options ?? GlossRowOptions.Default);
+    }
+
+    public async Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetGlossRowIndex(entryId, senseId, query, options ?? GlossRowOptions.Default);
+    }
+
+    public async Task<EntryLetter[]> GetGlossLetters(string? query = null, GlossRowOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetGlossLetters(query, options ?? GlossRowOptions.Default);
+    }
+
+    public async Task<EntryLetter[]> GetEntryLetters(string? query = null, IndexQueryOptions? options = null)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntryLetters(query, options);
+    }
+
+    public async Task<WordLetters[]> GetWordLetters()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetWordLetters();
+    }
+
     public async Task BulkCreateEntries(IAsyncEnumerable<Entry> entries)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var semanticDomains = await repo.SemanticDomains.ToDictionaryAsync(sd => sd.Id, sd => sd);
+        var semanticDomains = await repo.SemanticDomains.ToDictionaryAsync(sd => sd.Id, sd => sd.ToReference());
         //we're using this change list to ensure that we partially commit in case of an error
         //this lets us attempt an import again skipping the entries that were already imported
         var changeList = new List<IChange>(1300);
+        // Only an import calls this, so no entry was deleted before
+        var customFields = await repo.GetKnownCustomFields();
         var createdEntryIds = await repo.Entries.Select(e => e.Id).ToAsyncEnumerable().ToHashSetAsync();
+        // Entries that are there already are from an import that stopped half-way
+        var toCreate = await entries.ToArrayAsync();
+        var homographs = HomographGroup.WithHomographs([.. toCreate, .. createdEntryIds.Count == 0 ? [] : await repo.Entries.ToArrayAsyncLinqToDB()]);
         int entryCount = 0;
-        await foreach (var entry in entries)
+        foreach (var entry in toCreate)
         {
             entryCount++;
-            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds));
+            if (HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
+            changeList.AddRange(CreateEntryChanges(entry, semanticDomains, createdEntryIds, homographs, customFields));
             createdEntryIds.Add(entry.Id);
             if (changeList.Count > BulkCreateBatchSize)
             {
@@ -88,11 +158,28 @@ public class CrdtEntryApi(
         logger.LogInformation("Added {Count} entries", entryCount);
     }
 
+    /// <summary>
+    /// An import takes FieldWorks' numbers as they are. A 0 leaves it to the replay, which is right for an entry without homographs.
+    /// For any other it is wrong in FieldWorks: then the entry is created with a number, so that the replay does nothing, and gets its 0 afterwards.
+    /// </summary>
+    private static IEnumerable<IChange> CreateWithImportedNumber(Entry entry, IReadOnlySet<Guid> homographs) =>
+        entry.HomographNumber > 0 || !homographs.Contains(entry.Id)
+            ? [new CreateEntryChange(entry)]
+            : [new CreateEntryChange(entry) { HomographNumber = 1 }, .. SetHomographNumber(entry.Id, 0)];
+
+    private static IEnumerable<IChange> SetHomographNumber(Guid entryId, int number) =>
+        new JsonPatchDocument<Entry>().Replace(e => e.HomographNumber, number).ToChanges(entryId);
+
+    private static bool HasVariants(Entry entry) => entry.VariantOf.Count > 0 || entry.Variants.Count > 0;
+
     private IEnumerable<IChange> CreateEntryChanges(Entry entry,
         Dictionary<Guid, SemanticDomain> semanticDomains,
-        HashSet<Guid> createdEntryIds)
+        HashSet<Guid> createdEntryIds,
+        HashSet<Guid> homographs,
+        KnownCustomFields customFields)
     {
-        yield return new CreateEntryChange(entry);
+        foreach (var change in CreateWithImportedNumber(entry, homographs)) yield return change;
+        foreach (var change in CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields)) yield return change;
 
         var componentOrder = 1;
         foreach (var component in entry.Components)
@@ -124,10 +211,16 @@ public class CrdtEntryApi(
                 .OfType<SemanticDomain>()
                 .ToList();
             sense.Order = senseOrder++;
-            foreach (var change in CrdtSenseApi.NewSenseChanges(entry.Id, sense))
+            foreach (var change in CrdtSenseApi.NewSenseChanges(entry.Id, sense, customFields))
             {
                 yield return change;
             }
+        }
+        //after the senses, because a variant can link to one. As for components, the entry that is created last adds the link
+        foreach (var variant in entry.VariantOf.Where(v => createdEntryIds.Contains(v.MainEntryId))
+                     .Concat(entry.Variants.Where(v => createdEntryIds.Contains(v.VariantEntryId))))
+        {
+            yield return new AddVariantChange(variant);
         }
     }
 
@@ -135,26 +228,7 @@ public class CrdtEntryApi(
     {
         options ??= CreateEntryOptions.WithMainPublication;
         await using var repo = await repoFactory.CreateRepoAsync();
-
-        // This is our primitive logic for now:
-        // If 0, we assume the caller did not specify a number, so we're responsible
-        // for keeping homograph numbers accurate.
-        // That's it.
-        // There are other scenarios that we're NOT handling correctly for now:
-        // Deletes, headword changes, non 0's for inserted entries coming from fwdata etc.
-        // These will be automatically corrected after 2 fw-headless syncs.
-        IChange? homographPromotionChange = null;
-        if (entry.HomographNumber == 0)
-        {
-            var resolution = await HomographResolver.ResolveForNewEntry(entry, repo);
-            entry.HomographNumber = resolution.NewEntryNumber;
-            if (resolution.Promotion is { } promotion)
-            {
-                var patchDoc = new SystemTextJsonPatch.JsonPatchDocument<Entry>();
-                patchDoc.Replace(e => e.HomographNumber, promotion.NewNumber);
-                homographPromotionChange = patchDoc.ToChanges(promotion.EntryId).Single();
-            }
-        }
+        if (!options.AllowExistingIds) await repo.ThrowIfInUse(CreatedIds.Of(entry));
 
         if (options.AutoAddMainPublication)
         {
@@ -164,14 +238,18 @@ public class CrdtEntryApi(
                 entry.PublishIn.Add(mainPublication);
             }
         }
+        if (options.IncludeComplexFormsAndComponents && HasVariants(entry)) await variantTypesApi.StoreStandardTypesOnFirstUse();
+        var customFields = await repo.GetKnownCustomFields([entry, .. entry.Senses, .. entry.Senses.SelectMany(s => s.ExampleSentences)]);
         await harmonyChangeWriter.AddChanges((IEnumerable<IChange>)[
-            new CreateEntryChange(entry),
-            ..homographPromotionChange is null ? [] : new[] { homographPromotionChange },
+            new CreateEntryChange(entry) { HomographNumber = 0 },
+            ..CrdtCustomFieldApi.NewObjectChanges(entry.Id, entry, customFields),
+            // The sync has FieldWorks' number. 0 leaves it to the replay
+            ..entry.HomographNumber > 0 ? SetHomographNumber(entry.Id, entry.HomographNumber) : [],
             ..await entry.Senses.ToAsyncEnumerable()
                 .SelectMany((s, i) =>
                 {
                     s.Order = i + 1;
-                    return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains);
+                    return CrdtSenseApi.CreateSenseChanges(entry.Id, s, repo.SemanticDomains, customFields);
                 })
                 .ToArrayAsync(),
             ..await ToPublications(entry.PublishIn).ToArrayAsync(),
@@ -181,8 +259,13 @@ public class CrdtEntryApi(
             ..options.IncludeComplexFormsAndComponents ?
                 await ToComplexFormComponents(entry.ComplexForms).ToArrayAsync() :
                 Enumerable.Empty<AddEntryComponentChange>(),
-            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync()
+            ..await ToComplexFormTypes(entry.ComplexFormTypes).ToArrayAsync(),
+            ..options.IncludeComplexFormsAndComponents ? ToVariants() : []
         ]);
+        if (options.OnHomographRenumbered is { } onRenumbered)
+        {
+            foreach (var id in await repo.GetEntriesChangedWith(entry.Id)) onRenumbered(id);
+        }
         return await repo.GetEntry(entry.Id) ?? throw NotFoundException.ForType<Entry>(entry.Id);
 
         async IAsyncEnumerable<AddEntryComponentChange> ToComplexFormComponents(IList<ComplexFormComponent> complexFormComponents)
@@ -196,6 +279,8 @@ public class CrdtEntryApi(
                 {
                     throw new InvalidOperationException($"Complex form component {complexFormComponent} has the same component id as its complex form");
                 }
+                if (entry.Senses.All(s => s.Id != complexFormComponent.ComponentSenseId))
+                    await repo.EnsureComponentSenseIsKnown(complexFormComponent);
                 //these tests break under sync when the entry was deleted in a CRDT but that's not yet been synced to FW
                 //todo enable these tests when the api is not syncing but being called normally
                 // if (complexFormComponent.ComponentEntryId != entry.Id &&
@@ -227,6 +312,14 @@ public class CrdtEntryApi(
                 }
             }
         }
+
+        IEnumerable<AddVariantChange> ToVariants() => entry.VariantOf.Concat(entry.Variants)
+            .Select(v => new AddVariantChange(v with
+            {
+                Id = Guid.NewGuid(),
+                VariantEntryId = v.VariantEntryId == default ? entry.Id : v.VariantEntryId,
+                MainEntryId = v.MainEntryId == default ? entry.Id : v.MainEntryId
+            }));
 
         async IAsyncEnumerable<AddComplexFormTypeChange> ToComplexFormTypes(IList<ComplexFormType> complexFormTypes)
         {
@@ -271,26 +364,64 @@ public class CrdtEntryApi(
 
     public async Task SubmitUpdateEntry(Guid id, UpdateObjectInput<Entry> update)
     {
-        await harmonyChangeWriter.AddChanges(update.Patch.ToChanges(id));
+        var changes = update.Patch.ToChanges(id);
+        if (_shown.Value is { } shown && LexemeFormEdit.IsIn(update.Patch))
+        {
+            await using var repo = await repoFactory.CreateRepoAsync();
+            var edit = new LexemeFormEdit(await repo.GetNewestFieldWorksCommitId(),
+                new() { [id] = new(shown.LexemeForm, shown.MorphType) });
+            await harmonyChangeWriter.AddCommit(changes, edit.AddTo);
+        }
+        else
+        {
+            await harmonyChangeWriter.AddChanges(changes);
+        }
+    }
+
+    public async Task<Guid?> GetNewestCommitId()
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetNewestCommitId();
+    }
+
+    public async Task<Dictionary<Guid, Commit>> GetCommits(IEnumerable<Guid> ids)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetCommits(ids);
+    }
+
+    public async Task<ILookup<Guid, (Commit Commit, IChange Change)>> GetEntryChanges(IReadOnlyCollection<Guid> entryIds, IEnumerable<ChangeEntity<IChange>> mergesInto)
+    {
+        await using var repo = await repoFactory.CreateRepoAsync();
+        return await repo.GetEntryChanges(entryIds, mergesInto);
     }
 
     public async Task<Entry> UpdateEntry(Guid id,
         UpdateObjectInput<Entry> update)
     {
+        _shown.Value = await GetEntry(id);
         await SubmitUpdateEntry(id, update);
         await using var repo = await repoFactory.CreateRepoAsync();
         return await repo.GetEntry(id) ?? throw NotFoundException.ForType<Entry>(id);
     }
 
-    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api)
+    public async Task<Entry> UpdateEntry(Entry before, Entry after, IMiniLcmApi api, Entry? onlyIfStill)
     {
-        await EntrySync.SyncFull(before, after, api);
-        var updatedEntry = await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
-        return updatedEntry;
-    }
-
-    public async Task DeleteEntry(Guid id)
-    {
-        await harmonyChangeWriter.AddChange(new DeleteChange<Entry>(id));
+        _shown.Value = before;
+        return await harmonyChangeWriter.SaveTogether(async () =>
+        {
+            if (onlyIfStill is not null)
+            {
+                await using var repo = await repoFactory.CreateRepoAsync();
+                var current = await repo.GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
+                current = await ReplacedValues.WithWhatMoved(before, current, repo.GetSense, repo.GetExampleSentence);
+                ReplacedValues.ThrowIfAny(before, after, onlyIfStill, current, await ReplacedValues.SingleTexts(api.GetCustomFieldDefinitions()));
+            }
+            // With another headword it is numbered anew. A number written beside that would be taken as it is, and the others left with a gap
+            if (!HomographGroup.HasSameForms(before, after)) before = before with { HomographNumber = after.HomographNumber };
+            await EntrySync.SyncFull(before, after, api);
+            // throws when the entry is deleted by now, and then nothing may be saved
+            return await GetEntry(after.Id) ?? throw NotFoundException.ForType<Entry>(after.Id);
+        });
     }
 }

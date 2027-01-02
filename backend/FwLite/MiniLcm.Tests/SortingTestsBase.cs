@@ -38,6 +38,24 @@ public abstract class SortingTestsBase : MiniLcmTestBase
     }
 
     [Theory]
+    [InlineData('\t')]
+    [InlineData('\u00A0')]
+    [InlineData('\u200B')]
+    [InlineData('\u200F')]
+    [InlineData('\uFEFF')]
+    public async Task InvisibleCharactersAroundAWord_DontChangeItsPlace(char invisible)
+    {
+        string[] words = ["abca", $"{invisible}abcb{invisible}", "abcca", "abcda"];
+        foreach (var word in words.Reverse()) await CreateEntry(word);
+
+        (await Forms(Api.GetEntries())).Should().Equal(words);
+        (await Forms(Api.SearchEntries("ab", new(new SortOptions(SortField.SearchRelevance))))).Should().Equal(words);
+        (await Forms(Api.SearchEntries("abc", new(new SortOptions(SortField.SearchRelevance))))).Should().Equal(words);
+
+        static async Task<string[]> Forms(IAsyncEnumerable<Entry> entries) => await entries.Select(e => e.LexemeForm["en"]).ToArrayAsync();
+    }
+
+    [Theory]
     [InlineData("lwl-Zxxx-x-minority2-audio")]
     //note this test does not ensure the sorting works, just that it doesn't crash when creating or querying the data
     public async Task CanUseValidWritingSystems(string wsId)
@@ -227,6 +245,20 @@ public abstract class SortingTestsBase : MiniLcmTestBase
         results.Should().BeEquivalentTo(expected, options => options
             .WithStrictOrdering()
             .For(e => e.Senses).Exclude(s => s.Order));
+    }
+
+    /// <summary>Shorter words come first, and .NET counts such a letter as two</summary>
+    [Theory]
+    [InlineData("bbb")] // FTS
+    [InlineData("b")] // non-FTS
+    public async Task Relevance_ARareLetterIsOneLetter(string searchTerm)
+    {
+        Entry[] expected = [new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "\U0001d504bbb" } }, new() { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "aabbb" } }];
+        foreach (var entry in expected) await Api.CreateEntry(entry);
+
+        var results = await Api.SearchEntries(searchTerm, new(new(SortField.SearchRelevance))).Select(e => e.Id).ToArrayAsync();
+
+        results.Where(id => expected.Any(e => e.Id == id)).Should().Equal(expected.Select(e => e.Id));
     }
 
     [Theory]

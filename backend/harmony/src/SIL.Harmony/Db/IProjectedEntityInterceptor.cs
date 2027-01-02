@@ -11,9 +11,26 @@ public interface IProjectedEntityInterceptor
     ValueTask OnProjectedEntitiesChanged(ProjectedEntityBatch batch);
 }
 
+/// <summary>
+/// For an interceptor that can read what it needs from the projected tables after all of them were rebuilt. Otherwise
+/// it gets a batch with every entity in the database, which has to be in memory at once.
+/// </summary>
+public interface IProjectedTablesRebuiltInterceptor : IProjectedEntityInterceptor
+{
+    /// <summary>
+    /// Called inside the rebuild's transaction, instead of
+    /// <see cref="IProjectedEntityInterceptor.OnProjectedEntitiesChanged"/>
+    /// </summary>
+    ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext);
+}
+
 public sealed class ProjectedEntityBatch
 {
     public required ICrdtDbContext DbContext { get; init; }
+    /// <summary>
+    /// One change per projected row. An id that an out-of-order commit gave to another type has two: a delete of its
+    /// row of the old type and an upsert of its row of the new one.
+    /// </summary>
     public required IReadOnlyList<ProjectedEntityChange> Changes { get; init; }
 }
 

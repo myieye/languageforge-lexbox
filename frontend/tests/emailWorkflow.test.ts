@@ -74,6 +74,31 @@ test('register, verify, update, verify email address', async ({ page, tempUser, 
   await userDashboardPage.waitFor();
 });
 
+test('verification email leads back to the page where it was requested', async ({ page, tempUser, contextFactory }) => {
+  test.slow(); // Checking email takes time
+  await loginAs(page.request, tempUser.email, tempUser.password);
+  await new OrgPage(page, 'Test Org', testOrgId).goto();
+  await page.getByRole('button', {name: 'Resend verification email'}).click();
+  await page.locator(':text("check your inbox for the verification email")').waitFor();
+
+  // the first email, from registering, has no page to continue to
+  async function emailWithPage(): Promise<number> {
+    const emails = await tempUser.mailbox.fetchEmails(EmailSubjects.VerifyEmail);
+    return emails.findIndex((email) => email.body.includes(encodeURIComponent('&returnTo=')));
+  }
+  await expect.poll(emailWithPage).toBeGreaterThanOrEqual(0);
+  const emailPage = await tempUser.mailbox.openEmail(page, EmailSubjects.VerifyEmail, await emailWithPage());
+  const verifyUrl = await emailPage.getFirstLanguageDepotUrl();
+  expect(verifyUrl).not.toBeNull();
+
+  // open it in another browser
+  const otherPage = await (await contextFactory({})).newPage();
+  await otherPage.goto(verifyUrl!);
+  await new UserAccountSettingsPage(otherPage).waitFor();
+  await otherPage.getByRole('link', {name: 'Continue'}).click();
+  await new OrgPage(otherPage, 'Test Org', testOrgId).waitFor();
+});
+
 test('forgot password', async ({ page, tempUser }) => {
   test.slow(); // Checking email and logging in repeatedly takes time
   // Request forgot password email

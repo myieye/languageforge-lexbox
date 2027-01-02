@@ -1,0 +1,71 @@
+diff --git a/backend/FwLite/FwLiteProjectSync/MergeSync.cs b/backend/FwLite/FwLiteProjectSync/MergeSync.cs
+index 135e485f4..eb8b8c238 100644
+--- a/backend/FwLite/FwLiteProjectSync/MergeSync.cs
++++ b/backend/FwLite/FwLiteProjectSync/MergeSync.cs
+@@ -51,7 +51,7 @@ internal class MergeSync(CrdtMiniLcmApi crdt, FwDataMiniLcmApi fwdata, IMiniLcmA
+         // FieldWorks' merge leaves them out, see LexEntryMerge
+         var droppedFields = await fwdata.GetCustomFieldDefinitions().Where(f => f.Type == CustomFieldType.RichMultiText).Select(f => f.Id).ToHashSetAsync();
+         var merges = MergedEntries.Find(snapshot, fwData, fwdata.GetForms, HasCustomTextsOf);
+-        if (merges.IsEmpty) return (snapshot, fwData, 0);
++        if (merges.IsEmpty || Environment.GetEnvironmentVariable("OBN_A") == "B") return (snapshot, fwData, 0); // PROTOTYPE
+         var changes = 0;
+         var lastSync = snapshot;
+         var edited = await EditedInCrdt(snapshot, merges);
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtMergeApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtMergeApi.cs
+index b84e484c5..94ea68dcd 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtMergeApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtMergeApi.cs
+@@ -72,7 +72,8 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
+         var senseIds = entries.OrderBy(e => e.Id == sourceId).SelectMany(e => e.Senses).Select(s => s.Id).ToArray();
+         var combined = combinedSenses.Where(c => senseIds.Contains(c.Key) && senseIds.Contains(c.Value)).OrderBy(c => Array.IndexOf(senseIds, c.Key)).ToArray();
+         var merge = EntryMerge.MergeEntries(sourceId, targetId, combined, await MergedInto([sourceId, targetId, .. combined.Select(c => c.Key), .. combined.Select(c => c.Value)]));
+-        await harmonyChangeWriter.AddChange(merge);
++        if (Environment.GetEnvironmentVariable("OBN_A") is "1" or "2") await harmonyChangeWriter.AddCommit([merge, .. ForOlderApps(entries.Single(e => e.Id == sourceId), entries.Single(e => e.Id == targetId), combined.ToDictionary())]);
++        else await harmonyChangeWriter.AddChange(merge);
+         if (await repo.GetEntry(sourceId) is null) return true;
+         // A link of it would close a loop. FieldWorks merges them all the same, without that link
+         await harmonyChangeWriter.AddCommit([
+@@ -82,6 +83,29 @@ public class CrdtMergeApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWri
+         return true;
+     }
+ 
++    // PROTOTYPE of A: the same as moves and deletes, which every app understands
++    private static IEnumerable<IChange> ForOlderApps(Entry source, Entry target, Dictionary<Guid, Guid> combined)
++    {
++        var senses = source.Senses.Concat(target.Senses).ToDictionary(s => s.Id);
++        foreach (var (id, intoId) in combined)
++        {
++            var order = senses[intoId].ExampleSentences.Select(e => e.Order).DefaultIfEmpty().Max();
++            foreach (var example in senses[id].ExampleSentences) yield return new LcmCrdt.Changes.MoveExampleSentenceToSenseChange(example.Id, intoId, ++order);
++            foreach (var domain in senses[id].SemanticDomains.ExceptBy(senses[intoId].SemanticDomains.Select(d => d.Id), d => d.Id)) yield return new LcmCrdt.Changes.AddSemanticDomainChange(domain, intoId);
++            yield return new DeleteChange<Sense>(id);
++        }
++        var last = target.Senses.Select(s => s.Order).DefaultIfEmpty().Max();
++        foreach (var sense in source.Senses.Where(s => !combined.ContainsKey(s.Id))) yield return new LcmCrdt.Changes.MoveSenseToEntryChange(sense.Id, target.Id, ++last);
++        foreach (var link in source.Components.Concat(source.ComplexForms))
++        {
++            var copy = link.Copy(); copy.Id = Guid.NewGuid();
++            if (copy.ComplexFormEntryId == source.Id) copy.ComplexFormEntryId = target.Id; else copy.ComponentEntryId = target.Id;
++            if (copy.ComponentSenseId is { } s && combined.TryGetValue(s, out var into)) copy.ComponentSenseId = into;
++            if (copy.ComplexFormEntryId != copy.ComponentEntryId) yield return new LcmCrdt.Changes.Entries.AddEntryComponentChange(copy);
++        }
++        yield return new DeleteChange<Entry>(source.Id);
++    }
++
+     /// <inheritdoc cref="SubmitMergeEntries"/>
+     public async Task<bool> SubmitCombineSenses(Guid senseId, Guid intoId)
+     {
+diff --git a/backend/harmony/src/SIL.Harmony/SnapshotWorker.cs b/backend/harmony/src/SIL.Harmony/SnapshotWorker.cs
+index 66e1a5191..3daab7f62 100644
+--- a/backend/harmony/src/SIL.Harmony/SnapshotWorker.cs
++++ b/backend/harmony/src/SIL.Harmony/SnapshotWorker.cs
+@@ -140,6 +140,9 @@ internal class SnapshotWorker : ISnapshotView
+         {
+             foreach (var commitChange in commit.ChangeEntities.OrderBy(c => c.Index))
+             {
++                // PROTOTYPE of A: what stands behind a merge in its commit is only for apps that can't read the merge
++                if (Environment.GetEnvironmentVariable("OBN_A") == "2" && !commitChange.Change.GetType().Name.StartsWith("MergeChange")
++                    && commit.ChangeEntities.Any(c => c.Index < commitChange.Index && c.Change.GetType().Name.StartsWith("MergeChange"))) continue;
+                 _applying = (commit, commitChange);
+                 UnreadableChangeException.ThrowIfNotFromNewerVersion(commitChange, _crdtConfig.CurrentModelVersion);
+                 if (commitChange.Change is OpaqueChange { ReadError: { } readError })

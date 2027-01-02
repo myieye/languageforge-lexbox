@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 using FwDataMiniLcmBridge;
 using FwLiteProjectSync;
+using LcmCrdt;
 using SIL.LCModel;
 
 namespace FwHeadless;
@@ -55,6 +56,9 @@ public class FwHeadlessConfig
     ///       │   ├── fw.fwdata                   ← FwDataProject.FilePath
     ///       │   └── ...other FW data files
     ///       ├── crdt.sqlite                     ← FwHeadlessConfig.GetCrdtFile()
+    ///       ├── pending_merge/                  ← the fork of the current merge, or of one that is still to be finished, see PendingMergeService
+    ///       ├── pending_merge_outdated_*/       ← merges that weren't finished, because the project was synced without them after a rollback
+    ///       ├── {FwDataSubFolder}_sent_to_fieldworks.json  ← what the last merge gave to FieldWorks, see SentToFieldWorks
     ///       └── {FwDataSubFolder}_snapshot.json
     /// </summary>
     public string GetProjectFolder(string projectCode, Guid projectId)
@@ -134,6 +138,12 @@ public class FwHeadlessConfig
     public FwDataProject GetFwDataProject(string projectCode, Guid projectId)
     {
         return new FwDataProject(FwDataSubFolder, GetProjectFolder(projectCode, projectId));
+    }
+
+    /// <summary>The project of a CRDT file that exists or existed, without looking for its folder</summary>
+    public static FwDataProject GetFwDataProject(CrdtProject crdtProject)
+    {
+        return new FwDataProject(FwDataSubFolder, Path.GetDirectoryName(crdtProject.DbPath)!);
     }
 
     public string GetFwDataFolder(Guid projectId)

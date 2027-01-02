@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using SIL.Harmony.Config;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -84,6 +86,31 @@ public class DataModelSnapshotTests : IAsyncLifetime
         var config = new HarmonyConfig();
         LcmCrdtKernel.ConfigureCrdt(config);
         await Verify(config.DescribeModelVersions());
+    }
+
+    /// <summary>
+    /// The versions of release 1, which projects have stored: an app that has a different one can't open
+    /// them properly. So unlike the snapshot above this must not be accepted, only extended after a release.
+    /// </summary>
+    [Fact]
+    public void ReleasedModelVersionsAreUnchanged()
+    {
+        const int released = 4;
+        var config = new HarmonyConfig();
+        LcmCrdtKernel.ConfigureCrdt(config);
+        var versions = config.DescribeModelVersions().Split('\n').Take(released).Select(line => line + '\n');
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(versions)));
+        Convert.ToHexString(hash).Should().Be("25F25019AD3BAB8237EE42C282B03B548EB2C2C108C7EF6E55F73E3FA7BD3DE9");
+    }
+
+    [Fact]
+    [Trait("Category", "Verified")]
+    public async Task VerifyReactions()
+    {
+        // a change here changes how history replays, so it needs a new model version too
+        var config = new HarmonyConfig();
+        LcmCrdtKernel.ConfigureCrdt(config);
+        await Verify(config.DescribeReactions());
     }
 
     [Fact]

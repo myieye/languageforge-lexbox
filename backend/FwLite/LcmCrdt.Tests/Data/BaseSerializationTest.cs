@@ -7,7 +7,9 @@ using LcmCrdt.Changes;
 using MiniLcm.Models;
 using MiniLcm.Tests.AutoFakerHelpers;
 using Soenneker.Utils.AutoBogus;
+using SIL.Harmony.Changes;
 using Soenneker.Utils.AutoBogus.Config;
+using SystemTextJsonPatch;
 
 namespace LcmCrdt.Tests.Data;
 
@@ -23,7 +25,7 @@ public abstract class BaseSerializationTest
     };
     private static AutoFakerConfig GetAutoFakerConfig()
     {
-        var config = AutoFakerDefault.MakeConfig(repeatCount: 1, minimalRichSpans: true);
+        var config = AutoFakerDefault.MakeConfig(repeatCount: 1, minimalRichSpans: true, customFieldValues: true);
         config.Overrides!.AddRange(
             // We're generating object snapshots, which don't include related entities
             // so we clear them to reflect real snapshots.
@@ -43,6 +45,14 @@ public abstract class BaseSerializationTest
                     sense.ExampleSentences = [];
                 }
             }, true),
+            // Those of a merge and its undo. The faker can't make an interface
+            new SimpleOverride<IChange[]>(context => context.Instance = new IChange[]
+            {
+                new JsonPatchChange<Sense>(Guid.NewGuid(), new JsonPatchDocument<Sense>().Replace(s => s.Gloss["en"], "edit")),
+                new SetPartOfSpeechChange(Guid.NewGuid(), null),
+                // Has a property that is shorter than $type, see CanReadAChangeAsTheServerReturnsIt
+                new CreatePartOfSpeechChange(Guid.NewGuid(), new() { { "en", "edit" } })
+            }),
             new SimpleOverride<CreateExampleSentenceChange>(context =>
             {
                 if (context.Instance is CreateExampleSentenceChange exampleSentenceChange)
@@ -77,10 +87,9 @@ public abstract class BaseSerializationTest
         );
         return config;
     }
-    protected static readonly AutoFaker Faker = new()
-    {
-        Config = GetAutoFakerConfig(),
-    };
+    private static readonly AutoFakerConfig FakerConfig = GetAutoFakerConfig();
+    // A new one each time: AutoBogus mixes up two types with the same hash code, and the more types one has seen, the likelier that is
+    protected static AutoFaker Faker => new() { Config = FakerConfig };
 
     protected static string GetJsonFilePath(string name, [CallerFilePath] string sourceFile = "")
     {

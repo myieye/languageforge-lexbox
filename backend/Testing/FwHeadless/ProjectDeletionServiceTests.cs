@@ -1,10 +1,14 @@
 using FwHeadless;
 using FwHeadless.Services;
+using FwLiteProjectSync;
+using LcmCrdt;
 using LexCore.Exceptions;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
 
 namespace Testing.FwHeadless;
 
@@ -22,6 +26,8 @@ public class ProjectDeletionServiceTests : IDisposable
     private readonly ProjectDeletionService _deletionService;
     private readonly TestProjectLookupService _projectLookupService;
     private readonly TestSyncHostedService _syncHostedService;
+    private readonly Mock<ISendReceiveService> _sendReceiveService = new();
+    private readonly ProjectMetadataService _metadataService;
 
     public ProjectDeletionServiceTests()
     {
@@ -47,10 +53,14 @@ public class ProjectDeletionServiceTests : IDisposable
         _projectLookupService = new TestProjectLookupService();
         _syncHostedService = new TestSyncHostedService();
 
+        _metadataService = new ProjectMetadataService(Options.Create(_config), NullLogger<ProjectMetadataService>.Instance);
+
         _deletionService = new ProjectDeletionService(
             Options.Create(_config),
             _projectLookupService,
             _syncHostedService,
+            _sendReceiveService.Object,
+            _metadataService,
             NullLogger<ProjectDeletionService>.Instance);
     }
 
@@ -87,6 +97,68 @@ public class ProjectDeletionServiceTests : IDisposable
         Directory.Exists(_fwDataFolder).Should().BeFalse("FwData folder should be deleted");
     }
 
+    private void SetSharedHeads(params string[] commits) =>
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.Is<FwDataMiniLcmBridge.FwDataProject>(p => p.ProjectFolder == _fwDataFolder))).ReturnsAsync(commits);
+
+    private void CreateSyncedProject()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        CreateFullProjectStructure();
+        File.WriteAllText(Path.Combine(_projectFolder, "fw_snapshot.json"), "fake snapshot");
+        ProjectSnapshotService.HasSyncedSuccessfully(_config.GetFwDataProject(_projectCode, _projectId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteRepo_RemembersTheLastCommits_OfTheFirstResetSinceAMerge()
+    {
+        CreateSyncedProject();
+        SetSharedHeads("synced");
+        await _deletionService.DeleteRepo(_projectId);
+        SetSharedHeads("older backup");
+        await _deletionService.DeleteRepo(_projectId);
+
+        (await _metadataService.GetRepoResetAsync(_projectId))!.LastCommits.Should().Equal("synced");
+    }
+
+    [Fact]
+    public async Task DeleteRepo_WhenTheRepoIsBroken_StillDeletesIt_AndRemembersThatTheLastCommitsAreUnknown()
+    {
+        CreateSyncedProject();
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.IsAny<FwDataMiniLcmBridge.FwDataProject>())).ThrowsAsync(new InvalidOperationException("hg failed"));
+
+        (await _deletionService.DeleteRepo(_projectId)).Should().BeTrue();
+
+        Directory.Exists(_fwDataFolder).Should().BeFalse();
+        (await _metadataService.GetRepoResetAsync(_projectId))!.LastCommits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteRepo_LetsNoSyncStart_BetweenTheRecordAndTheDeletion()
+    {
+        CreateSyncedProject();
+        // It would find the repo that is about to be deleted, and remove the record
+        IDisposable? sync = null;
+        _sendReceiveService.Setup(s => s.GetSharedHeads(It.IsAny<FwDataMiniLcmBridge.FwDataProject>()))
+            .Callback(() => sync = _syncHostedService.TryReserve(_projectId)).ReturnsAsync(["synced"]);
+
+        await _deletionService.DeleteRepo(_projectId);
+
+        sync.Should().BeNull();
+        _syncHostedService.TryReserve(_projectId).Should().NotBeNull("the reset is over");
+    }
+
+    [Fact]
+    public async Task DeleteRepo_WhenNothingWasEverMerged_RemembersNothing()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        CreateFullProjectStructure();
+        SetSharedHeads("cloned");
+
+        await _deletionService.DeleteRepo(_projectId);
+
+        (await _metadataService.GetRepoResetAsync(_projectId)).Should().BeNull();
+    }
+
     [Fact]
     public async Task DeleteProject_DeletesEverything()
     {
@@ -100,6 +172,31 @@ public class ProjectDeletionServiceTests : IDisposable
         // Assert
         result.Should().BeTrue();
         Directory.Exists(_projectFolder).Should().BeFalse("entire project folder should be deleted");
+    }
+
+    /// <summary>Connections stay open for a while after a sync</summary>
+    [Fact]
+    public async Task DeleteProject_NextDatabaseIsNew()
+    {
+        _projectLookupService.RegisterProject(_projectId, _projectCode);
+        Directory.CreateDirectory(_projectFolder);
+        CreateTable();
+
+        await _deletionService.DeleteProject(_projectId);
+
+        Directory.CreateDirectory(_projectFolder);
+        this.Invoking(_ => CreateTable()).Should().NotThrow();
+
+        void CreateTable()
+        {
+            // The connection never creates it
+            if (!File.Exists(_crdtFile)) File.Create(_crdtFile).Dispose();
+            using var connection = new SqliteConnection(LcmCrdtKernel.DbConnectionString(_crdtFile));
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE Commits (Id TEXT)";
+            command.ExecuteNonQuery();
+        }
     }
 
     [Fact]

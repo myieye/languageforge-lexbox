@@ -1,4 +1,6 @@
+using MiniLcm.Models;
 using SystemTextJsonPatch;
+using SystemTextJsonPatch.Internal;
 
 namespace MiniLcm;
 
@@ -33,5 +35,13 @@ public static class JsonPatchExtensions
     public static string Summarize<T>(this JsonPatchDocument<T> document) where T : class
     {
         return string.Join(", ", document.Operations.Select(op => $"{op.OperationType} {op.Path}: {op.Value}"));
+    }
+
+    public static bool ChangesCustomFields(this IJsonPatchDocument patch)
+    {
+        return patch.GetOperations().Any(op => IsInCustomFields(op.Path) || IsInCustomFields(op.From));
+
+        static bool IsInCustomFields(string? path) =>
+            path is not null && new ParsedPath(path).Segments.Contains(nameof(IHasCustomFields.CustomFields), StringComparer.OrdinalIgnoreCase);
     }
 }

@@ -1,0 +1,47 @@
+using SyncChecks.Checks;
+using static SyncChecks.Checks.FindingKind;
+
+namespace SyncChecks.Footprint;
+
+public static class FootprintKnownFailures
+{
+    private const string DeletedListItem =
+        "Sync deletes the item in FLEx before it reads the entries, and FLEx takes it out of their lists. Sync takes that for an edit in FLEx, so it removes the item again. That stores a pointless change and loses nothing.";
+
+    private const string HiddenWritingSystem = "A writing system that is hidden in FLEx stays hidden there, but FwLite still shows it, because it can't store that one is hidden.";
+
+    private const string DeletedWritingSystem = "Sync doesn't delete writing systems in FwLite, so it takes one that FLEx deleted for new and adds it to FLEx again.";
+
+    public static IReadOnlyList<KnownFailure> All { get; } =
+    [
+        .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.SemanticDomain", [new(StoredChangesDiffer, "RemoveSemanticDomainChange, expected 0")]),
+        .. Bug(KnownFailure.NoIssueFound, DeletedListItem, "ReplacedListItemTests.ComplexFormType", [new(StoredChangesDiffer, "RemoveComplexFormTypeChange, expected 0")]),
+        .. Bug(KnownFailure.NoIssueFound, "Deleting a publication in FwLite takes it out of its entries, without a change of them. The next sync writes one for each, as FLEx did it too, which changes nothing. Older apps need them.",
+            "ReplacedListItemTests.Publication", [new(StoredChangesDiffer, "RemovePublicationChange, expected 0", 47)]),
+        .. Bug(KnownFailure.NoIssueFound, "Homographs that were added in FLEx have numbers with gaps, or the same one twice. The sync numbers them again in FLEx, in their order, as liblcm does when one of them changes.",
+            "NoEditTests.Homographs_AddedAfterTheImport", [new(Damaged, "LexEntry.HomographNumber", 4)]),
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.WritingSystem_HiddenInFlex", [new(SidesDiffer, "WritingSystems.Vernacular (count)")]),
+        .. Bug("#3204", HiddenWritingSystem, "WritingSystemTests.DefaultWritingSystem_HiddenInFlex", [new(SidesDiffer, "WritingSystems.Vernacular (count)")]),
+        .. Bug("#3204", "FwLite still shows a writing system that is hidden in FLEx. It goes behind the first one that FLEx shows, so both have the same default.",
+            "WritingSystemTests.DefaultWritingSystem_HiddenInFlex",
+            [new(Damaged, "FwLite WritingSystems.Vernacular"), new(StoredChangesDiffer, "SetOrderChange:WritingSystem, expected 0")]),
+        .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlex", DeletedWritingSystemIsBack),
+        .. Bug("#3204", DeletedWritingSystem, "WritingSystemTests.WritingSystem_DeletedInFlexWhileTextInItIsEditedInFwLite",
+            [.. DeletedWritingSystemIsBack, new(Damaged, "MoStemAllomorph.Form")]),
+        .. Bug(KnownFailure.NoIssueFound, "An edit in FwLite after sync read the entries and before it saved the synced state. The next sync takes it for undone in FLEx.",
+            "InterruptedSyncTests.EditBetweenTheSyncAndSavingItsState",
+            [new(NotApplied, "LexSense.Gloss"), new(Damaged, "FwLite Sense.Gloss")]),
+    ];
+
+    private static Finding[] DeletedWritingSystemIsBack =>
+    [
+        new(Damaged, "LangProject.CurVernWss"),
+        new(Damaged, "LangProject.VernWss"),
+        new(Damaged, "(writing system file).(created)"),
+        new(Damaged, "(shared settings).(created)"),
+    ];
+
+    /// <summary>All that one bug leads to in one scenario.</summary>
+    private static IEnumerable<KnownFailure> Bug(string issue, string situation, string scenario, Finding[] findings) =>
+        findings.Select(f => new KnownFailure(f.Kind, f.Subject, issue, situation) { Scenarios = new Dictionary<string, int> { [scenario] = f.Count } });
+}

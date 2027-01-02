@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ListItem from '$lib/components/ListItem.svelte';
+  import HomeRow from './HomeRow.svelte';
   import {t} from 'svelte-i18n-lingui';
   import {navigate} from 'svelte-routing';
   import {AppNotification} from '$lib/notifications/notifications';
@@ -64,7 +64,7 @@
         return;
       }
       case OpenFromFolderOutcome.EmptyFolder:
-        AppNotification.display($t`This folder is empty. To put a project in it, open that project on a device that has it and choose Sync with a folder.`, {type: 'warning', timeout: 'long'});
+        AppNotification.display($t`This folder is empty. To put a project in it, open that project on a device that has it and choose "Sync with a folder".`, {type: 'warning', timeout: 'long'});
         return;
       case OpenFromFolderOutcome.NotASyncFolder:
         AppNotification.display($t`This folder doesn't hold a FieldWorks Lite project. Choose the project's own folder, not the drive or folder it's in.`, {type: 'warning', timeout: 'long'});
@@ -80,10 +80,11 @@
 </script>
 
 {#if platformFeatures.features.supportsFolderSync && hasFlag('folder-sync')}
-  <ListItem icon="i-mdi-folder-open-outline" class="mb-2" onclick={() => void openFromFolder()} {loading}>
-    <span>{$t`Get project from folder...`}</span>
-    <span class="text-sm text-muted-foreground">{$t`From a USB drive or shared folder`}</span>
-  </ListItem>
+  <HomeRow icon="i-mdi-folder-open-outline"
+           title={$t`Get project from folder`}
+           subtitle={loading ? $t`This can take a few minutes. Please keep the app open.` : $t`From a USB drive or shared folder`}
+           busy={loading ? $t`Opening...` : undefined}
+           onclick={() => void openFromFolder()}/>
 {/if}
 <NameDialog bind:this={nameDialog} />
 <FolderPicker bind:this={folderPicker} />

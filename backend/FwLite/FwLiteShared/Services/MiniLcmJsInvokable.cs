@@ -1,8 +1,10 @@
 using FwLiteShared.Sync;
 using LcmCrdt;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using MiniLcm;
+using MiniLcm.Exceptions;
 using MiniLcm.Media;
 using MiniLcm.Models;
 using MiniLcm.Wrappers;
@@ -16,25 +18,41 @@ public class MiniLcmJsInvokable(
     IProjectIdentifier project,
     ILogger<MiniLcmJsInvokable> logger,
     MiniLcmApiNotifyWrapperFactory notificationWrapperFactory,
-    MiniLcmApiUserFacingWrappers userFacingWrappers
+    MiniLcmApiUserFacingWrappers userFacingWrappers,
+    ProjectSaveQueue saveQueue,
+    CurrentAuthorService currentAuthorService,
+    IOptions<FwLiteConfig> config
     ) : IDisposable
 {
     private readonly IMiniLcmApi _wrappedApi = userFacingWrappers.Apply(api, project, notificationWrapperFactory);
 
-    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins);
+    public record MiniLcmFeatures(bool? History, bool? Write, bool? OpenWithFlex, bool? Feedback, bool? Sync, bool? Audio, bool? CustomViews, bool? Comments, bool? CommentWrite, bool? FieldWorksSync, bool? Plugins, bool? MergeEntries, bool? UndoMergeEntries, bool? Reviews, bool? Allomorphs);
     private bool SupportsSync => project.DataFormat == ProjectDataFormat.Harmony && api is CrdtMiniLcmApi;
     [JSInvokable]
     public MiniLcmFeatures SupportedFeatures()
     {
         var isCrdtProject = project.DataFormat == ProjectDataFormat.Harmony;
         var isFwDataProject = project.DataFormat == ProjectDataFormat.FwData;
-        return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject);
+        return new(History: isCrdtProject, Write: CanWrite, OpenWithFlex: isFwDataProject, Feedback: true, Sync: SupportsSync, Audio: true, CustomViews: isCrdtProject, Comments: isCrdtProject, CommentWrite: CanComment, FieldWorksSync: CanSyncFieldWorks, Plugins: isCrdtProject,
+            MergeEntries: OffersMerging, UndoMergeEntries: isCrdtProject && OffersMerging, Reviews: isCrdtProject, Allomorphs: isFwDataProject);
     }
 
     // Not CrdtProject.Data: that's a snapshot from when the project was opened, and a sync can update the role afterwards.
     private bool CanWrite => api is not CrdtMiniLcmApi crdtApi || !crdtApi.ProjectData.IsReadonly;
     private bool CanComment => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanComment;
     private bool CanSyncFieldWorks => api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.CanSyncFieldWorks;
+
+    /// <param name="OwnIds">Every author id whose comments the current user may edit, see <see cref="CurrentAuthorService.IsCurrentAuthor"/>.</param>
+    public record CommentAuthor(string? Id, string? Name, string[] OwnIds);
+
+    [JSInvokable]
+    public CommentAuthor? GetCommentAuthor()
+    {
+        if (api is not CrdtMiniLcmApi) return null;
+        var author = currentAuthorService.GetCurrentAuthor();
+        return new(author.Id, author.Name, currentAuthorService.CurrentAuthorIds());
+    }
+    private bool OffersMerging => CanWrite && (project.DataFormat == ProjectDataFormat.FwData || config.Value.OfferMergingInCrdtProjects);
 
     //todo move info notify wrapper factory
     private void OnDataChanged()
@@ -81,6 +99,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public ValueTask<VariantType[]> GetVariantTypes()
+    {
+        return _wrappedApi.GetVariantTypes().ToArrayAsync();
+    }
+
+    [JSInvokable]
     public ValueTask<CustomView[]> GetCustomViews()
     {
         return _wrappedApi.GetCustomViews().ToArrayAsync();
@@ -90,6 +114,12 @@ public class MiniLcmJsInvokable(
     public Task<CustomView?> GetCustomView(Guid id)
     {
         return _wrappedApi.GetCustomView(id);
+    }
+
+    [JSInvokable]
+    public Task<string?> GetDefaultView()
+    {
+        return _wrappedApi.GetDefaultView();
     }
 
     [JSInvokable]
@@ -129,6 +159,42 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<GlossRow[]> GetGlossRows(string? query, GlossRowOptions? options)
+    {
+        return Task.Run(async () => await _wrappedApi.GetGlossRows(query, options).ToArrayAsync());
+    }
+
+    [JSInvokable]
+    public Task<GlossRowCount> CountGlossRows(string? query, GlossRowOptions? options)
+    {
+        return Task.Run(() => _wrappedApi.CountGlossRows(query, options));
+    }
+
+    [JSInvokable]
+    public Task<int> GetGlossRowIndex(Guid entryId, Guid? senseId = null, string? query = null, GlossRowOptions? options = null)
+    {
+        return Task.Run(() => _wrappedApi.GetGlossRowIndex(entryId, senseId, query, options));
+    }
+
+    [JSInvokable]
+    public Task<EntryLetter[]> GetGlossLetters(string? query, GlossRowOptions? options)
+    {
+        return Task.Run(() => _wrappedApi.GetGlossLetters(query, options));
+    }
+
+    [JSInvokable]
+    public Task<EntryLetter[]> GetEntryLetters(string? query, IndexQueryOptions? options)
+    {
+        return Task.Run(() => _wrappedApi.GetEntryLetters(query, options));
+    }
+
+    [JSInvokable]
+    public Task<WordLetters[]> GetWordLetters()
+    {
+        return Task.Run(() => _wrappedApi.GetWordLetters());
+    }
+
+    [JSInvokable]
     public Task<Entry[]> GetEntries(QueryOptions? options = null)
     {
         return Task.Run(async () => await _wrappedApi.GetEntries(options).ToArrayAsync());
@@ -150,6 +216,42 @@ public class MiniLcmJsInvokable(
     public Task<Entry[]> GetEntriesByIds(Guid[] ids)
     {
         return Task.Run(async () => await _wrappedApi.GetEntriesByIds(ids));
+    }
+
+    [JSInvokable]
+    public Task<EntryOutline[]> GetEntryOutlines(int offset, int count)
+    {
+        return Task.Run(async () => await _wrappedApi.GetEntryOutlines(offset, count));
+    }
+
+    [JSInvokable]
+    public Task<ReversalIndex[]> GetReversalIndexes()
+    {
+        return Task.Run(() => _wrappedApi.GetReversalIndexes());
+    }
+
+    [JSInvokable]
+    public Task<Guid[]> FindReversalEntries(WritingSystemId writingSystem, string query, bool matchDiacritics)
+    {
+        return Task.Run(() => _wrappedApi.FindReversalEntries(writingSystem, query, matchDiacritics));
+    }
+
+    [JSInvokable]
+    public Task<ReversalIndexRow[]> GetReversalIndexRows(WritingSystemId writingSystem, Guid[] ids)
+    {
+        return Task.Run(() => _wrappedApi.GetReversalIndexRows(writingSystem, ids));
+    }
+
+    [JSInvokable]
+    public ValueTask<Allomorph[]> GetAllomorphs(Guid entryId)
+    {
+        return _wrappedApi.GetAllomorphs(entryId).ToArrayAsync();
+    }
+
+    [JSInvokable]
+    public Task<NewAllomorphType> GetNewAllomorphType(Guid entryId)
+    {
+        return _wrappedApi.GetNewAllomorphType(entryId);
     }
 
     [JSInvokable]
@@ -177,15 +279,35 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public Task<WritingSystem> CreateWritingSystem(WritingSystemType type, WritingSystem writingSystem)
+    public async Task<WritingSystem> CreateWritingSystem(WritingSystemType type, WritingSystem writingSystem)
     {
-        return _wrappedApi.CreateWritingSystem(writingSystem);
+        var createdWritingSystem = await Task.Run(async () => await _wrappedApi.CreateWritingSystem(writingSystem));
+        OnDataChanged();
+        return createdWritingSystem;
+    }
+
+    /// <summary>The audio writing systems that can still be added for vernacular texts.</summary>
+    [JSInvokable]
+    public async Task<WritingSystem[]> GetMissingAudioWritingSystems()
+    {
+        return AudioWritingSystems.FindMissing(await _wrappedApi.GetWritingSystems());
+    }
+
+    [JSInvokable]
+    public async Task<WritingSystem> TurnOnAudio(WritingSystemId audioWsId)
+    {
+        // Like custom views and plugins: it changes the project for everyone
+        if (api is CrdtMiniLcmApi crdtApi && crdtApi.ProjectData.Role != UserProjectRole.Manager)
+            throw new UnauthorizedAccessException("Only managers can turn on audio.");
+        var writingSystem = await _wrappedApi.TurnOnAudio(audioWsId);
+        OnDataChanged();
+        return writingSystem;
     }
 
     [JSInvokable]
     public async Task<WritingSystem> UpdateWritingSystem(WritingSystem before, WritingSystem after)
     {
-        var updatedWritingSystem = await _wrappedApi.UpdateWritingSystem(before, after);
+        var updatedWritingSystem = await Task.Run(async () => await _wrappedApi.UpdateWritingSystem(before, after));
         OnDataChanged();
         return updatedWritingSystem;
     }
@@ -245,6 +367,14 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public async Task<VariantType> CreateVariantType(VariantType variantType)
+    {
+        var createdVariantType = await _wrappedApi.CreateVariantType(variantType);
+        OnDataChanged();
+        return createdVariantType;
+    }
+
+    [JSInvokable]
     public async Task<ComplexFormType> UpdateComplexFormType(ComplexFormType before, ComplexFormType after)
     {
         var updatedComplexFormType = await _wrappedApi.UpdateComplexFormType(before, after);
@@ -268,9 +398,9 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public async Task<CustomView> UpdateCustomView(CustomView customView)
+    public async Task<CustomView> UpdateCustomView(CustomView customView, CustomView? before)
     {
-        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView);
+        var updatedCustomView = await _wrappedApi.UpdateCustomView(customView, before);
         OnDataChanged();
         return updatedCustomView;
     }
@@ -279,6 +409,13 @@ public class MiniLcmJsInvokable(
     public async Task DeleteCustomView(Guid id)
     {
         await _wrappedApi.DeleteCustomView(id);
+        OnDataChanged();
+    }
+
+    [JSInvokable]
+    public async Task SetDefaultView(string? viewId)
+    {
+        await _wrappedApi.SetDefaultView(viewId);
         OnDataChanged();
     }
 
@@ -325,6 +462,12 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
+    public Task<EntryComments> GetEntryComments(Guid entryId)
+    {
+        return _wrappedApi.GetEntryComments(entryId);
+    }
+
+    [JSInvokable]
     public Task<CommentThread?> GetCommentThread(Guid id)
     {
         return _wrappedApi.GetCommentThread(id);
@@ -352,6 +495,12 @@ public class MiniLcmJsInvokable(
     public ValueTask<UserComment[]> GetUnreadCommentsForSubject(SubjectType subjectType, Guid subjectId)
     {
         return _wrappedApi.GetUnreadCommentsForSubject(subjectType, subjectId).ToArrayAsync();
+    }
+
+    [JSInvokable]
+    public ValueTask<UserComment[]> GetUnreadCommentsForEntry(Guid entryId)
+    {
+        return _wrappedApi.GetUnreadCommentsForEntry(entryId).ToArrayAsync();
     }
 
     [JSInvokable]
@@ -425,152 +574,268 @@ public class MiniLcmJsInvokable(
     }
 
     [JSInvokable]
-    public Task MarkAllCommentsRead()
+    public Task<Guid[]> MarkAllCommentsRead()
     {
         return _wrappedApi.MarkAllCommentsRead();
     }
 
     [JSInvokable]
-    public async Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
+    public Task<EntryWithReview?> GetEntryWithReview(Guid id)
     {
-        var createdEntry = await Task.Run(async () => await _wrappedApi.CreateEntry(entry, options));
-        OnDataChanged();
-        return createdEntry;
+        return Task.Run(() => _wrappedApi.GetEntryWithReview(id));
     }
 
     [JSInvokable]
-    public async Task<Entry> UpdateEntry(Entry before, Entry after)
+    public Task<EntryReview[]> GetEntryReviews(Guid[] entryIds)
     {
-        var result = await Task.Run(async () => await _wrappedApi.UpdateEntry(before, after));
-        OnDataChanged();
-        return result;
+        return Task.Run(() => _wrappedApi.GetEntryReviews(entryIds));
     }
 
     [JSInvokable]
-    public async Task DeleteEntry(Guid id)
+    public Task<bool> HasReviewMarks()
     {
-        await Task.Run(async () => await _wrappedApi.DeleteEntry(id));
-        OnDataChanged();
+        return Task.Run(() => _wrappedApi.HasReviewMarks());
     }
 
     [JSInvokable]
-    public async Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
+    public async Task<int> MarkReviewed(CheckedEntry[] entries)
     {
-        var createdComplexFormComponent = await _wrappedApi.CreateComplexFormComponent(complexFormComponent);
+        var marked = await Task.Run(() => _wrappedApi.MarkReviewed(entries));
         OnDataChanged();
-        return createdComplexFormComponent;
+        return marked;
     }
 
     [JSInvokable]
-    public async Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
+    public async Task RemoveReviewMark(Guid entryId)
     {
-        await _wrappedApi.DeleteComplexFormComponent(complexFormComponent);
+        await _wrappedApi.RemoveReviewMark(entryId);
         OnDataChanged();
     }
 
     [JSInvokable]
-    public async Task AddComplexFormType(Guid entryId, Guid complexFormTypeId)
+    public Task MarkCommentsUnread(Guid[] commentIds)
     {
-        await _wrappedApi.AddComplexFormType(entryId, complexFormTypeId);
-        OnDataChanged();
+        return _wrappedApi.MarkCommentsUnread(commentIds);
     }
 
     [JSInvokable]
-    public async Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
+    public Task<Entry> CreateEntry(Entry entry, CreateEntryOptions options)
     {
-        await _wrappedApi.RemoveComplexFormType(entryId, complexFormTypeId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.CreateEntry(entry, options));
     }
 
     [JSInvokable]
-    public async Task<Sense> CreateSense(Guid entryId, Sense sense)
+    public Task<Allomorph> AddAllomorph(Guid entryId, Guid id, MultiString form, MorphTypeKind morphType)
     {
-        var createdSense = await _wrappedApi.CreateSense(entryId, sense);
-        OnDataChanged();
-        return createdSense;
+        return Save(() => _wrappedApi.AddAllomorph(entryId, id, form, morphType));
+    }
+
+    /// <returns>Null, and nothing is saved, if the edit would replace something that isn't as it was in <paramref name="before"/> any more</returns>
+    [JSInvokable]
+    public Task<Entry?> UpdateEntryIfUnchanged(Entry before, Entry after)
+    {
+        return Save(async () =>
+        {
+            try
+            {
+                return await _wrappedApi.UpdateEntry(before, after, api: null, onlyIfStill: before);
+            }
+            catch (ChangedMeanwhileException)
+            {
+                return null;
+            }
+        });
+    }
+
+    public record SavedOver(Entry Saved, Entry? Replaced);
+
+    /// <summary>The edit wins, and what it replaced comes back. In one call, because a closing page can't answer a refusal any more.</summary>
+    /// <returns>With the entry as it was right before, if somebody else had changed there what the edit changes</returns>
+    [JSInvokable]
+    public Task<SavedOver> UpdateEntryOverNewer(Entry before, Entry after)
+    {
+        return Save(async () =>
+        {
+            Entry? replaced = null;
+            for (var attempts = 1; ; attempts++)
+            {
+                try
+                {
+                    return new SavedOver(await _wrappedApi.UpdateEntry(before, after, api: null, onlyIfStill: replaced ?? before), replaced);
+                }
+                catch (ChangedMeanwhileException e) when (attempts < 20)
+                {
+                    replaced = e.Current;
+                }
+            }
+        });
     }
 
     [JSInvokable]
-    public async Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after)
+    public Task<Entry> MergeEntries(Entry source, Entry target, Entry result, Dictionary<Guid, Guid> combinedSenses)
     {
-        var updatedSense = await _wrappedApi.UpdateSense(entryId, before, after);
-        OnDataChanged();
-        return updatedSense;
+        return Save(() => _wrappedApi.MergeEntries(source, target, result, combinedSenses, customTextsChosen: true));
     }
 
     [JSInvokable]
-    public async Task DeleteSense(Guid entryId, Guid senseId)
+    public Task<Entry[]> UndoMergeEntries(Guid mergedEntryId)
     {
-        await _wrappedApi.DeleteSense(entryId, senseId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.UndoMergeEntries(mergedEntryId));
+    }
+
+    /// <returns>
+    /// The entry that this one was merged into, or that one's if it was merged itself. It can be deleted since.
+    /// Null if this one wasn't merged. A FieldWorks project only knows it until it's closed, and as long as the other entry exists
+    /// </returns>
+    [JSInvokable]
+    public async Task<Guid?> GetMergedInto(Guid entryId)
+    {
+        if (api is IRemembersMerges fwDataApi) return await Task.Run(() => fwDataApi.GetMergedInto(entryId));
+        if (api is not CrdtMiniLcmApi crdtApi) return null;
+        var merged = await Task.Run(async () => await crdtApi.Merges.GetMergedInto([entryId]));
+        return merged.TryGetValue(entryId, out var intoId) ? intoId : null;
+    }
+
+    /// <returns>The commit that merged this entry into another one, which <see cref="UndoMergeEntries"/> takes back. Null if it isn't merged, or in FieldWorks projects</returns>
+    [JSInvokable]
+    public async Task<Guid?> GetMergeCommit(Guid entryId)
+    {
+        if (api is not CrdtMiniLcmApi crdtApi) return null;
+        return (await Task.Run(async () => await crdtApi.Merges.GetEvenIfMerged<Entry>(entryId)))?.Merged?.CommitId;
+    }
+
+    /// <returns>Whether the merge of this entry has left this device, so that FieldWorks can have it too</returns>
+    [JSInvokable]
+    public async Task<bool> IsMergeSynced(Guid mergedEntryId)
+    {
+        return api is CrdtMiniLcmApi crdtApi && await Task.Run(() => crdtApi.Merges.IsMergeSynced(mergedEntryId));
     }
 
     [JSInvokable]
-    public async Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain)
+    public ValueTask<CustomFieldDefinition[]> GetCustomFieldDefinitions()
     {
-        await _wrappedApi.AddSemanticDomainToSense(senseId, semanticDomain);
-        OnDataChanged();
+        return _wrappedApi.GetCustomFieldDefinitions().ToArrayAsync();
     }
 
     [JSInvokable]
-    public async Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId)
+    public Task DeleteEntry(Guid id)
     {
-        await _wrappedApi.RemoveSemanticDomainFromSense(senseId, semanticDomainId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeleteEntry(id, onlyIfStill: null));
+    }
+
+    /// <returns>False, and nothing is deleted, if the entry has something else or more than <paramref name="seen"/></returns>
+    [JSInvokable]
+    public Task<bool> DeleteEntryIfUnchanged(Entry seen)
+    {
+        return Save(async () =>
+        {
+            try
+            {
+                await _wrappedApi.DeleteEntry(seen.Id, seen);
+                return true;
+            }
+            catch (ChangedMeanwhileException)
+            {
+                return false;
+            }
+        });
     }
 
     [JSInvokable]
-    public async Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence)
+    public Task<ComplexFormComponent> CreateComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        var createdExampleSentence = await _wrappedApi.CreateExampleSentence(entryId, senseId, exampleSentence);
-        OnDataChanged();
-        return createdExampleSentence;
+        return Save(() => _wrappedApi.CreateComplexFormComponent(complexFormComponent));
     }
 
     [JSInvokable]
-    public async Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, ExampleSentence before, ExampleSentence after)
+    public Task DeleteComplexFormComponent(ComplexFormComponent complexFormComponent)
     {
-        var updatedExampleSentence = await _wrappedApi.UpdateExampleSentence(entryId, senseId, before, after);
-        OnDataChanged();
-        return updatedExampleSentence;
+        return Save(() => _wrappedApi.DeleteComplexFormComponent(complexFormComponent));
     }
 
     [JSInvokable]
-    public async Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
+    public Task AddComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        await _wrappedApi.DeleteExampleSentence(entryId, senseId, exampleSentenceId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.AddComplexFormType(entryId, complexFormTypeId));
     }
 
     [JSInvokable]
-    public async Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture)
+    public Task RemoveComplexFormType(Guid entryId, Guid complexFormTypeId)
     {
-        var createdPicture = await _wrappedApi.CreatePicture(entryId, senseId, picture);
-        OnDataChanged();
-        return createdPicture;
+        return Save(() => _wrappedApi.RemoveComplexFormType(entryId, complexFormTypeId));
     }
 
     [JSInvokable]
-    public async Task<Picture> UpdatePicture(Guid entryId, Guid senseId, Picture before, Picture after)
+    public Task<Sense> CreateSense(Guid entryId, Sense sense)
     {
-        var updatedPicture = await _wrappedApi.UpdatePicture(entryId, senseId, before, after);
-        OnDataChanged();
-        return updatedPicture;
+        return Save(() => _wrappedApi.CreateSense(entryId, sense));
+    }
+
+    [JSInvokable]
+    public Task<Sense> UpdateSense(Guid entryId, Sense before, Sense after)
+    {
+        return Save(() => _wrappedApi.UpdateSense(entryId, before, after));
+    }
+
+    [JSInvokable]
+    public Task DeleteSense(Guid entryId, Guid senseId)
+    {
+        return Save(() => _wrappedApi.DeleteSense(entryId, senseId));
+    }
+
+    [JSInvokable]
+    public Task AddSemanticDomainToSense(Guid senseId, SemanticDomain semanticDomain)
+    {
+        return Save(() => _wrappedApi.AddSemanticDomainToSense(senseId, semanticDomain));
+    }
+
+    [JSInvokable]
+    public Task RemoveSemanticDomainFromSense(Guid senseId, Guid semanticDomainId)
+    {
+        return Save(() => _wrappedApi.RemoveSemanticDomainFromSense(senseId, semanticDomainId));
+    }
+
+    [JSInvokable]
+    public Task<ExampleSentence> CreateExampleSentence(Guid entryId, Guid senseId, ExampleSentence exampleSentence)
+    {
+        return Save(() => _wrappedApi.CreateExampleSentence(entryId, senseId, exampleSentence));
+    }
+
+    [JSInvokable]
+    public Task<ExampleSentence> UpdateExampleSentence(Guid entryId, Guid senseId, ExampleSentence before, ExampleSentence after)
+    {
+        return Save(() => _wrappedApi.UpdateExampleSentence(entryId, senseId, before, after));
+    }
+
+    [JSInvokable]
+    public Task DeleteExampleSentence(Guid entryId, Guid senseId, Guid exampleSentenceId)
+    {
+        return Save(() => _wrappedApi.DeleteExampleSentence(entryId, senseId, exampleSentenceId));
+    }
+
+    [JSInvokable]
+    public Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture)
+    {
+        return Save(() => _wrappedApi.CreatePicture(entryId, senseId, picture));
+    }
+
+    [JSInvokable]
+    public Task<Picture> UpdatePicture(Guid entryId, Guid senseId, Picture before, Picture after)
+    {
+        return Save(() => _wrappedApi.UpdatePicture(entryId, senseId, before, after));
     }
 
     [JSInvokable]
     // previousPictureId and nextPictureId represent the target position, where the picture should end up after being moved
-    public async Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, Guid? previousPictureId = null, Guid? nextPictureId = null)
+    public Task MovePicture(Guid entryId, Guid senseId, Guid pictureId, Guid? previousPictureId = null, Guid? nextPictureId = null)
     {
-        await _wrappedApi.MovePicture(entryId, senseId, pictureId, new MiniLcm.SyncHelpers.BetweenPosition(previousPictureId, nextPictureId));
-        OnDataChanged();
+        return Save(() => _wrappedApi.MovePicture(entryId, senseId, pictureId, new MiniLcm.SyncHelpers.BetweenPosition(previousPictureId, nextPictureId)));
     }
 
     [JSInvokable]
-    public async Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)
+    public Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)
     {
-        await _wrappedApi.DeletePicture(entryId, senseId, pictureId);
-        OnDataChanged();
+        return Save(() => _wrappedApi.DeletePicture(entryId, senseId, pictureId));
     }
 
     [JSInvokable]
@@ -609,6 +874,28 @@ public class MiniLcmJsInvokable(
             return result;
         });
     }
+
+    /// <summary>After the saves sent before it, so e.g. deleting an entry doesn't overtake an edit to it.</summary>
+    private Task<T> Save<T>(Func<Task<T>> save)
+    {
+        return saveQueue.Run(project, async () =>
+        {
+            var result = await Task.Run(save).ConfigureAwait(false);
+            OnDataChanged();
+            return result;
+        });
+    }
+
+    private Task Save(Func<Task> save)
+    {
+        return Save(async () =>
+        {
+            await save();
+            return true;
+        });
+    }
+
+    public Task WaitForSentSaves() => saveQueue.WaitForSentSaves(project);
 
     public void Dispose()
     {

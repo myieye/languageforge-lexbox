@@ -1,4 +1,4 @@
-import type {IEntry, ISense} from '$lib/dotnet-types';
+import type {IAllomorph, IEntry, ISense} from '$lib/dotnet-types';
 import type {WritingSystemService} from '$project/data';
 import {foldText} from '$lib/utils/text-match';
 
@@ -13,10 +13,10 @@ export type DuplicateCheckMatchKind = 'same-word' | 'similar-word' | 'similar-me
 /**
  * Which field an exact match hit: 'headword' when the value matched the displayed headword
  * (citation form, or a morph-token-decorated lexeme), 'lexeme' when it matched only the bare
- * lexeme form while the headword differs. Same severity either way; it only exists so the badge
- * doesn't claim "Same headword" for a lexeme-only match.
+ * lexeme form while the headword differs, 'allomorph' when it is only another form of the word.
+ * Same severity either way; it only exists so the badge doesn't claim "Same headword" for the others.
  */
-export type SameWordField = 'headword' | 'lexeme';
+export type SameWordField = 'headword' | 'lexeme' | 'allomorph';
 
 /** The slice of WritingSystemService the duplicate check reads (kept small so tests can fake it). */
 export type DuplicateCheckWritingSystems = Pick<WritingSystemService, 'vernacularNoAudio' | 'analysisNoAudio' | 'headword'>;
@@ -27,11 +27,14 @@ export interface DuplicateCheckMatch {
   field?: SameWordField;
 }
 
-export interface VernacularDuplicateCheckQuery {
-  /** Diacritic-stripped, case-folded, for the loose similar-word comparison. */
+export interface DuplicateCheckQuery {
+  /** Diacritic-stripped, case-folded, for the loose comparison. */
   bare: string;
-  /** With diacritics kept: the search text, and used to decide the exact same-word match. */
+  /** As typed, with diacritics kept: the search text, and used to decide the exact same-word match. */
   exact: string;
+}
+
+export interface VernacularDuplicateCheckQuery extends DuplicateCheckQuery {
   /** The writing system the text was typed in — used to rank that WS's headword matches first */
   wsId: string;
 }
@@ -40,7 +43,7 @@ export interface DuplicateCheckQueries {
   /** Texts the user typed into vernacular fields (lexeme form, citation form) */
   vernacular: VernacularDuplicateCheckQuery[];
   /** Texts the user typed into gloss fields */
-  analysis: string[];
+  analysis: DuplicateCheckQuery[];
 }
 
 const MAX_SIMILAR_LENGTH_DELTA = 3;
@@ -54,9 +57,11 @@ const MAX_SIMILAR_LENGTH_DELTA = 3;
 export function isSimilarWord(a: string, b: string): boolean {
   if (!a || !b) return false;
   const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  // Letters, because some scripts need two UTF-16 units for each
+  const length = [...shorter].length;
   // small words get a smaller allowance (their own length), so 'a' matches 'an' but not 'and'
-  const maxDelta = Math.min(shorter.length, MAX_SIMILAR_LENGTH_DELTA);
-  return longer.length - shorter.length <= maxDelta && longer.includes(shorter);
+  const maxDelta = Math.min(length, MAX_SIMILAR_LENGTH_DELTA);
+  return [...longer].length - length <= maxDelta && longer.includes(shorter);
 }
 
 const kindRank: Record<DuplicateCheckMatchKind, number> = {
@@ -88,11 +93,11 @@ export function getDuplicateCheckQueries(
     }
   }
 
-  const analysis: string[] = [];
+  const analysis: DuplicateCheckQuery[] = [];
   for (const value of writingSystems.analysisNoAudio.map(ws => sense?.gloss?.[ws.wsId])) {
-    const normalized = normalizeForLooseCompare(value);
-    if (!normalized) continue;
-    analysis.push(normalized);
+    const bare = normalizeForLooseCompare(value);
+    if (!bare) continue;
+    analysis.push({bare, exact: normalizeForExactCompare(value)});
   }
   return {vernacular, analysis};
 }
@@ -116,6 +121,8 @@ export function classifyDuplicateCheckResults(
   candidates: IEntry[],
   queries: DuplicateCheckQueries,
   writingSystems: DuplicateCheckWritingSystems,
+  /** By entry id. Only FieldWorks projects have them */
+  allomorphs: ReadonlyMap<string, IAllomorph[]> = new Map(),
 ): DuplicateCheckMatch[] {
   const vernacularWsIds = writingSystems.vernacularNoAudio.map(ws => ws.wsId);
   const analysisWsIds = writingSystems.analysisNoAudio.map(ws => ws.wsId);
@@ -144,7 +151,7 @@ export function classifyDuplicateCheckResults(
       .flatMap(sense => analysisWsIds.map(wsId => sense.gloss?.[wsId]))
       .filter((gloss): gloss is string => !!gloss)
       .map(gloss => normalizeForLooseCompare(gloss));
-    return analysisQueries.some(query => glosses.some(gloss => isSimilarWord(gloss, query)));
+    return analysisQueries.some(query => glosses.some(gloss => isSimilarWord(gloss, query.bare)));
   }
 
   function classify(entry: IEntry): {kind: DuplicateCheckMatchKind, field?: SameWordField} | undefined {
@@ -153,7 +160,10 @@ export function classifyDuplicateCheckResults(
     const lexemeForms = vernacularWsIds.map((wsId => entry.lexemeForm?.[wsId]))
       .filter((form): form is string => !!form);
 
-    const field = sameWordField(headwordForms, lexemeForms);
+    const allomorphForms = (allomorphs.get(entry.id) ?? []).flatMap(allomorph => vernacularWsIds.map(wsId => allomorph.form[wsId]))
+      .filter((form): form is string => !!form);
+
+    const field = sameWordField(headwordForms, lexemeForms) ?? (matchesExactly(allomorphForms) ? 'allomorph' : undefined);
     if (field) return {kind: 'same-word', field};
 
     if (hasSimilarForm([...headwordForms, ...lexemeForms]))

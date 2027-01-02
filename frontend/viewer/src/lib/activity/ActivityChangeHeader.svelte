@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {unwrittenName} from '$lib/components/dictionary/unwritten-word';
   import type {ComponentProps, Snippet} from 'svelte';
   import type {IEntry} from '$lib/dotnet-types';
   import {T, t} from 'svelte-i18n-lingui';
@@ -14,7 +15,7 @@
 
   type EntryAction = ComponentProps<typeof EntryActionsButton>;
 
-  let {label, crumbs = [], identity, actions = [], badge, now}: {
+  let {label, crumbs = [], identity, actions = [], restore, badge, now}: {
     /** The change's name, e.g. "Edit entry", for assistive tech */
     label: string;
     /** The change's parents by their current name */
@@ -23,6 +24,8 @@
     identity: Snippet;
     /** One button group per live entry the change touches */
     actions?: EntryAction[];
+    /** Brings back what the change deleted */
+    restore?: Snippet;
     badge?: ChangeBadge;
     /** The entry's current state, when its headword is no longer the one the change left */
     now?: IEntry;
@@ -40,8 +43,9 @@
 <!-- A container, so inline-size containment: a long crumb truncates instead of widening whatever lays the header out.
      The actions come first in the DOM only because a float must. -->
 <div role="group" aria-label={label} class="@container flow-root min-w-0" data-testid="change-header">
-  {#if actions.length}
+  {#if actions.length || restore}
     <div class="float-end ms-2 mb-1 flex flex-col @3xl:flex-row gap-1 [&>*]:w-full @3xl:[&>*]:w-auto">
+      {@render restore?.()}
       {#each actions as action (action.entryId)}
         <EntryActionsButton {...action} />
       {/each}
@@ -51,7 +55,7 @@
     <!-- Current names, muted: the parent's context, not what changed. A block on narrow cards, so it truncates beside the actions instead of dropping below them. -->
     <span class="block @md:inline-block max-w-full align-bottom text-sm text-muted-foreground truncate" data-testid="change-crumb">
       {#each crumbs as crumb, i (i)}
-        <span class="leading-6">{crumb.text}<HomographNumber homographNumber={crumb.homographNumber ?? 0} /></span>
+        <span class="leading-6" dir="auto">{crumb.text}<HomographNumber homographNumber={crumb.homographNumber ?? 0} /></span>
         {@render separator()}
       {/each}
     </span>
@@ -64,8 +68,12 @@
   {#if badge === 'added'}
     <!-- The badges' text says what the color does, so neither relies on the other -->
     <Badge variant="outline" class={cn(addedTint, 'border-transparent align-middle')}>{$t`Added`}</Badge>
+  {:else if badge === 'restored'}
+    <Badge variant="outline" class={cn(addedTint, 'border-transparent align-middle')}>{$t`Restored`}</Badge>
   {:else if badge === 'deleted'}
     <Badge class="align-middle" variant="destructive">{$t`Deleted`}</Badge>
+  {:else if badge === 'merged'}
+    <Badge class="align-middle" variant="outline">{$t`Merged`}</Badge>
   {:else if badge === 'removed'}
     <Badge class="align-middle" variant="destructive">{$t`Removed`}</Badge>
   {:else if badge === 'moved'}
@@ -74,7 +82,7 @@
   {#if now}
     <!-- Muted like the crumbs: the current name is context -->
     <p class="text-sm text-muted-foreground" data-testid="change-now">
-      <T msg="Now called: #"><span class="font-medium text-foreground/80 wrap-break-word">{writingSystemService.viewBestHeadwordWithHomograph(now, viewService.currentView) || $t`Untitled`}</span></T>
+      <T msg="Now called: #"><span class="font-medium text-foreground/80 wrap-break-word">{writingSystemService.viewBestHeadwordWithHomograph(now, viewService.currentView) || unwrittenName(now, writingSystemService.vernacular)}</span></T>
     </p>
   {/if}
 </div>

@@ -1,0 +1,14 @@
+Planted: an entry without a lexeme form gets one in FwLite, and sync creates it without a morph type.
+Test: FullyQualifiedName~FlexJudgeGeneratedTests.Untidy
+Finding: RejectedByFlex: Change, liblcm: MoStemAllomorph without a morph type
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/LcmHelpers.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/LcmHelpers.cs
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/LcmHelpers.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/LcmHelpers.cs
+@@ -272,6 +272,7 @@
+     internal static IMoForm SetLexemeForm(ILexEntry lexEntry, MorphTypeKind morphType, LcmCache cache)
+     {
+         lexEntry.LexemeFormOA = cache.CreateLexemeForm(morphType);
++        if (morphType == MorphTypeKind.Unknown) return lexEntry.LexemeFormOA;
+         //must be done after the IMoForm is set on the LexemeForm property
+         var lcmMorphType = ToLcmMorphTypeId(morphType) ?? ToLcmMorphTypeId(MorphTypeKind.Stem);
+         lexEntry.LexemeFormOA.MorphTypeRA = cache.ServiceLocator.GetInstance<IMoMorphTypeRepository>().GetObject(lcmMorphType!.Value);

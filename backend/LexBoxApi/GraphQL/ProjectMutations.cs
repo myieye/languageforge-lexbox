@@ -5,6 +5,7 @@ using LexBoxApi.GraphQL.CustomTypes;
 using LexBoxApi.Models.Project;
 using LexBoxApi.Services;
 using LexBoxApi.Services.Email;
+using LexBoxApi.Services.ProjectLinks;
 using LexCore;
 using LexCore.Analytics;
 using LexCore.Entities;
@@ -74,7 +75,8 @@ public class ProjectMutations
         LoggedInContext loggedInContext,
         AddProjectMemberInput input,
         LexBoxDbContext dbContext,
-        IEmailService emailService)
+        IEmailService emailService,
+        ProjectLinkService projectLinkService)
     {
         await permissionService.AssertCanManageProject(input.ProjectId);
         var project = await dbContext.Projects.FindAsync(input.ProjectId);
@@ -113,18 +115,21 @@ public class ProjectMutations
                 }
             }
         }
-        if (user.Projects.Any(p => p.ProjectId == input.ProjectId))
+        await using var transaction = await projectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
+        if (await dbContext.ProjectUsers.AnyAsync(pu => pu.ProjectId == input.ProjectId && pu.UserId == user.Id))
         {
             throw new AlreadyExistsException("User is already a member of this project");
         }
 
         user.AssertHasVerifiedEmailForRole(input.Role);
         user.UpdateCreateProjectsPermission(input.Role);
+        await ProjectLinkService.ForgetRemoval(dbContext, input.ProjectId, user.Id);
         dbContext.ProjectUsers.Add(
             new ProjectUsers { Role = input.Role, ProjectId = input.ProjectId, UserId = user.Id });
         user.UpdateUpdatedDate();
         project.UpdateUpdatedDate();
         await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
         await emailService.SendUserAddedEmail(user, project.Name, project.Code);
         return dbContext.Projects.Where(p => p.Id == input.ProjectId);
     }
@@ -141,7 +146,8 @@ public class ProjectMutations
         LoggedInContext loggedInContext,
         BulkAddProjectMembersInput input,
         LexBoxDbContext dbContext,
-        ILexboxAnalyticsService analytics)
+        ILexboxAnalyticsService analytics,
+        ProjectLinkService projectLinkService)
     {
         await permissionService.AssertCanCreateGuestUserInProject(input.ProjectId);
         var projectExists = await dbContext.Projects.AnyAsync(p => p.Id == input.ProjectId);
@@ -150,6 +156,8 @@ public class ProjectMutations
         List<UserProjectRole> CreatedMembers = [];
         List<UserProjectRole> ExistingMembers = [];
         List<Guid> createdUserIds = [];
+        List<Guid> addedUserIds = [];
+        await using var transaction = await projectLinkService.BeginAddingMembers(dbContext, input.ProjectId);
         var existingUsers = await dbContext.Users.Include(u => u.Projects).Where(u => input.Usernames.Contains(u.Username) || input.Usernames.Contains(u.Email)).ToArrayAsync();
         var byUsername = existingUsers.Where(u => u.Username is not null).ToDictionary(u => u.Username!);
         var byEmail = existingUsers.Where(u => u.Email is not null).ToDictionary(u => u.Email!);
@@ -191,12 +199,15 @@ public class ProjectMutations
                 else
                 {
                     AddedMembers.Add(new UserProjectRole(user.Username ?? user.Email!, input.Role));
+                    addedUserIds.Add(user.Id);
                     // Not yet a member, so add a membership. We don't want to touch existing memberships, which might have other roles
                     user.Projects.Add(new ProjectUsers { Role = input.Role, ProjectId = input.ProjectId, UserId = user.Id });
                 }
             }
         }
+        await ProjectLinkService.ForgetRemoval(dbContext, input.ProjectId, [..addedUserIds]);
         await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
         foreach (var createdUserId in createdUserIds)
             _ = analytics.TrackAccountCreated(createdUserId, AccountCreatedVia.ProjectInvite);
         return new BulkAddProjectMembersResult(AddedMembers, CreatedMembers, ExistingMembers);
@@ -480,11 +491,11 @@ public class ProjectMutations
     [UseProjection]
     public async Task<IQueryable<Project>> RemoveProjectMember(RemoveProjectMemberInput input,
         IPermissionService permissionService,
-        LexBoxDbContext dbContext)
+        LexBoxDbContext dbContext,
+        ProjectLinkService projectLinkService)
     {
         await permissionService.AssertCanManageProject(input.ProjectId);
-        await dbContext.ProjectUsers.Where(pu => pu.ProjectId == input.ProjectId && pu.UserId == input.UserId)
-            .ExecuteDeleteAsync();
+        await projectLinkService.RemoveMember(input.ProjectId, input.UserId);
         // Not doing .Include() above because we don't want the project or user removed, just the many-to-many table row
         var user = await dbContext.Users.FindAsync(input.UserId);
         if (user is not null) user.UpdateUpdatedDate();

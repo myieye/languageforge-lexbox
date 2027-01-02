@@ -7,5 +7,7 @@ export interface ICreateEntryOptions
 {
 	includeComplexFormsAndComponents: boolean;
 	autoAddMainPublication: boolean;
+	leaveOutExistingParts?: boolean;
+	allowExistingIds?: boolean;
 }
 /* eslint-enable */

@@ -1,0 +1,16 @@
+Sync stored a pointless change of order for a component it had just added.
+Test: DisplayName~ComplexFormTests.ComplexForm_CreatedInFlex
+Finding: StoredChangesDiffer: SetOrderChange:ComplexFormComponent, expected 0
+diff --git a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs
+index ceb92949..5a52196b 100644
+--- a/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs
++++ b/backend/FwLite/LcmCrdt/MiniLcmImp/CrdtComplexFormComponentApi.cs
+@@ -26,7 +26,7 @@ public class CrdtComplexFormComponentApi(MiniLcmRepositoryFactory repoFactory, H
+ 
+         // The orderable diff sends (null, null) for singletons; skip the move so
+         // revisits in one sync don't bump Order via PickOrder.
+-        if (between is { Previous: not null } or { Next: not null })
++        if (between is not null)
+         {
+             await MoveComplexFormComponent(existing, between);
+         }

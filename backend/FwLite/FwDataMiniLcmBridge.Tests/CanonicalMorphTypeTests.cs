@@ -46,4 +46,10 @@ public class CanonicalMorphTypeTests : IDisposable
         libLcmMorphTypes.Should().NotBeEmpty();
         CanonicalMorphTypes.All.Values.Should().BeEquivalentTo(libLcmMorphTypes);
     }
+
+    [Fact]
+    public async Task CanonicalVariantTypes_MatchNewLangProjVariantTypes()
+    {
+        CanonicalVariantTypes.All.Should().BeEquivalentTo(await _api.GetVariantTypes().ToArrayAsync());
+    }
 }

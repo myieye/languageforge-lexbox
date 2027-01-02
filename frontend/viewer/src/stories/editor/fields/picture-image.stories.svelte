@@ -56,6 +56,10 @@
     return Promise.resolve(successResponse(houseSvg));
   }
 
+  function notUploadedGetFileStream(_uri: string, downloadIfMissing: boolean): Promise<IReadFileResponseJs> {
+    return Promise.resolve({result: downloadIfMissing ? ReadFileResult.NotUploaded : ReadFileResult.NotFound});
+  }
+
   function notFoundGetFileStream(): Promise<IReadFileResponseJs> {
     return Promise.resolve({result: ReadFileResult.NotFound});
   }
@@ -151,6 +155,21 @@
   {/snippet}
 </Story>
 
+<Story
+  name="Not uploaded yet"
+  play={async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', {name: 'Load picture'}));
+    await expect(canvas.findByText("This picture hasn't arrived yet")).resolves.toBeInTheDocument();
+  }}
+>
+  {#snippet template(args: PictureArgs)}
+    <PictureImageHarness getFileStream={notUploadedGetFileStream}>
+      <PictureImage {...args} />
+    </PictureImageHarness>
+  {/snippet}
+</Story>
+
 <Story name="Offline">
   {#snippet template(args: PictureArgs)}
     <PictureImageHarness getFileStream={offlineGetFileStream}>
@@ -234,7 +253,7 @@
   name="Readonly"
   play={async ({canvasElement}) => {
     const canvas = within(canvasElement);
-    await expect(canvas.findByRole('button', {name: 'View Picture'})).resolves.toBeInTheDocument();
+    await expect(canvas.findByRole('button', {name: 'View picture'})).resolves.toBeInTheDocument();
     await userEvent.click(await canvas.findByRole('button', {name: 'Picture actions'}));
     const doc = within(document.documentElement);
     await expect(doc.findByRole('menuitem', {name: 'Download'})).resolves.toBeInTheDocument();

@@ -1,10 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using FwLiteShared.Sync;
+using LcmCrdt.Changes;
 using LcmCrdt.Changes.Comments;
+using LcmCrdt.Changes.Merging;
 using MiniLcm.Models;
 using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
+using SystemTextJsonPatch;
 
 namespace FwLiteShared.Tests.Sync;
 
@@ -45,7 +48,7 @@ public class SyncResultsProcessorTests
 
         var results = new SyncResults([commit], [], true);
 
-        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, currentUserId: "current-user").ToArray();
+        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, ownAuthorIds: ["current-user"]).ToArray();
 
         unreadComments.Should().ContainSingle()
             .Which.Should().Be((comment.Id, threadId));
@@ -81,7 +84,7 @@ public class SyncResultsProcessorTests
 
         var results = new SyncResults([commit], [], true);
 
-        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, currentUserId: "current-user").ToArray();
+        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, ownAuthorIds: ["current-user"]).ToArray();
 
         unreadComments.Should().ContainSingle("comments authored by other users are unread, the current user's own are not")
             .Which.Should().Be((theirs.EntityId, threadId));
@@ -109,7 +112,7 @@ public class SyncResultsProcessorTests
 
         var results = new SyncResults([commit], [], true);
 
-        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, currentUserId: null).ToArray();
+        var unreadComments = SyncResultsProcessor.GetUnreadCommentsFromSyncResults(results, ownAuthorIds: []).ToArray();
 
         unreadComments.Should().ContainSingle("with no current user, even an author-less synced comment is unread")
             .Which.Should().Be((comment.Id, threadId));
@@ -163,6 +166,22 @@ public class SyncResultsProcessorTests
         deletedThreadIds.Should().ContainSingle().Which.Should().Be(deletedThreadId);
     }
 
+    public static TheoryData<IChange, bool> CustomFieldChanges() => new()
+    {
+        { new CreateCustomFieldDefinitionChange(Guid.NewGuid(), "LexSense", "String", "Speaker", "Speaker", null, -1, null, null, true), true },
+        { new EditCustomFieldDefinitionChange(Guid.NewGuid(), "Renamed"), true },
+        { new DeleteChange<CustomFieldDefinition>(Guid.NewGuid()), true },
+        { new SetCustomFieldTextChange<Sense>(Guid.NewGuid(), Guid.NewGuid(), "en", new RichString("text", "en")), false },
+        { new DeleteChange<Entry>(Guid.NewGuid()), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(CustomFieldChanges))]
+    public void SyncResultsHaveCustomFieldChanges_ForDefinitionsOnly(IChange change, bool expected)
+    {
+        SyncResultsProcessor.SyncResultsHaveCustomFieldChanges(ResultsWith(change)).Should().Be(expected);
+    }
+
     [Fact]
     public void SyncResultsHaveCommentChanges_TrueForCreatedComment()
     {
@@ -193,6 +212,13 @@ public class SyncResultsProcessorTests
     }
 
     [Fact]
+    public void SyncResultsHaveCommentChanges_TrueForMerges()
+    {
+        SyncResultsProcessor.SyncResultsHaveCommentChanges(ResultsWith(new MergeChange<Entry>(Guid.NewGuid(), Guid.NewGuid()))).Should().BeTrue();
+        SyncResultsProcessor.SyncResultsHaveCommentChanges(ResultsWith(new UndoMergeChange<Entry>(Guid.NewGuid()))).Should().BeTrue();
+    }
+
+    [Fact]
     public void SyncResultsHaveCommentChanges_FalseForNonCommentChanges()
     {
         // an entry deletion is not a comment change, so it must not trigger a comments-changed notification
@@ -205,6 +231,29 @@ public class SyncResultsProcessorTests
     public void SyncResultsHaveCommentChanges_FalseWhenNothingSynced()
     {
         SyncResultsProcessor.SyncResultsHaveCommentChanges(new SyncResults([], [], true)).Should().BeFalse();
+    }
+
+    public static TheoryData<IChange> WritingSystemChanges => new()
+    {
+        new CreateWritingSystemChange(new WritingSystem
+        {
+            Id = Guid.NewGuid(), WsId = "en-Zxxx-x-audio", Type = WritingSystemType.Vernacular, Name = "English", Abbreviation = "Eng", Font = "",
+        }, Guid.NewGuid(), 1),
+        new JsonPatchChange<WritingSystem>(Guid.NewGuid(), new JsonPatchDocument<WritingSystem>().Replace(ws => ws.Abbreviation, "En")),
+        new LcmCrdt.Changes.SetOrderChange<WritingSystem>(Guid.NewGuid(), 2),
+    };
+
+    [Theory]
+    [MemberData(nameof(WritingSystemChanges))]
+    public void SyncResultsHaveWritingSystemChanges_TrueForWritingSystemChanges(IChange change)
+    {
+        SyncResultsProcessor.SyncResultsHaveWritingSystemChanges(ResultsWith(change)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void SyncResultsHaveWritingSystemChanges_FalseForOtherChanges()
+    {
+        SyncResultsProcessor.SyncResultsHaveWritingSystemChanges(ResultsWith(new DeleteChange<Entry>(Guid.NewGuid()))).Should().BeFalse();
     }
 
     private static SyncResults ResultsWith(IChange change)

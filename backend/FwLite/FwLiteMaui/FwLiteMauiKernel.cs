@@ -29,6 +29,8 @@ public static class FwLiteMauiKernel
         //MSAL is chatty at Information; Warning still surfaces listener and token failures
         ["Logging:LogLevel:FwLiteShared.Auth.LoggerAdapter"] = "Warning",
         ["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database"] = "Warning",
+        //at Information it logs every statement with the texts of the words
+        ["Logging:LogLevel:LinqToDB"] = "Warning",
     };
 
     public static void AddFwLiteMauiServices(this IServiceCollection services,
@@ -100,6 +102,7 @@ public static class FwLiteMauiKernel
         services.Configure<AuthConfig>(config => config.GetParentActivityOrWindow = () => Platform.CurrentActivity);
         services.Replace(ServiceDescriptor.Singleton<IKeepAwakePlatform, AndroidKeepAwakePlatform>());
         services.Replace(ServiceDescriptor.Singleton<FwLiteShared.LocalSync.Hosting.ILocalNetworkAccess, AndroidLocalNetworkAccess>());
+        services.AddSingleton<IHostedService, InstallReferrerReader>();
         //Google Play in-app updates. One singleton (one AppUpdateManager) resolved both as the concrete
         //type (by MainActivity, to drive the launch/resume checks) and as IPlatformUpdateService (for the
         //shared RestartToApplyUpdate hook). Disposed by the container at shutdown.

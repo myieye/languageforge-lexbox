@@ -1,10 +1,12 @@
 <script lang="ts" generics="T extends EntityType">
   import * as Checkbox from '$lib/components/ui/checkbox';
   import {t} from 'svelte-i18n-lingui';
+  import ReadOnlyToggle from './ReadOnlyToggle.svelte';
 
   import {type EntityType, getEntityConfig, entityFieldIds, isBorrowedField} from '$lib/views/entity-config';
   import type {IViewField, ViewBase} from '$lib/dotnet-types';
   import {pt, tvt} from '../view-text';
+  import CustomViewCustomFields from './CustomViewCustomFields.svelte';
 
   interface Props {
     entityType: T;
@@ -20,17 +22,14 @@
   const entity = $derived(getEntityConfig(entityType));
   const fieldIds = $derived(entityFieldIds(entityType));
 
-  function toCommittedFieldItems(next: IViewField[]): IViewField[] {
-    return next.filter((item) => item.fieldId in entity).map((item) => ({fieldId: item.fieldId}));
-  }
-
+  // Keeps ids this version doesn't know: a newer version stored them
   function toggle(fieldId: string, checked: boolean) {
     if (checked) {
       if (!items.some((item) => item.fieldId === fieldId)) {
-        items = toCommittedFieldItems([...items, {fieldId}]);
+        items = [...items, {fieldId}];
       }
     } else {
-      items = toCommittedFieldItems(items.filter((item) => item.fieldId !== fieldId));
+      items = items.filter((item) => item.fieldId !== fieldId);
     }
     onchange();
   }
@@ -45,20 +44,29 @@
   <div class="pb-1 md:pb-3 text-xs font-medium text-muted-foreground">
     {pt($tvt(entity.$label), baseView)}
   </div>
-  <!-- If view-level field ordering is desired, an explicit flag should be introduced on the view. -->
+  <!-- If an order of the built-in fields is desired, an explicit flag should be introduced on the view. -->
   <Checkbox.Group>
     {#each fieldIds as fieldId (fieldId)}
       {@const checkboxId = `field-${entityType}-${fieldId as string}`}
       {@const field = pt($tvt(entity[fieldId].label), baseView)}
       {@const entryEntity = pt($tvt(getEntityConfig('entry').$label), baseView)}
-      <Checkbox.Item
-        id={checkboxId}
-        checked={isChecked(fieldId)}
-        disabled={isBorrowedField(entityType, fieldId)}
-        onCheckedChange={(checked) => toggle(fieldId, !!checked)}
-        label={field}
-        hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
-      />
+      <div class="flex min-w-0 items-center justify-between gap-2">
+        <div class="min-w-0">
+          <Checkbox.Item
+            id={checkboxId}
+            checked={isChecked(fieldId)}
+            disabled={isBorrowedField(entityType, fieldId)}
+            onCheckedChange={(checked) => toggle(fieldId, !!checked)}
+            label={field}
+            wrap
+            hint={isBorrowedField(entityType, fieldId) ? $t`Same as ${entryEntity} › ${field}` : undefined}
+          />
+        </div>
+        {#if isChecked(fieldId) && !isBorrowedField(entityType, fieldId)}
+          <ReadOnlyToggle {fieldId} label={field} bind:items {onchange} />
+        {/if}
+      </div>
     {/each}
   </Checkbox.Group>
+  <CustomViewCustomFields {entityType} bind:items />
 </div>

@@ -1,0 +1,14 @@
+== on | rel | nothing | syncs 6/0 0/0 0/0 
+     rel/mid            w1(g1a g1b) w2(g2a g2b) w3(g3a g3b) w4(g4a g4b)>w1,w2
+     new1/new2          w1(g1a g1b g2b) w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== on | rel | nothing | undone | syncs 6/0 0/6 0/0 
+     rel/mid/new1/new2  w1(g1a g1b) w2(g2a g2b) w3(g3a g3b) w4(g4a g4b)>w1,w2
+      typed in FieldWorks: 0 | new, updated, replay, FwHeadless: equal
+== on | rel | online: types into w2 | syncs 6/2 0/0 0/0 
+     rel/mid            w1(g1a* g1b)+Note w2(g2a* g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w2
+     new1/new2          w1(g1a* g1b g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w1
+      typed in FieldWorks: 2 | new, updated, replay, FwHeadless: equal
+== on | rel | online: types into w2 | undone | syncs 6/2 0/6 0/0 
+     rel/mid/new1/new2  w1(g1a* g1b)+Note w2(g2a* g2b)+Note w3(g3a g3b) w4(g4a g4b)>w1,w2
+      typed in FieldWorks: 4 | new, updated, replay, FwHeadless: equal

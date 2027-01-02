@@ -9,6 +9,8 @@ using FwLiteShared.LocalSync.Hosting;
 using FwLiteShared.Projects;
 using FwLiteShared.Services;
 using LcmCrdt;
+using LcmCrdt.Merging;
+using LcmCrdt.Project;
 using LexCore.Entities;
 using LexCore.Sync;
 using Microsoft.JSInterop;
@@ -28,6 +30,7 @@ using System.Runtime.CompilerServices;
 using FwLiteShared.AppUpdate;
 using FwLiteShared.Sync;
 using MiniLcm.Media;
+using MiniLcm.Project;
 using MediaFile = MiniLcm.Media.MediaFile;
 using Microsoft.Extensions.Logging;
 using Reinforced.Typings.Generators;
@@ -90,17 +93,35 @@ public static class ReinforcedFwLiteTypingConfig
                 ..config.ObjectTypes,
                 typeof(WritingSystems),
                 typeof(MorphTypeWithEntryCount),
+                typeof(EntryOutline),
+                typeof(SenseOutline),
+                typeof(ReversalIndex),
+                typeof(ReversalIndexRow),
+                typeof(ReversalWord),
+                typeof(WordLetters),
+                typeof(LetterUse),
                 typeof(MiniLcmJsInvokable.MiniLcmFeatures),
+                typeof(MiniLcmJsInvokable.CommentAuthor),
+                typeof(MiniLcmJsInvokable.SavedOver),
                 typeof(IObjectWithId),
                 typeof(RichString),
                 typeof(RichTextObjectData),
                 typeof(Translation),
+                typeof(EntryReview),
+                typeof(EntryWithReview),
+                typeof(CheckedEntry),
 
                 typeof(Picture),
+                typeof(VariantTypeRef),
+                typeof(CustomFieldValues),
+                typeof(Allomorph),
+                typeof(AllomorphEnvironment),
+                typeof(NewAllomorphType),
                 typeof(MediaFile),
                 typeof(LcmFileMetadata),
                 typeof(ViewField),
                 typeof(ViewWritingSystem),
+                typeof(EntryComments),
             ],
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(exportBuilder =>
         {
@@ -108,6 +129,8 @@ public static class ReinforcedFwLiteTypingConfig
             {
                 exportBuilder.Ignore();
             }
+            //left out when false
+            if (exportBuilder.Member.Name == nameof(ViewField.IsReadOnly)) exportBuilder.ForceNullable();
         }));
         builder.ExportAsInterface<RichSpan>().WithPublicNonStaticProperties().WithPublicFields(exportBuilder => exportBuilder.CamelCase());
         builder.ExportAsEnums([
@@ -124,17 +147,25 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<WritingSystemType>();
         builder.ExportAsEnum<ReadFileResult>().UseString();
         builder.ExportAsEnum<UploadFileResult>().UseString();
+        builder.ExportAsEnum<ConnectionStatus>().UseString();
         builder.ExportAsEnum<ThreadStatus>().UseString();
         builder.ExportAsEnum<SubjectType>().UseString();
+        builder.ExportAsEnum<ReviewState>().UseString();
         builder.ExportAsInterface<MiniLcmJsInvokable>()
             .FlattenHierarchy()
             .WithPublicProperties()
             .WithPublicMethods(b => b.AlwaysReturnPromise().OnlyJsInvokable());
         builder.ExportAsEnum<SortField>().UseString();
+        builder.ExportAsEnum<ExtraSearchFields>();
+        builder.ExportAsClasses([typeof(SearchQuery)], exportBuilder => exportBuilder.WithPublicFields());
         builder.ExportAsInterfaces([
                 typeof(QueryOptions),
                 typeof(FilterQueryOptions),
                 typeof(IndexQueryOptions),
+                typeof(EntryLetter),
+                typeof(GlossRow),
+                typeof(GlossRowCount),
+                typeof(GlossRowOptions),
                 typeof(SortOptions),
                 typeof(ExemplarOptions),
                 typeof(CreateEntryOptions),
@@ -145,8 +176,11 @@ public static class ReinforcedFwLiteTypingConfig
             exportBuilder => exportBuilder.WithPublicNonStaticProperties(propExportBuilder =>
         {
             propExportBuilder.IgnoreComputedGetters();
-            if (propExportBuilder.Member.Name == nameof(FilterQueryOptions.MatchDiacritics))
+            if (propExportBuilder.Member.Name is nameof(FilterQueryOptions.MatchDiacritics) or nameof(FilterQueryOptions.NeedsReview) or nameof(FilterQueryOptions.SearchFields)
+                or nameof(CreateEntryOptions.LeaveOutExistingParts) or nameof(CreateEntryOptions.AllowExistingIds))
                 propExportBuilder.ForceNullable();
+            if (propExportBuilder.Member.GetCustomAttribute<JsonIgnoreAttribute>() is { Condition: JsonIgnoreCondition.Always })
+                propExportBuilder.Ignore();
         }));
     }
 
@@ -163,9 +197,12 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<UserProjectRole>().UseString();
         builder.ExportAsEnum<ProjectRole>().UseString();
         builder.ExportAsEnum<MorphTypeKind>().UseString();
+        builder.ExportAsEnum<AllomorphKind>().UseString();
+        builder.ExportAsEnum<NewAllomorphProblem>().UseString();
         builder.ExportAsEnum<SyncStatus>().UseString();
         builder.ExportAsEnum<LoginResult>().UseString();
         builder.ExportAsEnum<DownloadProjectByCodeResult>().UseString();
+        builder.ExportAsEnum<FindProjectState>().UseString();
         builder.ExportAsEnum<SyncJobStatusEnum>().UseString();
         builder.ExportAsEnum<FolderSyncStatus>().UseString();
         builder.ExportAsEnum<OpenFromFolderOutcome>().UseString();
@@ -174,6 +211,7 @@ public static class ReinforcedFwLiteTypingConfig
         builder.ExportAsEnum<JoinSessionState>().UseString();
         builder.ExportAsEnum<LocalSyncProblem>().UseString();
         builder.ExportAsEnum<HostingProblem>().UseString();
+        builder.ExportAsEnum<FullDevice>().UseString();
         builder.ExportAsEnum<ViewBase>().UseString();
         var serviceTypes = Enum.GetValues<DotnetService>()
             //lcm has it's own dedicated export, config is not a service just a object, and testing needs a custom export below
@@ -187,6 +225,10 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ServerStatus),
             typeof(ProjectModel),
             typeof(ServerProjects),
+            typeof(LanguageSuggestion),
+            typeof(NewProjectLanguage),
+            typeof(OpenProjectRequest),
+            typeof(FindProjectResult),
             typeof(SyncJobResult),
             typeof(SyncResult),
             typeof(SyncResults),
@@ -205,6 +247,14 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(ActivityAuthor),
             typeof(ActivityChangeType),
             typeof(ActivityQuery),
+            typeof(DeletedEntry),
+            typeof(DeletedParts),
+            typeof(RestoredEntry),
+            typeof(LeftOutPart),
+            typeof(LateEdits),
+            typeof(LeftOutEdit),
+            typeof(VersionRestore),
+            typeof(VersionRestores),
             typeof(ChangeContext),
             typeof(ChangeEntity<IChange>),
             typeof(IChange),
@@ -225,6 +275,7 @@ public static class ReinforcedFwLiteTypingConfig
             typeof(StartHostingResult),
             typeof(NearbyHostView),
             typeof(JoinSessionView),
+            typeof(MediaCopyProgress),
         ], exportBuilder => exportBuilder.WithPublicProperties());
         builder.ExportAsInterface<ProjectData>().WithPublicProperties(propertyBuilder =>
         {
@@ -239,6 +290,8 @@ public static class ReinforcedFwLiteTypingConfig
             .WithProperty(q => q.ChangeTypeKeys, p => p.Type<ChangeType[]>());
 
         builder.ExportAsEnum<ActivitySort>().UseString();
+        builder.ExportAsEnum<LeftOutPartKind>().UseString();
+        builder.ExportAsEnum<LeftOutEditKind>().UseString();
         builder.ExportAsEnum<FwEventType>().UseString();
         builder.ExportAsEnum<UserNotificationType>().UseString();
         builder.ExportAsEnum<UserNotificationDuration>().UseString();

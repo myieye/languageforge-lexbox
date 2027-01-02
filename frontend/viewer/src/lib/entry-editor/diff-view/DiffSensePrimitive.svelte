@@ -6,7 +6,7 @@
   import {entityConfig} from '$lib/views/entity-config';
   import {tvt} from '$lib/views/view-text';
   import {cn} from '$lib/utils';
-  import {usePartsOfSpeech, useWritingSystemService} from '$project/data';
+  import {semanticDomainLabel, usePartsOfSpeech, useWritingSystemService} from '$project/data';
   import DiffMultiString from './DiffMultiString.svelte';
   import DiffRichText from './DiffRichText.svelte';
   import DiffSelect from './DiffSelect.svelte';
@@ -16,6 +16,7 @@
   import DiffNoVisibleChanges from './DiffNoVisibleChanges.svelte';
   import {senseAnchor} from './anchor-text';
   import DiffCollapsed from './DiffCollapsed.svelte';
+  import DiffCustomFields from './DiffCustomFields.svelte';
   import {provideDiffFocus} from './diff-focus.svelte';
   import {changedFieldIds, changesOnly, showChangedFields, type DiffMode} from './changed-fields';
   import {senseCompareAs} from './compare-as';
@@ -49,7 +50,7 @@
 </script>
 
 {#if anchor}
-  <DiffAnchorRow {...senseAnchor(writingSystemService, viewService.currentView, before, after)} />
+  <DiffAnchorRow {...senseAnchor(writingSystemService, viewService.currentView, before, after)} isSense />
 {/if}
 {#if noVisibleChangesNote && mode === 'changes' && before && after && !changed.size}
   <DiffNoVisibleChanges />
@@ -87,7 +88,7 @@
     <Editor.Field.Body>
       <DiffMultiSelect before={before?.semanticDomains} after={after?.semanticDomains}
                        idSelector={(sd) => sd.id}
-                       labelSelector={(sd) => `${sd.code} ${writingSystemService.pickBestAlternative(sd.name, 'analysis')}`} />
+                       labelSelector={(sd) => semanticDomainLabel(sd, writingSystemService)} />
     </Editor.Field.Body>
   </Editor.Field.Root>
 
@@ -97,5 +98,7 @@
       <DiffPictures before={before?.pictures} after={after?.pictures} />
     </Editor.Field.Body>
   </Editor.Field.Root>
+
+  <DiffCustomFields fields={senseFields} {before} {after} />
 </Editor.SubGrid>
 <DiffCollapsed focus={diffFocus} unchanged={focus.unchanged} />

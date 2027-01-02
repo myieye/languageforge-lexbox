@@ -8,6 +8,7 @@ export enum SyncStatus {
 	NotLoggedIn = "NotLoggedIn",
 	NoServer = "NoServer",
 	Offline = "Offline",
-	UnknownError = "UnknownError"
+	UnknownError = "UnknownError",
+	NoAccess = "NoAccess"
 }
 /* eslint-enable */

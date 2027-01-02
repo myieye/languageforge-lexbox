@@ -53,6 +53,8 @@
 </script>
 
 <script lang="ts">
+  import {focusOnMount} from '$lib/utils/open-focus';
+
   let {
     ref = $bindable(null),
     value = $bindable(),
@@ -61,10 +63,12 @@
     class: className,
     variant: specifiedVariant,
     'data-slot': dataSlot = 'input',
+    autofocus,
     ...restProps
   }: InputProps = $props();
 
   const variant = $derived(specifiedVariant ?? (type === 'file' ? 'file' : 'default'));
+  focusOnMount(() => ref, () => autofocus);
 </script>
 
 {#if type === 'file'}

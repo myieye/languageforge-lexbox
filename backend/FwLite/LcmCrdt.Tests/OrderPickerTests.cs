@@ -1,3 +1,5 @@
+using System.Text.Json;
+using LcmCrdt.Changes;
 using MiniLcm.SyncHelpers;
 
 namespace LcmCrdt.Tests;
@@ -96,6 +98,121 @@ public class OrderPickerTests : IAsyncLifetime
         };
 
         result.Should().Be(scenario.Expected);
+    }
+
+    public static TheoryData<string, double[], int?, int?, double> TakenOrders() => new()
+    {
+        // the first one is the previous, or without one the next sibling
+        { "next is gone, previous + 1 is taken", [1, 2, 3], 0, Missing, 1.5 },
+        { "next is gone, previous + 1 is taken, another sibling is nearer", [1, 2, 1.5], 0, Missing, 1.25 },
+        { "previous is gone, next - 1 is taken", [3, 2, 1], Missing, 0, 2.5 },
+        { "next is gone, another sibling is nearer than previous + 1", [1, 1.5, 3], 0, Missing, 1.25 },
+        { "put last, previous + 1 is taken", [1, 2, 3], 0, null, 4 },
+        { "put last, previous + 1 is taken by the last sibling", [1, 2], 0, null, 3 },
+        { "next was moved above previous, previous + 1 is taken", [3, 1, 4], 0, 1, 3.5 },
+        { "put first, next - 1 is taken", [3, 2, 1], null, 0, 0 },
+        { "put first, next - 1 is taken by the first sibling", [2, 1], null, 0, 0 },
+        { "the middle is taken", [1, 3, 2], 0, 1, 1.5 },
+    };
+
+    // the List overload is used when changes are replayed, so it has to keep picking what it always did
+    [Theory]
+    [MemberData(nameof(TakenOrders))]
+    public async Task PickOrder_NeverPicksTheOrderOfASibling(string name, double[] orders, int? previous, int? next, double expected)
+    {
+        var siblings = await SeedAndQuery(orders);
+
+        var result = await OrderPicker.PickOrder(siblings, Between(previous, next));
+
+        orders.Should().NotContain(result, name);
+        result.Should().Be(expected, name);
+    }
+
+    /// <summary>Lists aren't here, because what is picked there while changes are replayed has to stay the same in every version</summary>
+    [Theory]
+    [InlineData(new double[] { 2, 3 }, 1)]
+    [InlineData(new double[] { 1, 1 }, 0)]
+    [InlineData(new double[] { 3, -1.5, 0 }, -2.5)]
+    [InlineData(new double[] { }, 1)]
+    public async Task PickOrder_StaysFirst_WhenTheNextOneIsGone(double[] orders, double expected)
+    {
+        (await OrderPicker.PickOrder(await SeedAndQuery(orders), Between(next: Missing))).Should().Be(expected);
+    }
+
+    /// <summary>Its own order doesn't count, so the same move again changes nothing</summary>
+    [Fact]
+    public async Task PickOrder_KeepsTheFirstOneWhereItIs_WhenTheNextOneIsGone()
+    {
+        (await OrderPicker.PickOrder(await SeedAndQuery([2, 1, 3]), Between(next: Missing), ItemId(1))).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(0, 15)]
+    [InlineData(1, 40 / 3d)]
+    [InlineData(4, 70 / 6d)]
+    public async Task PickOrder_LeavesRoomForThoseThatCome(int more, double expected)
+    {
+        var order = await OrderPicker.PickOrder(await SeedAndQuery([10, 20]), Between(previous: 0, next: 1) with { MoreToCome = more });
+        order.Should().Be(expected);
+    }
+
+    /// <summary>A change with one is applied by every version, so it must not hold what others don't know</summary>
+    [Fact]
+    public void MoreToCome_IsNotStored()
+    {
+        JsonSerializer.Serialize(new BetweenPosition(ItemId(0), ItemId(1)) { MoreToCome = 5 }).Should().NotContain("MoreToCome");
+    }
+
+    /// <summary>The author has the change with what it was made from, everybody else only what is stored</summary>
+    [Fact]
+    public void ANewPicture_IsPlacedByTheAuthorAsByEverybodyElse()
+    {
+        var change = new CreateSensePictureChange(new Picture { Id = Guid.NewGuid() }, Guid.NewGuid(), Between(previous: 0, next: 1) with { MoreToCome = 5 });
+        change.Between!.MoreToCome.Should().Be(0);
+        OrderPicker.PickOrder(BuildList([10, 20]), change.Between).Should().Be(15);
+    }
+
+    /// <summary>
+    /// Every version of the app that ever replayed a new picture picked its position with this rule, copied here as it was in the first of them.
+    /// Another answer for any of them would put pictures in another order on updated devices than on old ones. This copy must never change.
+    /// </summary>
+    [Fact]
+    public void AReplayedPicture_IsPlacedAsInEveryOtherVersion()
+    {
+        var random = new Random(1);
+        for (var i = 0; i < 100_000; i++)
+        {
+            // Often equal, next to each other, very close or very large
+            var orders = Enumerable.Range(0, random.Next(6)).Select(_ => random.Next(5) switch
+            {
+                0 => random.NextDouble() * 4 - 2,
+                1 => 1 + random.Next(3) * 1e-15,
+                2 => (random.NextDouble() - 0.5) * 1e300,
+                _ => random.Next(-3, 4) / 2d,
+            }).ToArray();
+            var between = random.Next(10) == 0 ? null : Between(Some(), Some()) with { MoreToCome = random.Next(4) };
+
+            var picked = OrderPicker.PickOrder(BuildList(orders), between);
+
+            BitConverter.DoubleToInt64Bits(picked).Should().Be(BitConverter.DoubleToInt64Bits(AsInTheFirstVersion(orders, between)),
+                "[{0}] {1}", string.Join(", ", orders), between);
+
+            int? Some() => random.Next(4) switch { 0 => null, 1 => Missing, _ => random.Next(orders.Length + 1) };
+        }
+
+        static double AsInTheFirstVersion(double[] orders, BetweenPosition? between)
+        {
+            var items = BuildList(orders);
+            var previous = between?.Previous is { } previousId ? items.Find(item => item.Id == previousId) : null;
+            var next = between?.Next is { } nextId ? items.Find(item => item.Id == nextId) : null;
+            return (previous, next) switch
+            {
+                (null, null) => items.Select(s => s.Order).DefaultIfEmpty().Max() + 1,
+                (_, null) => previous.Order + 1,
+                (null, _) => next.Order - 1,
+                _ => previous.Order < next.Order ? (previous.Order + next.Order) / 2 : previous.Order + 1,
+            };
+        }
     }
 
     [Theory]

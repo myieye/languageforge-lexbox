@@ -1,3 +1,4 @@
+using LcmCrdt.Changes.Merging;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Bogus;
@@ -71,7 +72,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
             // Add a duplicate change
             var duplicateChange = JsonSerializer.Deserialize(
                 JsonSerializer.Serialize(change, Options),
-                change.GetType()) as IChange;
+                change.GetType(), Options) as IChange;
             duplicateChange.Should().NotBeNull();
             duplicateChange.GetType().Should().Be(change.GetType());
             await fixture.DataModel.AddChange(Guid.NewGuid(), duplicateChange);
@@ -81,7 +82,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
                 // The previous duplicate change is presumably a no-op, so we'll make a duplicate entity with a different ID as well.
                 var duplicateCreateChange = JsonSerializer.Deserialize(
                     JsonSerializer.Serialize(change, Options),
-                    change.GetType()) as IChange;
+                    change.GetType(), Options) as IChange;
                 duplicateCreateChange.Should().NotBeNull();
                 duplicateCreateChange.EntityId = Guid.NewGuid();
                 duplicateCreateChange.GetType().Should().Be(change.GetType());
@@ -156,6 +157,31 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
     }
 
     private record ChangeWithDependencies(IChange Change, IEnumerable<IChange>? Dependencies = null);
+
+    private static IEnumerable<ChangeWithDependencies> GetMergeChanges()
+    {
+        var (source, target) = (new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "merge source" } } }, new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "merge target" } } });
+        var (sourceSense, targetSense) = (new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "merge source" } } }, new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "merge target" } } });
+        IChange createSource = new CreateEntryChange(source), createTarget = new CreateEntryChange(target);
+        yield return new ChangeWithDependencies(createSource);
+        yield return new ChangeWithDependencies(createTarget);
+        var createSourceSense = new CreateSenseChange(sourceSense, source.Id);
+        var createTargetSense = new CreateSenseChange(targetSense, target.Id);
+        yield return new ChangeWithDependencies(createSourceSense, [createSource]);
+        yield return new ChangeWithDependencies(createTargetSense, [createTarget]);
+
+        var mergeSense = new MergeChange<Sense>(sourceSense.Id, targetSense.Id);
+        yield return new ChangeWithDependencies(mergeSense, [createSourceSense, createTargetSense]);
+        var mergeEntry = new MergeChange<Entry>(source.Id, target.Id, edits: [new JsonPatchChange<Entry>(target.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "merged"))]);
+        yield return new ChangeWithDependencies(mergeEntry, [mergeSense]);
+        var undoMergeEntry = new UndoMergeChange<Entry>(source.Id, target.Id, [new JsonPatchChange<Entry>(target.Id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "merge target"))]);
+        yield return new ChangeWithDependencies(undoMergeEntry, [mergeEntry]);
+        var undoMergeSense = new UndoMergeChange<Sense>(sourceSense.Id, targetSense.Id);
+        yield return new ChangeWithDependencies(undoMergeSense, [undoMergeEntry]);
+        var deleteSense = new DeleteWithMergedChange<Sense>(targetSense.Id, [sourceSense.Id]);
+        yield return new ChangeWithDependencies(deleteSense, [undoMergeSense]);
+        yield return new ChangeWithDependencies(new DeleteWithMergedChange<Entry>(target.Id, [source.Id]), [deleteSense]);
+    }
 
     private static IEnumerable<ChangeWithDependencies> GetAllChanges()
     {
@@ -258,8 +284,71 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
         var createcomponentEntryChange = new CreateEntryChange(componentEntry);
         yield return new ChangeWithDependencies(createcomponentEntryChange);
 
+        var variantType = new VariantType { Id = Guid.NewGuid(), Name = new() { { "en", "test variant type" } } };
+        var createVariantTypeChange = new CreateVariantTypeChange(variantType.Id, variantType.Name);
+        yield return new ChangeWithDependencies(createVariantTypeChange);
+
+        var variantType2 = new VariantType { Id = Guid.NewGuid(), Name = new() { { "en", "test variant type 2" } } };
+        var createVariantType2Change = new CreateVariantTypeChange(variantType2.Id, variantType2.Name);
+        yield return new ChangeWithDependencies(createVariantType2Change);
+
+        var variantEntry = new Entry { Id = Guid.NewGuid(), LexemeForm = { { "en", "test variant" } } };
+        var createVariantEntryChange = new CreateEntryChange(variantEntry);
+        yield return new ChangeWithDependencies(createVariantEntryChange);
+
+        var variant = Variant.FromEntries(variantEntry, entry, sense.Id) with
+        {
+            Types = [variantType.ToRef()],
+            HideMinorEntry = true,
+            Comment = new() { { "en", new RichString("test comment") } }
+        };
+        var addVariantChange = new AddVariantChange(variant);
+        yield return new ChangeWithDependencies(addVariantChange, [createVariantEntryChange, createEntryChange, createSenseChange, createVariantTypeChange]);
+
+        var addVariantTypeChange = new AddVariantTypeChange(variant.Id, variantType2.Id);
+        yield return new ChangeWithDependencies(addVariantTypeChange, [createVariantType2Change, addVariantChange]);
+
+        var removeVariantTypeChange = new RemoveVariantTypeChange(variant.Id, variantType2.Id);
+        yield return new ChangeWithDependencies(removeVariantTypeChange, [addVariantTypeChange]);
+
+        var customFieldChanges = new Dictionary<string, CreateCustomFieldDefinitionChange>();
+        foreach (var @class in new[] { CustomFieldClass.Entry, CustomFieldClass.Sense, CustomFieldClass.ExampleSentence })
+        {
+            var id = CustomFieldDefinition.MakeId(@class, CustomFieldType.PlainMultiText, "Test");
+            customFieldChanges[@class] = new CreateCustomFieldDefinitionChange(id, @class, CustomFieldType.PlainMultiText, "Test", "Test", null, -3, null, null, true);
+            yield return new ChangeWithDependencies(customFieldChanges[@class]);
+        }
+        yield return new ChangeWithDependencies(
+            new EditCustomFieldDefinitionChange(customFieldChanges[CustomFieldClass.Entry].EntityId, "Renamed", "help", -4, "CmPossibility", Guid.NewGuid(), true),
+            [customFieldChanges[CustomFieldClass.Entry]]);
+        yield return new ChangeWithDependencies(
+            new SetCustomFieldTextChange<Entry>(entry.Id, customFieldChanges[CustomFieldClass.Entry].EntityId, "en", new RichString("test", "en")),
+            [createEntryChange, customFieldChanges[CustomFieldClass.Entry]]);
+        yield return new ChangeWithDependencies(
+            new SetCustomFieldTextChange<Sense>(sense.Id, customFieldChanges[CustomFieldClass.Sense].EntityId, "en", new RichString("test", "en")),
+            [createSenseChange, customFieldChanges[CustomFieldClass.Sense]]);
+        yield return new ChangeWithDependencies(
+            new SetCustomFieldTextChange<ExampleSentence>(exampleSentence.Id, customFieldChanges[CustomFieldClass.ExampleSentence].EntityId, "en", new RichString("test", "en")),
+            [createExampleSentenceChange, customFieldChanges[CustomFieldClass.ExampleSentence]]);
+        var reversalParent = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { { "en", "fruit" } } };
+        var createReversalParentChange = new CreateReversalEntryChange(reversalParent);
+        yield return new ChangeWithDependencies(createReversalParentChange);
+        var reversalEntry = new ReversalEntry { Id = Guid.NewGuid(), WritingSystem = "en", Form = { { "en", "apple" } } };
+        var createReversalEntryChange = new CreateReversalEntryChange(reversalEntry);
+        yield return new ChangeWithDependencies(createReversalEntryChange);
+        yield return new ChangeWithDependencies(new SetReversalEntryParentChange(reversalEntry.Id, reversalParent.Id), [createReversalParentChange, createReversalEntryChange]);
+        yield return new ChangeWithDependencies(new LcmCrdt.Changes.SetOrderChange<ReversalEntry>(reversalEntry.Id, 10), [createReversalEntryChange]);
+        var addReversalSenseChange = new AddReversalSenseChange(reversalEntry.Id, sense.Id, null);
+        yield return new ChangeWithDependencies(addReversalSenseChange, [createReversalEntryChange, createSenseChange]);
+        yield return new ChangeWithDependencies(new RemoveReversalSenseChange(reversalEntry.Id, sense.Id), [addReversalSenseChange]);
+
         var setSenseOrderChange = new LcmCrdt.Changes.SetOrderChange<Sense>(sense.Id, 10);
         yield return new ChangeWithDependencies(setSenseOrderChange, [createSenseChange]);
+
+        var parentSense = new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "parent" } } };
+        var createParentSenseChange = new CreateSenseChange(parentSense, entry.Id);
+        yield return new ChangeWithDependencies(createParentSenseChange, [createEntryChange]);
+        yield return new ChangeWithDependencies(new SetSenseParentChange(sense.Id, parentSense.Id), [createSenseChange, createParentSenseChange]);
 
         var setExampleSentenceOrderChange = new LcmCrdt.Changes.SetOrderChange<ExampleSentence>(exampleSentence.Id, 10);
         yield return new ChangeWithDependencies(setExampleSentenceOrderChange, [createExampleSentenceChange]);
@@ -349,6 +438,7 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
                 Analysis = null
             });
         yield return new ChangeWithDependencies(editCustomViewChange, [createCustomViewChange]);
+        yield return new ChangeWithDependencies(new SetViewAssignmentChange(ViewAssignment.EveryoneId, customView.Id.ToString()), [createCustomViewChange]);
 
         var plugin = new Plugin
         {
@@ -404,5 +494,8 @@ public class UseChangesTests(MiniLcmApiFixture fixture) : IClassFixture<MiniLcmA
 
         var closeCommentThreadChange = new SetCommentThreadStatusChange(commentThread.Id, ThreadStatus.Closed, DateTimeOffset.UtcNow);
         yield return new ChangeWithDependencies(closeCommentThreadChange, [createCommentThreadChange]);
+
+        foreach (var change in GetMergeChanges()) yield return change;
+        yield return new ChangeWithDependencies(new SetReviewMarkChange(ReviewMark.IdFor(entry.Id), entry.Id, [Guid.NewGuid()]), [createEntryChange]);
     }
 }

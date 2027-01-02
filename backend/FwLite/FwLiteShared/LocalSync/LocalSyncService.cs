@@ -18,7 +18,6 @@ public record LocalSyncResult(IdentityComparison Comparison, SyncResults? SyncRe
 /// commits exchanged locally still have to reach Lexbox.
 /// </summary>
 public class LocalSyncService(
-    DataModel dataModel,
     ProjectIdentityService projectIdentityService,
     SyncResultsProcessor syncResultsProcessor)
 {
@@ -29,9 +28,11 @@ public class LocalSyncService(
         var comparison = ProjectIdentity.Compare(await projectIdentityService.GetIdentity(), remoteIdentity);
         if (comparison != IdentityComparison.Match) return new LocalSyncResult(comparison, null);
 
-        var syncResults = await dataModel.SyncWith(remote);
+        var syncResults = await syncResultsProcessor.SyncWith(remote);
         if (syncResults.IsSynced)
         {
+            syncResults = await syncResultsProcessor.RestoreLateParts(remote, syncResults, [.. syncResults.MissingFromLocal, .. syncResults.MissingFromRemote]);
+            syncResults = await syncResultsProcessor.TakeLateEditsAlong(remote, syncResults);
             await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
             await syncResultsProcessor.SendNotifications(syncResults);
         }
@@ -46,12 +47,9 @@ public class LocalSyncService(
     {
         if ((await projectIdentityService.GetIdentity()).RootCommitId is not null)
             throw new InvalidOperationException("Can only download into a project that has no commits yet");
-        var syncResults = await dataModel.SyncWith(remote);
-        if (syncResults.IsSynced)
-        {
-            await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
-            await syncResultsProcessor.SendNotifications(syncResults);
-        }
+        // Nobody has the project open yet, and finding out which entry every sense and example belongs to takes longer than the download
+        var syncResults = await syncResultsProcessor.SyncWith(remote, skipNotifications: true);
+        if (syncResults.IsSynced) await syncResultsProcessor.ApplyCommentReadStatus(syncResults);
         return syncResults;
     }
 }

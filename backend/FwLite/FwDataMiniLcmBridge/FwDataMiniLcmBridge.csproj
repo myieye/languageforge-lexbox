@@ -10,10 +10,13 @@
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
     <PackageReference Include="SIL.Core" />
     <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" Condition="$([MSBuild]::IsOsPlatform('Windows'))" />
-    <PackageReference Include="SIL.LCModel" />
+    <PackageReference Include="SIL.LCModel" GeneratePathProperty="true" />
     <PackageReference Include="structuremap.patched" />
     <PackageReference Include="System.Linq.Async" />
     <PackageReference Include="UUIDNext" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgSIL_LCModel)/contentFiles/Templates/GOLDEtic.xml" LogicalName="GOLDEtic.xml" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="FwDataMiniLcmBridge.Tests" />

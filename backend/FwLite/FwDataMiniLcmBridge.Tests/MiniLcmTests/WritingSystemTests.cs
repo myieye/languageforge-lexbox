@@ -1,3 +1,4 @@
+using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using MiniLcm.Models;
 
@@ -35,5 +36,24 @@ public class WritingSystemTests(ProjectLoaderFixture fixture) : WritingSystemTes
         // the input Font is intentionally dropped (see FwDataMiniLcmApi.CreateWritingSystem);
         // "Charis SIL" is liblcm's fallback for a fresh writing system with no <lang>.ldml template
         ws.Font.Should().Be("Charis SIL");
+    }
+
+    [Theory]
+    [InlineData("Unlisted", "Unlisted")]
+    [InlineData("qaa-x-nameless", "")]
+    public async Task CreateWritingSystem_DoesNotUseTheCodeAsAName(string name, string expected)
+    {
+        await Api.CreateWritingSystem(new()
+        {
+            Id = Guid.NewGuid(),
+            Type = WritingSystemType.Vernacular,
+            WsId = "qaa-x-nameless",
+            Name = name,
+            Abbreviation = "Unl",
+            Font = "",
+        });
+
+        var ws = ((FwDataMiniLcmApi)BaseApi).Cache.ServiceLocator.WritingSystems.CurrentVernacularWritingSystems.Last();
+        (ws.LanguageName ?? "").Should().Be(expected);
     }
 }

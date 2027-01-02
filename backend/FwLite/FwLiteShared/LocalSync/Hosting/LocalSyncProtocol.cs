@@ -16,6 +16,12 @@ public static class LocalSyncProtocol
     public const string HelloPath = "/api/local-sync/hello";
     /// <summary>The hosted project as it is now, for the joiner's identity check before each sync.</summary>
     public const string ProjectPath = "/api/local-sync/project";
+    /// <summary>
+    /// Pictures and recordings. Below it: <c>/{projectId}</c> lists the files the host has with their lengths;
+    /// <c>/{projectId}/{resourceId}</c> describes one (GET, <see cref="MediaFileInfo"/>) or takes a piece of it (PUT, answered
+    /// with <see cref="MediaReceived"/>); <c>.../piece</c> sends a piece. An older host has none of these and answers 404.
+    /// </summary>
+    public const string MediaPath = "/api/local-sync/media";
     public const string HealthPath = "/api/crdt/checkConnection";
 }
 
@@ -35,6 +41,12 @@ public record HostedProject(
     string[] WritingSystemIds);
 
 public record JoinResponse(Guid RequestId);
+
+/// <param name="Sha256">Lowercase hex, so that a file that was changed or cut off on the way is noticed.</param>
+public record MediaFileInfo(string FileName, long Length, string Sha256);
+
+/// <param name="Received">How much of the file the host has now, which is where to go on.</param>
+public record MediaReceived(long Received);
 
 public record Hello(string DisplayName, string AppVersion);
 

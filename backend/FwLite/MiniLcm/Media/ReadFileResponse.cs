@@ -40,6 +40,8 @@ public enum ReadFileResult
 {
     Success,
     NotFound,
+    /// <summary>The project has the file, but the device it was added on hasn't uploaded it yet.</summary>
+    NotUploaded,
     Offline,
     NotLoggedIn,
     NotSupported,

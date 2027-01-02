@@ -1,5 +1,6 @@
 using FwLiteShared.Services;
 using FwLiteShared.LocalSync;
+using LcmCrdt.Changes.Comments;
 using Microsoft.Extensions.DependencyInjection;
 using SIL.Harmony.Core;
 
@@ -84,6 +85,42 @@ public class LocalAuthorTests : IAsyncLifetime
         var edited = await _fixture.Api.EditUserComment(comment.Id, "after");
 
         edited.Text.Should().Be("after");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommentsWrittenAnonymouslyOnAnotherDeviceCannotBeChanged(bool signedIn)
+    {
+        var thread = await CreateThread();
+        var comment = new UserComment { Id = Guid.NewGuid(), CommentThreadId = thread.Id, Text = "theirs", AuthorId = "anonymous:other" };
+        await _fixture.DataModel.AddChange(Guid.NewGuid(), new CreateUserCommentChange(comment));
+        if (signedIn) await _fixture.GetService<CurrentProjectService>().UpdateLastUser("Real Person", "lexbox-user-1");
+
+        var edit = () => _fixture.Api.EditUserComment(comment.Id, "mine");
+        var delete = () => _fixture.Api.DeleteUserComment(comment.Id);
+
+        await edit.Should().ThrowAsync<UnauthorizedAccessException>();
+        await delete.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
+    public async Task AfterSigningIntoLexbox_TheCurrentAuthorIdsAreTheLexboxUserAndThisDevice()
+    {
+        var thread = await CreateThread();
+        await _fixture.GetService<CurrentProjectService>().UpdateLastUser("Real Person", "lexbox-user-1");
+
+        _fixture.GetService<CurrentAuthorService>().CurrentAuthorIds()
+            .Should().BeEquivalentTo(["lexbox-user-1", thread.AuthorId]);
+    }
+
+    [Fact]
+    public async Task WithoutALexboxUser_TheCurrentAuthorIdIsJustThisDevice()
+    {
+        var thread = await CreateThread();
+
+        _fixture.GetService<CurrentAuthorService>().CurrentAuthorIds()
+            .Should().BeEquivalentTo([thread.AuthorId]);
     }
 
     [Fact]

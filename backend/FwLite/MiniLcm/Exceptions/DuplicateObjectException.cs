@@ -9,4 +9,6 @@ public class DuplicateObjectException : Exception
     public DuplicateObjectException(string? message, Exception? innerException) : base(message, innerException)
     {
     }
+
+    public static DuplicateObjectException ForId(Guid id) => new($"Id {id} is already used by another object");
 }

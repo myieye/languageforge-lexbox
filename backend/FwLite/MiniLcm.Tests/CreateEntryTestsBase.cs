@@ -1,3 +1,4 @@
+using MiniLcm.Exceptions;
 using MiniLcm.Tests.AutoFakerHelpers;
 
 namespace MiniLcm.Tests;
@@ -180,6 +181,96 @@ public abstract class CreateEntryTestsBase : MiniLcmTestBase
         var entry = await Api.CreateEntry(new Entry { LexemeForm = { { "en", "test" } }, PublishIn = [] }, new CreateEntryOptions(AutoAddMainPublication: false));
 
         entry.PublishIn.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateEntry_RejectsIdOfExistingEntry()
+    {
+        var existing = await Api.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "existing" } },
+            Senses = [new Sense { Gloss = { { "en", "existing sense" } } }]
+        });
+
+        var act = () => Api.CreateEntry(new()
+        {
+            Id = existing.Id,
+            LexemeForm = { { "en", "new" } },
+            Senses = [new Sense { Id = Guid.NewGuid(), Gloss = { { "en", "new sense" } } }]
+        });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        var actual = await Api.GetEntry(existing.Id);
+        actual.Should().BeEquivalentTo(existing);
+    }
+
+    [Fact]
+    public async Task CreateEntry_RejectsSenseIdInUse()
+    {
+        var existing = await Api.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "existing" } },
+            Senses = [new Sense { Gloss = { { "en", "existing sense" } } }]
+        });
+        var newEntryId = Guid.NewGuid();
+
+        var act = () => Api.CreateEntry(new()
+        {
+            Id = newEntryId,
+            LexemeForm = { { "en", "new" } },
+            Senses = [new Sense { Id = existing.Senses[0].Id, Gloss = { { "en", "new sense" } } }]
+        });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetEntry(newEntryId)).Should().BeNull();
+        (await Api.GetEntry(existing.Id)).Should().BeEquivalentTo(existing);
+    }
+
+    [Fact]
+    public async Task CreateEntry_RejectsExampleSentenceIdInUse()
+    {
+        var existing = await Api.CreateEntry(new()
+        {
+            LexemeForm = { { "en", "existing" } },
+            Senses = [new Sense { ExampleSentences = [new ExampleSentence { Sentence = { { "en", new RichString("existing example", "en") } } }] }]
+        });
+        var newEntryId = Guid.NewGuid();
+
+        var act = () => Api.CreateEntry(new()
+        {
+            Id = newEntryId,
+            LexemeForm = { { "en", "new" } },
+            Senses = [new Sense
+            {
+                Id = Guid.NewGuid(),
+                ExampleSentences = [new ExampleSentence { Id = existing.Senses[0].ExampleSentences[0].Id }]
+            }]
+        });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetEntry(newEntryId)).Should().BeNull();
+        (await Api.GetEntry(existing.Id)).Should().BeEquivalentTo(existing);
+    }
+
+    [Fact]
+    public async Task CreateEntry_RejectsIdRepeatedWithinTheEntry()
+    {
+        var entryId = Guid.NewGuid();
+        var senseId = Guid.NewGuid();
+
+        var act = () => Api.CreateEntry(new()
+        {
+            Id = entryId,
+            LexemeForm = { { "en", "new" } },
+            Senses =
+            [
+                new Sense { Id = senseId, Gloss = { { "en", "first" } } },
+                new Sense { Id = senseId, Gloss = { { "en", "second" } } }
+            ]
+        });
+
+        await act.Should().ThrowAsync<DuplicateObjectException>();
+        (await Api.GetEntry(entryId)).Should().BeNull();
     }
 
     [Fact]

@@ -7,6 +7,7 @@
     IChangeContext,
     IChangeEntity,
     IComplexFormComponent,
+    IVariant,
     ICustomView,
     IEntry,
     IExampleSentence,
@@ -63,6 +64,10 @@
 
   const secondSense: ISense = {...sense, id: 'second-sense', gloss: {en: 'dance'}, partOfSpeechId: partsOfSpeech[0].id};
   const twoSenses: IEntry = {...other, senses: [other.senses[0], secondSense]};
+  const variantLink: IVariant = {
+    id: 'variant-link', variantEntryId: longHeadword.id, variantHeadword: 'variant', mainEntryId: twoSenses.id, mainSenseId: secondSense.id,
+    mainHeadword: 'dance', types: [{id: 'a32f1d1c-4832-46a2-9732-c2276d6547e8'}], hideMinorEntry: false, comment: {},
+  };
   const senseLink: IComplexFormComponent = {...link, componentSenseId: secondSense.id};
   const staleSenseLink: IComplexFormComponent = {...link, componentSenseId: 'removed-sense'};
 
@@ -84,7 +89,7 @@
     {title: 'Sense edit', changeName: 'Edit sense', entityType: 'Sense', before: sense, after: senseAfter, affected: [entry],
       info: {entry: nyumbaName, sense: {label: 'home'}}},
     {title: 'Sense edit, numbered', changeName: 'Edit sense', entityType: 'Sense', before: sense, after: senseAfter, affected: [entry],
-      info: {entry: nyumbaName, sense: {label: 'home', number: 2}}},
+      info: {entry: nyumbaName, sense: {label: 'home', number: '2'}}},
     {title: 'Sense create, long headword', changeName: 'Create sense', entityType: 'Sense', after: sense, affected: [longHeadword],
       info: {entry: {id: longHeadword.id, headword: longHeadword.lexemeForm.seh, homographNumber: 0}}},
     {title: 'Sense reorder', changeName: 'Reorder sense', entityType: 'Sense', before: sense, after: movedSense, affected: [entry],
@@ -92,7 +97,7 @@
     {title: 'Example edit', changeName: 'Edit example sentence', entityType: 'ExampleSentence', before: example, after: exampleAfter, affected: [entry],
       info: {entry: nyumbaName, sense: {label: 'house'}, target: {text: 'Nyumba yanga ndi...', homographNumber: 0}}},
     {title: 'Example edit, numbered sense', changeName: 'Edit example sentence', entityType: 'ExampleSentence', before: example, after: exampleAfter, affected: [entry],
-      info: {entry: nyumbaName, sense: {label: 'house', number: 2}}},
+      info: {entry: nyumbaName, sense: {label: 'house', number: '2'}}},
     {title: 'Example edit, unresolved subject', changeName: 'Edit example sentence', entityType: 'ExampleSentence', before: example, after: exampleAfter, affected: [entry]},
     {title: 'Example reorder', changeName: 'Reorder example sentence', entityType: 'ExampleSentence', before: example, after: {...example, order: 2} as IExampleSentence,
       affected: [entry], $type: 'SetOrderChange:ExampleSentence', info: {entry: nyumbaName, sense: {label: 'house'}}},
@@ -102,8 +107,16 @@
     {title: 'Component added, sense deleted since', changeName: 'Add component', entityType: 'ComplexFormComponent', after: staleSenseLink, affected: [longHeadword, twoSenses]},
     {title: 'Component added, complex form deleted since', changeName: 'Add component', entityType: 'ComplexFormComponent', after: senseLink,
       affected: [{...longHeadword, deletedAt: '2026-10-02T10:00:00Z'}, twoSenses]},
+    {title: 'Component whose sense is in the complex form itself now', changeName: 'Add component', entityType: 'ComplexFormComponent',
+      after: {...senseLink, complexFormEntryId: twoSenses.id}, affected: [twoSenses]},
     {title: 'Component removed', changeName: 'Delete component', entityType: 'ComplexFormComponent', before: link, after: {...link, deletedAt: '2026-10-02T10:00:00Z'},
       affected: [longHeadword, other]},
+    {title: 'Variant added', changeName: 'Add variant', entityType: 'Variant', after: variantLink, affected: [longHeadword, twoSenses]},
+    {title: 'Variant type changed', changeName: 'Add variant type', entityType: 'Variant', before: {...variantLink, types: []} as IVariant, after: variantLink, affected: [longHeadword, twoSenses]},
+    {title: 'Variant comment changed', changeName: 'Edit variant', entityType: 'Variant', before: variantLink, after: {...variantLink, hideMinorEntry: true} as IVariant, affected: [longHeadword, twoSenses]},
+    {title: 'Variant removed', changeName: 'Delete variant', entityType: 'Variant', before: variantLink, after: {...variantLink, deletedAt: '2026-10-02T10:00:00Z'}, affected: [longHeadword, twoSenses]},
+    {title: 'Variant of a sense that is in the variant itself now', changeName: 'Add variant', entityType: 'Variant',
+      after: {...variantLink, variantEntryId: twoSenses.id}, affected: [twoSenses]},
     {title: 'Component reorder', changeName: 'Reorder component', entityType: 'ComplexFormComponent', before: link, after: {...link, order: 2} as IComplexFormComponent,
       affected: [longHeadword, other], $type: 'SetOrderChange:ComplexFormComponent'},
     {title: 'Part of speech edit', changeName: 'Edit part of speech', entityType: 'PartOfSpeech', before: posBefore, after: posAfter},
@@ -161,7 +174,7 @@
 <Story name="Entry actions open"
   play={async ({canvasElement}) => {
     await userEvent.click(await within(canvasElement).findByRole('button', {name: /^More options for /}));
-    const item = await within(document.body).findByRole('menuitem', {name: /^Go to (Entry|Word): /});
+    const item = await within(document.body).findByRole('menuitem', {name: /^Go to (entry|word): /});
     await waitFor(() => expect(item).toBeVisible());
   }}>
   {#snippet template()}
@@ -209,6 +222,26 @@
       <div class="max-w-3xl border rounded p-4">
         <ActivityItemChangePreview context={context(examples[indexOf('Component added, sense-specific')])} change={change(examples[indexOf('Component added, sense-specific')])} />
       </div>
+    </Router>
+  {/snippet}
+</Story>
+
+<Story name="Marked as reviewed"
+  play={async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Marked as reviewed')).toBeVisible();
+    await expect(canvas.getByText('Removed the reviewed mark')).toBeVisible();
+    await expect(canvasElement).not.toHaveTextContent('entryId');
+  }}>
+  {#snippet template()}
+    {@const {affectedEntries} = context(examples[indexOf('Component added, sense-specific')])}
+    <Router>
+      {#each [[], undefined] as seen (seen)}
+        {@const mark = {id: 'mark', entryId: affectedEntries[0].id, seen, commitId: 'commit', reviewedAt: '2026-05-04T12:00:00Z'} as IObjectWithId}
+        <div class="max-w-3xl border rounded p-4">
+          <ActivityItemChangePreview context={{...context(examples[0]), entityType: 'ReviewMark', changeName: 'Reviewed mark', affectedEntries: affectedEntries.slice(0, 1), snapshot: mark, previousSnapshot: undefined}} />
+        </div>
+      {/each}
     </Router>
   {/snippet}
 </Story>

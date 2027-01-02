@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import http from 'node:http';
 import type {AddressInfo} from 'node:net';
-import {expect, type Download, type Page} from '@playwright/test';
+import {expect, type Download, type Locator, type Page} from '@playwright/test';
 import {DemoProjectPage} from '../demo-project.page';
 import {STORAGE_KEY as RELEASE_CHANNEL_KEY} from '../../../src/lib/feature-flags/feature-flags';
 
@@ -56,6 +56,18 @@ export async function addPluginViaStudio(page: Page, html: string) {
 
 export function projectCard(page: Page, name: string) {
   return page.getByTestId('project-plugin-card').filter({hasText: name});
+}
+
+/**
+ * Clicks something in a running plugin. For about one frame after a dialog over it has closed, Chromium still gives
+ * clicks to the app instead of the plugin, and the click is lost. So first wait until the plugin sees the mouse.
+ */
+export async function clickInPlugin(target: Locator) {
+  await expect(async () => {
+    await target.hover({timeout: 2000});
+    expect(await target.evaluate(element => element.matches(':hover'))).toBe(true);
+  }).toPass({timeout: 10_000});
+  await target.click();
 }
 
 export interface RequestSink {

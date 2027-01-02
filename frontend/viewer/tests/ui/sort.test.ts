@@ -23,7 +23,7 @@ test.describe('Sort by writing system', () => {
 
     // The sort menu no longer lists writing systems (that moved to its own pill).
     await sortTrigger().click();
-    await expect(page.getByRole('menuitem', {name: 'Headword'}).first()).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: 'Word'}).first()).toBeVisible();
     await expect(page.getByRole('menuitem', {name: 'Chichewa'})).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -206,10 +206,10 @@ test.describe('New entry from a search', () => {
     const {page} = projectPage;
     await useCustomView('Chichewa components', ['ny'], ['lexemeForm', 'components']);
     await projectPage.entriesList.entryRows.first().click();
-    await page.getByRole('button', {name: 'Component'}).click();
+    await page.getByRole('button', {name: 'Link a component'}).click();
     const picker = page.getByRole('dialog');
     await picker.getByPlaceholder(/Find/).fill('qtxnothing');
-    await picker.getByRole('button', {name: 'Add new word'}).click();
+    await picker.getByRole('button', {name: 'New word'}).click();
     await expect(lexemeFormInput('ny')).toHaveValue('qtxnothing');
   });
 });

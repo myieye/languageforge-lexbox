@@ -1,0 +1,21 @@
+import {go,step,wait,shot,toasts,S,all,word,diff,act,field,dlg,pid,restart} from './lib.mjs';
+// reviewer: comment on a meaning, delete, restore, older version, undo; with a second window typing in the same word
+const P=5811,C='sena-3';let b=await all(P,'Harmony',C);
+const D=async l=>{const n=await all(P,'Harmony',C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,500));b=n;return n};
+const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,900);
+const w=Object.keys(b).find(i=>word(b[i])===process.argv[2]);
+const open=async p=>{await p.goto(`http://localhost:${P}/project/${C}/browse?entryId=${w}&entryOpen=true`);await p.locator('[data-field-id="lexemeForm"]').first().waitFor();await wait(900)};
+const p=await go(P,'/');await open(p);const k=p.keyboard;const e2=await p.c.newPage();e2.setDefaultTimeout(12000);await open(e2);
+const menu=async(p,re)=>{await p.locator('header button:has(.i-mdi-dots-vertical)').first().click();await wait(400);await p.getByRole('menuitem',{name:re}).click();await wait(1000)};
+const g=(pg,n=0)=>pg.locator('[data-field-id="gloss"]').nth(n).locator('input').nth(1), df=(pg,n=0)=>pg.locator('[data-field-id="definition"]').nth(n).locator('[contenteditable=true]').first();
+const ty=async(pg,l,s,leave=true)=>{await l.click();await pg.keyboard.press('End');await pg.keyboard.type(s,{delay:20});if(leave){await pg.keyboard.press('Tab');await wait(700)}};
+await step(p,'b comment',async()=>{await p.getByRole('button',{name:/Comment on meaning 1|Comments on meaning 1/i}).first().click();await wait(900);await k.type('Is this right?');await ty(e2,g(e2),' x1');await k.type(' second line');await shot(p,'b_c0');await k.press('Control+Enter');await wait(1200);const nm=p.getByRole('dialog').filter({hasText:'Your name'});if(await nm.count()){await nm.getByRole('textbox').fill('Rita Reviewer');await k.press('Enter');await wait(1200)}await shot(p,'b_c1');return [await toasts(p),await e2.getByRole('button',{name:/omment/}).evaluateAll(x=>x.map(e=>e.getAttribute('aria-label')))]});await D('comment + x1');
+await step(p,'b 3 edits',async()=>{for(const s of [' v1',' v2',' v3'])await ty(p,g(p),s);await ty(e2,df(e2),' other def')});await D('v1-3');
+await step(p,'b older version while other types',async()=>{await p.getByRole('button',{name:/History of Meaning 1/i}).click();await wait(1500);await shot(p,'b_h');const l=await T(dlg(p));await ty(e2,g(e2,0),' late',false);const rows=dlg(p).getByText(/Gloss/);const n=await rows.count();await rows.nth(2).click();await wait(900);await shot(p,'b_h2');await dlg(p).getByRole('button',{name:/Restore this version/}).click();await wait(900);const q=await T(p.getByRole('dialog').or(p.getByRole('alertdialog')).last());await shot(p,'b_h3');await dlg(p).getByRole('button',{name:/^\W*Restore$/}).click();await wait(1500);return [l,n,q,await toasts(p)]});await D('older restored');
+await step(e2,'b other leaves the field',async()=>{await e2.keyboard.press('Tab');await wait(1200);return [await toasts(e2),await g(e2).inputValue(),await g(p).inputValue()]});await D('late left');
+await k.press('Escape');await k.press('Escape');await wait(400);
+await step(p,'b delete while other types',async()=>{await ty(e2,g(e2),' typing',false);await menu(p,/Delete word/);await p.getByRole('alertdialog').getByRole('button',{name:/Delete/}).click();await wait(1500);await shot(e2,'b_del2');return [await toasts(p),await toasts(e2),(await T(e2.locator('header').last()))]});await D('deleted');
+await step(e2,'b other restores from its window',async()=>{await e2.getByRole('button',{name:/Restore/}).first().click();await wait(2000);await shot(e2,'b_rest');return [await toasts(e2),await g(e2).inputValue()]});await D('restored');
+await step(e2,'b other goes on',async()=>{await ty(e2,g(e2),' on');return g(e2).inputValue()});await D('typed on');
+await step(p,'b deleted words page',async()=>{await p.goto(`http://localhost:${P}/project/${C}/activity`);await wait(2500);await shot(p,'b_act');return T(p.locator('main').last())});
+await p.b.close();

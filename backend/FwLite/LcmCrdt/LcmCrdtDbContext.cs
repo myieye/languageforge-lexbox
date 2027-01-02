@@ -5,6 +5,8 @@ using LcmCrdt.Data;
 using LcmCrdt.FullTextSearch;
 using SIL.Harmony;
 using SIL.Harmony.Db;
+using SIL.Harmony.Changes;
+using SIL.Harmony.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Options;
@@ -23,6 +25,9 @@ public class LcmCrdtDbContext(
         .OrderBy(ws => ws.Order).ThenBy(ws => ws.Id);
     public IQueryable<Entry> Entries => Set<Entry>().AsNoTracking();
     public IQueryable<ComplexFormComponent> ComplexFormComponents => Set<ComplexFormComponent>().AsNoTracking();
+    public IQueryable<Variant> Variants => Set<Variant>().AsNoTracking();
+    public IQueryable<VariantType> VariantTypes => Set<VariantType>().AsNoTracking();
+    public IQueryable<CustomFieldDefinition> CustomFieldDefinitions => Set<CustomFieldDefinition>().AsNoTracking();
     public IQueryable<ComplexFormType> ComplexFormTypes => Set<ComplexFormType>().AsNoTracking();
     public IQueryable<MorphType> MorphTypes => Set<MorphType>().AsNoTracking();
     public IQueryable<Sense> Senses => Set<Sense>().AsNoTracking();
@@ -31,9 +36,13 @@ public class LcmCrdtDbContext(
     public IQueryable<PartOfSpeech> PartsOfSpeech => Set<PartOfSpeech>().AsNoTracking();
     public IQueryable<Publication> Publications => Set<Publication>().AsNoTracking();
     public IQueryable<CustomView> CustomViews => Set<CustomView>().AsNoTracking();
+    public IQueryable<ViewAssignment> ViewAssignments => Set<ViewAssignment>().AsNoTracking();
     public IQueryable<Plugin> Plugins => Set<Plugin>().AsNoTracking();
+    public IQueryable<ReversalEntry> ReversalEntries => Set<ReversalEntry>().AsNoTracking();
+    public IQueryable<ReversalEntrySense> ReversalEntrySenses => Set<ReversalEntrySense>().AsNoTracking();
     public IQueryable<CommentThread> CommentThreads => Set<CommentThread>().AsNoTracking();
     public IQueryable<UserComment> UserComments => Set<UserComment>().AsNoTracking();
+    public IQueryable<ReviewMark> ReviewMarks => Set<ReviewMark>().AsNoTracking();
     public DbSet<UnreadComment> UnreadComments => Set<UnreadComment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -49,6 +58,10 @@ public class LcmCrdtDbContext(
         var entrySearchModel = modelBuilder.Entity<EntrySearchRecord>();
         entrySearchModel.ToTable(nameof(EntrySearchRecord), tb => tb.ExcludeFromMigrations());
 
+        var reversalEntrySenseModel = modelBuilder.Entity<ReversalEntrySense>();
+        reversalEntrySenseModel.ToTable(nameof(ReversalEntrySense), tb => tb.ExcludeFromMigrations());
+        reversalEntrySenseModel.HasKey(r => new { r.SenseId, r.ReversalEntryId });
+
         var morphTypeModel = modelBuilder.Entity<MorphType>();
         morphTypeModel.HasIndex(m => m.Kind).IsUnique();
 
@@ -56,8 +69,22 @@ public class LcmCrdtDbContext(
         unreadCommentModel.HasKey(c => c.CommentId);
         unreadCommentModel.HasIndex(c => c.CommentThreadId);
 
+        //ReviewQueries looks changes up by what they changed, and deleted senses, examples and components by their entry
+        modelBuilder.Entity<ChangeEntity<IChange>>().HasIndex(c => c.EntityId);
+        modelBuilder.Entity<ObjectSnapshot>().HasIndex(s => s.TypeName).HasFilter("EntityIsDeleted");
+
         var senseModel = modelBuilder.Entity<Sense>();
         senseModel.Property(s => s.Pictures).HasColumnType("jsonb").HasDefaultValueSql("'[]'");
+
+        ConfigureCustomFields<Entry>();
+        ConfigureCustomFields<Sense>();
+        ConfigureCustomFields<ExampleSentence>();
+
+        void ConfigureCustomFields<T>() where T : class, IHasCustomFields
+        {
+            // Null is only for objects on their way in, see MiniLcmCrdtAdapter
+            modelBuilder.Entity<T>().Property(e => e.CustomFields).IsRequired().HasDefaultValueSql("'{}'");
+        }
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -71,6 +98,9 @@ public class LcmCrdtDbContext(
         builder.Properties<RichMultiString>()
             .HaveColumnType("jsonb")
             .HaveConversion<RichMultiStringDbConverter>();
+        builder.Properties<CustomFieldValues>()
+            .HaveColumnType("jsonb")
+            .HaveConversion<CustomFieldValuesDbConverter>();
         builder.Properties<WritingSystemId>()
             .HaveConversion<WritingSystemIdConverter>();
         builder.Properties<DateTimeOffset>()
@@ -105,6 +135,10 @@ public class LcmCrdtDbContext(
     private class RichMultiStringDbConverter() : ValueConverter<RichMultiString, string>(
         mul => JsonSerializer.Serialize(mul, (JsonSerializerOptions?)null),
         json => JsonSerializer.Deserialize<RichMultiString>(json, (JsonSerializerOptions?)null) ?? new());
+
+    private class CustomFieldValuesDbConverter() : ValueConverter<CustomFieldValues, string>(
+        values => JsonSerializer.Serialize(values, (JsonSerializerOptions?)null),
+        json => JsonSerializer.Deserialize<CustomFieldValues>(json, (JsonSerializerOptions?)null) ?? new());
 
     private class WritingSystemIdConverter() : ValueConverter<WritingSystemId, string>(
         id => id.Code,

@@ -1,0 +1,15 @@
+Planted: sync puts the files of new pictures in the wrong folder, and makes a second record of a file that the project already has.
+Test: FullyQualifiedName~SameEditTests.Picture_Added
+Finding: DiffersFromFlex: CmFile.(extra)
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -2024,7 +2024,7 @@
+         var fullPath = mediaAdapter.PathFromMediaUri(mediaUri, Cache);
+         if (fullPath is null) return;
+         // Passing 0 as writing system to UpdatePicture means "don't update caption, only file"
+-        lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalPictures, 0);
++        lcmPicture.UpdatePicture(fullPath, null, CmFolderTags.LocalMedia, 0);
+     }
+ 
+     public Task<Picture> CreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? between = null)

@@ -28,14 +28,17 @@ public class MiniLcmImport(
         try
         {
             using var fwDataApi = fwDataFactory.GetFwDataMiniLcmApi(fwDataProject, false);
+            fwDataApi.ReadCustomFieldValues = true;
             var harmonyProject = await crdtProjectsService.CreateProject(new(fwDataProject.Name,
                 CrdtProjectsService.SanitizeProjectCode(fwDataProject.Name),
                 FwProjectId: fwDataApi.ProjectId,
                 AfterCreate: async (provider, _) =>
                 {
-                    var crdtApi = validationWrapperFactory.Create(provider.GetRequiredService<IMiniLcmApi>());
+                    var crdtApi = validationWrapperFactory.CreateForSync(provider.GetRequiredService<IMiniLcmApi>());
                     await ImportProject(crdtApi, fwDataApi, fwDataApi.EntryCount);
-                }));
+                    await ((CrdtMiniLcmApi)provider.GetRequiredService<IMiniLcmApi>()).CopySenseParents(fwDataApi.GetSenseParents());
+                },
+                HideUntilFinished: true));
             var timeSpent = Stopwatch.GetElapsedTime(startTime);
             logger.LogInformation("Import of {ProjectName} complete, took {TimeSpend}",
                 fwDataProject.Name,

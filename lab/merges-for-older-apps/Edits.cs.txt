@@ -1,0 +1,89 @@
+using LcmCrdt;
+using LcmCrdt.Changes;
+using Microsoft.Extensions.DependencyInjection;
+using MiniLcm;
+using MiniLcm.Models;
+using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+#if NEW
+using LcmCrdt.Harmony;
+#endif
+
+/// Each edit is written through the API that the screens use. Every typed text holds the tag, so that it can be looked for later
+class Edits(IMiniLcmApi api, IServiceProvider s, Dictionary<string, Guid> ids, string tag)
+{
+    Guid I(string name) => ids.TryGetValue(name, out var id) ? id : throw new Exception("no id for " + name);
+    RichString R(string text) => new($"{tag} {text}", "en");
+    async Task<Guid> OwnerOf(string sense) => (await api.GetSense(I(sense)))?.EntryId ?? throw new Exception(sense + " is gone");
+    async Task<Entry> E(string word) => await api.GetEntry(I(word)) ?? throw new Exception(word + " is gone");
+    static Guid Made(string name) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(name)));
+
+    public async Task Do(string name)
+    {
+        var (what, a) = (name.Split(' ')[0], name.Split(' ')[1..]);
+        switch (what)
+        {
+            // what every version can write
+            case "note": await api.UpdateEntry(I(a[0]), new UpdateObjectInput<Entry>().Set(e => e.Note["en"], R("note"))); break;
+            case "litmeaning": await api.UpdateEntry(I(a[0]), new UpdateObjectInput<Entry>().Set(e => e.LiteralMeaning["en"], R("literal"))); break;
+            case "citation": await api.UpdateEntry(I(a[0]), new UpdateObjectInput<Entry>().Set(e => e.CitationForm["seh"], $"{tag} citation")); break;
+            case "lexeme": { var before = await E(a[0]); var after = before.Copy(); after.LexemeForm["seh"] = $"{tag} lexeme"; await api.UpdateEntry(before, after, api); break; }
+            case "gloss": await api.UpdateSense(await OwnerOf(a[0]), I(a[0]), new UpdateObjectInput<Sense>().Set(x => x.Gloss["en"], $"{tag} gloss")); break;
+            case "definition": await api.UpdateSense(await OwnerOf(a[0]), I(a[0]), new UpdateObjectInput<Sense>().Set(x => x.Definition["en"], R("definition"))); break;
+            case "example": { var x = (await api.GetSense(I(a[0])))!; await api.UpdateExampleSentence(x.EntryId, x.Id, x.ExampleSentences[0].Id, new UpdateObjectInput<ExampleSentence>().Set(e => e.Sentence["seh"], new RichString($"{tag} example", "seh"))); break; }
+            case "newexample": await api.CreateExampleSentence(await OwnerOf(a[0]), I(a[0]), new ExampleSentence { Id = Made(tag + name), Sentence = { ["seh"] = new RichString($"{tag} new example", "seh") }, Reference = R("reference") }); break;
+            case "newsense": await api.CreateSense(I(a[0]), new Sense { Id = Made(tag + name), Gloss = { ["en"] = $"{tag} new meaning" } }); break;
+            case "newword": await api.CreateEntry(new Entry { Id = Made(tag + name), LexemeForm = { ["seh"] = $"{tag} {a[0]}" }, Senses = [new Sense { Id = Made(tag + name + "s"), Gloss = { ["en"] = $"{tag} {a[0]} gloss" } }] }); break;
+            case "delword": await api.DeleteEntry(I(a[0])); break;
+            case "delsense": await api.DeleteSense(await OwnerOf(a[0]), I(a[0])); break;
+            case "movesense": await api.MoveSense(I(a[1]), I(a[0]), new BetweenPosition(null, null), MoveKind.Reparent); break;
+            case "reorder": { var e = await E(a[0]); await api.MoveSense(e.Id, e.Senses[^1].Id, new BetweenPosition(null, e.Senses[0].Id)); break; }
+            case "pos": await api.SetSensePartOfSpeech(I(a[0]), I(a[1])); break;
+            case "posname": await api.UpdatePartOfSpeech(I(a[0]), new UpdateObjectInput<PartOfSpeech>().Set(p => p.Name["en"], $"{tag} pos name")); break;
+            case "delpos": await api.DeletePartOfSpeech(I(a[0])); break;
+            case "domain": { var d = (await api.GetSemanticDomain(I(a[1])))!; await api.AddSemanticDomainToSense(I(a[0]), d); break; }
+            case "component": { var (f, c) = (await E(a[0]), await E(a[1])); await api.CreateComplexFormComponent(a.Length > 2 ? ComplexFormComponent.FromEntries(f, c, I(a[2])) : ComplexFormComponent.FromEntries(f, c)); break; }
+            case "delcomponent": { var e = await E(a[0]); await api.DeleteComplexFormComponent(e.Components.First(c => c.ComponentEntryId == I(a[1]))); break; }
+            case "dellink": { var id = Guid.Parse(a[0]); var e = await E("w4"); await api.DeleteComplexFormComponent(e.Components.First(c => c.Id == id)); break; }
+            case "comment": await api.CreateCommentThread(new CommentThread { Id = Made(tag + name), SubjectId = I(a[1]), SubjectType = Enum.Parse<SubjectType>(a[0]), AuthorName = tag }, new UserComment { Id = Made(tag + name + "c"), Text = $"{tag} comment" }); break;
+            case "reply": await api.AddUserComment(Made(a[0] + "comment " + a[1] + " " + a[2]), new UserComment { Id = Made(tag + name), Text = $"{tag} reply" }); break;
+            case "view": await api.CreateCustomView(new CustomView { Id = Made("view" + a[0]), Name = $"{tag} view", EntryFields = [new() { FieldId = "lexemeForm" }, new() { FieldId = "note" }], SenseFields = [new() { FieldId = "gloss" }], ExampleFields = [] }); break;
+            case "viewname": { var v = (await api.GetCustomView(Made("view" + a[0])))!; var after = v.Copy(); after.Name = $"{tag} view renamed"; await api.UpdateCustomView(after); break; }
+#if NEW
+            case "readonlyview": await api.CreateCustomView(new CustomView { Id = Made("view" + a[0]), Name = $"{tag} view", EntryFields = [new() { FieldId = "lexemeForm", IsReadOnly = true }, new() { FieldId = "note" }, new() { FieldId = "custom-" + I("cf:Elder") }], SenseFields = [new() { FieldId = "gloss", IsReadOnly = true }], ExampleFields = [] }); break;
+            case "defaultview": await api.SetDefaultView(a[0] == "none" ? null : Made("view" + a[0]).ToString()); break;
+            case "customfield": await Write(new CreateCustomFieldDefinitionChange(Made("field"), "LexEntry", "String", "Obn", $"{tag} field", null, -1, null, null, true)); break;
+            case "editfield": await Write(new EditCustomFieldDefinitionChange(I(a[0]), label: $"{tag} label")); break;
+            case "delfield": await Write(new SIL.Harmony.Changes.DeleteChange<CustomFieldDefinition>(I(a[0]))); break;
+            case "customtext": await Write(new SetCustomFieldTextChange<Entry>(I(a[0]), I("cf:Elder"), "en", R("elder")), new SetCustomFieldTextChange<Sense>(I(a[1]), I("cf:Usage tips"), "en", new RichString($"{tag} tip", "en"))); break;
+            case "customexample": { var x = (await api.GetSense(I(a[0])))!; await Write(new SetCustomFieldTextChange<ExampleSentence>(x.ExampleSentences[0].Id, I("cf:Checked by"), "en", R("checker"))); break; }
+            case "varianttype": await api.CreateVariantType(new VariantType { Id = Made("vt"), Name = new() { ["en"] = $"{tag} variant type" } }); break;
+            case "varianttypename": await api.UpdateVariantType(I(a[0]), new UpdateObjectInput<VariantType>().Set(t => t.Name["en"], $"{tag} type name")); break;
+            case "delvarianttype": await api.DeleteVariantType(I(a[0])); break;
+            case "variant": { var v = a.Length > 2 ? Variant.FromEntries(await E(a[0]), await E(a[1]), I(a[2])) : Variant.FromEntries(await E(a[0]), await E(a[1])); v.Id = Made("variant" + a[0]); v.Types = [new VariantTypeRef { Id = I("vt:1") }]; v.Comment["en"] = R("variant comment"); await api.CreateVariant(v); break; }
+            case "editvariant": { var v = (await E(a[0])).VariantOf[0]; var after = v.Copy(); after.Comment["en"] = R("variant comment edited"); after.HideMinorEntry = true; await api.UpdateVariant(v, after); await api.AddVariantType(v, I("vt:2")); await api.RemoveVariantType(v, I("vt:0")); break; }
+            case "delvariant": await api.DeleteVariant((await E(a[0])).VariantOf[0]); break;
+            case "merge": { var (from, into) = (await E(a[0]), await E(a[1])); var result = into.Copy(); result.CitationForm["seh"] = $"{tag} merged citation"; await api.MergeEntries(from, into, result, a.Length > 2 ? new Dictionary<Guid, Guid> { [I(a[2])] = I(a[3]) } : null); break; }
+            case "undomerge": await api.UndoMergeEntries(I(a[0])); break;
+            case "reversal": await api.CreateReversalEntries([new ReversalEntry { Id = Made(tag + "rev"), WritingSystem = "en", Form = { ["en"] = $"{tag} reversal" }, SenseIds = [I(a[0])] }]); break;
+            case "editreversal": { var r = (await api.GetReversalEntry(I(a[0])))!; var after = r.Copy(); after.Form["en"] = $"{tag} reversal form"; after.SenseIds = [.. r.SenseIds.Skip(1), I(a[1])]; after.ParentId = I(a[2]); await api.UpdateReversalEntries([(r, after)]); break; }
+            case "delreversal": await api.DeleteReversalEntries([I(a[0])]); break;
+            case "reviewed": { var seen = (await s.GetRequiredService<LcmCrdt.MiniLcmImp.CrdtReviewApi>().GetEntryWithReview(I(a[0])))!; await api.MarkReviewed([new CheckedEntry(I(a[0]), [])]); break; }
+            case "unreviewed": await api.RemoveReviewMark(I(a[0])); break;
+            case "subsense": await Write(new SetSenseParentChange(I(a[0]), a.Length > 1 ? I(a[1]) : null)); break;
+            case "wholeword":
+            {
+                var before = await E(a[0]); var after = before.Copy();
+                after.LiteralMeaning["en"] = R("whole literal"); after.Senses[0].Gloss["fr"] = $"{tag} whole gloss"; after.Senses[0].ExampleSentences[0].Sentence["seh"] = new RichString($"{tag} whole example", "seh");
+                after.Senses.Add(new Sense { Id = Made(tag + name), Gloss = { ["en"] = $"{tag} whole new meaning" } });
+                await api.UpdateEntry(before, after, api); break;
+            }
+            case "wordlist": await api.BulkCreateEntries(Enumerable.Range(0, 5).Select(i => new Entry { Id = Made(tag + i), LexemeForm = { ["seh"] = $"{tag} list {i}" }, Senses = [new Sense { Id = Made(tag + "s" + i), Gloss = { ["en"] = $"{tag} list gloss {i}" } }] }).ToAsyncEnumerable()); break;
+#endif
+            default: throw new ArgumentException(name);
+        }
+    }
+#if NEW
+    Task Write(params SIL.Harmony.Changes.IChange[] changes) => s.GetRequiredService<HarmonyChangeWriter>().AddCommit(changes);
+#endif
+}

@@ -8,6 +8,8 @@
     label?: string;
     /** Muted text after the label, read as the checkbox's description */
     hint?: string;
+    /** Show a long label on several lines instead of cutting it off */
+    wrap?: boolean;
   } & WithoutChildrenOrChild<CheckboxPrimitive.RootProps>;
 
   let {
@@ -15,6 +17,7 @@
     class: className,
     label,
     hint,
+    wrap = false,
     checked = $bindable(false),
     indeterminate = $bindable(false),
     ...restProps
@@ -49,7 +52,7 @@
         >{label} <span id={hintId} aria-hidden="true" class="ms-1 text-xs text-muted-foreground">{hint}</span></span
       >
     {:else}
-      <span class="min-w-0 flex-1 text-sm truncate">{label}</span>
+      <span class={cn('min-w-0 flex-1 text-sm', !wrap && 'truncate')}>{label}</span>
     {/if}
   </Label>
 {:else}

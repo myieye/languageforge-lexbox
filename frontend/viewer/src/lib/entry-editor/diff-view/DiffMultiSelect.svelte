@@ -50,7 +50,7 @@
 <DiffShell class="flex-wrap items-center gap-1">
   {#each items as {item, state} (idSelector(item))}
     <Badge class="text-sm {stateClass[state]}">
-      {#if state !== 'kept'}<DiffMarker {state} />{/if}{label(item)}
+      {#if state !== 'kept'}<DiffMarker {state} />{/if}<bdi>{label(item)}</bdi>
     </Badge>
   {:else}
     <span class={diffEmpty}>&nbsp;</span>

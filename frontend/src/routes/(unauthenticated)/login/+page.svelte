@@ -4,7 +4,7 @@
   import t from '$lib/i18n';
   import {PageTitle} from '$lib/layout';
   import {login, logout, preloadZxcvbn} from '$lib/user';
-  import {parseReturnUrl} from '$lib/util/returnUrl';
+  import {parseReturnUrl, returnUrlQuery} from '$lib/util/returnUrl';
   import {onMount} from 'svelte';
   import Markdown from 'svelte-exmarkdown';
   import flexLogo from '$lib/assets/flex-logo.png';
@@ -110,7 +110,7 @@
             {badCredentials ? $t('login.button_login_again') : $t('login.button_login')}
           </SubmitButton>
 
-          <a class="btn btn-primary" href={resolve('/register')}>{$t('register.title')}</a>
+          <a class="btn btn-primary" href={resolve(`/register${returnUrlQuery(returnUrl)}`)}>{$t('register.title')}</a>
         </Form>
         <div class="divider lowercase">{$t('common.or')}</div>
         <SigninWithGoogleButton href={`/api/login/google?redirectTo=${encodeURIComponent(returnUrl)}`}/>

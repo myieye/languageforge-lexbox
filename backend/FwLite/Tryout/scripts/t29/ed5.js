@@ -1,0 +1,5 @@
+const p=A,k=p.keyboard;
+const D=async l=>{await wait(2800);log('DB '+l+'\n'+sh('./base.sh A kamusi'))};
+await step(p,'d2 save allo',async()=>{await k.type('jiwe-ni');await p.getByRole('dialog').getByRole('textbox').nth(1).click();await k.type('حجار');await p.getByRole('dialog').getByRole('button',{name:/^Add allomorph/}).click();await wait(900);log(await p.locator('[data-field-id=allomorphs]').first().innerText())});await D('allomorph');
+await step(p,'d3 morphtype affix',async()=>{const m=p.locator('[data-field-id=morphType]').first();await m.getByRole('combobox').or(m.locator('button')).first().click();await wait(500);log((await p.getByRole('option').allInnerTexts()).join(','));await p.getByRole('option',{name:/^suffix$/i}).click();await wait(1000);await shot(p,'d3');log(await toasts(p),await p.getByRole('alertdialog').allInnerTexts())});await D('morph type suffix');
+await step(p,'d4 back to stem',async()=>{const m=p.locator('[data-field-id=morphType]').first();await m.getByRole('combobox').or(m.locator('button')).first().click();await wait(500);await p.getByRole('option',{name:/^stem$/i}).click();await wait(1000);});await D('morph type stem');

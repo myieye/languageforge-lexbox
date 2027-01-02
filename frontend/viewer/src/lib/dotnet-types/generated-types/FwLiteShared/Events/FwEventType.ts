@@ -6,12 +6,18 @@
 export enum FwEventType {
 	EntriesChanged = "EntriesChanged",
 	CommentsChanged = "CommentsChanged",
+	PartsOfSpeechChanged = "PartsOfSpeechChanged",
+	CustomFieldsChanged = "CustomFieldsChanged",
 	AuthenticationChanged = "AuthenticationChanged",
 	ProjectEvent = "ProjectEvent",
 	Sync = "Sync",
 	AppUpdate = "AppUpdate",
 	AppUpdateProgress = "AppUpdateProgress",
 	UserNotification = "UserNotification",
-	ProjectRoleChanged = "ProjectRoleChanged"
+	ProjectRoleChanged = "ProjectRoleChanged",
+	ProjectDeleted = "ProjectDeleted",
+	WritingSystemsChanged = "WritingSystemsChanged",
+	OpenProjectRequested = "OpenProjectRequested",
+	LateEditsOfMerged = "LateEditsOfMerged"
 }
 /* eslint-enable */

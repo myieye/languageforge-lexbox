@@ -5,6 +5,8 @@ namespace FwLiteShared.Events;
 [JsonPolymorphic]
 [JsonDerivedType(typeof(EntriesChangedEvent), nameof(EntriesChangedEvent))]
 [JsonDerivedType(typeof(CommentsChangedEvent), nameof(CommentsChangedEvent))]
+[JsonDerivedType(typeof(PartsOfSpeechChangedEvent), nameof(PartsOfSpeechChangedEvent))]
+[JsonDerivedType(typeof(CustomFieldsChangedEvent), nameof(CustomFieldsChangedEvent))]
 [JsonDerivedType(typeof(ProjectEvent), nameof(ProjectEvent))]
 [JsonDerivedType(typeof(AuthenticationChangedEvent), nameof(AuthenticationChangedEvent))]
 [JsonDerivedType(typeof(SyncEvent), nameof(SyncEvent))]
@@ -12,6 +14,10 @@ namespace FwLiteShared.Events;
 [JsonDerivedType(typeof(AppUpdateProgressEvent), nameof(AppUpdateProgressEvent))]
 [JsonDerivedType(typeof(UserNotificationEvent), nameof(UserNotificationEvent))]
 [JsonDerivedType(typeof(ProjectRoleChangedEvent), nameof(ProjectRoleChangedEvent))]
+[JsonDerivedType(typeof(ProjectDeletedEvent), nameof(ProjectDeletedEvent))]
+[JsonDerivedType(typeof(WritingSystemsChangedEvent), nameof(WritingSystemsChangedEvent))]
+[JsonDerivedType(typeof(OpenProjectRequestedEvent), nameof(OpenProjectRequestedEvent))]
+[JsonDerivedType(typeof(LateEditsOfMergedEvent), nameof(LateEditsOfMergedEvent))]
 public interface IFwEvent
 {
     FwEventType Type { get; }
@@ -24,6 +30,8 @@ public enum FwEventType
 {
     EntriesChanged,
     CommentsChanged,
+    PartsOfSpeechChanged,
+    CustomFieldsChanged,
     AuthenticationChanged,
     ProjectEvent,
     Sync,
@@ -31,4 +39,8 @@ public enum FwEventType
     AppUpdateProgress,
     UserNotification,
     ProjectRoleChanged,
+    ProjectDeleted,
+    WritingSystemsChanged,
+    OpenProjectRequested,
+    LateEditsOfMerged,
 }

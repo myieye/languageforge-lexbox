@@ -82,6 +82,25 @@ public class FolderMediaSyncTests : IAsyncLifetime
         (await CachedBytes(_b, picture)).Should().Equal(PictureBytes);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("half")]
+    [InlineData("")]
+    public async Task ADeviceWhoseOwnFileIsGoneOrDamaged_TakesItAgainFromTheFolder(string? leftOver)
+    {
+        var picture = await TakePictureOnA();
+        await SyncWithFolder(_a, _folder.Path);
+        var path = (await _a.GetService<LcmMediaService>().AllResources()).Single(r => r.Id == picture).LocalPath!;
+        if (leftOver is null) File.Delete(path);
+        else await File.WriteAllTextAsync(path, leftOver);
+
+        var result = await SyncWithFolder(_a, _folder.Path);
+
+        (result.MediaReceived, result.MediaFailed).Should().Be((1, 0));
+        (await CachedBytes(_a, picture)).Should().Equal(PictureBytes);
+        (await SyncWithFolder(_a, _folder.Path)).MediaReceived.Should().Be(0);
+    }
+
     [Fact]
     public async Task APictureFromTheFolder_StaysPendingUploadAndCreatesNoCommit()
     {
@@ -101,7 +120,7 @@ public class FolderMediaSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task APictureNoDeviceHasUploaded_IsNotFoundRatherThanDownloaded()
+    public async Task APictureNoDeviceHasUploaded_SaysSoRatherThanDownloading()
     {
         var picture = await TakePictureOnA();
         // the commits arrive without the file, as over Wi-Fi before media is copied there
@@ -109,7 +128,7 @@ public class FolderMediaSyncTests : IAsyncLifetime
 
         var file = await _b.GetService<LcmMediaService>().GetFileStream(picture, downloadIfMissing: true);
 
-        file.Result.Should().Be(ReadFileResult.NotFound, "Lexbox has no copy to download yet");
+        file.Result.Should().Be(ReadFileResult.NotUploaded, "Lexbox has no copy to download yet");
     }
 
     [Fact]
@@ -162,8 +181,7 @@ public class FolderMediaSyncTests : IAsyncLifetime
 
     private class FailingFor(Guid failingId, IMediaStore inner) : IMediaStore
     {
-        public async Task<IReadOnlyCollection<Guid>> ResourceIds() => await inner.ResourceIds();
-        public async Task<IReadOnlyCollection<Guid>> Wanted(IReadOnlyCollection<Guid> offered) => await inner.Wanted(offered);
+        public async Task<IReadOnlyDictionary<Guid, long>> FileLengths() => await inner.FileLengths();
         public async Task Put(Guid resourceId, Stream content, string fileName) => await inner.Put(resourceId, content, fileName);
 
         public async Task<StoredMedia?> Get(Guid resourceId)

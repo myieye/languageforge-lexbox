@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {IPicture} from '$lib/dotnet-types';
   import {useWritingSystemService} from '$project/data';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import {t} from 'svelte-i18n-lingui';
   import {watch} from 'runed';
   import PictureActionsMenu from './PictureActionsMenu.svelte';
@@ -32,7 +33,8 @@
   const writingSystemService = useWritingSystemService();
   const imageService = useImageService();
 
-  const caption = $derived(writingSystemService.first(picture.caption) ?? '');
+  const captionIn = $derived(writingSystemService.firstIn(picture.caption, writingSystemService.allWritingSystems()));
+  const caption = $derived(captionIn?.value ?? '');
 
   type DisplayState = {status: 'loading'} | ImageState;
   let displayState = $state<DisplayState>({status: 'loading'});
@@ -72,12 +74,14 @@
   const showMenu = $derived(showDownload || showEdit || showDelete);
   const loadLabel = $derived($t`Load picture`);
   const retryLabel = $derived($t`Try again`);
-  const clickLabel = $derived(needsDownload ? loadLabel : hasError ? retryLabel : $t`View Picture`);
+  const clickLabel = $derived(needsDownload ? loadLabel : hasError ? retryLabel : $t`View picture`);
 
   function errorText(state: Extract<ImageState, {status: 'error'}>): string {
     switch (state.reason) {
       case 'not-found':
         return $t`Picture not found`;
+      case 'not-uploaded':
+        return $t`This picture hasn't arrived yet`;
       case 'offline':
         return $t`You're offline`;
       case 'not-logged-in':
@@ -160,7 +164,7 @@
   {#if showCaption && caption}
     <!-- `w-0 min-w-full` pins the caption to the image's width (the box above), so its `max-width`
          is the picture width; line-clamp-2 caps it at two lines with an ellipsis. -->
-    <figcaption class="text-muted-foreground line-clamp-2 w-0 min-w-full wrap-break-word text-center text-sm">
+    <figcaption class="text-muted-foreground line-clamp-2 w-0 min-w-full wrap-break-word text-center text-sm" dir={directionFor(captionIn?.ws)} data-ws={captionIn?.ws.wsId}>
       {caption}
     </figcaption>
   {/if}

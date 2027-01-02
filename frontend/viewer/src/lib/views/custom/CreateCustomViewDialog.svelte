@@ -11,7 +11,13 @@
   }
 
   let {open = $bindable(), onCreate}: Props = $props();
-  useBackHandler({addToStack: () => open, onBack: () => open = false, key: 'create-custom-view-dialog'});
+  let form = $state<CustomViewForm>();
+  // Back takes this dialog off the back stack, so it goes on again if the user keeps editing
+  useBackHandler({
+    addToStack: () => open && !form?.isConfirmingLeave(),
+    onBack: () => form?.leave(),
+    key: 'create-custom-view-dialog',
+  });
 
   async function handleCreate(result: ICustomView) {
     await onCreate(result);
@@ -23,14 +29,15 @@
   }
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open={() => open, (value) => { if (value) open = true; else form?.leave(); }}>
   <Dialog.Content class="max-w-5xl" interactOutsideBehavior="ignore" escapeKeydownBehavior="ignore">
     <Dialog.Header>
-      <Dialog.Title>{$t`Create Custom View`}</Dialog.Title>
+      <Dialog.Title>{$t`New custom view`}</Dialog.Title>
     </Dialog.Header>
 
     <CustomViewForm
-      submitLabel={$t`Create View`}
+      bind:this={form}
+      submitLabel={$t`Create view`}
       onSubmit={handleCreate}
       onCancel={handleCancel}
     />

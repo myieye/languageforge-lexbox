@@ -22,6 +22,7 @@
     )}
     bind:ref
     autocapitalize="off"
+    dir="auto"
     {...restProps}
     bind:value
   />

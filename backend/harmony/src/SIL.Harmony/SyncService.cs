@@ -30,7 +30,7 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
             missingFromRemote = Clone(missingFromRemote);
         }
         var pullTask = TryAddRange(localModel, missingFromLocal);
-        var pushTask = TryAddRange(remoteModel, missingFromRemote);
+        var pushTask = TryPush(remoteModel, missingFromRemote, remoteSyncState);
         var (pulled, pullError) = await pullTask;
         var (pushed, pushError) = await pushTask;
         ThrowIfAnyErrors([pullError, pushError]);
@@ -64,9 +64,71 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
                 //cloning just to simulate the objects going over the wire
                 missingFromRemote = Clone(missingFromRemote);
             }
-            errors.Add((await TryAddRange(remote, missingFromRemote)).Error);
+            errors.Add((await TryPush(remote, missingFromRemote, remoteSyncState)).Error);
         }
         ThrowIfAnyErrors(errors);
+    }
+
+    /// <summary>
+    /// A big push that fails may be too much for the connection, so it is sent again in parts. When those fail too:
+    /// commits before the remote's head only repair a gap. If they are refused, the others are sent without them so that
+    /// edits still arrive, as they did before gaps were repaired. The error is still the result: the remote lacks commits
+    /// until a later sync repairs the gap.
+    /// </summary>
+    private static async Task<(Commit[] Added, Exception? Error)> TryPush(ISyncable remote, Commit[] commits, SyncState remoteState)
+    {
+        var push = await TryAddRange(remote, commits);
+        if (push.Error is null) return push;
+        List<Commit> addedInParts = [];
+        Commit[][] parts = [.. InParts(commits)];
+        //a single part is what just failed
+        if (parts.Length > 1)
+        {
+            var sent = 0;
+            foreach (var part in parts)
+            {
+                var (addedPart, partError) = await TryAddRange(remote, part);
+                if (partError is not null) break;
+                addedInParts.AddRange(addedPart);
+                sent++;
+            }
+            if (sent == parts.Length) return ([.. addedInParts], null);
+            commits = [.. parts.Skip(sent).SelectMany(part => part)];
+        }
+        //a clock that was set back repeats the head's time, so an edit can be in the head's millisecond, but so can a refused repair
+        var newCommits = await TryPushNewer((time, head) => time >= head) ?? await TryPushNewer((time, head) => time > head);
+        return ([.. addedInParts, .. newCommits ?? []], push.Error);
+
+        async Task<Commit[]?> TryPushNewer(Func<long, long, bool> isNewer)
+        {
+            Commit[] newer = [.. commits.Where(c => remoteState.GetClientState(c.ClientId) is not { } state
+                                                    || isNewer(c.DateTime.ToUnixTimeMilliseconds(), state.MaxTimestamp))];
+            //the same commits would fail again
+            if (newer.Length == commits.Length) return null;
+            commits = newer;
+            var (added, error) = await TryAddRange(remote, newer);
+            return error is null ? added : null;
+        }
+    }
+
+    /// <summary>How many changes make a part full. A commit is never split.</summary>
+    internal const int PushPartChanges = 2000;
+
+    /// <summary>Oldest first, so that no edit arrives before what it edits.</summary>
+    private static IEnumerable<Commit[]> InParts(Commit[] commits)
+    {
+        List<Commit> part = [];
+        var changes = 0;
+        foreach (var commit in commits.DefaultOrder())
+        {
+            part.Add(commit);
+            changes += commit.ChangeEntities.Count;
+            if (changes < PushPartChanges) continue;
+            yield return [.. part];
+            part.Clear();
+            changes = 0;
+        }
+        if (part.Count > 0) yield return [.. part];
     }
 
     //don't fail fast: if neither direction lands, the next sync sends the same commits and fails the same way
@@ -83,7 +145,7 @@ internal class SyncService(JsonSerializerOptions serializerOptions)
         }
     }
 
-    private static void ThrowIfAnyErrors(IEnumerable<Exception?> errors)
+    internal static void ThrowIfAnyErrors(IEnumerable<Exception?> errors)
     {
         Exception[] thrown = [.. errors.OfType<Exception>()];
         if (thrown.Length == 1) ExceptionDispatchInfo.Throw(thrown[0]);

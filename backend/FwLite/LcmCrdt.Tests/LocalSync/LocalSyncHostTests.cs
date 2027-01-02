@@ -1,6 +1,7 @@
 using FwLiteShared.Events;
 using FwLiteShared.LocalSync;
 using LcmCrdt.Data;
+using Microsoft.EntityFrameworkCore;
 using SIL.Harmony.Core;
 using static LcmCrdt.Tests.LocalSync.LocalSyncTestHelpers;
 
@@ -48,7 +49,7 @@ public class LocalSyncHostTests : IAsyncLifetime
     {
         await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "banana" } });
         // the joiner synced with Lexbox before joining, so its commits carry a Lexbox sync date
-        await _joiner.GetService<SyncRepository>().UpdateSyncDate(DateTimeOffset.UtcNow);
+        await MarkAllCommitsSynced(_joiner);
 
         await _joiner.DataModel.SyncWith(HostWire());
 
@@ -77,6 +78,60 @@ public class LocalSyncHostTests : IAsyncLifetime
         await _joiner.DataModel.SyncWith(HostWire());
 
         announced.Should().Contain(onJoiner.Id);
+    }
+
+    /// <summary>No other event tells an open reversal index, or the menu when the first entries come</summary>
+    [Fact]
+    public async Task ReversalEntriesArrivingAtTheHost_AreAnnouncedOnTheHost()
+    {
+        var hostProject = _host.GetService<CurrentProjectService>().Project;
+        var announced = 0;
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(hostProject).Subscribe(_ => announced++);
+        var id = Guid.NewGuid();
+        await _joiner.Api.CreateReversalEntries([new() { Id = id, WritingSystem = "en", Form = { { "en", "fruit" } } }]);
+
+        await _joiner.DataModel.SyncWith(HostWire());
+        announced.Should().Be(1);
+
+        await _joiner.Api.DeleteReversalEntries([id]);
+        await _joiner.DataModel.SyncWith(HostWire());
+        announced.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task AVariantOfASenseAddedOnTheJoiner_AnnouncesBothEntriesOnTheHost()
+    {
+        var main = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "main" }, Senses = [new Sense { Id = Guid.NewGuid() }] });
+        var variant = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _joiner.Api.CreateVariant(Variant.FromEntries(variant, main, main.Senses[0].Id));
+
+        var announced = new List<Guid>();
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(_host.GetService<CurrentProjectService>().Project)
+            .Subscribe(e => announced.AddRange(e.ChangedEntryIds));
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        announced.Should().Contain([main.Id, variant.Id]);
+    }
+
+    [Fact]
+    public async Task ASenseMovedOnTheJoiner_AnnouncesItsComplexFormsAndVariantsOnTheHost()
+    {
+        var from = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "from" }, Senses = [new Sense { Id = Guid.NewGuid() }] });
+        var to = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "to" } });
+        var variant = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "variant" } });
+        var complexForm = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "complex form" } });
+        await _joiner.Api.CreateVariant(Variant.FromEntries(variant, from, from.Senses[0].Id));
+        await _joiner.Api.CreateComplexFormComponent(ComplexFormComponent.FromEntries(complexForm, from, from.Senses[0].Id));
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _joiner.Api.MoveSense(to.Id, from.Senses[0].Id, new MiniLcm.SyncHelpers.BetweenPosition(null, null), MoveKind.Reparent);
+
+        var announced = new List<Guid>();
+        using var subscription = _host.GetService<ProjectEventBus>().OnEntriesChanged(_host.GetService<CurrentProjectService>().Project)
+            .Subscribe(e => announced.AddRange(e.ChangedEntryIds));
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        announced.Should().Contain([from.Id, to.Id, variant.Id, complexForm.Id]);
     }
 
     [Fact]
@@ -132,8 +187,9 @@ public class LocalSyncHostTests : IAsyncLifetime
     [Fact]
     public async Task ResentCommits_DoNotMarkTheHostsReadCommentsUnreadAgain()
     {
+        var entry = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { { "en", "commented" } } });
         await _joiner.Api.CreateCommentThread(
-            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = Guid.NewGuid() },
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = entry.Id },
             new UserComment { Id = Guid.NewGuid(), Text = "from the joiner" });
         await _joiner.DataModel.SyncWith(HostWire());
         (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle("the comment came from someone else");
@@ -144,5 +200,41 @@ public class LocalSyncHostTests : IAsyncLifetime
         await Host.AddRange(ProjectId, JsonRoundTrip(everything.MissingFromClient, JsonOptions(_host)));
 
         (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhenTheHostStopsRightAfterStoring_TheJoinersCommentsAreStillUnread()
+    {
+        var entry = await _joiner.Api.CreateEntry(new Entry { LexemeForm = { { "en", "commented" } } });
+        await _joiner.Api.CreateCommentThread(
+            new CommentThread { Id = Guid.NewGuid(), SubjectType = SubjectType.Entry, SubjectId = entry.Id },
+            new UserComment { Id = Guid.NewGuid(), Text = "from the joiner" });
+        // Nothing is written about comments once they are stored, as if the app was gone by then
+        await _host.DbContext.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER Stopped BEFORE INSERT ON UnreadComments WHEN EXISTS (SELECT 1 FROM UserComment WHERE Id = NEW.CommentId)
+            BEGIN SELECT RAISE(ABORT, 'The app was stopped'); END
+            """);
+
+        await Record.ExceptionAsync(() => _joiner.DataModel.SyncWith(HostWire()));
+        await _host.DbContext.Database.ExecuteSqlRawAsync("DROP TRIGGER Stopped");
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        (await _host.Api.GetUnreadComments().ToArrayAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AWordRestoredOnTheHost_GetsBackWhatAJoinerAddedMeanwhile()
+    {
+        var word = await _host.Api.CreateEntry(new Entry { LexemeForm = { ["en"] = "apple" } });
+        await _joiner.DataModel.SyncWith(HostWire());
+        await _host.Api.DeleteEntry(word.Id);
+        await _joiner.Api.CreateSense(word.Id, new Sense { Gloss = { ["en"] = "fruit" } });
+        await _host.GetService<EntryRestoreService>().RestoreEntry(word.Id);
+
+        await _joiner.DataModel.SyncWith(HostWire());
+
+        (await _host.Api.GetEntry(word.Id))!.Senses.Should().ContainSingle();
+        await _joiner.DataModel.SyncWith(HostWire());
+        (await _joiner.Api.GetEntry(word.Id))!.Senses.Should().ContainSingle();
     }
 }

@@ -5,9 +5,30 @@ export enum BrowseParam {
   CommentsOpen = 'commentsOpen',
 }
 
+export enum ReversalParam {
+  WritingSystem = 'ws',
+  Search = 'q',
+}
+
 export enum ActivityParam {
   CommitId = 'commitId',
   CommitOpen = 'commitOpen',
+}
+
+export enum MergeParam {
+  EntryId = 'entryId',
+  OtherId = 'otherId',
+}
+
+/** The merge page of two words, opened from the first one */
+export function mergeParams(entryId: string, otherId: string): string {
+  return `${MergeParam.EntryId}=${encodeURIComponent(entryId)}&${MergeParam.OtherId}=${encodeURIComponent(otherId)}`;
+}
+
+/** For the merge page when it is opened from the list of possible duplicates, so that it leads back there */
+export const FROM_DUPLICATES = {fromDuplicates: true};
+export function cameFromDuplicates(): boolean {
+  return !!(history.state as Partial<typeof FROM_DUPLICATES> | null)?.fromDuplicates;
 }
 
 /**

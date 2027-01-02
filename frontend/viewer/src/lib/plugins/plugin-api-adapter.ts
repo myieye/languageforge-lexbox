@@ -1,4 +1,4 @@
-import {ActivitySort, type IEntry, type IMiniLcmJsInvokable, type IPartOfSpeech, type IWritingSystem, MorphTypeKind, SortField, SubjectType} from '$lib/dotnet-types';
+import {ActivitySort, type IEntry, type IExampleSentence, type IMiniLcmJsInvokable, type IPartOfSpeech, type ISense, type IWritingSystem, MorphTypeKind, SortField, SubjectType} from '$lib/dotnet-types';
 import type {IQueryOptions} from '$lib/dotnet-types';
 import type {IUploadFileResponse} from '$lib/dotnet-types/generated-types/MiniLcm/Media/IUploadFileResponse';
 import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
@@ -15,6 +15,7 @@ import {
   type PluginWriteOperation,
 } from './plugin-api-types';
 import type {PluginStorage} from './plugin-local-data';
+import {applyEdit} from '$lib/entry-editor/merge-edit';
 import {gt} from 'svelte-i18n-lingui';
 
 export interface PluginHostCallbacks {
@@ -232,6 +233,7 @@ export class PluginApiAdapter implements PluginApiMethods {
     const prepared = await this.prepareUpdate(beforeInput, afterInput);
     if (!prepared) return (await this.withHeadwords([stripHeadword(afterInput as IEntry)]))[0]; // nothing changed
     await this.#confirm(prepared.operation, 'The user declined this change');
+    await prepared.check?.();
     return prepared.apply();
   }
 
@@ -259,8 +261,18 @@ export class PluginApiAdapter implements PluginApiMethods {
         headword: computeHeadword(p.identifiedBy, vernacular, morphTokens),
       }))),
     }, 'The user declined these changes');
+    for (const p of prepared) await p.check?.();
     const results: PluginEntry[] = [];
-    for (const p of prepared) results.push(await p.apply());
+    const written = new Map<string, IEntry>();
+    for (const p of prepared) {
+      try {
+        results.push(await p.apply(written));
+      } catch (error) {
+        if (!results.length || !(error instanceof PluginApiException)) throw error;
+        // or a plugin that tries the whole batch again creates entries twice
+        throw new PluginApiException(error.code, `${error.message}. ${results.length} of the ${prepared.length} operations ${results.length === 1 ? 'was' : 'were'} applied before this one`);
+      }
+    }
     return results;
   }
 
@@ -446,28 +458,64 @@ export class PluginApiAdapter implements PluginApiMethods {
    */
   private async prepareUpdate(beforeInput: unknown, afterInput: unknown, partOfSpeechNames = this.partOfSpeechLookup()): Promise<PreparedWrite | null> {
     // Drop the computed `headword` so it never reaches the real diff/apply — it's not a model field.
-    const before = stripHeadword(beforeInput as IEntry);
-    const after = stripHeadword(afterInput as IEntry);
+    let before = stripHeadword(beforeInput as IEntry);
+    let after = stripHeadword(afterInput as IEntry);
     if (!before?.id || !after?.id || before.id !== after.id) {
       throw new PluginApiException('invalid-args', 'updateEntry requires before and after versions of the same entry');
     }
-    const current = await this.api.getEntry(before.id);
-    if (!current) {
-      throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
-    }
-    if (diffSummary(before, current).length > 0) {
-      throw new PluginApiException('conflict',
-        'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
-    }
+    const checkedCurrent = async (seen: IEntry): Promise<IEntry> => {
+      const current = await this.api.getEntry(seen.id);
+      if (!current) {
+        throw new PluginApiException('conflict', 'The entry no longer exists — it may have been deleted');
+      }
+      if (diffSummary(withUnmentionedFields(seen, current), current).length > 0) {
+        throw changedMeanwhile();
+      }
+      return current;
+    };
+    const current = await checkedCurrent(before);
+    before = withUnmentionedFields(before, current);
+    after = withUnmentionedFields(after, current);
     const posNames = await partOfSpeechNames([current, after]);
     const summary = diffSummary(resolvePartsOfSpeech(current, posNames), resolvePartsOfSpeech(after, posNames));
     if (summary.length === 0) return null;
     return {
       operation: {kind: 'updateEntry', before, after, summary},
       identifiedBy: current,
-      apply: async () => (await this.withHeadwords([await this.api.updateEntry(before, after)]))[0],
+      check: async () => void await checkedCurrent(before),
+      apply: async (written) => {
+        // An earlier operation of the batch isn't somebody else's change
+        const own = written?.get(before.id);
+        const [start, result] = own ? [own, applyEdit(before, after, own)] : [before, after];
+        const saved = await this.api.updateEntryIfUnchanged(start, result);
+        if (!saved) throw changedMeanwhile();
+        written?.set(before.id, result);
+        return (await this.withHeadwords([saved]))[0];
+      },
     };
   }
+}
+
+/** Plugins from before variants and custom fields rebuild an entry without them: left out means unchanged, not removed. */
+function withUnmentionedFields(entry: IEntry, current: IEntry): IEntry {
+  const currentObjects = [current, ...current.senses, ...current.senses.flatMap(sense => sense.exampleSentences)];
+  const currentCustomFields = new Map(currentObjects.map(object => [object.id, object.customFields]));
+  function withCustomFields<T extends IEntry | ISense | IExampleSentence>(object: T): T {
+    // the plugin's input isn't checked before this
+    if (typeof object !== 'object' || object === null || object.customFields || !currentCustomFields.get(object.id)) return object;
+    return {...object, customFields: currentCustomFields.get(object.id)};
+  }
+  return {
+    ...withCustomFields(entry),
+    variantOf: entry.variantOf ?? current.variantOf,
+    variants: entry.variants ?? current.variants,
+    ...Array.isArray(entry.senses) && {
+      senses: entry.senses.map(sense => {
+        const filled = withCustomFields(sense);
+        return Array.isArray(filled?.exampleSentences) ? {...filled, exampleSentences: filled.exampleSentences.map(withCustomFields)} : filled;
+      }),
+    },
+  };
 }
 
 type PartOfSpeechLookup = (entries: IEntry[]) => Promise<ReadonlyMap<string, string>>;
@@ -479,11 +527,18 @@ function uniquePartOfSpeechNames(partsOfSpeech: IPartOfSpeech[]): ReadonlyMap<st
   return new Map(named.map(([id, name]) => [id, (counts.get(name) ?? 0) > 1 ? `${name} (${id})` : name]));
 }
 
+function changedMeanwhile(): PluginApiException {
+  return new PluginApiException('conflict', 'The entry changed since it was fetched — fetch it again, reapply your edit, and retry');
+}
+
 interface PreparedWrite {
   operation: PluginWriteOperation;
   /** Names the entry in a batch summary: the stored entry for updates, so a plugin can't relabel it. */
   identifiedBy: IEntry;
-  apply: () => Promise<PluginEntry>;
+  /** After the approval, which can take a while: throws if somebody else changed the entry meanwhile. */
+  check?: () => Promise<void>;
+  /** @param written what the plugin made of the entries that it changed earlier in the same batch */
+  apply: (written?: Map<string, IEntry>) => Promise<PluginEntry>;
 }
 
 /** headword = citationForm (undecorated), else lexemeForm with the morph type's affix tokens. */
@@ -629,7 +684,7 @@ export function toGridifyFilter(filter: PluginEntryFilter | undefined): {gridify
     parts.push(`(Senses=null|Senses.Gloss[${asWsId(filter.missingGlossWs)}]=)`);
   }
   if (filter.missingExampleWs !== undefined) {
-    parts.push(`(Senses.ExampleSentences=null|Senses.ExampleSentences.Sentence[${asWsId(filter.missingExampleWs)}]=)`);
+    parts.push(`(Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[${asWsId(filter.missingExampleWs)}]=)`);
   }
   if (filter.missingPartOfSpeech) {
     parts.push('Senses.PartOfSpeechId=');
@@ -660,6 +715,8 @@ function normalizeNewEntry(input: Partial<IEntry>): IEntry {
     components: [],
     complexForms: [],
     complexFormTypes: input.complexFormTypes ?? [],
+    variantOf: [],
+    variants: [],
     publishIn: input.publishIn ?? [],
   };
   for (const sense of entry.senses) {
@@ -951,7 +1008,7 @@ function capLines(lines: string[]): string[] {
   const sanitized = lines.map(sanitizeLine);
   if (sanitized.length <= MAX_SUMMARY_LINES) return sanitized;
   const hidden = sanitized.length - MAX_SUMMARY_LINES;
-  return [...sanitized.slice(0, MAX_SUMMARY_LINES), gt`…and ${hidden} more changes`];
+  return [...sanitized.slice(0, MAX_SUMMARY_LINES), gt`...and ${hidden} more changes`];
 }
 
 /** Flattens each batched op's summary under a numbered header, for the single confirmation dialog. */

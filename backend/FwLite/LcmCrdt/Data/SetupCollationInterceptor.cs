@@ -24,7 +24,7 @@ public class SetupCollationInterceptor(
     IMemoryCache cache,
     IWritingSystemCollatorProvider collatorProvider,
     IOptions<HarmonyConfig> harmonyConfig)
-    : IDbConnectionInterceptor, ISaveChangesInterceptor, IConnectionInterceptor, IProjectedEntityInterceptor
+    : IDbConnectionInterceptor, ISaveChangesInterceptor, IConnectionInterceptor, IProjectedTablesRebuiltInterceptor
 {
     private static string? WsTableName = null;
 
@@ -45,11 +45,14 @@ public class SetupCollationInterceptor(
     private CancellationTokenSource WritingSystemsReset(DbConnection connection) =>
         _writingSystemsResets.GetOrAdd(connection.ConnectionString, _ => new CancellationTokenSource());
 
-    private void InvalidateWritingSystems(DbConnection connection)
+    private void InvalidateWritingSystems(DbConnection connection) => InvalidateWritingSystems(connection.ConnectionString);
+
+    /// <summary>Also necessary when a database file is replaced with another one</summary>
+    internal void InvalidateWritingSystems(string connectionString)
     {
         // Cancelling evicts every cache entry and handle linked to this token. Deliberately not disposed:
         // a concurrent reader may still read its Token, and a cancelled source is collected once unreferenced.
-        if (_writingSystemsResets.TryRemove(connection.ConnectionString, out var previous))
+        if (_writingSystemsResets.TryRemove(connectionString, out var previous))
             previous.Cancel();
     }
 
@@ -153,6 +156,13 @@ public class SetupCollationInterceptor(
     private static string CacheKey(DbConnection connection)
     {
         return $"writingSystems|{connection.ConnectionString}";
+    }
+
+    public ValueTask OnProjectedTablesRebuilt(ICrdtDbContext dbContext)
+    {
+        if (dbContext is not LcmCrdtDbContext lcmDbContext) return ValueTask.CompletedTask;
+        OnWritingSystemsChanged((SqliteConnection)lcmDbContext.Database.GetDbConnection(), lcmDbContext.WritingSystems.ToArray());
+        return ValueTask.CompletedTask;
     }
 
     // Harmony projects writing-system changes with raw SQL, bypassing EF change tracking, so the

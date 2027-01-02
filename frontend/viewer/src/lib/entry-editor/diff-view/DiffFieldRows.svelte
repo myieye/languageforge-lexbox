@@ -1,11 +1,12 @@
 <script lang="ts">
   import * as Editor from '$lib/components/editor';
-  import {WritingSystemType, type IMultiString, type IRichMultiString, type IViewField, type IViewWritingSystem} from '$lib/dotnet-types';
-  import {useWritingSystemService} from '$project/data';
+  import {ThreadStatus, WritingSystemType, type IMultiString, type IRichMultiString, type IViewField, type IViewWritingSystem} from '$lib/dotnet-types';
+  import {useCustomFieldService, useWritingSystemService} from '$project/data';
+  import {isCustomFieldId} from '$lib/views/custom-fields';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {FW_CLASSIC_VIEW, FW_LITE_VIEW} from '$lib/views/view-data';
-  import {getEntityConfig, type EntityType} from '$lib/views/entity-config';
-  import {pt, tvt, type ViewText} from '$lib/views/view-text';
+  import {findField, type EntityType} from '$lib/views/entity-config';
+  import {pt, tvt} from '$lib/views/view-text';
   import {t} from 'svelte-i18n-lingui';
   import DiffMultiString from './DiffMultiString.svelte';
   import DiffRichText from './DiffRichText.svelte';
@@ -31,6 +32,7 @@
 
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
+  const customFieldService = useCustomFieldService();
   const analysisWss = $derived(writingSystemService.viewAnalysis(viewService.currentView));
 
   const b = $derived(before as Record<string, unknown> | undefined);
@@ -57,8 +59,13 @@
         return value ? $t`Yes` : $t`No`;
       case 'wsType':
         return value === WritingSystemType.Analysis || value === 'Analysis' ? $t`Analysis` : $t`Vernacular`;
+      case 'threadStatus':
+        return value === ThreadStatus.Closed ? $t`Resolved` : $t`Unresolved`;
       case 'viewBase':
         return value === FW_CLASSIC_VIEW.base ? FW_CLASSIC_VIEW.name : value === FW_LITE_VIEW.base ? FW_LITE_VIEW.name : String(value);
+      case 'view':
+        // Deleted, or only a later version has it
+        return viewService.views.find((view) => view.id === value)?.name ?? $t`(unavailable view)`;
       default:
         return String(value);
     }
@@ -70,9 +77,14 @@
   }
 
   // The label the entry editor shows for a custom view's field, or the raw id for a field entityConfig doesn't know.
-  function viewFieldLabel(entity: EntityType, fieldId: string): string {
-    const field = fieldId === '$label' ? undefined : (getEntityConfig(entity)[fieldId] as {label: ViewText} | undefined);
-    return field ? pt($tvt(field.label), viewService.currentView) : fieldId;
+  function viewFieldLabel(entity: EntityType, {fieldId, isReadOnly}: IViewField): string {
+    if (isCustomFieldId(fieldId)) {
+      const custom = customFieldService.find(fieldId)?.label ?? $t`Deleted custom field`;
+      return isReadOnly ? $t`${custom} (read-only)` : custom;
+    }
+    const field = findField(entity, fieldId);
+    const label = field ? pt($tvt(field.label), viewService.currentView) : fieldId;
+    return isReadOnly ? $t`${label} (read-only)` : label;
   }
 </script>
 
@@ -85,7 +97,7 @@
       {@const old = b?.[field]}
       {@const now = a?.[field]}
       <Editor.Field.Root>
-        <Editor.Field.Title name={$t(row.label)} />
+        <Editor.Field.Title name={pt($tvt(row.label), viewService.currentView)} />
         <Editor.Field.Body subGrid={row.kind === 'multiString' || row.kind === 'richMultiString'}>
           {#if row.kind === 'richMultiString'}
             <DiffRichText before={old as IRichMultiString} after={now as IRichMultiString} writingSystems={analysisWss} />
@@ -93,7 +105,8 @@
             <DiffMultiString before={old as IMultiString} after={now as IMultiString} writingSystems={analysisWss} />
           {:else if row.kind === 'viewFields'}
             <DiffMultiSelect before={old as IViewField[]} after={now as IViewField[]} sortValuesBy="selectionOrder"
-                             idSelector={(f) => f.fieldId} labelSelector={(f) => viewFieldLabel(row.entity, f.fieldId)} />
+                             idSelector={(f) => f.isReadOnly ? `${f.fieldId}!` : f.fieldId}
+                             labelSelector={(f) => viewFieldLabel(row.entity, f)} />
           {:else if row.kind === 'wsList'}
             <!-- No list means every writing system, which an empty list would otherwise look like -->
             <DiffMultiSelect before={wsList(b, old)} after={wsList(a, now)} sortValuesBy="selectionOrder"

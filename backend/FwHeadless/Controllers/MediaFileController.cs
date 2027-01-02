@@ -4,8 +4,8 @@ using LexData;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
-using System.Globalization;
 using FwHeadless.Media;
+using FwHeadless.Routes;
 using LexCore.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using MimeMapping;
@@ -32,7 +32,7 @@ public static class MediaFileController
             // This will also fail for any requests with ".." in the name of a directory, but that's an acceptable loss
             return TypedResults.BadRequest();
         }
-        var path = Path.Join(projectFolder, LinkedFiles, relativePath); // Do NOT use Path.Combine here
+        var path = Path.Join(MediaFilePath.LinkedFilesFolder(projectFolder), relativePath); // Do NOT use Path.Combine here
         var files =
             Directory.EnumerateFiles(path, "*", new EnumerationOptions() { RecurseSubdirectories = true })
                 .Select(file => Path.GetRelativePath(path, file))
@@ -120,7 +120,7 @@ public static class MediaFileController
             MediaFileService mediaFileService,
             bool newFilesAllowed)
     {
-        if (CheckUploadSize(file, httpContext, config) is {} result) return result;
+        if (CheckUploadSize(file, config) is {} result) return result;
         MediaFile? mediaFile;
         bool newFile;
         try
@@ -141,8 +141,7 @@ public static class MediaFileController
         catch (InvalidFilename) { return TypedResults.BadRequest(FileUploadErrorMessage.InvalidFilename); }
         catch (FileTooLarge)
         {
-            var detail = $"Max upload size is {config.Value.MaxUploadFileSizeBytes.ToString(NumberFormatInfo.InvariantInfo)} bytes, try reducing image quality or downsampling audio";
-            return TypedResults.Problem(statusCode: 413, detail: detail);
+            return MediaUploadLimit.TooLarge(config.Value.MaxUploadFileSizeBytes);
         }
 
         // Add ETag to the POST results so uploaders could, in theory, save it and use it later in a GET operation
@@ -160,17 +159,11 @@ public static class MediaFileController
         }
     }
 
-    private static ProblemHttpResult? CheckUploadSize(IFormFile file, HttpContext httpContext, IOptions<FwHeadlessConfig> config)
+    private static ProblemHttpResult? CheckUploadSize(IFormFile file, IOptions<FwHeadlessConfig> config)
     {
-        // Sanity check: reject ridiculously large uploads before doing any work
+        // For uploads without a Content-Length. The others were refused by MediaUploadLimit
         var maxUploadSize = config.Value.MaxUploadFileSizeBytes;
-        if ((httpContext.Request.ContentLength is not null && httpContext.Request.ContentLength > maxUploadSize) || file.Length > maxUploadSize)
-        {
-            var detail = $"Max upload size is {maxUploadSize.ToString(NumberFormatInfo.InvariantInfo)} bytes, try reducing image quality or downsampling audio";
-            return TypedResults.Problem(statusCode: 413, detail: detail);
-        }
-
-        return null;
+        return file.Length > maxUploadSize ? MediaUploadLimit.TooLarge(maxUploadSize) : null;
     }
 
     private static async Task<bool> AddEntityTagMetadataIfNotPresent(MediaFile mediaFile, string filePath)

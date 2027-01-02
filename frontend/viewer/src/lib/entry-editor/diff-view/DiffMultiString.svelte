@@ -6,6 +6,7 @@
   import DiffShell from './DiffShell.svelte';
   import DiffAudio from './DiffAudio.svelte';
   import {useWritingSystemService} from '$project/data';
+  import {directionFor} from '$lib/writing-system/text-direction';
   import {useDiffFocus} from './diff-focus.svelte';
   import {changedValues} from './changed-fields';
 
@@ -43,8 +44,8 @@
       {#if ws.isAudio}
         <DiffAudio before={before?.[ws.wsId]} after={after?.[ws.wsId]} />
       {:else}
-        <DiffShell>
-          <DiffText before={before?.[ws.wsId]} after={after?.[ws.wsId]} />
+        <DiffShell wsId={ws.wsId}>
+          <DiffText before={before?.[ws.wsId]} after={after?.[ws.wsId]} dir={'type' in ws ? directionFor(ws) : 'auto'} />
         </DiffShell>
       {/if}
     </div>

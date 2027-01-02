@@ -2,13 +2,28 @@
 
 import {
   DotnetService,
+  AllomorphKind,
+  type IAllomorph,
+  type IMultiString,
+  type INewAllomorphType,
   type IComplexFormComponent,
   type IComplexFormType,
   type ICreateEntryOptions,
   type IEntry,
+  type IEntryOutline,
   type IExampleSentence,
+  type ICommentAuthor,
   type IFilterQueryOptions,
   type IIndexQueryOptions,
+  type IEntryLetter,
+  type IGlossRow,
+  type IGlossRowCount,
+  type IGlossRowOptions,
+  SortField,
+  type ICheckedEntry,
+  type IEntryReview,
+  type IEntryWithReview,
+  type ILanguageSuggestion,
   type IMiniLcmFeatures,
   type IMiniLcmJsInvokable,
   type IMorphTypeWithEntryCount,
@@ -20,9 +35,13 @@ import {
   type ISemanticDomain,
   type ISense,
   type IServerProjects,
+  type IVariant,
+  type IVariantType,
+  type IWordLetters,
   type IWritingSystem,
   type IWritingSystems,
   type WritingSystemType,
+  type ICustomFieldDefinition,
   type ICustomView,
   type IPlugin,
   ViewBase,
@@ -30,17 +49,30 @@ import {
 } from '$lib/dotnet-types';
 import {examplePlugins} from '$lib/plugins/examples';
 import {parsePluginManifest} from '$lib/plugins/plugin-manifest';
-import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, writingSystems} from './demo-entry-data';
+import {demoCustomFieldDefinitions, withParts} from './demo-custom-fields';
+import {demoFieldFilter, splitClauses} from './demo-field-filter';
+import {searchDemoLanguages} from './demo-languages';
+import {demoPictureSvgs, entries, morphTypes, partsOfSpeech, projectName, variantTypes, writingSystems} from './demo-entry-data';
 
-import {WritingSystemService} from '../data/writing-system-service.svelte';
+import {useWritingSystemService, WritingSystemService} from '../data/writing-system-service.svelte';
 import {randomId} from '$lib/utils';
+import {hasSentence} from '$lib/utils/example-sentence';
 import {FwLitePlatform} from '$lib/dotnet-types/generated-types/FwLiteShared/FwLitePlatform';
+import {ExtraSearchFields} from '$lib/dotnet-types/generated-types/MiniLcm/ExtraSearchFields';
+import {SearchQuery} from '$lib/dotnet-types/generated-types/MiniLcm/SearchQuery';
+import {copy} from '$lib/entry-editor/copy';
+import {mergeDemoEntries, type DemoMerge} from './demo-merge';
+import {countLetters} from './count-letters';
+import {applyEdit, mergeEdit, same} from '$lib/entry-editor/merge-edit';
 import {delay} from '$lib/utils/time';
 import {initProjectContext, type ProjectContext} from '$project/project-context.svelte';
+import type {ILateEdits} from '$lib/dotnet-types/generated-types/LcmCrdt/Merging/ILateEdits';
+import type {IProjectData} from '$lib/dotnet-types/generated-types/LcmCrdt/IProjectData';
 import type {IFwLiteConfig} from '$lib/dotnet-types/generated-types/FwLiteShared/IFwLiteConfig';
 import {fallbackPlatformFeaturesService, refreshPlatformFeatures} from '$lib/services/platform-features-service';
 import type {IReadFileResponseJs} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IReadFileResponseJs';
 import {ReadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/ReadFileResult';
+import type {ISavedOver} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/ISavedOver';
 import type {ILcmFileMetadata} from '$lib/dotnet-types/generated-types/MiniLcm/Media/ILcmFileMetadata';
 import type {IUploadFileResponse} from '$lib/dotnet-types/generated-types/MiniLcm/Media/IUploadFileResponse';
 import {UploadFileResult} from '$lib/dotnet-types/generated-types/MiniLcm/Media/UploadFileResult';
@@ -50,13 +82,26 @@ import type {IServerStatus} from '$lib/dotnet-types/generated-types/FwLiteShared
 import type {IFolderSyncSummary} from '$lib/dotnet-types/generated-types/FwLiteShared/LocalSync/IFolderSyncSummary';
 import type {IUpdateService} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IUpdateService';
 import {type IAvailableUpdate, UpdateResult} from '$lib/dotnet-types/generated-types/FwLiteShared/AppUpdate';
+import type {ICustomFieldsChangedEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/ICustomFieldsChangedEvent';
+import {FwEventType} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/FwEventType';
+import type {IProjectEvent} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IProjectEvent';
+import {ProjectDataFormat} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ProjectDataFormat';
 import {type EventBus, useEventBus, ProjectEventBus} from '$lib/services/event-bus';
+import type {IHistoryServiceJsInvokable} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/IHistoryServiceJsInvokable';
 import type {IJsEventListener} from '$lib/dotnet-types/generated-types/FwLiteShared/Events/IJsEventListener';
 import {initProjectStorage} from '$lib/storage';
-import type {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
+import type {IRichString} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IRichString';
+import {demoSyncService, type DemoSyncState} from './demo-sync-state';
+import {UserProjectRole} from '$lib/dotnet-types/generated-types/LcmCrdt/UserProjectRole';
 import {MorphTypesService} from '$project/data/morph-types.svelte';
-import {foldText} from '$lib/utils/text-match';
+import {PreferenceKey} from '$lib/dotnet-types/generated-types/FwLiteShared/Services/PreferenceKey';
+import {findTextMatches, foldText} from '$lib/utils/text-match';
+import type {IReversalIndex} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReversalIndex';
+import type {IReversalIndexRow} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IReversalIndexRow';
 import {useCustomViewService} from '$project/data/custom-view-service.svelte';
+import {ReviewState} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ReviewState';
+import {DemoReviews} from './demo-reviews';
+import type {IEntryComments} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IEntryComments';
 import type {ICommentThread} from '$lib/dotnet-types/generated-types/MiniLcm/Models/ICommentThread';
 import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
 import type {SubjectType} from '$lib/dotnet-types/generated-types/MiniLcm/Models/SubjectType';
@@ -66,16 +111,58 @@ function pickWs(ws: string, defaultWs: string): string {
   return ws === 'default' ? defaultWs : ws;
 }
 
-// The clauses SearchFilter.svelte emits for "Entries missing...", with the backend's
+/** The order of HeadwordMatchRank in the backend's StringExtensions.cs, lowest first. */
+function headwordMatchRank(headword: string, query: string, matchDiacritics = false): number {
+  const [exact, loose] = [true, matchDiacritics].map(matchDiacritics =>
+    foldText(headword, {matchDiacritics}).indexOf(foldText(query, {matchDiacritics})));
+  if (loose < 0) return 5;
+  if (loose > 0) return exact >= 0 ? 3 : 4;
+  return exact === 0 ? 0 : exact > 0 ? 1 : 2;
+}
+
+/** GlossMatchRank in StringExtensions.cs: an exact gloss, an exact one in a list, then the less there is besides the query, which counts more inside another word. */
+function glossMatchRank(gloss: string, query: string, matchDiacritics = false): number | undefined {
+  function lettersBesides(text: string, matchDiacritics: boolean): number {
+    const [folded, search] = [text.trim(), query].map(value => foldText(value, {matchDiacritics}));
+    let fewest = Infinity;
+    for (let start = folded.indexOf(search); start >= 0; start = folded.indexOf(search, start + 1)) {
+      const insideWord = /[\p{L}\p{M}\p{N}]$/u.test(folded.slice(0, start)) || /^[\p{L}\p{M}\p{N}]/u.test(folded.slice(start + search.length));
+      fewest = Math.min(fewest, folded.length - search.length + (insideWord ? 5 : 0));
+    }
+    return fewest;
+  }
+  const whole = lettersBesides(gloss, matchDiacritics);
+  if (whole === Infinity) return undefined;
+  if (whole === 0) return lettersBesides(gloss, true) === 0 ? 1 : 2;
+  return 3 + Math.min(whole, ...gloss.split(/[,;\u060C\u061B\u3001\uFF0C\uFF1B]/).map(part => lettersBesides(part, matchDiacritics)));
+}
+
+/** The clause that toGridify() in morph-type-filter.ts emits */
+function morphTypeFilter(clause: string): ((entry: IEntry) => boolean) | undefined {
+  if (!/^\(MorphType=\w+(\|MorphType=\w+)*\)$/.test(clause)) return undefined;
+  const kinds = clause.slice(1, -1).split('|').map(part => part.replace('MorphType=', ''));
+  return entry => kinds.includes(entry.morphType);
+}
+
+// The clauses list-query.ts emits for "Entries missing...", with the backend's
 // semantics: a nested collection clause matches when any sense/example lacks the thing.
 const missingFilters: Record<string, (entry: IEntry) => boolean> = {
   'Senses=null': e => !e.senses.length,
   'Senses.SemanticDomains=null': e => e.senses.some(s => !s.semanticDomains?.length),
   'Senses.PartOfSpeechId=': e => e.senses.some(s => !s.partOfSpeechId),
-  'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.length),
-  'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex => !ex.translations?.length)),
+  'Senses.ExampleSentences=null': e => e.senses.some(s => !s.exampleSentences?.some(hasSentence)),
+  'Senses.ExampleSentences.Translations=null': e => e.senses.some(s => s.exampleSentences?.some(ex =>
+    hasSentence(ex) && !ex.translations?.some(({text}) => hasSentence({sentence: text})))),
+  'Senses.Pictures=null': e => e.senses.some(s => !s.pictures?.length),
   'PublishIn=null': e => !e.publishIn?.length,
 };
+
+export interface DemoReversalEntry {
+  id: string;
+  text?: string;
+  senseIds?: string[];
+  subentries?: DemoReversalEntry[];
+}
 
 /** The demo plays the role of the server; it mirrors the backend's 10 MB upload limit. */
 const DEMO_FILE_SIZE_LIMIT = 10 * 1024 * 1024;
@@ -93,6 +180,7 @@ export const mockFwLiteConfig: IFwLiteConfig = {
   edition: 0,
   updateCheckCondition: 0,
   updateCheckInterval: 0,
+  offerMergingInCrdtProjects: true,
 };
 
 export const mockUpdateService: IUpdateService = {
@@ -119,6 +207,28 @@ const mockJsEventListener: IJsEventListener = {
   lastEvent: () => Promise.resolve(undefined)
 };
 
+const DEMO_USER = {authorId: 'demo-user', authorName: 'Demo user'};
+
+/** Goes by the first character. The backends also know digraphs. */
+function firstLetters(words: string[], ws: string): IEntryLetter[] {
+  const initials = words.map(word => word.match(/^\p{L}/u)?.[0] ?? '');
+  const lastLetter = initials.findLastIndex(initial => initial);
+  const letters: IEntryLetter[] = [];
+  initials.forEach((letter, index) => {
+    const current = letters.at(-1);
+    if (current && !letter && index < lastLetter) return;
+    if (current && current.letter.localeCompare(letter, ws, {sensitivity: 'base'}) === 0) return;
+    letters.push({letter, index});
+  });
+  return letters;
+}
+
+/** The demo has none, so it counts as local, unless a test has signed somebody in before it was opened. */
+export function demoProjectData(): IProjectData | undefined {
+  const lastUserId = sessionStorage.getItem('demo-user') ?? undefined;
+  return lastUserId ? {name: projectName, code: projectName, id: 'demo', clientId: 'demo', role: UserProjectRole.Editor, lastUserId} : undefined;
+}
+
 export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   #morphTypesService: MorphTypesService;
   #writingSystemService: WritingSystemService;
@@ -140,7 +250,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const projectContext = initProjectContext();
     const eventBus = useEventBus();
     const inMemoryLexboxApi = new InMemoryDemoApi(projectContext, eventBus);
-    projectContext.setup({api: inMemoryLexboxApi, projectName: inMemoryLexboxApi.projectName, projectCode: inMemoryLexboxApi.projectName, projectType: 'crdt'})
+    projectContext.setup({api: inMemoryLexboxApi, projectName: inMemoryLexboxApi.projectName, projectCode: inMemoryLexboxApi.projectName, projectType: 'crdt', projectData: demoProjectData()})
     initProjectStorage(projectContext.projectCode);
     window.lexbox.ServiceProvider.setService(DotnetService.FwLiteConfig, mockFwLiteConfig);
     let hasHardwareKeyboard = true;
@@ -151,10 +261,35 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     window.lexbox.ServiceProvider.setService(DotnetService.UpdateService, mockUpdateService);
     window.lexbox.ServiceProvider.setService(DotnetService.JsEventListener, mockJsEventListener);
     const customViewService = useCustomViewService();
+    const writingSystemService = useWritingSystemService();
     window.__PLAYWRIGHT_UTILS__ = {
       demoApi: inMemoryLexboxApi,
       async setWrite(write: boolean) {
         inMemoryLexboxApi.setWrite(write);
+        await projectContext.refetchFeatures();
+      },
+      async setAllomorphs(allomorphs: IAllomorph[], newType?: INewAllomorphType) {
+        inMemoryLexboxApi.setAllomorphs(allomorphs, newType);
+        await projectContext.refetchFeatures();
+      },
+      async setOpenWithFlex(openWithFlex: boolean) {
+        inMemoryLexboxApi.setOpenWithFlex(openWithFlex);
+        await projectContext.refetchFeatures();
+      },
+      /** Call before opening an entry */
+      async removeAudio() {
+        inMemoryLexboxApi.removeAudio();
+        await writingSystemService.refetch();
+      },
+      async receiveAudio(audioWsId: string) {
+        await inMemoryLexboxApi.turnOnAudio(audioWsId);
+        inMemoryLexboxApi.#projectEventBus.notifyWritingSystemsChanged();
+      },
+      receiveLateEdits(edits: ILateEdits[]) {
+        inMemoryLexboxApi.#projectEventBus.notifyLateEditsOfMerged(edits);
+      },
+      async setMerging(offer: boolean, undo = offer) {
+        inMemoryLexboxApi.setMerging(offer, undo);
         await projectContext.refetchFeatures();
       },
       setHasHardwareKeyboard(value: boolean) {
@@ -163,15 +298,76 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       },
       addCustomView: (customView: ICustomView) => customViewService.add(customView),
       updateCustomView: (customView: ICustomView) => customViewService.update(customView),
-      setProjectRole(role: UserProjectRole) {
+      setHistoryService(historyService: IHistoryServiceJsInvokable, projectData?: IProjectData) {
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          historyService,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          projectData,
+        });
+      },
+      async enableComments(userId = DEMO_USER.authorId) {
+        inMemoryLexboxApi.enableComments(userId);
+        const isLocalAuthor = userId.startsWith('anonymous:');
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          projectData: {
+            name: inMemoryLexboxApi.projectName,
+            code: inMemoryLexboxApi.projectName,
+            id: 'demo',
+            clientId: 'demo',
+            role: UserProjectRole.Editor,
+            lastUserId: isLocalAuthor ? undefined : userId,
+            lastUserName: isLocalAuthor ? undefined : DEMO_USER.authorName,
+          },
+        });
+        await projectContext.refetchFeatures();
+      },
+      setCustomFields(definitions: ICustomFieldDefinition[]) {
+        inMemoryLexboxApi.setCustomFields(definitions);
+        eventBus.notifyEvent({
+          type: FwEventType.ProjectEvent,
+          isGlobal: true,
+          project: {name: inMemoryLexboxApi.projectName, dataFormat: ProjectDataFormat.Harmony},
+          event: {type: FwEventType.CustomFieldsChanged, isGlobal: false} satisfies ICustomFieldsChangedEvent,
+        } as IProjectEvent);
+      },
+      setProjectRole(role: UserProjectRole, lastUserId?: string) {
         // The demo has no project data (so it counts as local and manageable) until a test sets a role.
         projectContext.setup({
           api: inMemoryLexboxApi,
           projectName: inMemoryLexboxApi.projectName,
           projectCode: inMemoryLexboxApi.projectName,
           projectType: 'crdt',
-          projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role},
+          projectData: {name: inMemoryLexboxApi.projectName, code: inMemoryLexboxApi.projectName, id: 'demo', clientId: 'demo', role, lastUserId},
         });
+      },
+      async setSyncState(state: DemoSyncState) {
+        const server = {id: 'demo-server', displayName: 'Demo server', authority: 'https://example.com'};
+        projectContext.setup({
+          api: inMemoryLexboxApi,
+          projectName: inMemoryLexboxApi.projectName,
+          projectCode: inMemoryLexboxApi.projectName,
+          projectType: 'crdt',
+          projectData: {
+            name: inMemoryLexboxApi.projectName,
+            code: inMemoryLexboxApi.projectName,
+            id: 'demo',
+            clientId: 'demo',
+            role: UserProjectRole.Manager,
+            serverId: state.hasNoServer ? undefined : server.id,
+          },
+          syncService: demoSyncService(state, server),
+          server,
+        });
+        inMemoryLexboxApi.#sync = true;
+        await projectContext.refetchFeatures();
+        if (state.status) inMemoryLexboxApi.#projectEventBus.notifySync(state.status);
       },
     };
 
@@ -191,7 +387,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           displayName: '',
           id: serverId,
         }
-        return Promise.resolve({server, projects: [], canDownloadByCode: false});
+        return Promise.resolve({server, projects: [], canDownloadByCode: false, unreachable: false});
       },
       downloadProject: function (_project: IProjectModel): Promise<void> {
         return Promise.resolve();
@@ -199,8 +395,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       downloadProjectByCode: function (_code, _server, _userRole): Promise<DownloadProjectByCodeResult> {
         return Promise.resolve(DownloadProjectByCodeResult.Success);
       },
-      createProject: function (): Promise<void> {
-        return Promise.resolve();
+      searchLanguages: function (query: string): Promise<ILanguageSuggestion[]> {
+        return Promise.resolve(searchDemoLanguages(query));
+      },
+      createProject: function (): Promise<string> {
+        return Promise.resolve('demo');
       },
       knownLexboxAccount: function (): Promise<IServerStatus | undefined> {
         return Promise.resolve(undefined);
@@ -244,14 +443,10 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     })));
   }
 
+  #partsOfSpeech: IPartOfSpeech[] = [...partsOfSpeech];
+
   getPartsOfSpeech(): Promise<IPartOfSpeech[]> {
-    return Promise.resolve(
-      partsOfSpeech
-      // [
-      //   {id: '86ff66f6-0774-407a-a0dc-3eeaf873daf7', name: {en: 'Verb'}, predefined: true},
-      //   {id: 'a8e41fd3-e343-4c7c-aa05-01ea3dd5cfb5', name: {en: 'Noun'}, predefined: true}
-      // ]
-    );
+    return Promise.resolve([...this.#partsOfSpeech]);
   }
 
   getSemanticDomains(): Promise<ISemanticDomain[]> {
@@ -280,18 +475,87 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
   }
 
   #write = true;
+  #openWithFlex = false;
+  /** Test-only: see setSyncState */
+  #sync = false;
+  #comments = false;
+  #commentAuthor = DEMO_USER;
+
+  enableComments(authorId: string) {
+    this.#comments = true;
+    this.#commentAuthor = {...DEMO_USER, authorId};
+  }
+
+  async getCommentAuthor(): Promise<ICommentAuthor | undefined> {
+    const {authorId} = this.#commentAuthor;
+    if (authorId.startsWith('anonymous:')) {
+      const localName = await window.lexbox.ServiceProvider.getService(DotnetService.PreferencesService).get(PreferenceKey.LocalAuthorName);
+      this.#commentAuthor = {authorId, authorName: localName ?? ''};
+    }
+    return {id: authorId, name: this.#commentAuthor.authorName, ownIds: [authorId]};
+  }
+
+  #offerMerging = true;
+  #undoMerge = true;
+
+  /** Test-only: a released app doesn't offer merging in every project, and FieldWorks projects can't undo it */
+  setMerging(offer: boolean, undo: boolean) {
+    this.#offerMerging = offer;
+    this.#undoMerge = undo;
+  }
+  #allomorphs?: IAllomorph[];
+  #newAllomorphType?: INewAllomorphType;
 
   /** Test-only: toggle the write feature exposed by {@link supportedFeatures}. */
   setWrite(write: boolean) {
     this.#write = write;
   }
 
+  /** Test-only: toggle the "Open in FieldWorks" feature exposed by {@link supportedFeatures}. */
+  setOpenWithFlex(openWithFlex: boolean) {
+    this.#openWithFlex = openWithFlex;
+  }
+
+  /** Test-only: act like a FieldWorks project, where entries can have allomorphs. Set it before opening an entry. */
+  setAllomorphs(allomorphs: IAllomorph[], newType?: INewAllomorphType) {
+    this.#allomorphs = allomorphs;
+    this.#newAllomorphType = newType;
+  }
+
+  getAllomorphs(entryId: string): Promise<IAllomorph[]> {
+    if (!this.#allomorphs) return Promise.reject(new Error('Allomorphs are only supported by FieldWorks projects'));
+    return Promise.resolve(this.#allomorphs.filter(a => a.entryId === entryId));
+  }
+
+  getNewAllomorphType(entryId: string): Promise<INewAllomorphType> {
+    return Promise.resolve(this.#newAllomorphType ?? {morphType: this._entries.find(e => e.id === entryId)?.morphType});
+  }
+
+  addAllomorph(entryId: string, id: string, form: IMultiString, morphType: MorphTypeKind): Promise<IAllomorph> {
+    const entry = this._entries.find(e => e.id === entryId);
+    if (!this.#allomorphs || !entry) return Promise.reject(new Error('Can\'t add an allomorph'));
+    const kind = [MorphTypeKind.Prefix, MorphTypeKind.Suffix].includes(morphType) ? AllomorphKind.Affix : AllomorphKind.Stem;
+    const allomorph: IAllomorph = {id, entryId, isLexemeForm: false, form, morphType, kind, isAbstract: false, environments: []};
+    this.#allomorphs = [...this.#allomorphs, allomorph];
+    this.#projectEventBus.notifyEntryUpdated(entry);
+    return Promise.resolve(allomorph);
+  }
+
   supportedFeatures() {
     return Promise.resolve({
       write: this.#write,
+      sync: this.#sync,
+      fieldWorksSync: this.#sync,
+      openWithFlex: this.#openWithFlex,
       audio: true,
       customViews: true,
       plugins: true,
+      comments: this.#comments,
+      commentWrite: this.#comments,
+      mergeEntries: this.#write && this.#offerMerging,
+      undoMergeEntries: this.#write && this.#offerMerging && this.#undoMerge,
+      reviews: true,
+      allomorphs: this.#allomorphs !== undefined,
     } satisfies IMiniLcmFeatures);
   }
 
@@ -327,28 +591,88 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(comment ? {...comment} : undefined);
   }
 
-  getUnreadComments(_threadId?: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  #unreadCommentIds = new Set<string>();
+
+  getUnreadComments(threadId?: string): Promise<IUserComment[]> {
+    return Promise.resolve(this._userComments
+      .filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id) && (!threadId || comment.commentThreadId === threadId))
+      .map(comment => ({...comment})));
   }
 
-  getUnreadCommentsForSubject(_subjectType: SubjectType, _subjectId: string): Promise<IUserComment[]> {
-    return Promise.resolve([]);
+  async getUnreadCommentsForSubject(subjectType: SubjectType, subjectId: string): Promise<IUserComment[]> {
+    const threadIds = (await this.getCommentThreads(subjectType, subjectId)).map(thread => thread.id);
+    return (await this.getUnreadComments()).filter(comment => threadIds.includes(comment.commentThreadId));
   }
 
-  countUnreadComments(_threadId?: string): Promise<number> {
-    return Promise.resolve(0);
+  /** Senses and examples that were deleted, or moved, by id, with the entry that had them. */
+  #removed = new Map<string, {entryId: string, sense?: ISense, example?: IExampleSentence}>();
+
+  #rememberParts(entry: IEntry): void {
+    for (const sense of entry.senses) {
+      this.#removed.set(sense.id, {entryId: entry.id, sense});
+      for (const example of sense.exampleSentences) this.#removed.set(example.id, {entryId: entry.id, example});
+    }
   }
 
-  createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+  #entryIdOf({subjectId}: ICommentThread): string | undefined {
+    const parts = (entry: IEntry) => [entry, ...entry.senses, ...entry.senses.flatMap(sense => sense.exampleSentences)];
+    return this._entries.find(entry => parts(entry).some(({id}) => id === subjectId))?.id
+      ?? this.#removed.get(subjectId)?.entryId;
+  }
+
+  async getEntryComments(entryId: string): Promise<IEntryComments> {
+    const own = this._commentThreads.filter(thread => this.#entryIdOf(thread) === entryId);
+    const threads = (await Promise.all(own.map(async thread =>
+      (await this.getCommentThreads(thread.subjectType, thread.subjectId, true)).filter(({id}) => id === thread.id)))).flat();
+    const existing = this._entries.find(({id}) => id === entryId)?.senses ?? [];
+    const removed = [...new Set(threads.map(({subjectId}) => subjectId))]
+      .filter(id => !existing.some(sense => sense.id === id || sense.exampleSentences.some(example => example.id === id)))
+      .map(id => this.#removed.get(id));
+    return {
+      threads: threads.reverse(),
+      deletedSenses: removed.flatMap(part => part?.sense ?? []),
+      deletedExamples: removed.flatMap(part => part?.example ?? []),
+    };
+  }
+
+  async getUnreadCommentsForEntry(entryId: string): Promise<IUserComment[]> {
+    return (await this.getUnreadComments()).filter(comment => this.#isIn(comment, entryId));
+  }
+
+  #isIn(comment: IUserComment, entryId: string): boolean {
+    return this._commentThreads.some(thread => thread.id === comment.commentThreadId && this.#entryIdOf(thread) === entryId);
+  }
+
+  async countUnreadComments(threadId?: string): Promise<number> {
+    const unread = await this.getUnreadComments(threadId);
+    if (threadId) return unread.length;
+    const entryIds = this.#entryIdsOf(unread);
+    return unread.filter(({commentThreadId}) => this._entries.some(({id}) => id === entryIds.get(commentThreadId))).length;
+  }
+
+  /** By thread. Finding one goes through all entries, so once and not for every entry. */
+  #entryIdsOf(comments: IUserComment[]): Map<string, string | undefined> {
+    const threadIds = new Set(comments.map(({commentThreadId}) => commentThreadId));
+    return new Map(this._commentThreads.filter(({id}) => threadIds.has(id)).map(thread => [thread.id, this.#entryIdOf(thread)]));
+  }
+
+  #entryIdsWithUnreadComments(): Set<string | undefined> {
+    const unread = this._userComments.filter(comment => !comment.deletedAt && this.#unreadCommentIds.has(comment.id));
+    return new Set(this.#entryIdsOf(unread).values());
+  }
+
+  async createCommentThread(thread: ICommentThread, firstComment: IUserComment): Promise<ICommentThread> {
+    await this.getCommentAuthor(); // the name may have just been entered
     const now = new Date().toISOString();
     const createdThread = {
       ...thread,
-      authorId: thread.authorId ?? firstComment.authorId,
-      authorName: thread.authorName ?? firstComment.authorName,
+      authorId: thread.authorId ?? firstComment.authorId ?? this.#commentAuthor.authorId,
+      authorName: thread.authorName ?? firstComment.authorName ?? this.#commentAuthor.authorName,
       createdAt: thread.createdAt || now,
       updatedAt: thread.updatedAt || now,
     };
     const createdComment = {
+      ...this.#commentAuthor,
       ...firstComment,
       commentThreadId: createdThread.id,
       createdAt: firstComment.createdAt || now,
@@ -359,9 +683,11 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve({...createdThread});
   }
 
-  addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+  async addUserComment(threadId: string, comment: IUserComment): Promise<IUserComment> {
+    await this.getCommentAuthor();
     const now = new Date().toISOString();
     const createdComment = {
+      ...this.#commentAuthor,
       ...comment,
       commentThreadId: threadId,
       createdAt: comment.createdAt || now,
@@ -412,24 +738,114 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve();
   }
 
-  markCommentRead(_commentId: string): Promise<void> {
+  markCommentRead(commentId: string): Promise<void> {
+    this.#unreadCommentIds.delete(commentId);
+    this.#projectEventBus.notifyCommentsChanged(true);
     return Promise.resolve();
   }
 
-  markCommentThreadRead(_threadId: string): Promise<void> {
+  async markCommentThreadRead(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.delete(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
+  }
+
+  async markCommentThreadUnread(threadId: string): Promise<void> {
+    for (const comment of await this.getUserComments(threadId)) this.#unreadCommentIds.add(comment.id);
+    this.#projectEventBus.notifyCommentsChanged(true);
+  }
+
+  async markAllCommentsRead(): Promise<string[]> {
+    const commentIds = (await this.getUnreadComments()).map(comment => comment.id);
+    this.#unreadCommentIds.clear();
+    this.#projectEventBus.notifyCommentsChanged();
+    return commentIds;
+  }
+
+  markCommentsUnread(commentIds: string[]): Promise<void> {
+    for (const id of commentIds) this.#unreadCommentIds.add(id);
+    this.#projectEventBus.notifyCommentsChanged();
     return Promise.resolve();
   }
 
-  markCommentThreadUnread(_threadId: string): Promise<void> {
+  readonly reviews = new DemoReviews();
+
+  async getEntryWithReview(id: string): Promise<IEntryWithReview | undefined> {
+    const review = this.reviews.get(id);
+    const entry = await this.getEntry(id);
+    return entry && {entry, review};
+  }
+
+  getEntryReviews(entryIds: string[]): Promise<IEntryReview[]> {
+    return Promise.resolve(entryIds.map(id => this.reviews.get(id)));
+  }
+
+  hasReviewMarks(): Promise<boolean> {
+    return Promise.resolve(this.reviews.hasMarks());
+  }
+
+  markReviewed(entries: ICheckedEntry[]): Promise<number> {
+    const marked = entries.filter(({entryId, seen}) => this.reviews.mark(entryId, seen));
+    this.#reviewsChanged(entries.map(({entryId}) => entryId));
+    return Promise.resolve(marked.length);
+  }
+
+  removeReviewMark(entryId: string): Promise<void> {
+    this.reviews.unmark(entryId);
+    this.#reviewsChanged([entryId]);
     return Promise.resolve();
   }
 
-  markAllCommentsRead(): Promise<void> {
-    return Promise.resolve();
+  #reviewsChanged(entryIds: string[]) {
+    entryIds.map(id => this._entries.find(e => e.id === id)).filter(e => !!e).forEach(entry => this.#projectEventBus.notifyEntryUpdated(entry));
+  }
+
+  /** Test-only: a change by somebody else that arrives with a sync */
+  receiveChange(entryId: string, change: (entry: IEntry) => void, author = 'Ana', date?: Date) {
+    const entry = this._entries.find(e => e.id === entryId)!;
+    change(entry);
+    this.reviews.addChange(entryId, author, date);
+    this.#projectEventBus.notifyEntryUpdated(entry);
+  }
+
+  /** Test-only: marks by somebody else that arrive with a sync */
+  receiveMarks(entryIds: string[], author = 'Ana', date?: Date) {
+    entryIds.forEach(id => this.reviews.mark(id, this.reviews.get(id).seen, author, date));
+    this.#reviewsChanged(entryIds);
+  }
+
+  /** Every change to a word goes through here */
+  #changed(entry: IEntry) {
+    this.reviews.addChange(entry.id);
+    this.#projectEventBus.notifyEntryUpdated(entry);
   }
 
   private touchCommentThread(threadId: string, updatedAt: string): void {
     this._commentThreads = this._commentThreads.map(thread => thread.id === threadId ? {...thread, updatedAt} : thread);
+  }
+
+  private _customFields = demoCustomFieldDefinitions();
+
+  getCustomFieldDefinitions(): Promise<ICustomFieldDefinition[]> {
+    return Promise.resolve(JSON.parse(JSON.stringify(this._customFields)) as ICustomFieldDefinition[]);
+  }
+
+  /** As a sync would: the texts of a deleted field go with it */
+  setCustomFields(definitions: ICustomFieldDefinition[]): void {
+    const deleted = this._customFields.filter(field => !definitions.some(({id}) => id === field.id));
+    this._customFields = definitions;
+    for (const entry of this._entries) {
+      const texts = withParts(entry).flatMap(object => object.customFields ? [object.customFields.texts] : []);
+      if (!texts.some(t => deleted.some(({id}) => id in t))) continue;
+      texts.forEach(t => deleted.forEach(({id}) => delete t[id]));
+      this.#projectEventBus.notifyEntryUpdated(entry);
+    }
+  }
+
+  /** The backend refuses the whole save too */
+  private checkCustomFields(entry: IEntry): void {
+    const unknown = withParts(entry).flatMap(object => Object.keys(object.customFields?.texts ?? {}))
+      .find(id => !this._customFields.some(field => field.id === id));
+    if (unknown) throw new Error(`There is no custom field ${unknown}. It may have been deleted in FieldWorks.`);
   }
 
   private _customViews: ICustomView[] = [{
@@ -459,7 +875,14 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return Promise.resolve(found ? (JSON.parse(JSON.stringify(found)) as ICustomView) : undefined);
   }
 
+  // In the session storage, so that it's still there when a test opens the project again
+  async getDefaultView(): Promise<string | undefined> {
+    while (sessionStorage.getItem('demo-default-view-held')) await delay(50);
+    return sessionStorage.getItem('demo-default-view') ?? undefined;
+  }
+
   private _entries = entries;
+  private _variantTypes = variantTypes;
 
   private _Entries(): IEntry[] {
     return JSON.parse(JSON.stringify(this._entries)) as IEntry[];
@@ -472,7 +895,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   countEntries(query?: string, options?: IFilterQueryOptions): Promise<number> {
     const entries = this.getFilteredEntries(query, options);
-    return Promise.resolve(entries.length);
+    return Promise.resolve(Math.min(entries.length, options?.countLimit ?? Infinity));
   }
 
   async getEntryIndex(entryId: string, query?: string, options?: IIndexQueryOptions): Promise<number> {
@@ -481,8 +904,58 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.findIndex(e => e.id === entryId);
   }
 
+  async getEntryLetters(query?: string, options?: IIndexQueryOptions): Promise<IEntryLetter[]> {
+    await delay(100);
+    if (options && options.order.field !== SortField.Headword) return [];
+    const defaultWs = writingSystems.vernacular[0].wsId;
+    const sortWs = pickWs(options?.order.writingSystem ?? defaultWs, defaultWs);
+    const initials = this.getFilteredSortedEntries(query, options).map(entry =>
+      entry.citationForm[sortWs] || entry.lexemeForm[sortWs] || '');
+    return firstLetters(initials, sortWs);
+  }
+
+  async getGlossRows(query?: string, options?: IGlossRowOptions): Promise<IGlossRow[]> {
+    await delay(300);
+    const rows = this.sortedGlossRows(query, options);
+    return options ? rows.slice(options.offset, options.offset + options.count) : rows;
+  }
+
+  async countGlossRows(query?: string, options?: IGlossRowOptions): Promise<IGlossRowCount> {
+    await delay(100);
+    const rows = this.sortedGlossRows(query, options);
+    return {count: rows.length, withGloss: rows.filter(row => row.gloss).length};
+  }
+
+  async getGlossRowIndex(entryId: string, senseId?: string, query?: string, options?: IGlossRowOptions): Promise<number> {
+    await delay(100);
+    return this.sortedGlossRows(query, options).findIndex(row => row.entry.id === entryId && (!senseId || row.senseId === senseId));
+  }
+
+  async getGlossLetters(query?: string, options?: IGlossRowOptions): Promise<IEntryLetter[]> {
+    await delay(100);
+    const glosses = this.sortedGlossRows(query, options).map(row => row.gloss).filter(gloss => gloss);
+    return firstLetters(glosses, pickWs(options?.writingSystem ?? 'default', writingSystems.analysis[0].wsId));
+  }
+
+  private sortedGlossRows(query?: string, options?: IGlossRowOptions): (IGlossRow & {gloss: string})[] {
+    const ws = pickWs(options?.writingSystem ?? 'default', writingSystems.analysis[0].wsId);
+    const entries = this._Entries();
+    // each row filtered and searched as an entry with only its own sense
+    const rows = entries.flatMap(entry => entry.senses.length ? entry.senses.map(sense => ({...entry, senses: [sense]})) : [entry]);
+    // sorted by headword first, which the stable sort keeps for the same gloss
+    return this.getFilteredSortedEntries(query, options && {
+      ...options,
+      order: {field: SortField.Headword, writingSystem: options.headwordWritingSystem, ascending: true},
+    }, rows).map(({id, senses: [sense]}) => ({entry: entries.find(e => e.id === id)!, senseId: sense?.id, gloss: sense?.gloss[ws] ?? ''}))
+      .sort((a, b) => Number(!a.gloss) - Number(!b.gloss) || a.gloss.localeCompare(b.gloss, ws));
+  }
+
+  getWordLetters(): Promise<IWordLetters[]> {
+    return Promise.resolve(countLetters(this._entries));
+  }
+
   getWritingSystems(): Promise<IWritingSystems> {
-    return Promise.resolve(writingSystems);
+    return Promise.resolve(this.#writingSystems);
   }
 
   async searchEntries(query: string, options: IQueryOptions | undefined): Promise<IEntry[]> {
@@ -496,35 +969,66 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return entries.slice(options.offset, options.offset + options.count);
   }
 
-  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false): IEntry[] {
-    function fold(value: string) {
-      return foldText(value, {matchDiacritics});
-    }
-    const foldedQuery = fold(query);
-    // "cafe" must not match the start of "café": a match can't end just before a combining mark
+  private filterEntries(entries: IEntry[], query: string, matchDiacritics = false, searchFields = ExtraSearchFields.None): IEntry[] {
+    // the matcher the entry list highlights with, so the demo lists what the highlighting can show
     function matches(value: string) {
-      const folded = fold(value);
-      for (let i = folded.indexOf(foldedQuery); i >= 0; i = folded.indexOf(foldedQuery, i + 1)) {
-        if (!/\p{Mn}/u.test(folded.charAt(i + foldedQuery.length))) return true;
-      }
-      return false;
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
     }
-    return entries.filter(entry =>
+    const core = (entry: IEntry) =>
       [
         ...this.#writingSystemService.vernacular.map(ws => this.#writingSystemService.headword(entry, ws.wsId)),
         ...Object.values(entry.lexemeForm ?? {}),
+        ...(this.#allomorphs ?? []).filter(a => a.entryId === entry.id).flatMap(a => Object.values(a.form)),
         ...entry.senses.flatMap(sense => [
           ...Object.values(sense.gloss ?? {}),
         ]),
+      ].some(value => value && matches(value));
+    if (!searchFields) return entries.filter(core);
+    // the rule of MiniLcm SearchQuery.SupportsExtraFields: enough letters, combining marks not counted
+    const supportsExtra = [...query.normalize('NFC')].filter(c => !/\p{Mn}/u.test(c)).length >= SearchQuery.MinExtraFieldsQueryLength;
+    function rich(value: Record<string, IRichString> | undefined): string[] {
+      return Object.values(value ?? {}).map(v => v.spans.map(span => span.text).join(''));
+    }
+    function inCustomFields(entry: IEntry): boolean {
+      return withParts(entry).some(object => Object.values(object.customFields?.texts ?? {}).some(text => rich(text).some(matches)));
+    }
+    function extra(entry: IEntry): boolean {
+      if (supportsExtra && searchFields & ExtraSearchFields.CustomFields && inCustomFields(entry)) return true;
+      if (supportsExtra && searchFields & ExtraSearchFields.Notes && rich(entry.note).some(value => value && matches(value))) return true;
+      return supportsExtra && entry.senses.some(sense => [
+        ...(searchFields & ExtraSearchFields.Definition ? rich(sense.definition) : []),
+        ...(searchFields & ExtraSearchFields.Examples ? sense.exampleSentences.flatMap(example => [...rich(example.sentence), ...example.translations.flatMap(translation => rich(translation.text))]) : []),
       ].some(value => value && matches(value)));
+    }
+    return searchFields & ExtraSearchFields.ExcludeCoreMatches
+      ? entries.filter(entry => extra(entry) && !core(entry))
+      : entries.filter(entry => core(entry) || extra(entry));
   }
 
-  private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>): IEntry[] {
-    const entries = this.getFilteredEntries(query, options);
+  /** The order of "Best match" in the backend, lowest first: the word, its other forms, glosses, definitions, other fields */
+  private searchRank(entry: IEntry, query: string, sortWs: string, matchDiacritics?: boolean): number {
+    const inHeadword = headwordMatchRank(this.#writingSystemService.headword(entry, sortWs), query, matchDiacritics);
+    if (inHeadword < 5) return inHeadword;
+    function matches(value: string): boolean {
+      return findTextMatches(value, query, {matchDiacritics}).length > 0;
+    }
+    if ([...Object.values(entry.lexemeForm), ...Object.values(entry.citationForm)].some(matches)) return 5;
+    const glosses = entry.senses.flatMap(sense => Object.values(sense.gloss).map(gloss => glossMatchRank(gloss, query, matchDiacritics) ?? Infinity));
+    const inGloss = Math.min(...glosses);
+    if (inGloss < Infinity) return 5 + inGloss;
+    const inDefinition = entry.senses.some(sense => Object.values(sense.definition).some(text => matches(text.spans.map(span => span.text).join(''))));
+    return inDefinition ? Number.MAX_SAFE_INTEGER - 1 : Number.MAX_SAFE_INTEGER;
+  }
+
+  private getFilteredSortedEntries(query?: string, options?: Omit<IQueryOptions, 'count' | 'offset'>, from?: IEntry[]): IEntry[] {
+    const entries = this.getFilteredEntries(query, options, from);
     const defaultWs = writingSystems.vernacular[0].wsId;
     const sortWs = pickWs(options?.order?.writingSystem ?? defaultWs, defaultWs);
     const ascending = options?.order?.ascending ?? true;
     const stem = morphTypes.find(m => m.kind === MorphTypeKind.Stem)!;
+    const search = options?.order?.field === SortField.SearchRelevance ? query?.trim() : undefined;
+    const ranks = search && new Map(entries.map(entry =>
+      [entry, this.searchRank(entry, search, sortWs, options?.matchDiacritics)]));
     return entries
       .sort((e1, e2) => {
         // morph-tokens should not be included when sorting
@@ -539,14 +1043,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
           compare = m1.secondaryOrder - m2.secondaryOrder;
         }
         if (compare === 0) compare = e1.id.localeCompare(e2.id);
+        if (ranks) compare = ranks.get(e1)! - ranks.get(e2)! || v1.length - v2.length || compare;
         return ascending ? compare : -compare;
       });
   }
 
-  private getFilteredEntries(query?: string, options?: IFilterQueryOptions): IEntry[] {
-    let entries = this._Entries();
-    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics);
+  private getFilteredEntries(query?: string, options?: IFilterQueryOptions, entries = this._Entries()): IEntry[] {
+    // like the backend: a space before or after the search text is not part of it
+    query = query?.trim();
+    if (query) entries = this.filterEntries(entries, query, options?.matchDiacritics, options?.searchFields);
     if (!options) return entries;
+    if (options.needsReview) entries = entries.filter(entry => this.reviews.get(entry.id).state !== ReviewState.Reviewed);
 
     const defaultWs = writingSystems.vernacular[0].wsId;
     if (options.exemplar?.value) {
@@ -559,13 +1066,64 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     }
     const gridifyFilter = options.filter?.gridifyFilter;
     if (gridifyFilter) {
-      // Only the "Missing ..." clauses are emulated; other clauses are ignored.
-      for (const clause of gridifyFilter.split(',').map(c => c.trim())) {
-        const matches = missingFilters[clause];
+      // Only these clauses are emulated; others are ignored.
+      for (const clause of splitClauses(gridifyFilter)) {
+        const unread = clause === 'UnreadComments!=null' && this.#entryIdsWithUnreadComments();
+        const matches = unread ? (entry: IEntry) => unread.has(entry.id) : missingFilters[clause] ?? morphTypeFilter(clause) ?? demoFieldFilter(clause, missingFilters);
         if (matches) entries = entries.filter(matches);
       }
     }
     return entries;
+  }
+
+  /** By index writing system. Empty, as in most projects, until a test sets some. */
+  #reversalIndexes: Record<string, DemoReversalEntry[]> = {};
+
+  /** Test-only, and tells the app like a sync does. A sync without Lexbox only tells that entries changed. */
+  setReversalIndexes(indexes: Record<string, DemoReversalEntry[]>, from: 'lexbox' | 'another device' = 'lexbox') {
+    this.#reversalIndexes = indexes;
+    if (from === 'lexbox') this.#projectEventBus.notifySynced();
+    else this.#projectEventBus.notifyEntriesChanged();
+  }
+
+  getReversalIndexes(): Promise<IReversalIndex[]> {
+    function count(entries: DemoReversalEntry[]): number {
+      return entries.reduce((sum, e) => sum + 1 + count(e.subentries ?? []), 0);
+    }
+    return Promise.resolve(Object.entries(this.#reversalIndexes)
+      .map(([writingSystem, entries]) => ({writingSystem, entryCount: count(entries)}))
+      .filter(index => index.entryCount));
+  }
+
+  async findReversalEntries(writingSystem: string, query: string, matchDiacritics: boolean): Promise<string[]> {
+    await delay(100);
+    const search = foldText(query.trim(), {matchDiacritics});
+    function matches(entry: DemoReversalEntry): boolean {
+      return foldText(entry.text ?? '', {matchDiacritics}).includes(search) || !!entry.subentries?.some(matches);
+    }
+    return (this.#reversalIndexes[writingSystem] ?? []).filter(matches)
+      .sort((a, b) => Number(!a.text) - Number(!b.text) || (a.text ?? '').localeCompare(b.text ?? '', writingSystem))
+      .map(entry => entry.id);
+  }
+
+  async getReversalIndexRows(writingSystem: string, ids: string[]): Promise<IReversalIndexRow[]> {
+    await delay(100);
+    const byId = new Map((this.#reversalIndexes[writingSystem] ?? []).map(entry => [entry.id, entry]));
+    return ids.map(id => byId.get(id)).filter(entry => !!entry).map(entry => this.#toReversalRow(entry));
+  }
+
+  #toReversalRow({id, text, senseIds = [], subentries = []}: DemoReversalEntry): IReversalIndexRow {
+    const words = senseIds.flatMap(senseId => this._entries.flatMap(entry => entry.senses.filter(sense => sense.id === senseId).map(sense => ({
+      entryId: entry.id,
+      senseId,
+      lexemeForm: entry.lexemeForm,
+      citationForm: entry.citationForm,
+      morphType: entry.morphType,
+      homographNumber: entry.homographNumber,
+      gloss: sense.gloss,
+      definition: sense.definition,
+    }))));
+    return {id, text, words, subentries: subentries.map(subentry => this.#toReversalRow(subentry))};
   }
 
   async getEntriesByIds(ids: string[]): Promise<IEntry[]> {
@@ -574,10 +1132,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     return JSON.parse(JSON.stringify(entries)) as IEntry[];
   }
 
-  async getEntry(guid: string) {
+  async getEntryOutlines(offset: number, count: number): Promise<IEntryOutline[]> {
+    await delay(100);
+    return copy(this._entries.toSorted((a, b) => a.id < b.id ? -1 : 1).slice(offset, offset + count)
+      .map(({id, lexemeForm, citationForm, morphType, senses}) => ({id, lexemeForm, citationForm, morphType, senses: senses.map(({gloss, partOfSpeechId}) => ({gloss, partOfSpeechId}))})));
+  }
+
+  async getEntry(guid: string): Promise<IEntry | undefined> {
     const entry = this._entries.find(e => e.id === guid);
     await delay(300);
-    if (!entry) throw new Error(`Entry ${guid} not found`);
+    // like the backends: a deleted entry is no error
+    if (!entry) return undefined;
     return JSON.parse(JSON.stringify(entry)) as IEntry;
   }
 
@@ -587,21 +1152,58 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
       if (main && !entry.publishIn.some(p => p.id === main.id)) entry.publishIn.push(main);
     }
     this._entries.push(entry);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return entry;
   }
 
-  updateEntry(_before: IEntry, after: IEntry): Promise<IEntry> {
-    this._entries.splice(this._entries.findIndex(e => e.id === after.id), 1, after);
-    this.#projectEventBus.notifyEntryUpdated(after);
-    return Promise.resolve(after);
+  async updateEntry(before: IEntry, after: IEntry): Promise<IEntry> {
+    this.checkCustomFields(after);
+    const index = this._entries.findIndex(e => e.id === after.id);
+    if (index < 0) return Promise.reject(new Error(`Entry ${after.id} not found`));
+    this.#rememberParts(this._entries[index]);
+    const saved = applyEdit(before, after, this._entries[index]);
+    this.#replaced.set(after.id, this._entries[index]);
+    this._entries.splice(index, 1, saved);
+    this.#updateVariantsOfOtherEntries(saved);
+    this.#changed(saved);
+    return Promise.resolve(saved);
+  }
+
+  updateEntryIfUnchanged(before: IEntry, after: IEntry): Promise<IEntry | undefined> {
+    const current = this._entries.find(e => e.id === after.id);
+    if (!current) return this.updateEntry(before, after);
+    const {merged, conflicts} = mergeEdit(before, after, current);
+    return conflicts.some(({deleted}) => !deleted) ? Promise.resolve(undefined) : this.updateEntry(current, merged);
+  }
+
+  /** What the last save of each entry replaced */
+  #replaced = new Map<string, IEntry>();
+
+  async updateEntryOverNewer(before: IEntry, after: IEntry): Promise<ISavedOver> {
+    const saved = await this.updateEntry(before, after);
+    const replaced = this.#replaced.get(after.id);
+    const isNewer = !!replaced && mergeEdit(before, after, replaced).conflicts.some(({deleted}) => !deleted);
+    return {saved, replaced: isNewer ? replaced : undefined};
+  }
+
+  /** A variant link is on both entries */
+  #updateVariantsOfOtherEntries(entry: IEntry) {
+    for (const other of this._entries) {
+      if (other.id === entry.id) continue;
+      other.variants = this.#withLinksOf(other.variants, v => v.variantEntryId === entry.id, entry.variantOf.filter(v => v.mainEntryId === other.id));
+      other.variantOf = this.#withLinksOf(other.variantOf, v => v.mainEntryId === entry.id, entry.variants.filter(v => v.variantEntryId === other.id));
+    }
+  }
+
+  #withLinksOf(links: IVariant[], isOfEntry: (link: IVariant) => boolean, current: IVariant[]): IVariant[] {
+    return [...links.filter(link => !isOfEntry(link)), ...current];
   }
 
   createSense(entryGuid: string, sense: ISense): Promise<ISense> {
     const entry = this._entries.find(e => e.id === entryGuid);
     if (!entry) throw new Error(`Entry ${entryGuid} not found`);
     entry.senses.push(sense);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve(sense);
   }
 
@@ -611,31 +1213,82 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const sense = entry.senses.find(s => s.id === senseGuid);
     if (!sense) throw new Error(`Sense ${senseGuid} not found`);
     sense.exampleSentences.push(exampleSentence);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve(exampleSentence);
+  }
+
+  async deleteEntryIfUnchanged(seen: IEntry): Promise<boolean> {
+    const current = this._entries.find(e => e.id === seen.id);
+    if (current && !same(seen, current)) return false;
+    await this.deleteEntry(seen.id);
+    return true;
   }
 
   deleteEntry(guid: string): Promise<void> {
     const entryIndex = this._entries.findIndex(e => e.id === guid);
     if (entryIndex >= 0) {
+      this.#rememberParts(this._entries[entryIndex]);
       this._entries.splice(entryIndex, 1);
       this.#projectEventBus.notifyEntryDeleted(guid);
     }
     return Promise.resolve();
   }
 
+  #merges = new Map<string, DemoMerge>();
+
+  mergeEntries(source: IEntry, target: IEntry, result: IEntry, combinedSenses: Record<string, string>): Promise<IEntry> {
+    const merge = mergeDemoEntries(this._entries, source.id, target.id, result, combinedSenses);
+    this.#merges.set(source.id, merge);
+    this.#replaceEntries(merge.after, [source.id]);
+    return Promise.resolve(copy(merge.after.find(e => e.id === target.id)!) as IEntry);
+  }
+
+  /** Unlike the real one, it also takes back what was edited since */
+  undoMergeEntries(mergedEntryId: string): Promise<IEntry[]> {
+    const merge = this.#merges.get(mergedEntryId);
+    if (!merge) return Promise.reject(new Error(`Entry ${mergedEntryId} was not merged`));
+    this.#merges.delete(mergedEntryId);
+    this.#replaceEntries(merge.before, []);
+    return Promise.resolve(copy(merge.before) as IEntry[]);
+  }
+
+  getMergedInto(entryId: string): Promise<string | undefined> {
+    let into = this.#merges.get(entryId)?.intoId;
+    while (into && this.#merges.has(into)) into = this.#merges.get(into)!.intoId;
+    return Promise.resolve(into);
+  }
+
+  /** The demo has no history, so nothing asks */
+  getMergeCommit(): Promise<string | undefined> {
+    return Promise.resolve(undefined);
+  }
+
+  isMergeSynced(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
+  #replaceEntries(entries: IEntry[], deletedIds: string[]) {
+    const ids = new Set([...entries.map(e => e.id), ...deletedIds]);
+    // The same array: others hold it
+    this._entries.splice(0, this._entries.length, ...this._entries.filter(e => !ids.has(e.id)), ...copy(entries) as IEntry[]);
+    entries.forEach(entry => this.#projectEventBus.notifyEntryUpdated(entry));
+    deletedIds.forEach(id => this.#projectEventBus.notifyEntryDeleted(id));
+  }
+
   deleteSense(entryGuid: string, senseGuid: string): Promise<void> {
     const entry = this._entries.find(e => e.id === entryGuid)!;
+    this.#rememberParts(entry);
     entry.senses.splice(entry.senses.findIndex(s => s.id === senseGuid), 1);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve();
   }
 
   deleteExampleSentence(entryGuid: string, senseGuid: string, exampleSentenceGuid: string): Promise<void> {
     const entry = this._entries.find(e => e.id === entryGuid)!;
     const sense = entry.senses.find(s => s.id === senseGuid)!;
+    this.#rememberParts(entry);
     sense.exampleSentences.splice(sense.exampleSentences.findIndex(es => es.id === exampleSentenceGuid), 1);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve();
   }
 
@@ -644,9 +1297,8 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     if (!entry) throw new Error(`Entry ${entryGuid} not found`);
     const sense = entry.senses.find(s => s.id === senseGuid);
     if (!sense) throw new Error(`Sense ${senseGuid} not found`);
-    // Generated demo senses may omit `pictures` entirely, so default it rather than spread undefined.
-    sense.pictures = [...(sense.pictures ?? []), picture];
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    sense.pictures = [...sense.pictures, picture];
+    this.#changed(entry);
     return Promise.resolve(picture);
   }
 
@@ -658,7 +1310,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const index = (sense.pictures ?? []).findIndex(p => p.id === after.id);
     if (index === -1) throw new Error(`Picture ${after.id} not found`);
     sense.pictures.splice(index, 1, after);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve(after);
   }
 
@@ -668,7 +1320,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const sense = entry.senses.find(s => s.id === senseGuid);
     if (!sense) throw new Error(`Sense ${senseGuid} not found`);
     sense.pictures = (sense.pictures ?? []).filter(p => p.id !== pictureGuid);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve();
   }
 
@@ -687,8 +1339,34 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const insertAt = prevIdx !== -1 ? prevIdx + 1 : nextIdx !== -1 ? nextIdx : pictures.length;
     pictures.splice(insertAt, 0, moved);
     sense.pictures = pictures;
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve();
+  }
+
+  #writingSystems: IWritingSystems = {...writingSystems};
+
+  /** Test-only: a project that was set up without audio. */
+  removeAudio() {
+    this.#writingSystems = {...writingSystems, vernacular: writingSystems.vernacular.filter(ws => !ws.isAudio)};
+  }
+
+  /** Simpler than the backend: the demo has no unlisted languages. */
+  getMissingAudioWritingSystems(): Promise<IWritingSystem[]> {
+    const {vernacular} = this.#writingSystems;
+    const language = (ws: IWritingSystem) => ws.wsId.split('-')[0];
+    const withAudio = vernacular.filter(ws => ws.isAudio).map(language);
+    return Promise.resolve(vernacular
+      .filter((ws, i) => !withAudio.includes(language(ws)) && vernacular.findIndex(other => language(other) === language(ws)) === i)
+      .map(ws => ({...ws, id: `${language(ws)}-Zxxx-x-audio`, wsId: `${language(ws)}-Zxxx-x-audio`, isAudio: true, exemplars: []})));
+  }
+
+  async turnOnAudio(audioWsId: string): Promise<IWritingSystem> {
+    const audio = (await this.getMissingAudioWritingSystems()).find(ws => ws.wsId === audioWsId);
+    if (!audio) throw new Error(`${audioWsId} can't be added`);
+    const vernacular = [...this.#writingSystems.vernacular];
+    vernacular.splice(vernacular.findIndex(ws => ws.wsId.split('-')[0] === audioWsId.split('-')[0]) + 1, 0, audio);
+    this.#writingSystems = {...this.#writingSystems, vernacular};
+    return audio;
   }
 
   createWritingSystem(_type: WritingSystemType, _writingSystem: IWritingSystem): Promise<IWritingSystem> {
@@ -719,12 +1397,16 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     throw new Error('Method not implemented.');
   }
 
-  createPartOfSpeech(_partOfSpeech: IPartOfSpeech): Promise<IPartOfSpeech> {
-    throw new Error('Method not implemented.');
+  createPartOfSpeech(partOfSpeech: IPartOfSpeech): Promise<IPartOfSpeech> {
+    const created: IPartOfSpeech = JSON.parse(JSON.stringify(partOfSpeech)) as IPartOfSpeech;
+    if (!this.#partsOfSpeech.some(pos => pos.id === created.id)) this.#partsOfSpeech.push(created);
+    return Promise.resolve(created);
   }
 
-  updatePartOfSpeech(_before: IPartOfSpeech, _after: IPartOfSpeech): Promise<IPartOfSpeech> {
-    throw new Error('Method not implemented.');
+  updatePartOfSpeech(_before: IPartOfSpeech, after: IPartOfSpeech): Promise<IPartOfSpeech> {
+    const updated: IPartOfSpeech = JSON.parse(JSON.stringify(after)) as IPartOfSpeech;
+    this.#partsOfSpeech = this.#partsOfSpeech.map(pos => pos.id === updated.id ? updated : pos);
+    return Promise.resolve(updated);
   }
 
   deletePartOfSpeech(_id: string): Promise<void> {
@@ -741,6 +1423,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteSemanticDomain(_id: string): Promise<void> {
     throw new Error('Method not implemented.');
+  }
+
+  getVariantTypes(): Promise<IVariantType[]> {
+    return Promise.resolve([...this._variantTypes]);
+  }
+
+  createVariantType(variantType: IVariantType): Promise<IVariantType> {
+    const existing = this._variantTypes.find(t => t.id === variantType.id);
+    if (existing) return Promise.resolve(existing);
+    this._variantTypes = [...this._variantTypes, variantType];
+    return Promise.resolve(variantType);
   }
 
   createComplexFormType(_complexFormType: IComplexFormType): Promise<IComplexFormType> {
@@ -771,6 +1464,12 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
 
   deleteCustomView(_id: string): Promise<void> {
     this._customViews = this._customViews.filter(v => v.id !== _id);
+    return Promise.resolve();
+  }
+
+  setDefaultView(viewId: string | undefined): Promise<void> {
+    if (viewId) sessionStorage.setItem('demo-default-view', viewId);
+    else sessionStorage.removeItem('demo-default-view');
     return Promise.resolve();
   }
 
@@ -863,12 +1562,17 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const index = entry.senses.findIndex(s => s.id == _before.id);
     if (index == -1) throw new Error(`Sense ${_before.id} not found`);
     entry.senses.splice(index, 1, _after);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve(_after);
   }
 
-  addSemanticDomainToSense(_senseId: string, _semanticDomain: ISemanticDomain): Promise<void> {
-    throw new Error('Method not implemented.');
+  addSemanticDomainToSense(senseId: string, semanticDomain: ISemanticDomain): Promise<void> {
+    const entry = this._entries.find(e => e.senses.some(s => s.id === senseId));
+    const sense = entry?.senses.find(s => s.id === senseId);
+    if (!entry || !sense) throw new Error(`Sense ${senseId} not found`);
+    sense.semanticDomains = [...(sense.semanticDomains ?? []), semanticDomain];
+    this.#projectEventBus.notifyEntryUpdated(entry);
+    return Promise.resolve();
   }
 
   removeSemanticDomainFromSense(_senseId: string, _semanticDomainId: string): Promise<void> {
@@ -883,7 +1587,7 @@ export class InMemoryDemoApi implements IMiniLcmJsInvokable {
     const index = sense.exampleSentences.findIndex(es => es.id == _before.id);
     if (index == -1) throw new Error(`ExampleSentence ${_before.id} not found`);
     sense.exampleSentences.splice(index, 1, _after);
-    this.#projectEventBus.notifyEntryUpdated(entry);
+    this.#changed(entry);
     return Promise.resolve(_after);
   }
 

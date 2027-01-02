@@ -1,0 +1,22 @@
+Examples that FLEx moved to another sense were lost: sync saw a create and a delete.
+Test: DisplayName~ExampleTests.Example_MovedToAnEarlierEntryInFlex
+Finding: Damaged: FwLite ExampleSentence.(deleted)
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
+index f42ae5ad..c11d4394 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/SyncContext.cs
+@@ -44,12 +44,12 @@ public class SyncContext
+ 
+     /// <summary>Used to differentiate an add/create from what is actually a reparent</summary>
+     public Sense? ExistedBefore(Sense sense) => _before.Senses.GetValueOrDefault(sense.Id);
+-    public ExampleSentence? ExistedBefore(ExampleSentence example) => _before.Examples.GetValueOrDefault(example.Id);
++    public ExampleSentence? ExistedBefore(ExampleSentence example) => null;
+     public Picture? ExistedBefore(Picture picture) => _before.Pictures.GetValueOrDefault(picture.Id);
+ 
+     /// <summary>Used to differentiate a delete from what is actually a reparent</summary>
+     public bool StillExists(Sense sense) => _after.Senses.ContainsKey(sense.Id);
+-    public bool StillExists(ExampleSentence example) => _after.Examples.ContainsKey(example.Id);
++    public bool StillExists(ExampleSentence example) => false;
+     public bool StillExists(Picture picture) => _after.Pictures.ContainsKey(picture.Id);
+ 
+     public Task<int> HandleDelete(Func<Task<int>> delete) => _deferDeletes

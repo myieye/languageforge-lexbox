@@ -1,0 +1,14 @@
+Planted: sync sets the creation date of a new entry from a value that nobody filled in. FLEx shows and sorts by that date.
+Test: FullyQualifiedName~SameEditTests.Stems_Created
+Finding: DiffersFromFlex: LexEntry.DateCreated
+diff --git a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+--- a/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
++++ b/backend/FwLite/FwDataMiniLcmBridge/Api/FwDataMiniLcmApi.cs
+@@ -1186,6 +1186,7 @@
+                     UpdateLcmMultiString(lexEntry.CitationForm, entry.CitationForm);
+                     UpdateLcmMultiString(lexEntry.LiteralMeaning, entry.LiteralMeaning);
+                     UpdateLcmMultiString(lexEntry.Comment, entry.Note);
++                    lexEntry.DateCreated = default;
+                     lexEntry.HomographNumber = entry.HomographNumber;
+                     EntriesRepository.CorrectHomographNumbers(lexEntry);
+ 

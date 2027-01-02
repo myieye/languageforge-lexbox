@@ -1,18 +1,19 @@
-using System.Diagnostics;
 using LcmCrdt.Changes;
+using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.Tests.Utils;
 using Microsoft.EntityFrameworkCore;
+using SIL.Harmony;
 using SIL.Harmony.Changes;
 using SIL.Harmony.Core;
-using SIL.Harmony.Db;
 using SystemTextJsonPatch;
-using Xunit.Abstractions;
 
 namespace LcmCrdt.Tests;
 
 /// <summary>
 /// <see cref="HistoryService.LoadChangeContext"/> gives the activity preview the entity before and after a change.
 /// </summary>
-public class HistoryServiceChangeContextTests(ITestOutputHelper output) : HistoryServiceActivityTestsBase
+public class HistoryServiceChangeContextTests : HistoryServiceActivityTestsBase
 {
     [Fact]
     public async Task LoadChangeContext_Edit_HasBeforeAndAfter()
@@ -25,6 +26,36 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
         context.EntityType.Should().Be(nameof(Entry));
         ((Entry)context.PreviousSnapshot!).LexemeForm["en"].Should().Be("run");
         ((Entry)context.Snapshot!).LexemeForm["en"].Should().Be("jog");
+    }
+
+    /// <summary>It arrives later with a later time when the clock of the device that created it was ahead</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadChangeContext_ToleratesAnEditOfAnObjectThatWasntThere(bool arrivesLater)
+    {
+        var id = Guid.NewGuid();
+        var edit = SyncedCommit.Create(DateTimeOffset.UtcNow, new JsonPatchChange<Entry>(id, new JsonPatchDocument<Entry>().Replace(e => e.LexemeForm["en"], "edited")));
+        await ((ISyncable)DataModel).AddRangeFromSync([edit]);
+        if (arrivesLater) await ((ISyncable)DataModel).AddRangeFromSync([SyncedCommit.Create(DateTimeOffset.UtcNow.AddMinutes(1), new CreateEntryChange(new Entry { Id = id, LexemeForm = { ["en"] = "created" } }))]);
+
+        var context = await Service.LoadChangeContext(edit.Id, 0);
+
+        context.PreviousSnapshot.Should().BeNull();
+        context.Snapshot.Should().BeNull();
+        context.AffectedEntries.Select(e => e.LexemeForm["en"]).Should().Equal(arrivesLater ? ["created"] : []);
+        (await Service.ProjectActivity(0, 10)).Should().Contain(a => a.CommitId == edit.Id);
+        (await Fixture.GetService<VersionRestoreService>().GetVersionRestores(edit.Id, id)).Should().Be(new VersionRestores(null, null));
+    }
+
+    [Fact]
+    public async Task TheActivity_ToleratesAnUndoneMergeOfAnEntryThatWasntThere()
+    {
+        var id = Guid.NewGuid();
+        var undo = SyncedCommit.Create(DateTimeOffset.UtcNow, new UndoMergeChange<Entry>(id));
+        await ((ISyncable)DataModel).AddRangeFromSync([undo, SyncedCommit.Create(DateTimeOffset.UtcNow.AddMinutes(1), new CreateEntryChange(new Entry { Id = id, LexemeForm = { ["en"] = "created" } }))]);
+
+        (await Service.ProjectActivity(0, 10)).Should().Contain(a => a.CommitId == undo.Id);
     }
 
     [Fact]
@@ -73,6 +104,100 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
     }
 
     [Fact]
+    public async Task LoadChangeContext_VariantOfASense_HasTheEntryOfTheSense()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var senseId = await CreateSense(mainId, "hue", 1);
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(Guid.NewGuid(), variantId, mainId, senseId), Meta());
+
+        var context = await Service.LoadChangeContext(add.Id, 0);
+
+        ((Variant)context.Snapshot!).MainEntryId.Should().Be(mainId);
+        context.AffectedEntries.Select(e => e.Id).Should().BeEquivalentTo([variantId, mainId]);
+    }
+
+    [Fact]
+    public async Task HistoryOfAVariantOfASense_HasTheEntryTheSenseWasInThen()
+    {
+        var variantId = await CreateEntry("colour");
+        var mainId = await CreateEntry("color");
+        var laterId = await CreateEntry("hue");
+        var senseId = await CreateSense(mainId, "hue", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddVariantChange(linkId, variantId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var edit = await DataModel.AddChange(ClientId, new JsonPatchChange<Variant>(linkId, new JsonPatchDocument<Variant>().Replace(v => v.HideMinorEntry, true)), Meta());
+
+        var added = await Service.LoadChangeContext(add.Id, 0);
+        ((Variant)added.Snapshot!).MainEntryId.Should().Be(mainId);
+        ((Variant)added.CurrentSnapshot!).MainEntryId.Should().Be(laterId);
+        ((Variant)(await Service.LoadChangeContext(edit.Id, 0)).PreviousSnapshot!).MainEntryId.Should().Be(laterId);
+        ((Variant)await Service.GetObject(add.Id, linkId)).MainEntryId.Should().Be(mainId);
+        ((Variant)await Service.GetObject(edit.Id, linkId)).MainEntryId.Should().Be(laterId);
+        var history = await Service.GetHistory(linkId);
+        history.Select(h => ((Variant?)h.Entity)?.MainEntryId).OfType<Guid>().Should().Equal(mainId, laterId);
+        foreach (var item in history.Where(h => h.SnapshotId is not null))
+            ((Variant)(await Service.GetSnapshot(item.SnapshotId!.Value))!.Entity.DbObject).MainEntryId.Should().Be(((Variant)item.Entity!).MainEntryId);
+    }
+
+    [Fact]
+    public async Task HistoryOfALinkWhoseSenseMoved_HasOnlyItsOwnChanges()
+    {
+        var complexFormId = await CreateEntry("blackbird");
+        var mainId = await CreateEntry("bird");
+        var laterId = await CreateEntry("animal");
+        var senseId = await CreateSense(mainId, "wings", 1);
+        var linkId = Guid.NewGuid();
+        var add = await DataModel.AddChange(ClientId, new AddEntryComponentChange(linkId, 1, complexFormId, mainId, senseId), Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, laterId, 1), Meta());
+        var delete = await DataModel.AddChange(ClientId, new DeleteChange<ComplexFormComponent>(linkId), Meta());
+
+        var history = await Service.GetHistory(linkId);
+
+        history.Select(h => h.CommitId).Should().Equal(add.Id, delete.Id);
+        ((ComplexFormComponent)(await Service.LoadChangeContext(delete.Id, 0)).PreviousSnapshot!).ComponentEntryId.Should().Be(laterId);
+    }
+
+    /// <summary>A merge touches much that its commit doesn't name, and links that it drops have the same entry at both ends</summary>
+    [Fact]
+    public async Task AMergeAndItsUndo_CanBeOpened_AndSoCanWhatTheyMoved()
+    {
+        var (sourceId, targetId, otherId) = (await CreateEntry("source"), await CreateEntry("target"), await CreateEntry("other"));
+        var (senseId, intoId) = (await CreateSense(sourceId, "a", 1), await CreateSense(targetId, "b", 1));
+        var links = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        await DataModel.AddChanges(ClientId, [new AddEntryComponentChange(links[0], 1, sourceId, targetId), new AddEntryComponentChange(links[1], 1, otherId, sourceId),
+            new AddVariantChange(links[2], targetId, sourceId, senseId)], Meta());
+        var merge = await DataModel.AddChanges(ClientId, [new MergeChange<Entry>(sourceId, targetId, [new(senseId, intoId)]), new MergeChange<Sense>(senseId, intoId)], Meta());
+        var undo = await DataModel.AddChanges(ClientId, [new UndoMergeChange<Entry>(sourceId), new UndoMergeChange<Sense>(senseId)], Meta());
+
+        ((Entry)(await Service.LoadChangeContext(merge.Id, 0)).Snapshot!).DeletedAt.Should().NotBeNull();
+        ((Sense)(await Service.LoadChangeContext(merge.Id, 1)).PreviousSnapshot!).EntryId.Should().Be(sourceId);
+        ((Entry)(await Service.LoadChangeContext(undo.Id, 0)).Snapshot!).DeletedAt.Should().BeNull();
+        ((Sense)(await Service.LoadChangeContext(undo.Id, 1)).Snapshot!).EntryId.Should().Be(sourceId);
+        foreach (var id in links.Concat([sourceId, targetId, senseId, intoId])) (await Service.GetHistory(id)).Should().NotBeEmpty();
+    }
+
+    /// <summary>Somebody moved the meaning into the word that links to it</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LoadChangeContext_ALinkInsideOneWord_NamesThatWordOnce(bool isVariant)
+    {
+        var entryId = await CreateEntry("blackbird");
+        var otherId = await CreateEntry("bird");
+        var senseId = await CreateSense(otherId, "wings", 1);
+        IChange link = isVariant ? new AddVariantChange(Guid.NewGuid(), entryId, otherId, senseId) : new AddEntryComponentChange(Guid.NewGuid(), 1, entryId, otherId, senseId);
+        var add = await DataModel.AddChange(ClientId, link, Meta());
+        await DataModel.AddChange(ClientId, new MoveSenseToEntryChange(senseId, entryId, 1), Meta());
+
+        var context = await Service.LoadChangeContext(add.Id, 0);
+
+        context.CurrentSnapshot!.DeletedAt.Should().BeNull();
+        context.AffectedEntries.Select(e => e.Id).Should().Equal(entryId);
+    }
+
+    [Fact]
     public async Task LoadChangeContext_EditedSince_CurrentSnapshotHasTheLaterValue()
     {
         var entryId = await CreateEntry("run");
@@ -111,87 +236,8 @@ public class HistoryServiceChangeContextTests(ITestOutputHelper output) : Histor
         ((Entry)context.CurrentSnapshot!).LexemeForm["en"].Should().Be("jog");
     }
 
-    /// <summary>
-    /// The edits' snapshots are pruned among thousands of commits on other entities, as after a large sync, yet the
-    /// content is right and no read has more than a checkpoint interval of changes to replay.
-    /// </summary>
-    [Fact]
-    public async Task LoadChangeContext_PrunedSnapshots_ReplayIsBoundedByCheckpointInterval()
-    {
-        const int otherCommitsEachSide = 5_000;
-        const int edits = 5;
-        var entryId = await CreateEntry("v0");
-        var otherEntryIds = new List<Guid>();
-        for (var i = 0; i < 50; i++) otherEntryIds.Add(await CreateEntry($"other {i}"));
-
-        // one change per commit, all in one batch, like a sync bringing in a large history
-        var changes = new List<IChange>();
-        changes.AddRange(Enumerable.Range(0, otherCommitsEachSide).Select(i => RenameChange(otherEntryIds[i % otherEntryIds.Count], $"before {i}")));
-        changes.AddRange(Enumerable.Range(1, edits).Select(i => RenameChange(entryId, $"v{i}")));
-        changes.AddRange(Enumerable.Range(0, otherCommitsEachSide).Select(i => RenameChange(otherEntryIds[i % otherEntryIds.Count], $"after {i}")));
-        var stopwatch = Stopwatch.StartNew();
-        await DataModel.AddManyChanges(ClientId, changes, Meta, changesPerCommitMax: 1);
-        output.WriteLine($"Added {changes.Count:N0} commits in {stopwatch.ElapsedMilliseconds:N0} ms");
-
-        ICrdtDbContext db = Fixture.DbContext;
-        var editCommits = await CommitsOf(entryId).Skip(1).ToListAsync();
-        editCommits.Should().HaveCount(edits);
-        var persistedAt = await db.Snapshots.AsNoTracking()
-            .Where(s => s.EntityId == entryId)
-            .Select(s => s.CommitId)
-            .ToListAsync();
-        // a checkpoint can keep at most one of the superseded snapshots, so at least two consecutive edits lost theirs
-        var target = Enumerable.Range(1, edits - 2)
-            .First(i => !persistedAt.Contains(editCommits[i - 1].Id) && !persistedAt.Contains(editCommits[i].Id));
-
-        // warm up EF's query compilation, so the timing below is the read itself
-        await Service.LoadChangeContext(editCommits[target - 1].Id, 0);
-        stopwatch.Restart();
-        var context = await Service.LoadChangeContext(editCommits[target].Id, 0);
-        var loadMs = stopwatch.ElapsedMilliseconds;
-
-        ((Entry)context.PreviousSnapshot!).LexemeForm["en"].Should().Be($"v{target}");
-        ((Entry)context.Snapshot!).LexemeForm["en"].Should().Be($"v{target + 1}");
-
-        // What bounds the replay: every commit is a checkpoint or fewer than the interval's changes after one.
-        var maxChanges = Fixture.HarmonyConfig.MaxChangesBetweenSnapshotCheckpoints;
-        var commits = await db.Commits.AsNoTracking().DefaultOrder()
-            .Select(c => new { c.IsSnapshotCheckpoint, Changes = c.ChangeEntities.Count })
-            .ToListAsync();
-        var sinceCheckpoint = 0;
-        var mostSinceCheckpoint = 0;
-        foreach (var commit in commits)
-        {
-            sinceCheckpoint = commit.IsSnapshotCheckpoint ? 0 : sinceCheckpoint + commit.Changes;
-            mostSinceCheckpoint = Math.Max(mostSinceCheckpoint, sinceCheckpoint);
-        }
-        output.WriteLine($"{commits.Count:N0} commits, {commits.Count(c => c.IsSnapshotCheckpoint):N0} checkpoints, " +
-                         $"at most {mostSinceCheckpoint} changes to replay; LoadChangeContext took {loadMs:N0} ms");
-        commits.Count.Should().BeGreaterThan(2 * otherCommitsEachSide);
-        mostSinceCheckpoint.Should().BeLessThan(maxChanges);
-
-        // a guard against gross regressions only: the bound above is the evidence, wall time varies by machine
-        loadMs.Should().BeLessThan(200);
-    }
-
     private async Task<Commit> Rename(Guid entryId, string headword)
     {
         return await DataModel.AddChange(ClientId, RenameChange(entryId, headword), Meta());
-    }
-
-    private static JsonPatchChange<Entry> RenameChange(Guid entryId, string headword)
-    {
-        var rename = new JsonPatchDocument<Entry>();
-        rename.Replace(e => e.LexemeForm["en"], headword);
-        return new JsonPatchChange<Entry>(entryId, rename);
-    }
-
-    /// <summary>the commits that changed the entity, oldest first</summary>
-    private IQueryable<Commit> CommitsOf(Guid entityId)
-    {
-        ICrdtDbContext db = Fixture.DbContext;
-        return db.Commits.AsNoTracking()
-            .Where(c => c.ChangeEntities.Any(ce => ce.EntityId == entityId))
-            .DefaultOrder();
     }
 }

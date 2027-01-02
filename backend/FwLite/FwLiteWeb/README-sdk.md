@@ -80,7 +80,9 @@ will return the first 1000 entries sorted by headword. Example response:
     "note": {},
     "components": [],
     "complexForms": [],
-    "complexFormTypes": []
+    "complexFormTypes": [],
+    "variantOf": [],
+    "variants": []
   },
   {
     "id": "db997605-c9e0-4876-bc61-9bd5ed62c9b1",
@@ -109,7 +111,9 @@ will return the first 1000 entries sorted by headword. Example response:
     "note": {},
     "components": [],
     "complexForms": [],
-    "complexFormTypes": []
+    "complexFormTypes": [],
+    "variantOf": [],
+    "variants": []
   },
   {
     "id": "bd7068ce-9d4f-4696-9efc-e66983553492",
@@ -162,7 +166,9 @@ will return the first 1000 entries sorted by headword. Example response:
     "note": {},
     "components": [],
     "complexForms": [],
-    "complexFormTypes": []
+    "complexFormTypes": [],
+    "variantOf": [],
+    "variants": []
   }
 ]
 ```
@@ -188,7 +194,9 @@ All relative to `{project.apiEndpoint}`; see `/scalar` for parameters and schema
 | GET    | `entry/{id}`                                                                               | 404 when missing                                                                   |
 | GET    | `entry/{id}/index`                                                                         | `search`, sort, exemplar, `gridifyFilter`                                          |
 | GET    | `sense/{id}`                                                                               | 404 when missing                                                                   |
-| GET    | `parts-of-speech`, `semantic-domains`, `publications`, `complex-form-types`, `morph-types` |                                                                                    |
+| GET    | `parts-of-speech`, `semantic-domains`, `publications`, `complex-form-types`, `variant-types`, `morph-types` |                                                                                    |
 | POST   | `entry`                                                                                    | body: `Entry`; adds the main publication                                           |
 | PUT    | `entry/{id}`                                                                               | body: `{ "before": Entry, "after": Entry }`, `before` being the entry as last read |
 | DELETE | `entry/{id}`                                                                               |                                                                                    |
+
+400 means that a request can't work, e.g. an entry uses a writing system the project doesn't have; the `detail` in the answer says why. 404 means that the project or entry doesn't exist, also for PUT and DELETE.

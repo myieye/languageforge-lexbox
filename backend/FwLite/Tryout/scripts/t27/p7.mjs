@@ -1,0 +1,20 @@
+import fs from 'node:fs';import {execSync} from 'node:child_process';
+import {go,step,wait,shot,toasts,S,all,word,diff,act,dlg,pid,restart} from './lib.mjs';
+// a FieldWorks project opened directly: two windows, edits on both, and the backend killed
+const P=5811,C='sena-3',K='FwData';let b=await all(P,K,C);
+const D=async l=>{const n=await all(P,K,C);console.log('  DB',l);for(const d of diff(b,n))console.log('     ',d.slice(0,300));b=n;return n};
+const T=async l=>(await l.innerText()).replace(/\s+/g,' ').slice(0,700);
+const idOf=w=>Object.keys(b).find(i=>word(b[i])===w);
+const open=async(p,w)=>{await p.goto(`http://localhost:${P}/fwdata/${C}/browse?entryId=${idOf(w)}&entryOpen=true`);await p.locator('[data-field-id="lexemeForm"]').first().waitFor({timeout:40000});await wait(900)};
+const p=await go(P,'/');const k=p.keyboard;const q=await go(P,'/');await p.setViewportSize({width:1280,height:1000});await q.setViewportSize({width:1280,height:1000});
+const btn=(n,x=0,pg=p)=>pg.getByRole('button',{name:n}).nth(x);
+const f=(id,n=0,i=0,pg=p)=>pg.locator(`[data-field-id="${id}"]`).nth(n).locator('input:not([type=checkbox]),[contenteditable=true]').nth(i);
+const ty=async(pg,l,s,leave=true)=>{await l.click();await pg.keyboard.press('End');await pg.keyboard.type(s,{delay:15});if(leave){await pg.keyboard.press('Tab');await wait(700)}};
+const w=process.argv[2];await open(p,w);await open(q,w);
+await step(p,'7 both type in one word',async()=>{await ty(p,f('gloss',0,1),' fA',false);await ty(q,f('gloss',0,0,q),' fB');await ty(q,f('note',0,0,q),'nB');await k.type('+');await k.press('Tab');await wait(900);return [await toasts(p),await toasts(q)]});await D('fA+, fB, nB');
+await step(p,'7 add meaning + example',async()=>{await btn(/^Add meaning$/).click();await wait(800);await k.type('fwM2');await dlg(p).getByRole('button',{name:/^Add/}).last().click();await wait(1500);await btn(/^Add example$/,1).click();await wait(800);const d=dlg(p);await d.locator('[data-field-id="sentence"]').locator('input,[contenteditable=true]').first().click();await k.type('fw ex');await d.getByRole('button',{name:/^Add/}).last().click();await wait(1500)});await D('M2+ex');
+await step(p,'7 delete example while other changes',async()=>{await btn(/^Delete Example \d+, Meaning 2/).click();await wait(400);await ty(q,f('gloss',0,0,q),' x');await p.getByRole('alertdialog').getByRole('button',{name:/Delete/}).click();await wait(1500);return toasts(p)});await D('example gone + x');
+await step(p,'7 killed after typing',async()=>{await ty(p,f('gloss',0,1),' KK');await wait(300);process.kill(pid(P),'SIGKILL');await wait(1500);await shot(p,'p7_k');return toasts(p)});
+restart('A',P);await wait(12000);await step(p,'7 back',async()=>{await open(p,w);return [await f('gloss',0,1).inputValue(),await toasts(p)]});await D('KK');
+await step(p,'7 delete word, other types',async()=>{await open(q,w);await ty(q,f('gloss',0,0,q),' typing',false);await p.locator('header button:has(.i-mdi-dots-vertical)').first().click();await wait(400);await p.getByRole('menuitem',{name:/Delete word/}).click();await wait(600);const t=await T(p.getByRole('alertdialog'));await p.getByRole('alertdialog').getByRole('button',{name:/Delete/}).click();await wait(1500);await q.keyboard.press('Tab');await wait(1500);await shot(q,'p7_q');return [t,await toasts(p),await toasts(q),await T(q.locator('header').last())]});await D('deleted');
+await p.b.close();await q.b.close();

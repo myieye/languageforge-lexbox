@@ -6,6 +6,7 @@ using MiniLcm.Models;
 
 namespace FwDataMiniLcmBridge.Tests;
 
+[Collection(ProjectOnDiskCollection.Name)]
 public class FwDataFactoryCloseTests : IDisposable
 {
     private readonly ServiceProvider _serviceProvider;

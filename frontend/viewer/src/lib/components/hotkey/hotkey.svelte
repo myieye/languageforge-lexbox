@@ -1,6 +1,6 @@
 <script module lang="ts">
   /** Keyboard modifier for app shortcuts. Extend this union as more modifiers are supported. */
-  export type Modifier = 'primary';
+  export type Modifier = 'primary' | 'alt';
 </script>
 
 <script lang="ts">
@@ -21,6 +21,8 @@
     switch (mod) {
       case 'primary':
         return hasPrimaryModifier(e);
+      case 'alt':
+        return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
     }
   }
 

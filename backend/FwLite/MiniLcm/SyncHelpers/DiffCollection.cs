@@ -3,6 +3,7 @@ using System.Text.Json.JsonDiffPatch;
 using System.Text.Json.JsonDiffPatch.Diffs;
 using System.Text.Json.JsonDiffPatch.Diffs.Formatters;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using MiniLcm.Models;
 
 namespace MiniLcm.SyncHelpers;
@@ -114,14 +115,16 @@ public static class DiffCollection
         return changes;
     }
 
+    /// <param name="places">For when two flat lists don't say enough about what was moved, and where to</param>
     public static async Task<int> DiffOrderable<T, TId>(
         IList<T> before,
         IList<T> after,
-        IOrderableCollectionDiffApi<T, TId> diffApi) where T : IOrderableNoId where TId : notnull
+        IOrderableCollectionDiffApi<T, TId> diffApi,
+        KnownPlaces<T>? places = null) where T : IOrderableNoId where TId : notnull
     {
         var changes = 0;
 
-        var positionDiffs = DiffPositions(before, after, diffApi.GetId);
+        var positionDiffs = places is null ? DiffPositions(before, after, diffApi.GetId) : DiffPositions(before, after, diffApi.GetId, places);
         if (positionDiffs is not null)
         {
             // The positive keys in positionDiffs are the indexes of added or moved items. I.e. they're the unstable ones.
@@ -136,8 +139,9 @@ public static class DiffCollection
                 {
                     case PositionDiffKind.Move:
                         var movedEntry = after[diff.Index];
-                        var between = GetStableBetween(diff.Index, after, stableIds, diffApi.GetId);
-                        changes += await diffApi.Move(movedEntry, between);
+                        var between = GetStableBetween(diff.Index, after, stableIds, diffApi.GetId, places);
+                        // without neighbors, it is where it should be
+                        if (places is null || between is not { Previous: null, Next: null }) changes += await diffApi.Move(movedEntry, between);
                         stableIds.Add(diffApi.GetId(movedEntry));
                         break;
                     case PositionDiffKind.Remove:
@@ -145,7 +149,7 @@ public static class DiffCollection
                         break;
                     case PositionDiffKind.Add:
                         var addedEntry = after[diff.Index];
-                        between = GetStableBetween(diff.Index, after, stableIds, diffApi.GetId);
+                        between = GetStableBetween(diff.Index, after, stableIds, diffApi.GetId, places);
                         changes += await diffApi.Add(addedEntry, between);
                         stableIds.Add(diffApi.GetId(addedEntry));
                         break;
@@ -167,13 +171,14 @@ public static class DiffCollection
         return changes;
     }
 
-    private static BetweenPosition<T> GetStableBetween<T, TId>(int i, IList<T> current, HashSet<TId> stable, Func<T, TId> getId) where TId : notnull
+    private static BetweenPosition<T> GetStableBetween<T, TId>(int i, IList<T> current, HashSet<TId> stable, Func<T, TId> getId, KnownPlaces<T>? places) where TId : notnull
     {
         T? previous = default;
         T? next = default;
+        var moreToCome = 0;
         for (var j = i - 1; j >= 0; j--)
         {
-            if (stable.Contains(getId(current[j])))
+            if (IsNeighbor(current[j]))
             {
                 previous = current[j];
                 break;
@@ -181,13 +186,51 @@ public static class DiffCollection
         }
         for (var j = i + 1; j < current.Count; j++)
         {
-            if (stable.Contains(getId(current[j])))
+            if (IsNeighbor(current[j]))
             {
                 next = current[j];
+                moreToCome = j - i - 1;
                 break;
             }
         }
-        return new BetweenPosition<T>(previous, next);
+        return new BetweenPosition<T>(previous, next) { MoreToCome = moreToCome };
+
+        bool IsNeighbor(T item) => stable.Contains(getId(item)) && (places is null || Equals(places.GetGroup(item), places.GetGroup(current[i])));
+    }
+
+    private static ImmutableSortedDictionary<int, PositionDiff> DiffPositions<T, TId>(
+        IList<T> before,
+        IList<T> after,
+        Func<T, TId> getId,
+        KnownPlaces<T> places) where TId : notnull
+    {
+        var beforeIds = before.Select(getId).ToHashSet();
+        var afterIds = after.Select(getId).ToHashSet();
+        return before.Index().Where(item => !afterIds.Contains(getId(item.Item))).Select(item => new PositionDiff(item.Index, PositionDiffKind.Remove))
+            .Concat(after.Index().Where(item => !places.Stays(item.Item))
+                .Select(item => new PositionDiff(item.Index, beforeIds.Contains(getId(item.Item)) ? PositionDiffKind.Move : PositionDiffKind.Add)))
+            .ToImmutableSortedDictionary(diff => diff.SortIndex, diff => diff);
+    }
+
+    /// <summary>The indexes of the heaviest chain in which each item may follow the one before it</summary>
+    internal static HashSet<int> LongestChain(int count, Func<int, int> getWeight, Func<int, int, bool> mayFollow)
+    {
+        // for each item, the best chain that ends with it
+        var chains = new (int Weight, int Previous)[count];
+        var best = -1;
+        for (var i = 0; i < count; i++)
+        {
+            var previous = -1;
+            for (var j = 0; j < i; j++)
+            {
+                if ((previous < 0 || chains[j].Weight > chains[previous].Weight) && mayFollow(j, i)) previous = j;
+            }
+            chains[i] = ((previous < 0 ? 0 : chains[previous].Weight) + getWeight(i), previous);
+            if (best < 0 || chains[i].Weight > chains[best].Weight) best = i;
+        }
+        HashSet<int> chain = [];
+        for (var i = best; i >= 0; i = chains[i].Previous) chain.Add(i);
+        return chain;
     }
 
     private static ImmutableSortedDictionary<int, PositionDiff>? DiffPositions<T, TId>(
@@ -245,6 +288,10 @@ public static class DiffCollection
 #pragma warning restore IDE0072 // Add missing cases
 }
 
+/// <param name="Stays">whether the item was there before and isn't moved</param>
+/// <param name="GetGroup">Items are only put next to those of the same group. The others are, or will be, somewhere else.</param>
+public record KnownPlaces<T>(Func<T, bool> Stays, Func<T, object?> GetGroup);
+
 public enum PositionDiffKind { Add, Remove, Move }
 public record PositionDiff(int Index, PositionDiffKind Kind)
 {
@@ -260,11 +307,19 @@ public record PositionDiff(int Index, PositionDiffKind Kind)
 
 public record BetweenPosition<T>(T? Previous, T? Next)
 {
+    /// <summary>
+    /// How many more items the caller puts between this one and <see cref="Next"/> right after it. The CRDT leaves room for them:
+    /// if each took half of what is left, about 50 would use up the precision of a double and the rest would share a position.
+    /// Not stored: a change with a <see cref="BetweenPosition"/> has to pick the same position in every version.
+    /// </summary>
+    [JsonIgnore]
+    public int MoreToCome { get; init; }
+
     public async Task<BetweenPosition> MapAsync(Func<T, Task<Guid?>> map)
     {
         return new BetweenPosition(
             Previous is null ? null : await map(Previous),
-            Next is null ? null : await map(Next));
+            Next is null ? null : await map(Next)) { MoreToCome = MoreToCome };
     }
 }
 public record BetweenPosition(Guid? Previous, Guid? Next) : BetweenPosition<Guid?>(Previous, Next);

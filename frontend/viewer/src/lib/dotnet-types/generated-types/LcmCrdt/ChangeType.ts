@@ -7,10 +7,14 @@ export type ChangeType =
   | 'AddComplexFormTypeChange'
   | 'AddEntryComponentChange'
   | 'AddPublicationChange'
+  | 'AddReversalSenseChange'
   | 'AddSemanticDomainChange'
   | 'AddTranslationChange'
+  | 'AddVariantChange'
+  | 'AddVariantTypeChange'
   | 'CreateCommentThreadChange'
   | 'CreateComplexFormType'
+  | 'CreateCustomFieldDefinitionChange'
   | 'CreateCustomViewChange'
   | 'CreateEntryChange'
   | 'CreateExampleSentenceChange'
@@ -18,32 +22,51 @@ export type ChangeType =
   | 'CreatePartOfSpeechChange'
   | 'CreatePluginChange'
   | 'CreatePublicationChange'
+  | 'CreateReversalEntryChange'
   | 'CreateSemanticDomainChange'
   | 'CreateSenseChange'
   | 'CreateSensePictureChange'
   | 'CreateUserCommentChange'
+  | 'CreateVariantTypeChange'
   | 'CreateWritingSystemChange'
+  | 'DeleteWithMerged:Entry'
+  | 'DeleteWithMerged:Sense'
+  | 'EditCustomFieldDefinitionChange'
   | 'EditCustomViewChange'
   | 'EditPluginChange'
   | 'EditUserCommentChange'
+  | 'Merge:Entry'
+  | 'Merge:Sense'
   | 'MoveExampleSentenceToSenseChange'
   | 'MoveSenseToEntryChange'
   | 'RemoveComplexFormTypeChange'
   | 'RemovePublicationChange'
+  | 'RemoveReversalSenseChange'
   | 'RemoveSemanticDomainChange'
   | 'RemoveSensePictureChange'
   | 'RemoveTranslationChange'
+  | 'RemoveVariantTypeChange'
   | 'ReorderSensePictureChange'
   | 'ReplacePublicationChange'
   | 'ReplaceSemanticDomainChange'
   | 'SetCommentThreadStatusChange'
+  | 'SetCustomFieldText:Entry'
+  | 'SetCustomFieldText:ExampleSentence'
+  | 'SetCustomFieldText:Sense'
   | 'SetFirstTranslationIdChange'
   | 'SetMainPublicationChange'
   | 'SetOrderChange:ComplexFormComponent'
   | 'SetOrderChange:ExampleSentence'
+  | 'SetOrderChange:ReversalEntry'
   | 'SetOrderChange:Sense'
   | 'SetOrderChange:WritingSystem'
+  | 'SetParentChange:ReversalEntry'
+  | 'SetParentChange:Sense'
   | 'SetPartOfSpeechChange'
+  | 'SetReviewMarkChange'
+  | 'SetViewAssignmentChange'
+  | 'UndoMerge:Entry'
+  | 'UndoMerge:Sense'
   | 'UpdateSensePictureChange'
   | 'UpdateTranslationChange'
   | 'create:pendingUpload'
@@ -51,6 +74,7 @@ export type ChangeType =
   | 'delete:CommentThread'
   | 'delete:ComplexFormComponent'
   | 'delete:ComplexFormType'
+  | 'delete:CustomFieldDefinition'
   | 'delete:CustomView'
   | 'delete:Entry'
   | 'delete:ExampleSentence'
@@ -58,9 +82,12 @@ export type ChangeType =
   | 'delete:Plugin'
   | 'delete:Publication'
   | 'delete:RemoteResource'
+  | 'delete:ReversalEntry'
   | 'delete:SemanticDomain'
   | 'delete:Sense'
   | 'delete:UserComment'
+  | 'delete:Variant'
+  | 'delete:VariantType'
   | 'delete:WritingSystem'
   | 'jsonPatch:ComplexFormType'
   | 'jsonPatch:Entry'
@@ -68,8 +95,11 @@ export type ChangeType =
   | 'jsonPatch:MorphType'
   | 'jsonPatch:PartOfSpeech'
   | 'jsonPatch:Publication'
+  | 'jsonPatch:ReversalEntry'
   | 'jsonPatch:SemanticDomain'
   | 'jsonPatch:Sense'
+  | 'jsonPatch:Variant'
+  | 'jsonPatch:VariantType'
   | 'jsonPatch:WritingSystem'
   | 'set:remote-resource-metadata'
   | 'uploaded:RemoteResource';
@@ -78,10 +108,14 @@ export const knownChangeTypes = [
   'AddComplexFormTypeChange',
   'AddEntryComponentChange',
   'AddPublicationChange',
+  'AddReversalSenseChange',
   'AddSemanticDomainChange',
   'AddTranslationChange',
+  'AddVariantChange',
+  'AddVariantTypeChange',
   'CreateCommentThreadChange',
   'CreateComplexFormType',
+  'CreateCustomFieldDefinitionChange',
   'CreateCustomViewChange',
   'CreateEntryChange',
   'CreateExampleSentenceChange',
@@ -89,32 +123,51 @@ export const knownChangeTypes = [
   'CreatePartOfSpeechChange',
   'CreatePluginChange',
   'CreatePublicationChange',
+  'CreateReversalEntryChange',
   'CreateSemanticDomainChange',
   'CreateSenseChange',
   'CreateSensePictureChange',
   'CreateUserCommentChange',
+  'CreateVariantTypeChange',
   'CreateWritingSystemChange',
+  'DeleteWithMerged:Entry',
+  'DeleteWithMerged:Sense',
+  'EditCustomFieldDefinitionChange',
   'EditCustomViewChange',
   'EditPluginChange',
   'EditUserCommentChange',
+  'Merge:Entry',
+  'Merge:Sense',
   'MoveExampleSentenceToSenseChange',
   'MoveSenseToEntryChange',
   'RemoveComplexFormTypeChange',
   'RemovePublicationChange',
+  'RemoveReversalSenseChange',
   'RemoveSemanticDomainChange',
   'RemoveSensePictureChange',
   'RemoveTranslationChange',
+  'RemoveVariantTypeChange',
   'ReorderSensePictureChange',
   'ReplacePublicationChange',
   'ReplaceSemanticDomainChange',
   'SetCommentThreadStatusChange',
+  'SetCustomFieldText:Entry',
+  'SetCustomFieldText:ExampleSentence',
+  'SetCustomFieldText:Sense',
   'SetFirstTranslationIdChange',
   'SetMainPublicationChange',
   'SetOrderChange:ComplexFormComponent',
   'SetOrderChange:ExampleSentence',
+  'SetOrderChange:ReversalEntry',
   'SetOrderChange:Sense',
   'SetOrderChange:WritingSystem',
+  'SetParentChange:ReversalEntry',
+  'SetParentChange:Sense',
   'SetPartOfSpeechChange',
+  'SetReviewMarkChange',
+  'SetViewAssignmentChange',
+  'UndoMerge:Entry',
+  'UndoMerge:Sense',
   'UpdateSensePictureChange',
   'UpdateTranslationChange',
   'create:pendingUpload',
@@ -122,6 +175,7 @@ export const knownChangeTypes = [
   'delete:CommentThread',
   'delete:ComplexFormComponent',
   'delete:ComplexFormType',
+  'delete:CustomFieldDefinition',
   'delete:CustomView',
   'delete:Entry',
   'delete:ExampleSentence',
@@ -129,9 +183,12 @@ export const knownChangeTypes = [
   'delete:Plugin',
   'delete:Publication',
   'delete:RemoteResource',
+  'delete:ReversalEntry',
   'delete:SemanticDomain',
   'delete:Sense',
   'delete:UserComment',
+  'delete:Variant',
+  'delete:VariantType',
   'delete:WritingSystem',
   'jsonPatch:ComplexFormType',
   'jsonPatch:Entry',
@@ -139,8 +196,11 @@ export const knownChangeTypes = [
   'jsonPatch:MorphType',
   'jsonPatch:PartOfSpeech',
   'jsonPatch:Publication',
+  'jsonPatch:ReversalEntry',
   'jsonPatch:SemanticDomain',
   'jsonPatch:Sense',
+  'jsonPatch:Variant',
+  'jsonPatch:VariantType',
   'jsonPatch:WritingSystem',
   'set:remote-resource-metadata',
   'uploaded:RemoteResource',

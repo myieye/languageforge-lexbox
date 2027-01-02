@@ -10,6 +10,7 @@ public class ActivityChangeInfoResolverCoverageTests : HistoryServiceActivityTes
     {
         ["RemoteResource"] = "Media upload plumbing (Harmony type, not IObjectWithId); the filename lives on " +
             "the resource service, not a projected table, and only one of its change types carries it inline.",
+        ["ViewAssignment"] = "There is one for the whole project. The summary says that the default view was set, and Target names the view.",
     };
 
     [Fact]
@@ -72,7 +73,7 @@ public class ActivityChangeInfoResolverCoverageTests : HistoryServiceActivityTes
                 if (context is null || change.Info.Entry?.Id is not { } owningEntryId) continue;
 
                 context.AffectedEntries.Select(e => e.Id).Should().Contain(owningEntryId,
-                    $"the list row for {changeName} names an owning entry, so the detail view should link to it (HistoryService.OwningEntryId)");
+                    $"the list row for {changeName} names an owning entry, so the detail view should link to it (EntryOwnership)");
             }
         }
     }

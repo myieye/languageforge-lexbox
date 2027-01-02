@@ -12,7 +12,7 @@
 
   async function removePlugin() {
     if (!studio.savedPlugin) return;
-    const shouldDelete = await dialogsService.promptDelete($t`Plugin`, studio.savedPlugin.name, {
+    const shouldDelete = await dialogsService.promptDelete($t`plugin`, studio.savedPlugin.name, {
       isDangerous: true,
       details: $t`This removes the plugin for everyone on this project.`,
     });

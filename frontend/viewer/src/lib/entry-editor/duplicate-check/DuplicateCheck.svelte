@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import type {IEntry, ISense} from '$lib/dotnet-types';
+  import type {IAllomorph, IEntry, ISense} from '$lib/dotnet-types';
   import {SortField} from '$lib/dotnet-types';
   import {resource, watch} from 'runed';
   import {SvelteMap} from 'svelte/reactivity';
@@ -31,6 +31,8 @@
   import DictionaryEntry from '$lib/components/dictionary/DictionaryEntry.svelte';
   import {homographSubscript} from '$lib/components/dictionary/HomographNumber.svelte';
   import Loading from '$lib/components/Loading.svelte';
+  import {onConnectionRestored, unlessConnectionLost} from '$lib/services/backend-connection';
+  import {useFeatures} from '$lib/services/feature-service';
   import {useMiniLcmApi} from '$lib/services/service-provider';
   import {useWritingSystemService} from '$project/data';
   import {useViewService} from '$lib/views/view-service.svelte';
@@ -45,22 +47,31 @@
     type DuplicateCheckQueries,
   } from './duplicate-check';
   import {cn} from '$lib/utils';
+  import {useProjectEventBus} from '$lib/services/event-bus';
+  import {useMergeLabels} from '$lib/merge/merge-labels';
+  import AddMeaningNotice from './AddMeaningNotice.svelte';
 
   interface Props {
     entry: IEntry;
     sense?: ISense;
     /** Called right before navigating to an existing entry, so the host dialog can close itself. */
     onNavigateToEntry?: (entry: IEntry) => void;
+    /** Adds what was typed as a meaning of an existing word. Not offered when missing. */
+    onAddMeaning?: (target: IEntry) => Promise<void>;
+    busy?: boolean;
     /** Set while there are matches, so the host can render an out-of-view indicator. */
     summary?: DuplicateSummary;
   }
 
-  let {entry, sense, onNavigateToEntry, summary = $bindable()}: Props = $props();
+  let {entry, sense, onNavigateToEntry, onAddMeaning, busy = false, summary = $bindable()}: Props = $props();
 
   const api = useMiniLcmApi();
+  const features = useFeatures();
   const writingSystemService = useWritingSystemService();
   const viewService = useViewService();
   const {base} = useRouter();
+  const labels = useMergeLabels();
+  const uid = $props.id();
 
   // Over-fetch: the backend is not queryable exactly how we want to use it, so we use the generic/forgiving query api
   // (which sorts best matches to the front) and then pull out the results that are most appropriate
@@ -77,16 +88,30 @@
     const key = `${writingSystem}:${text}`;
     let result = searchCache.get(key);
     if (!result) {
-      result = api.searchEntries(text, {
+      result = unlessConnectionLost(() => api.searchEntries(text, {
         offset: 0,
         count: FETCH_COUNT,
         order: {field: SortField.SearchRelevance, writingSystem, ascending: true},
-      });
+      }));
       searchCache.set(key, result);
       // don't cache a failure — a transient error must not poison the query for the dialog's life
       result.catch(() => searchCache.delete(key));
     }
     return result;
+  }
+
+  /** Search finds a word by its allomorphs too, but they aren't part of the entry */
+  async function loadAllomorphs(entries: IEntry[]): Promise<ReadonlyMap<string, IAllomorph[]>> {
+    if (!features.allomorphs) return new Map();
+    return new Map(await Promise.all(entries.map(async ({id}): Promise<[string, IAllomorph[]]> => {
+      try {
+        return [id, await api.getAllomorphs(id)];
+      } catch (error) {
+        // the other forms can still match
+        console.error('Failed to load allomorphs', error);
+        return [id, []];
+      }
+    })));
   }
 
   const duplicatesResource = resource(
@@ -95,20 +120,22 @@
       queries,
       _prev,
       {signal},
-    ): Promise<{candidates: IEntry[]; queries: DuplicateCheckQueries; capped: boolean} | undefined> => {
+    ): Promise<{candidates: IEntry[]; allomorphs: ReadonlyMap<string, IAllomorph[]>; queries: DuplicateCheckQueries; capped: boolean} | undefined> => {
       // These searches leave matchDiacritics unset, so the backend ignores diacritics and accent
-      // variants come back for the client to classify. Vernacular text keeps its diacritics so an
+      // variants come back for the client to classify. The text keeps its diacritics so an
       // identical headword ranks above accent variants and stays within FETCH_COUNT. Each query is searched
       // sorted by the writing system it was typed in, so that WS's headword matches sort first.
       const searches = [
         ...queries.vernacular.map((query) => ({text: query.exact, writingSystem: query.wsId})),
-        ...queries.analysis.map((text) => ({text, writingSystem: 'default'})),
+        ...queries.analysis.map((query) => ({text: query.exact, writingSystem: 'default'})),
       ];
       if (!searches.length) return undefined;
       const results = await Promise.all(searches.map((s) => search(s.text, s.writingSystem)));
+      const allomorphs = await loadAllomorphs(mergeSearchResults(results.slice(0, queries.vernacular.length)));
       signal.throwIfAborted();
       return {
         candidates: mergeSearchResults(results),
+        allomorphs,
         // remember what queries these candidates correspond to
         queries,
         capped: results.some((result) => result.length >= FETCH_COUNT),
@@ -116,6 +143,16 @@
     },
     {debounce: DEFAULT_DEBOUNCE_TIME},
   );
+  onConnectionRestored(() => {
+    if (duplicatesResource.error) void duplicatesResource.refetch();
+  });
+
+  // Somebody can change, merge or delete a suggested word while the dialog is open
+  useProjectEventBus().onEntriesChanged(({changedEntryIds, deletedEntryIds}) => {
+    searchCache.clear();
+    const shown = duplicatesResource.current?.candidates;
+    if (shown?.some(({id}) => changedEntryIds.includes(id) || deletedEntryIds.includes(id))) void duplicatesResource.refetch();
+  });
 
   // Classification lives outside the resource so it can compare against the displayed headword:
   // writingSystemService.headword reads the lazy morph-types resource, so once that loads matches
@@ -123,7 +160,7 @@
   const matches = $derived.by(() => {
     const result = duplicatesResource.current;
     if (!result) return undefined;
-    return classifyDuplicateCheckResults(result.candidates, result.queries, writingSystemService);
+    return classifyDuplicateCheckResults(result.candidates, result.queries, writingSystemService, result.allomorphs);
   });
   const hasExactWordMatch = $derived(!!matches?.some((match) => match.kind === 'same-word'));
   const previewHeadwords = $derived(
@@ -165,7 +202,9 @@
   }
   let displayCount = $state(INITIAL_DISPLAY_COUNT);
   const displayedMatches = $derived(matches?.slice(0, displayCount) ?? []);
-  let expandedEntryId = $derived(matches?.[0]?.entry.id);
+  const firstMatchId = $derived(matches?.[0]?.entry.id);
+  // Only when another word comes first: the same matches fetched again must not close what the user opened
+  let expandedEntryId = $derived(firstMatchId);
 
 
   watch(
@@ -184,6 +223,7 @@
       case 'same-word':
         // a lexeme-only match on an entry whose citation form differs must not claim "Same
         // headword" — the row displays that (different) citation form as the headword
+        if (match.field === 'allomorph') return pt($t`Same allomorph`, $t`Other form of this word`, viewService.currentView);
         return match.field === 'lexeme'
           ? pt($t`Same lexeme form`, $t`Same word`, viewService.currentView)
           : pt($t`Same headword`, $t`Same word`, viewService.currentView);
@@ -209,7 +249,7 @@
         transition:slide={{duration: 150}}>
         {#if duplicatesResource.loading && !matches}
           <Loading class="size-4" />
-          {pt($t`Checking for similar entries…`, $t`Checking for similar words…`, viewService.currentView)}
+          {pt($t`Checking for similar entries...`, $t`Checking for similar words...`, viewService.currentView)}
         {:else if duplicatesResource.error}
           <!-- inline, not AppNotification.error: this search re-fires per typing pause, and a
             failure toast per pause would bury the dialog; the strip already owns a status line -->
@@ -243,7 +283,7 @@
             {summaryMessage}
             <!-- If expanded, then the preview headwords are just noise -->
             {#if !expanded && previewHeadwords}
-              <span class="text-muted-foreground font-normal">— {previewHeadwords}</span>
+              <span class="text-muted-foreground font-normal">— <bdi>{previewHeadwords}</bdi></span>
             {/if}
           </span>
           {#if duplicatesResource.loading}
@@ -253,7 +293,7 @@
           <Icon icon={expanded ? 'i-mdi-chevron-up' : 'i-mdi-chevron-down'} class="size-5 shrink-0" />
         </Collapsible.Trigger>
         <Collapsible.Content>
-          <ul class="px-1.5 pb-1.5 space-y-1.5 max-h-56 overflow-y-auto">
+          <ul class="px-1.5 pb-1.5 space-y-1.5 max-h-72 overflow-y-auto">
             {#each displayedMatches as match (match.entry.id)}
               {@const badge = kindLabel(match)}
               {@const isExpanded = expandedEntryId === match.entry.id}
@@ -284,15 +324,36 @@
                   />
                 </button>
                 {#if isExpanded}
-                  <div class="flex flex-wrap justify-end gap-1.5 px-2.5 pt-1 pb-2" transition:slide={{duration: 150}}>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      icon="i-mdi-book-arrow-right-outline"
-                      onclick={() => openEntry(match.entry)}
-                    >
-                      {pt($t`Go to entry`, $t`Go to word`, viewService.currentView)}
-                    </Button>
+                  <!-- With only a similar meaning, a different word was typed, and that would be lost -->
+                  {@const canAddMeaning = !!onAddMeaning && match.kind !== 'similar-meaning'}
+                  <!-- aria-live: the strip announces new matches, but this changes with every key -->
+                  <div class="space-y-2 px-2.5 pt-1 pb-2" aria-live="off" transition:slide={{duration: 150}}>
+                    {#if canAddMeaning}
+                      <AddMeaningNotice id="{uid}-notice" {entry} {sense} target={match.entry} />
+                    {/if}
+                    <div class="flex flex-wrap justify-end gap-1.5">
+                      {#if canAddMeaning}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon="i-mdi-plus"
+                          disabled={busy}
+                          aria-label={pt($t`Add as new sense of ${labels.word(match.entry)}`, $t`Add as new meaning of ${labels.word(match.entry)}`, viewService.currentView)}
+                          aria-describedby="{uid}-notice"
+                          onclick={() => void onAddMeaning?.(match.entry)}
+                        >
+                          {pt($t`Add as new sense`, $t`Add as new meaning`, viewService.currentView)}
+                        </Button>
+                      {/if}
+                      <Button
+                        variant="default"
+                        size="sm"
+                        icon="i-mdi-book-arrow-right-outline"
+                        onclick={() => openEntry(match.entry)}
+                      >
+                        {pt($t`Go to entry`, $t`Go to word`, viewService.currentView)}
+                      </Button>
+                    </div>
                   </div>
                 {/if}
               </li>

@@ -651,6 +651,44 @@ export async function _refreshProjectRepoInfo(projectCode: string): Promise<void
   }
 }
 
+// needs the same fields as the page, or the page would keep showing the old members
+export async function _refreshProjectMembers(projectCode: string, userIsAdmin: boolean): Promise<void> {
+  const result = await getClient().query(graphql(`
+        query refreshProjectMembers($projectCode: String!, $userIsAdmin: Boolean!) {
+            projectByCode(code: $projectCode) {
+                id
+                users {
+                    id
+                    role
+                    user {
+                        id
+                        name
+                        ... on User @include(if: $userIsAdmin) {
+                            locked
+                            username
+                            createdDate
+                            updatedDate
+                            email
+                            localizationCode
+                            lastActive
+                            canCreateProjects
+                            featureFlags
+                            isAdmin
+                            emailVerified
+                            createdBy {
+                                id
+                                name
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    `), { projectCode, userIsAdmin }, { requestPolicy: 'network-only' });
+
+  // eslint-disable-next-line @typescript-eslint/only-throw-error
+  if (result.error) throw result.error;
+}
 
 export async function _leaveProject(projectId: string): $OpResult<LeaveProjectMutation> {
   //language=GraphQL

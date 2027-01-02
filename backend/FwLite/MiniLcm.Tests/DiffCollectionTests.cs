@@ -41,6 +41,27 @@ public class DiffCollectionTests
         ], options => options.WithStrictOrdering());
     }
 
+    /// <summary>a, b, c became a, c, b: the lists don't say whether b or c was moved</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SwappedValues_TheOneThatIsKnownToBeMovedIsMoved(int movedIndex)
+    {
+        TestOrderable[] values = [.. Enumerable.Range(1, 4).Select(i => new TestOrderable(i, Guid.NewGuid()))];
+        var (added, removed) = (new TestOrderable(5, Guid.NewGuid()), values[3]);
+        TestOrderable[] after = [added, values[0], values[2], values[1]];
+        var diffApi = new TestOrderableDiffApi(values);
+
+        await DiffCollection.DiffOrderable(values, after, diffApi, new KnownPlaces<TestOrderable>(v => v != added && v != values[movedIndex], _ => null));
+
+        diffApi.Current.Should().BeEquivalentTo(after, options => options.WithStrictOrdering());
+        diffApi.DiffOperations.Should().BeEquivalentTo([
+            Remove(removed),
+            Add(added, Between(null, values[0])),
+            movedIndex == 2 ? Move(values[2], Between(values[0], values[1])) : Move(values[1], Between(values[2], null)),
+        ], options => options.WithStrictOrdering());
+    }
+
     [Fact]
     public async Task RemovedValues()
     {
@@ -119,7 +140,7 @@ public class DiffCollectionTests
             OldValues = [_1, _2, _3, _4, _5, _6],
             NewValues = [_2, _3, _1, _6, _4, _5],
             ExpectedOperations = [ // When 6+, moving the 2 outsides to middle is represented as such:
-                Move(_1, Between(_3, _4)),
+                Move(_1, Between(_3, _4, moreToCome: 1)),
                 Move(_6, Between(_1, _4)),
             ],
         }];
@@ -134,12 +155,29 @@ public class DiffCollectionTests
                 Remove(_5),
                 Remove(_3),
                 Remove(_1),
-                Add(_6, Between(null, _4)), // (not next: _8, because _8 is not "stable")
+                Add(_6, Between(null, _4, moreToCome: 1)), // (not next: _8, because _8 is not "stable")
                 Add(_8, Between(_6, _4)),
                 Move(_2, Between(_4, null)),
                 Add(_7, Between(_2, null)),
             ],
         }];
+    }
+
+    [Fact]
+    public async Task ItemsBetweenTwo_SayHowManyMoreCome()
+    {
+        var items = Enumerable.Range(0, 8).Select(i => new TestOrderable(i, Guid.NewGuid())).ToArray();
+
+        var (_, diffOperations, _) = await Diff([items[2], items[6]], items);
+
+        diffOperations.Should().BeEquivalentTo([
+            Add(items[0], Between(null, items[2], moreToCome: 1)),
+            Add(items[1], Between(items[0], items[2])),
+            Add(items[3], Between(items[2], items[6], moreToCome: 2)),
+            Add(items[4], Between(items[3], items[6], moreToCome: 1)),
+            Add(items[5], Between(items[4], items[6])),
+            Add(items[7], Between(items[6], null)),
+        ], options => options.WithStrictOrdering());
     }
 
     [Theory]
@@ -169,9 +207,9 @@ public class DiffCollectionTests
         return (changeCount, diffApi.DiffOperations, diffApi.Replacements);
     }
 
-    private static BetweenPosition<TestOrderable> Between(TestOrderable? previous, TestOrderable? next)
+    private static BetweenPosition<TestOrderable> Between(TestOrderable? previous, TestOrderable? next, int moreToCome = 0)
     {
-        return new BetweenPosition<TestOrderable>(previous, next);
+        return new BetweenPosition<TestOrderable>(previous, next) { MoreToCome = moreToCome };
     }
 
     private static CollectionDiffOperation Move(TestOrderable value, BetweenPosition<TestOrderable> between)
@@ -208,6 +246,23 @@ public class DiffCollectionTests
         var entry = new Entry(Guid.NewGuid(), "test");
         await DiffCollection.Diff([entry], [], _fakeApi);
         _fakeApi.VerifyCalls(new FakeDiffApi.MethodCall(entry, nameof(FakeDiffApi.Remove)));
+    }
+
+    [Fact]
+    public async Task Diff_RemovesEveryMissingRecordAfterEverythingElse()
+    {
+        var (gone1, gone2, kept, added) = (NewEntry(), NewEntry(), NewEntry(), NewEntry());
+
+        await DiffCollection.Diff([gone1, gone2, kept], [added, kept], _fakeApi);
+
+        // a sense of a removed entry can move to one that is updated or added, so the entry goes last
+        _fakeApi.VerifyCalls(
+            new FakeDiffApi.MethodCall((kept, kept), nameof(FakeDiffApi.Replace)),
+            new FakeDiffApi.MethodCall(added, nameof(FakeDiffApi.AddAndGet)),
+            new FakeDiffApi.MethodCall(gone1, nameof(FakeDiffApi.Remove)),
+            new FakeDiffApi.MethodCall(gone2, nameof(FakeDiffApi.Remove)));
+
+        static Entry NewEntry() => new(Guid.NewGuid(), "test");
     }
 
     [Fact]

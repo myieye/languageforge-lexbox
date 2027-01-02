@@ -82,11 +82,13 @@ public class OAuthClient
         _application = builder.Build();
     }
 
-    //test seam — skips persistent cache wiring; only GetAuth/Logout are safe to exercise via this ctor.
+    //test seam — skips persistent cache wiring; without the optional services only GetAuth/Logout are safe to exercise via this ctor.
     internal OAuthClient(IPublicClientApplication application,
         LexboxServer lexboxServer,
         ILogger<OAuthClient> logger,
-        GlobalEventBus globalEventBus)
+        GlobalEventBus globalEventBus,
+        IHttpMessageHandlerFactory? httpMessageHandlerFactory = null,
+        OAuthService? oAuthService = null)
     {
         _application = application;
         _lexboxServer = lexboxServer;
@@ -94,9 +96,9 @@ public class OAuthClient
         _globalEventBus = globalEventBus;
         _cacheConfigured = true;
 
-        _httpMessageHandlerFactory = null!;
+        _httpMessageHandlerFactory = httpMessageHandlerFactory!;
         _options = null!;
-        _oAuthService = null!;
+        _oAuthService = oAuthService!;
     }
 
     public static readonly KeyValuePair<string, string> LinuxKeyRingAttr1 = new("Version", "1");
@@ -205,6 +207,32 @@ public class OAuthClient
         return await _oAuthService.SubmitLoginRequest(_application, returnUrl, _lexboxServer, cancellation);
     }
 
+    /// <summary>
+    /// Asks for a login even if the browser is still logged in. The account in use stays until the new login has worked.
+    /// </summary>
+    public async Task SignInWithAnotherAccount(CancellationToken cancellation = default)
+    {
+        await ConfigureCache();
+        await _oAuthService.LogInAgain(_application, _lexboxServer, UseOnly, cancellation);
+    }
+
+    private async Task UseOnly(AuthenticationResult login)
+    {
+        await _authSemaphore.WaitAsync();
+        try
+        {
+            foreach (var account in await _application.GetAccountsAsync())
+            {
+                if (account.HomeAccountId?.Identifier != login.Account.HomeAccountId?.Identifier) await _application.RemoveAsync(account);
+            }
+            _authResult = login;
+        }
+        finally
+        {
+            _authSemaphore.Release();
+        }
+    }
+
     public async Task Logout()
     {
         //take the same lock as GetAuth: otherwise an in-flight AcquireTokenSilent could complete after we
@@ -235,7 +263,7 @@ public class OAuthClient
     /// or been revoked, so a true result means "was signed in", not "can get a token right now". That gap
     /// only surfaces when a token is actually acquired (<see cref="GetAuth"/>), which removes the dead account.
     /// </summary>
-    public async ValueTask<bool> IsSignedIn()
+    public virtual async ValueTask<bool> IsSignedIn()
     {
         await ConfigureCache();
         var accounts = await _application.GetAccountsAsync();
@@ -365,7 +393,7 @@ public class OAuthClient
         return auth?.Account.Username;
     }
 
-    public async Task<LexboxUser?> GetCurrentUser()
+    public virtual async Task<LexboxUser?> GetCurrentUser()
     {
         var auth = await GetAuth();
         return auth?.Account.Username is null ? null : new LexboxUser(auth.Account.Username, auth.Account.HomeAccountId.ObjectId);
@@ -390,7 +418,7 @@ public class OAuthClient
     /// <summary>
     /// Returns null when no auth token is available; see <see cref="GetAuth"/> for the cases that produce null.
     /// </summary>
-    public async ValueTask<HttpClient?> CreateHttpClient()
+    public virtual async ValueTask<HttpClient?> CreateHttpClient()
     {
         var auth = await GetAuth();
         if (auth is null) return null;
@@ -404,16 +432,17 @@ public class OAuthClient
         return client;
     }
 
-    public async Task RefreshToken()
+    /// <returns>Whether there's a new token. After a transient failure the old one stays in use.</returns>
+    public async Task<bool> RefreshToken()
     {
+        var before = _authResult;
         var auth = await GetAuth(true);
-        if (auth is null)
+        if (auth is null || ReferenceEquals(auth, before))
         {
             _logger.LogWarning("Unable to refresh token");
+            return false;
         }
-        else
-        {
-            _logger.LogInformation("Refreshed token");
-        }
+        _logger.LogInformation("Refreshed token");
+        return true;
     }
 }

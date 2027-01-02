@@ -3,6 +3,7 @@ import { LoginPage } from './pages/loginPage';
 import { defaultPassword } from './envVars';
 import { AdminDashboardPage } from './pages/adminDashboardPage';
 import {ProjectPage} from './pages/projectPage';
+import {RegisterPage} from './pages/registerPage';
 
 test('can log in', async ({ page }) => {
   const loginPage = await new LoginPage(page).goto();
@@ -61,4 +62,14 @@ test('signed-in user with an oauth return url can log in again', async ({ page }
   await LoginPage.loginAsAdmin(page);
   await page.goto(`/login?ReturnUrl=${encodeURIComponent('/api/oauth/open-id-auth?client_id=x')}`);
   await new LoginPage(page).waitFor();
+});
+
+test('registering keeps the return url', async ({ page }) => {
+  const returnUrl = encodeURIComponent('/project/sena-3');
+  await page.goto(`/login?ReturnUrl=${returnUrl}`);
+  await new LoginPage(page).waitFor();
+  await page.getByRole('main').getByRole('link', {name: 'Register'}).click();
+  await new RegisterPage(page).waitFor();
+  expect(page.url()).toContain(`ReturnUrl=${returnUrl}`);
+  await expect(page.getByRole('link', {name: 'Register with Google'})).toHaveAttribute('href', new RegExp(`redirectTo=${returnUrl}$`));
 });

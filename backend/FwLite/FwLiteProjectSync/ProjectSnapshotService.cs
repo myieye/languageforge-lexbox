@@ -1,6 +1,7 @@
 using SIL.Harmony.Config;
 using System.Text.Json;
 using FwDataMiniLcmBridge;
+using FwDataMiniLcmBridge.Api;
 using LcmCrdt;
 using Microsoft.Extensions.Options;
 using MiniLcm;
@@ -21,11 +22,35 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
         return await JsonSerializer.DeserializeAsync<ProjectSnapshot>(file, harmonyConfig.Value.JsonSerializerOptions);
     }
 
-    public virtual async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup)
+    public virtual async Task RegenerateProjectSnapshot(IMiniLcmReadApi crdtApi, FwDataProject project, bool keepBackup, LexemeFormRecord? lexemeForms = null)
+    {
+        await SaveProjectSnapshot(project, await TakeProjectSnapshot(crdtApi, lexemeForms), keepBackup);
+    }
+
+    /// <summary>
+    /// Writes a snapshot that isn't the project's yet, see <see cref="ReplaceProjectSnapshot"/>
+    /// </summary>
+    /// <param name="fwDataApi">Has just been synced with <paramref name="crdtApi"/></param>
+    public async Task WriteProjectSnapshot(IMiniLcmReadApi crdtApi, string path, FwDataMiniLcmApi fwDataApi, LexemeFormRecord lexemeForms)
+    {
+        var snapshot = await TakeProjectSnapshot(crdtApi, lexemeForms);
+        await UnresolvedMedia.UseFwDataValues(snapshot.Entries, fwDataApi);
+        await WriteProjectSnapshot(path, snapshot);
+    }
+
+    /// <summary>
+    /// Moves a snapshot written by <see cref="WriteProjectSnapshot(IMiniLcmReadApi, string, FwDataMiniLcmApi, LexemeFormRecord)"/> into place
+    /// </summary>
+    public void ReplaceProjectSnapshot(FwDataProject project, string newSnapshotPath)
+    {
+        File.Move(newSnapshotPath, SnapshotPath(project), overwrite: true);
+    }
+
+    private static async Task<ProjectSnapshot> TakeProjectSnapshot(IMiniLcmReadApi crdtApi, LexemeFormRecord? lexemeForms)
     {
         if (crdtApi is not CrdtMiniLcmApi)
             throw new InvalidOperationException("CrdtApi must be of type CrdtMiniLcmApi to regenerate project snapshot.");
-        await SaveProjectSnapshot(project, await crdtApi.TakeProjectSnapshot(), keepBackup);
+        return await crdtApi.TakeProjectSnapshot() with { LexemeForms = lexemeForms };
     }
 
     public async Task<bool> RegenerateProjectSnapshotAtCommit(SnapshotAtCommitService snapshotService, FwDataProject project, Guid commitId,
@@ -52,26 +77,33 @@ public class ProjectSnapshotService(IOptions<HarmonyConfig> harmonyConfig)
             File.Copy(snapshotPath, backupPath);
         }
 
-        await using var file = File.Create(snapshotPath);
+        await WriteProjectSnapshot(snapshotPath, projectSnapshot);
+    }
+
+    // Atomic, because without a readable snapshot no later sync works
+    private static Task WriteProjectSnapshot(string path, ProjectSnapshot projectSnapshot) => AtomicFile.Write(path, async file =>
+    {
         // Serialize with default options, not harmonyConfig's: the CRDT options hide [MiniLcmInternal] members
         // (the internal Order values and entity Ids) — that's the API's presentation view, which omits
         // bookkeeping callers don't need. The snapshot is a stored record, so we keep the full object graph.
         // The sync diff itself keys off business fields and list order, not these, so this is about a
         // lossless, stable on-disk record (pinned by ProjectSnapshotSerializationTests), not diff correctness.
         await JsonSerializer.SerializeAsync(file, projectSnapshot);
-    }
+    });
 
-    internal static string SnapshotPath(FwDataProject project)
+    public static string SnapshotPath(FwDataProject project)
     {
         var projectPath = project.ProjectsPath;
         var snapshotPath = Path.Combine(projectPath, $"{project.Name}_snapshot.json");
         return snapshotPath;
     }
 
-    public static bool HasSyncedSuccessfully(FwDataProject project)
+    public static bool HasSyncedSuccessfully(FwDataProject project) => LastSuccessfulSync(project) is not null;
+
+    /// <summary>When the project's snapshot was written</summary>
+    public static DateTimeOffset? LastSuccessfulSync(FwDataProject project)
     {
-        var snapshotPath = SnapshotPath(project);
-        if (!File.Exists(snapshotPath)) return false;
-        return new FileInfo(snapshotPath).Length > 0;
+        var snapshot = new FileInfo(SnapshotPath(project));
+        return snapshot is { Exists: true, Length: > 0 } ? snapshot.LastWriteTimeUtc : null;
     }
 }

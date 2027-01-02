@@ -17,7 +17,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({colorScheme});
     await page.goto('/testing/project-view');
     await waitForProjectViewReady(page);
-    await expect(page.getByRole('textbox', {name: 'Filter'})).toBeVisible();
+    await expect(page.getByRole('textbox', {name: 'Search'})).toBeVisible();
     await page.getByRole('row', { name: 'ambuka to cross a body of' }).scrollIntoViewIfNeeded();
     await assertScreenshot(page, 'project-view-default-' + colorScheme);
   });
@@ -26,6 +26,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
 async function waitForProjectViewReady(page: Page) {
   await expect(page.locator('.i-mdi-loading')).toHaveCount(0);
   await page.waitForFunction(() => document.fonts.ready);
-  await expect(page.locator('[role="table"]')).toBeVisible({timeout: 10000});
+  await expect(page.locator('[role="grid"]')).toBeVisible({timeout: 10000});
   await expect(page.locator('.animate-pulse')).toHaveCount(0);
 }

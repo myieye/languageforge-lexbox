@@ -1,0 +1,16 @@
+Made up: a sync that writes every writing system of a text when one has changed. It only shows when the other side changed another one.
+Test: FullyQualifiedName~SharedOutWork_MakesTheWhole
+Finding: NotApplied: MoStemAllomorph.Form
+diff --git a/backend/FwLite/MiniLcm/SyncHelpers/MultiStringDiff.cs b/backend/FwLite/MiniLcm/SyncHelpers/MultiStringDiff.cs
+index d739b8cc6..7b5315aa0 100644
+--- a/backend/FwLite/MiniLcm/SyncHelpers/MultiStringDiff.cs
++++ b/backend/FwLite/MiniLcm/SyncHelpers/MultiStringDiff.cs
+@@ -15,7 +15,7 @@ public static class MultiStringDiff
+         {
+             if (after.Values.TryGetValue(key, out var afterValue))
+             {
+-                if (!beforeValue.Equals(afterValue))
++                if (!before.Values.SequenceEqual(after.Values))
+                     yield return new Operation<T>("replace", $"/{path}/{key}", null, afterValue);
+             }
+             else

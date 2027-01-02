@@ -51,6 +51,64 @@ public static class StringExtensions
         return NoHeadwordMatch;
     }
 
+    // For entries whose word and glosses don't match; above any GlossMatchRank
+    public const int DefinitionMatchRank = int.MaxValue - 1;
+    public const int OtherFieldMatchRank = int.MaxValue;
+
+    private const string GlossSeparators = ",;\u060C\u061B\u3001\uFF0C\uFF1B"; // Latin, Arabic and Chinese/Japanese
+
+    /// <summary>
+    /// Search relevance of a gloss, lower is better, null without a match. An exact gloss is 1, or 2 if its diacritics differ,
+    /// an exact one in a list ("hut, house") is 3, and others follow by how much longer than the search they are. A match inside another word counts as longer.
+    /// </summary>
+    public static int? GlossMatchRank(ReadOnlySpan<char> gloss, ReadOnlySpan<char> search, bool matchDiacritics)
+    {
+        var options = DiacriticMatchOptions(matchDiacritics);
+        if (LettersBesidesMatch(gloss, search, options) is not { } fewest) return null;
+        if (fewest == 0) return LettersBesidesMatch(gloss, search, DiacriticMatchOptions(true)) is null ? 2 : 1;
+        foreach (var part in gloss.SplitAny(GlossSeparators))
+        {
+            if (LettersBesidesMatch(gloss[part], search, options) is { } letters && letters < fewest) fewest = letters;
+        }
+        return fewest + 3;
+    }
+
+    // More than "to " or an article adds, so that searching "eat" finds "to eat" before "heat"
+    private const int InsideWord = 5;
+
+    private static int? LettersBesidesMatch(ReadOnlySpan<char> text, ReadOnlySpan<char> search, CompareOptions options)
+    {
+        text = text.Trim();
+        int? fewest = null;
+        for (var from = 0; from < text.Length;)
+        {
+            var start = CultureInfo.InvariantCulture.CompareInfo.IndexOf(text[from..], search, options, out var length);
+            if (start < 0) break;
+            var before = text[..(from + start)];
+            var after = text[(from + start + length)..];
+            var insideWord = (before.Length > 0 && IsPartOfWord(before[^1])) || (after.Length > 0 && IsPartOfWord(after[0]));
+            var letters = CountLetters(before) + CountLetters(after) + (insideWord ? InsideWord : 0);
+            if (!(letters >= fewest)) fewest = letters;
+            if (!insideWord) break;
+            from += start + Math.Max(length, 1);
+        }
+        return fewest;
+    }
+
+    private static bool IsPartOfWord(char c) =>
+        char.IsLetterOrDigit(c) || char.IsSurrogate(c) || char.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+
+    // The same for composed and decomposed text: FieldWorks stores accents as separate characters
+    private static int CountLetters(ReadOnlySpan<char> text)
+    {
+        var count = 0;
+        foreach (var c in text)
+        {
+            if (char.GetUnicodeCategory(c) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.Format)) count++;
+        }
+        return count;
+    }
+
     public static CompareOptions DiacriticMatchOptions(bool matchDiacritics)
     {
         return matchDiacritics

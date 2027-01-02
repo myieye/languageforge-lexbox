@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WritingSystemChangeLog
+	Version="1">
+	<Changes>
+		<Add
+			Producer="UpgradeFixture"
+			ProducerVersion="Version 1.0.0 (apparent build date: 23-Dec-2026)"
+			TimeStamp="2026-12-23T18:22:41Z">
+			<Id>seh-Zxxx-x-audio</Id>
+		</Add>
+	</Changes>
+</WritingSystemChangeLog>

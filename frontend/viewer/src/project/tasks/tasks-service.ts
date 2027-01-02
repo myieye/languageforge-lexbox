@@ -1,13 +1,15 @@
 import {asString, useWritingSystemService, type WritingSystemService} from '$project/data';
 import {useProjectContext} from '$project/project-context.svelte';
-import {getEntityConfig, type FieldId} from '$lib/views/entity-config';
+import {findField, type FieldId} from '$lib/views/entity-config';
 import {vt, type ViewText} from '$lib/views/view-text';
 import {gt, msg} from 'svelte-i18n-lingui';
-import type {IEntry, IExampleSentence, IMultiString, IRichMultiString, IRichString, ISense, IWritingSystem, WritingSystemType} from '$lib/dotnet-types';
-import {defaultExampleSentence, defaultSense, defaultTranslation, firstTruthy, isEntry, isSense} from '$lib/utils';
+import {type IEntry, type IExampleSentence, type IMultiString, type IRichMultiString, type IRichString, type ISense, type IWritingSystem, SortField, WritingSystemType} from '$lib/dotnet-types';
+import {defaultExampleSentence, defaultSense, defaultTranslation, firstTruthy} from '$lib/utils';
+import {hasSentence} from '$lib/utils/example-sentence';
 import {TaskSubject} from './subject.svelte';
 import {subscribeLanguageChange} from '$lib/i18n';
-import type {Overrides} from '$lib/views/view-data';
+import {isReadOnlyIn, type Overrides, type View} from '$lib/views/view-data';
+import type {SortConfig} from '$project/browse/sort/options';
 
 const symbol = Symbol.for('fw-lite-tasks');
 
@@ -19,14 +21,6 @@ export interface ContextField {
   owner: Record<string, IMultiString | IRichMultiString>;
   writingSystems: IWritingSystem[];
 }
-
-const contextTextFields: Partial<Record<FieldId, Pick<ContextField, 'entity' | 'rich'> & {type: 'vernacular' | 'analysis'}>> = {
-  lexemeForm: {entity: 'entry', type: 'vernacular', rich: false},
-  citationForm: {entity: 'entry', type: 'vernacular', rich: false},
-  gloss: {entity: 'sense', type: 'analysis', rich: false},
-  definition: {entity: 'sense', type: 'analysis', rich: true},
-  sentence: {entity: 'example', type: 'vernacular', rich: true},
-};
 
 export function useTasksService() {
   const projectContext = useProjectContext();
@@ -40,7 +34,7 @@ export interface Task {
   contextFields: FieldId[];
   /** Already translated, unlike fieldLabel and description: tasks are rebuilt on language change. */
   subject: ViewText;
-  /** Overrides the field's own label when the task isn't quite the field, e.g. Headword. */
+  /** Overrides the field's own label when the task isn't quite the field, e.g. Word or Display as. */
   fieldLabel?: ViewText;
   description?: ViewText;
   subjectType: 'entry' | 'sense' | 'example-sentence';
@@ -59,10 +53,18 @@ export interface Task {
   isComplete: (subject: IEntry | ISense | IExampleSentence) => boolean;
 }
 
+/** The order a task's entries are listed and worked through in. */
+export const TASK_SORT = {field: SortField.Headword, dir: 'asc'} as const satisfies SortConfig;
+
 export function taskLabel(task: Task): ViewText {
   if (task.fieldLabel) return task.fieldLabel;
   const entity = task.subjectType === 'example-sentence' ? 'example' : task.subjectType;
-  return (getEntityConfig(entity) as Record<string, {label: ViewText}>)[task.subjectFields[0]].label;
+  return findField(entity, task.subjectFields[0])!.label;
+}
+
+/** Whether the view lets people change a field that completes the task. One that it hides is no obstacle, a read-only one is */
+export function canDoTask(task: Task, view: View): boolean {
+  return task.subjectFields.some(fieldId => !isReadOnlyIn(view, fieldId));
 }
 
 export class TasksService {
@@ -80,7 +82,7 @@ export class TasksService {
 
   /**
    * The task for one field in one writing system, e.g. Lexeme form in French, or without a writing system, e.g. Part of speech.
-   * Ignores combined tasks like Headword.
+   * Ignores combined tasks like Word or Display as.
    */
   public findTask(field: FieldId, wsId?: string): Task | undefined {
     return TasksService.findIn(this.listTasks(), field, wsId);
@@ -89,6 +91,14 @@ export class TasksService {
   public static findIn(tasks: Task[], field: FieldId, wsId?: string): Task | undefined {
     return tasks.find(task =>
       task.subjectWritingSystemId === wsId && task.subjectFields.length === 1 && task.subjectFields[0] === field);
+  }
+
+  /** The writing system the task fills in. Undefined for tasks without one, e.g. Part of speech. */
+  public writingSystemOf(task: Task): IWritingSystem | undefined {
+    if (!task.subjectWritingSystemId) return undefined;
+    const writingSystems = task.subjectWritingSystemType === WritingSystemType.Vernacular
+      ? this.writingSystemService.vernacular : this.writingSystemService.analysis;
+    return writingSystems.find(ws => ws.wsId === task.subjectWritingSystemId);
   }
 
   public senseTasks() {
@@ -138,7 +148,7 @@ export class TasksService {
       subject: vt(gt`Missing Grammatical info.`, gt`Missing Part of speech`),
       subjectType: 'sense',
       subjectFields: ['partOfSpeechId'],
-      prompt: vt(gt`Pick Grammatical info.`, gt`Pick a Part of speech`),
+      prompt: vt(gt`Select Grammatical info.`, gt`Select a Part of speech`),
       taskKind: 'provide-missing',
       gridifyFilter: 'Senses.PartOfSpeechId=',
       getSubjectValue: s => firstTruthy(analysis, ws => asString((s as ISense).partOfSpeech?.name[ws.wsId])) ,
@@ -152,7 +162,7 @@ export class TasksService {
       subject: gt`Missing Semantic domains`,
       subjectType: 'sense',
       subjectFields: ['semanticDomains'],
-      prompt: gt`Pick one or more Semantic domains`,
+      prompt: gt`Select one or more Semantic domains`,
       taskKind: 'provide-missing',
       gridifyFilter: 'Senses=null|Senses.SemanticDomains=null',
       getSubjectValue: s => TasksService.getSemanticDomainsValue(s as ISense),
@@ -170,8 +180,9 @@ export class TasksService {
     for (const writingSystem of vernacular) {
       const taskHeadword: Task = {
         id: `entry-no-headword-${writingSystem.wsId}`,
-        fieldLabel: msg`Headword`,
-        description: vt(msg`The entry's main form, for entries that have none yet`, msg`The word's main form, for words that have none yet`),
+        // Either field will do. Not "Headword": that is worked out from these two, so nobody can fill it in.
+        fieldLabel: vt(msg`Lexeme form or Citation form`, msg`Word or Display as`),
+        description: vt(msg`For entries that have neither yet`, msg`For words that have neither yet`),
         contextFields: ['lexemeForm', 'citationForm', 'gloss', 'definition'],
         subject: gt`Missing Headword ${writingSystem.abbreviation}`,
         subjectType: 'entry',
@@ -251,9 +262,9 @@ export class TasksService {
         overrides: {vernacular: [{wsId: writingSystem.wsId}]},
         prompt: writingSystem.isAudio ? gt`Record an Example sentence` : gt`Type an Example sentence`,
         taskKind: 'provide-missing',
-        gridifyFilter: `Senses.ExampleSentences=null|Senses.ExampleSentences.Sentence[${writingSystem.wsId}]=`,
-        getSubjectValue: s => TasksService.getSubjectValue(taskExample, s),
-        isComplete: s => !!TasksService.getSubjectValue(taskExample, s)
+        gridifyFilter: `Senses.ExampleSentences=null|Senses.ExampleSentences.ExistingSentence[${writingSystem.wsId}]=`,
+        getSubjectValue: s => TasksService.getSubjectValue(taskExample, s)?.trim(),
+        isComplete: s => !!taskExample.getSubjectValue(s)
       };
       yield taskExample;
     }
@@ -262,7 +273,7 @@ export class TasksService {
   /** Entries with an example sentence in any vernacular writing system, or '' when there are none. */
   public static hasExampleSentenceFilter(vernacular: IWritingSystem[]): string {
     return vernacular.length
-      ? `(${vernacular.map(ws => `Senses.ExampleSentences.Sentence[${ws.wsId}]!=`).join('|')})`
+      ? `(${vernacular.map(ws => `Senses.ExampleSentences.ExistingSentence[${ws.wsId}]!=`).join('|')})`
       : '';
   }
 
@@ -280,10 +291,9 @@ export class TasksService {
         subjectWritingSystemType: writingSystem.type,
         prompt: writingSystem.isAudio ? gt`Record a Translation of the Example sentence` : gt`Translate the Example sentence`,
         taskKind: 'provide-missing',
-        // Each condition is its own "any example" check, so an entry with one translated example and another
-        // that has no sentence matches with nothing to translate, and "to go" never reaches 0. Known and
-        // accepted; the fix is a filter key that checks one example (#3081).
-        gridifyFilter: [hasSentence, `Senses.ExampleSentences.Translations.Text[${writingSystem.wsId}]=`].filter(Boolean).join(', '),
+        // The second part looks only at examples with a sentence, or "to go" could never reach 0.
+        // It counts a sentence in any writing system, so the first keeps out those only in ones that aren't shown.
+        gridifyFilter: [hasSentence, `Senses.ExampleSentences.SentenceTranslation[${writingSystem.wsId}]=`].filter(Boolean).join(', '),
         getSubjectValue: s => TasksService.getTranslationValue(s as IExampleSentence, writingSystem.wsId),
         isComplete: s => !!TasksService.getTranslationValue(s as IExampleSentence, writingSystem.wsId)
       };
@@ -297,16 +307,16 @@ export class TasksService {
     const object = entity === 'entry' ? subject.entry : entity === 'sense' ? subject.sense : subject.exampleSentence;
     if (!object) return [];
     return task.contextFields.flatMap(fieldId => {
-      const field = contextTextFields[fieldId];
-      if (field?.entity !== entity) return [];
+      const text = findField(entity, fieldId)?.text;
+      if (!text) return [];
       const owner = object as unknown as ContextField['owner'];
-      const withValue = writingSystems[field.type].filter(ws => asString(owner[fieldId][ws.wsId]));
-      return withValue.length ? [{fieldId, entity, rich: field.rich, owner, writingSystems: withValue}] : [];
+      const withValue = writingSystems[text.ws].filter(ws => asString(owner[fieldId][ws.wsId]));
+      return withValue.length ? [{fieldId, entity, rich: text.rich, owner, writingSystems: withValue}] : [];
     });
   }
 
   private static getTranslationValue(example: IExampleSentence, wsId: string): string | undefined {
-    return firstTruthy(example.translations, t => asString(t.text[wsId]));
+    return firstTruthy(example.translations, t => asString(t.text[wsId])?.trim());
   }
 
   private static getHeadwordValue(entry: IEntry, wsId: string): string | undefined {
@@ -338,37 +348,6 @@ export class TasksService {
     return asString(fieldValue as string | undefined | IRichString);
   }
 
-  public static findNextSubjectIndex(task: Task, subjectParent: IEntry | ISense | IExampleSentence, startAt: number): number {
-    if (isEntry(subjectParent)) {
-      for (let i = startAt; i < subjectParent.senses.length; i++) {
-        const sense = subjectParent.senses[i];
-        if (task.subjectType == 'sense') {
-          if (!task.getSubjectValue(sense)) return i;
-        } else {
-          //if there's no example sentence then one needs to be created
-          if (sense.exampleSentences.length === 0) return i;
-          //type must be example-sentence, so we want to return the index to the first sense with an example sentence which is pending
-          const hasExampleTodo = TasksService.findNexExampleSentence(task, sense, 0) < sense.exampleSentences.length;
-          if (hasExampleTodo) return i;
-        }
-      }
-      return subjectParent.senses.length;
-    } else if (isSense(subjectParent)) {
-      return TasksService.findNexExampleSentence(task, subjectParent, startAt);
-    } else {
-      throw new Error('Invalid subject type');
-    }
-  }
-
-  private static findNexExampleSentence(task: Task, parent: ISense, startAt: number) {
-    if (task.subjectType !== 'example-sentence') return -1;
-    for (let i = startAt; i < parent.exampleSentences.length; i++) {
-      const example = parent.exampleSentences[i];
-      if (!task.getSubjectValue(example)) return i;
-    }
-    return parent.exampleSentences.length;
-  }
-
   public static subjects(task: Task, entry?: IEntry): TaskSubject[] {
     if (!entry) return [];
     if (task.subjectType === 'entry') {
@@ -385,12 +364,11 @@ export class TasksService {
     } else if (task.subjectType === 'example-sentence') {
       const translating = task.subjectFields.includes('translations');
       for (const sense of entry.senses) {
-        let examples = sense.exampleSentences;
-        // there's nothing to translate in a new example
-        if (examples.length === 0 && !translating) examples = [defaultExampleSentence(sense.id)];
+        let examples = sense.exampleSentences.filter(hasSentence);
+        // a sentence goes into an empty example, if there is one. There's nothing to translate in it
+        if (examples.length === 0 && !translating) examples = [sense.exampleSentences.at(0) ?? defaultExampleSentence(sense.id)];
         for (let example of examples) {
           if (task.getSubjectValue(example)) continue;
-          if (translating && !Object.values(example.sentence).some(asString)) continue;
           // a real translation rather than the editor's draft, so isComplete sees what's typed
           if (translating && !example.translations.length) example = {...example, translations: [defaultTranslation()]};
           subjects.push(new TaskSubject(entry, sense, example, (s) => task.getSubjectValue(s.exampleSentence!)));

@@ -7,16 +7,24 @@ import { formatReplacementString, getErrorMessage } from 'platform-bible-utils';
 import type { Layout } from 'shared/models/docking-framework.model';
 import type { LexiconPickerProjectInfo } from './fw-lite-api';
 import { ProjectSettingKey, WebViewType } from '../types/enums';
+import { parseLexiconId } from './lexicon-id';
+
+/** What a project manager needs to know about the lexicons there are. */
+export interface LexiconLookup {
+  isCodeValid: (lexiconCode: string) => Promise<boolean>;
+  /** See `FwLiteApi.findLexiconId`. */
+  findId: (lexiconCode: string) => Promise<string | undefined>;
+}
 
 export class ProjectManager {
   readonly projectId: string;
   private dataProvider?: IBaseProjectDataProvider<MandatoryProjectDataTypes>;
   private readonly webViewIds: WebViewIds = {};
-  private readonly isLexiconCodeValid: (lexiconCode: string) => Promise<boolean>;
+  private readonly lexicons: LexiconLookup;
 
-  constructor(projectId: string, isLexiconCodeValid?: (lexiconCode: string) => Promise<boolean>) {
+  constructor(projectId: string, lexicons: LexiconLookup) {
     this.projectId = projectId;
-    this.isLexiconCodeValid = isLexiconCodeValid ?? (async () => true);
+    this.lexicons = lexicons;
   }
 
   /** Tells the user why their lexicon selection was discarded, so the selector isn't unexplained. */
@@ -26,7 +34,9 @@ export class ProjectManager {
         localizeKey: '%lexicon_error_lexiconMissing%',
       });
       await notifications.send({
-        message: formatReplacementString(template, { lexiconCode }),
+        message: formatReplacementString(template, {
+          lexiconCode: parseLexiconId(lexiconCode).code,
+        }),
         severity: 'error',
       });
     } catch (e) {
@@ -48,7 +58,7 @@ export class ProjectManager {
     return await this.getSetting(ProjectSettingKey.LexiconCode);
   }
 
-  /** Returns the stored lexicon code if it still resolves; a stale one is cleared. */
+  /** Returns the stored lexicon code, with its kind, if it still resolves; a stale one is cleared. */
   async getValidLexiconCode(): Promise<string | void> {
     const lexiconCode = await this.getSetting(ProjectSettingKey.LexiconCode);
     const nameOrId = await this.getNameOrId();
@@ -56,9 +66,9 @@ export class ProjectManager {
       logger.info(`Lexicon not yet selected for project '${nameOrId}'`);
       return;
     }
-    if (await this.isLexiconCodeValid(lexiconCode)) {
+    if (await this.lexicons.isCodeValid(lexiconCode)) {
       logger.info(`Project '${nameOrId}' is using lexicon '${lexiconCode}'`);
-      return lexiconCode;
+      return await this.addLexiconKind(lexiconCode);
     }
     // The stored lexicon no longer resolves (e.g. deleted in FW Lite). Clear it — otherwise every
     // action opens a broken view — so the caller can prompt for a new selection.
@@ -161,6 +171,22 @@ export class ProjectManager {
     }
     logger.warn(`Failed to open ${webViewType} WebView for project ${this.projectId}`);
     return false;
+  }
+
+  /**
+   * Stores the kind in a setting that has only the code, as older versions saved it. Otherwise it
+   * would switch to another lexicon once an FW Lite one with the same code is added.
+   */
+  private async addLexiconKind(lexiconCode: string): Promise<string> {
+    try {
+      const lexiconId = await this.lexicons.findId(lexiconCode);
+      if (!lexiconId) return lexiconCode;
+      await this.setLexiconCode(lexiconId);
+      return lexiconId;
+    } catch (e) {
+      logger.warn(`Could not store the kind of lexicon '${lexiconCode}':`, getErrorMessage(e));
+      return lexiconCode;
+    }
   }
 
   private async getDataProvider(): Promise<

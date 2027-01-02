@@ -12,7 +12,7 @@ public static class AutoFakerDefault
 {
     public static readonly AutoFakerConfig Config = MakeConfig();
 
-    public static AutoFakerConfig MakeConfig(string[]? validWs = null, int repeatCount = 5, bool minimalRichSpans = false)
+    public static AutoFakerConfig MakeConfig(string[]? validWs = null, int repeatCount = 5, bool minimalRichSpans = false, bool customFieldValues = false)
     {
         return new AutoFakerConfig()
         {
@@ -29,6 +29,10 @@ public static class AutoFakerDefault
                 new RichSpanOverride(minimalRichSpans),
                 new WritingSystemIdOverride(validWs),
                 new ObjectWithIdOverride(),
+                //an api only takes values of fields that exist, so generated ones are for tests of the model itself
+                new SimpleOverride<CustomFieldValues>(context => context.Instance = customFieldValues
+                    ? new CustomFieldValues { Texts = { [Guid.NewGuid()] = context.AutoFaker.Generate<RichMultiString>() } }
+                    : new CustomFieldValues()),
                 new OrderableOverride(),
                 new ColorOverride(),
                 //these are too complicated to generate, so we'll just use null for tests
@@ -67,11 +71,6 @@ public static class AutoFakerDefault
                         publication.IsMain = false;
                     }
                 }, true),
-                new PredicateOverride<MorphTypeKind>(morph =>
-                {
-                    // Unknown values map to null and get replaced with MorphType.Stem so they're not round-tripped
-                    return morph is not MorphTypeKind.Unknown;
-                }, true),
                 new SimpleOverride<MediaUri>(context =>
                 {
                     // MediaUri values created by AutoFaker should use NotFound authority since they don't point at actual files
@@ -90,21 +89,6 @@ public static class AutoFakerDefault
                 }, false)
             ]
         };
-    }
-
-    private class PredicateOverride<T>(Func<T, bool> predicate, bool preInit = false) : AutoFakerOverride<T>
-    {
-        public override bool Preinitialize { get; } = preInit;
-
-        public override void Generate(AutoFakerOverrideContext context)
-        {
-            var value = context.Instance;
-            while (value is not T instance || !predicate(instance))
-            {
-                value = context.AutoFaker.Generate<T>();
-            }
-            context.Instance = value;
-        }
     }
 }
 

@@ -1,14 +1,16 @@
 <script lang="ts">
   import {Button} from '$lib/components/ui/button';
   import {FormatRelativeDate} from '$lib/components/ui/format';
+  import OtherText from '$lib/components/stomp/other-text.svelte';
   import {Textarea} from '$lib/components/ui/textarea';
   import type {IUserComment} from '$lib/dotnet-types/generated-types/MiniLcm/Models/IUserComment';
   import HistoryView from '$lib/history/HistoryView.svelte';
+  import {reportUnsavedText} from '$lib/open-project/unsaved-text';
   import {useFeatures} from '$lib/services/feature-service';
   import {cn} from '$lib/utils';
   import {t} from 'svelte-i18n-lingui';
   import CommentAuthorAvatar from './CommentAuthorAvatar.svelte';
-  import {watch} from 'runed';
+  import {useCommentDrafts} from './comment-drafts.svelte';
   import {slide} from 'svelte/transition';
   import {prefersReducedMotion} from 'svelte/motion';
 
@@ -35,18 +37,15 @@
   } = $props();
 
   const features = useFeatures();
-  let draftText = $state('');
+  const drafts = useCommentDrafts();
+  const draftText = $derived(drafts.get(comment.id)?.text ?? comment.text);
   let showHistoryView = $state(false);
+
+  reportUnsavedText(() => editing && draftText !== comment.text);
 
   const isEdited = $derived(
     new Date(comment.updatedAt).getTime() !== new Date(comment.createdAt).getTime()
   );
-
-  watch(() => editing, (editing) => {
-    if (editing) {
-      draftText = comment.text;
-    }
-  });
 </script>
 
 <article
@@ -60,10 +59,10 @@
   />
   <div class="min-w-0 flex-1">
     <div class="mb-0.5 flex items-center gap-1.5">
-      <span class="truncate text-[13px] font-semibold">
+      <span class="truncate text-[0.8125rem] font-semibold">
         {comment.authorName || $t`(unknown)`}
       </span>
-      <div class="ms-auto flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+      <div class="ms-auto flex shrink-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
         <FormatRelativeDate
           class="shrink-0"
           date={comment.createdAt}
@@ -71,6 +70,8 @@
           smallestUnit="minutes"
           options={{style: 'narrow'}}
           live={30_000}
+          showActualDate
+          actualDateOptions={{dateStyle: 'medium', timeStyle: 'short'}}
         />
         {#if isEdited}
           {#if features.history}
@@ -92,12 +93,17 @@
     {#if editing}
       <div class="flex flex-col gap-1.5">
         <Textarea
-          bind:value={draftText}
+          bind:value={() => draftText, (text) => drafts.writeEdit(comment.id, text, comment.text)}
           aria-label={$t`Edit comment`}
           rows={3}
+          dir="auto"
           disabled={saving}
-          class="max-h-40 overflow-y-auto text-[13px]"
+          class="max-h-40 overflow-y-auto text-[0.8125rem]"
         />
+        <!-- Always there, as in replaced-text-note -->
+        <div role="status" class="contents">
+          <OtherText text={drafts.newerText(comment)} class="max-h-40 overflow-y-auto whitespace-pre-wrap" />
+        </div>
         <div class="flex gap-1.5">
           <Button size="sm" onclick={() => onSaveEdit(draftText)} disabled={!draftText.trim()} loading={saving}>
             {$t`Save`}
@@ -108,14 +114,14 @@
         </div>
       </div>
     {:else}
-      <p class={cn('m-0 text-[13px] leading-relaxed break-words whitespace-pre-wrap', !comment.text && 'text-muted-foreground')}>
+      <p dir="auto" class={cn('m-0 text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap', !comment.text && 'text-muted-foreground')}>
         {comment.text || $t`Empty comment`}
       </p>
       {#if canEdit}
         <Button
           variant="ghost"
           size="xs"
-          class="mt-0.5 h-5 px-1 text-[11px] text-muted-foreground"
+          class="mt-0.5 h-5 px-1 text-[0.6875rem] text-muted-foreground"
           onclick={onStartEdit}
           disabled={saving}
         >

@@ -5,6 +5,6 @@
   let {open = $bindable(false), ...restProps}: SheetPrimitive.RootProps = $props();
 </script>
 
-<DialogSharedRoot {open}>
+<DialogSharedRoot {open} isSheet>
   <SheetPrimitive.Root bind:open {...restProps} />
 </DialogSharedRoot>

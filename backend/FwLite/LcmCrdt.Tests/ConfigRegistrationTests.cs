@@ -18,9 +18,14 @@ public class ConfigRegistrationTests
         typeof(JsonPatchChange<RemoteResource<LcmFileMetadata>>), //not supported
         typeof(JsonPatchChange<ExampleSentence>), //replaced by JsonPatchExampleSentenceChange
         typeof(JsonPatchChange<CustomView>), //not supported. Use EditCustomViewChange
+        typeof(JsonPatchChange<ViewAssignment>), //not supported. Use SetViewAssignmentChange
+        typeof(DeleteChange<ViewAssignment>), //not supported, SetViewAssignmentChange takes a view away
         typeof(JsonPatchChange<Plugin>), //not supported. Use EditPluginChange
+        typeof(JsonPatchChange<CustomFieldDefinition>), //not supported. Use EditCustomFieldDefinitionChange
         typeof(JsonPatchChange<CommentThread>), //not supported. Use SetCommentThreadStatusChange
         typeof(JsonPatchChange<UserComment>), //not supported. Use EditUserCommentChange
+        typeof(JsonPatchChange<ReviewMark>), //not supported. Use SetReviewMarkChange
+        typeof(DeleteChange<ReviewMark>), //not supported, a mark is taken away with SetReviewMarkChange
         typeof(DeleteChange<MorphType>), //MorphTypes cannot be deleted
         typeof(DeleteChange<RemoteResource<LcmFileMetadata>>)//Not used, instead DeleteRemoteResourceChange is used
     ];
@@ -65,6 +70,8 @@ public class ConfigRegistrationTests
         foreach (var changeType in allChangeTypes[false])
         {
             if (_excludedChangeTypes.Contains(changeType)) continue;
+            // dynamic changes are emitted during replay and never stored, so they aren't registered
+            if (changeType.Namespace == typeof(LcmCrdt.Changes.Dynamic.CopiedDataReactions).Namespace) continue;
             registeredChangeTypes.Should().Contain(changeType,
                 $"All IChange types should be added in {nameof(LcmCrdtKernel)}.{nameof(LcmCrdtKernel.ConfigureCrdt)}, if not exclude it in this test");
         }
@@ -72,6 +79,7 @@ public class ConfigRegistrationTests
         //generics
         foreach (var genericChangeType in allChangeTypes[true])
         {
+            if (genericChangeType.Namespace == typeof(LcmCrdt.Changes.Dynamic.CopiedDataReactions).Namespace) continue;
             foreach (var objectType in registeredObjectTypes)
             {
                 try

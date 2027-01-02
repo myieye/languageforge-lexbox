@@ -1,5 +1,6 @@
 <script lang="ts">
   import {Button} from '$lib/components/ui/button';
+  import {AppNotification} from '$lib/notifications/notifications';
   import {cn} from '$lib/utils';
   import {T, t} from 'svelte-i18n-lingui';
   import * as Recorder from './recorder';
@@ -10,14 +11,15 @@
   type Props = HTMLAttributes<HTMLDivElement> & {
     onFileSelected: (file: File) => void;
     onRecordingComplete: (blob: Blob) => void;
+    recording?: boolean;
   };
 
-  let {onFileSelected, onRecordingComplete, class: className, ...rest}: Props = $props();
+  let {onFileSelected, onRecordingComplete, recording = $bindable(false), class: className, ...rest}: Props = $props();
 
   let recorderContainerElem = $state<HTMLElement>();
-  let recording = $state(false);
   let walkieTalkieMode = $state<boolean>(false);
   let duration = $state<number>();
+  let blocked = $state(false);
   let fileInputElement = $state<HTMLInputElement>();
 
   const digitalDuration = $derived(duration ? formatDigitalDuration({milliseconds: duration}) : undefined);
@@ -29,12 +31,11 @@
   function handleFileSelection(event: Event) {
     const target = event.target as HTMLInputElement;
     const file = target.files?.[0];
-    try {
-      if (!file) throw new Error('No file selected');
-      if (!file.type.startsWith('audio/')) throw new Error('Please select an audio file');
-    } catch (error) {
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
       target.value = '';
-      throw error;
+      AppNotification.display($t`This file can't be used as audio. Select another one.`, {type: 'warning'});
+      return;
     }
     onFileSelected(file);
   }
@@ -105,10 +106,15 @@
         onRecordingComplete={(b) => onRecordingComplete(b)}
         bind:recording
         bind:duration
+        bind:blocked
       >
         <div class="flex flex-col items-center gap-2">
           {#if digitalDuration}
             <span>{digitalDuration}</span>
+          {:else if blocked}
+            <p role="alert" class="text-muted-foreground text-sm mx-4">
+              {$t`FieldWorks Lite can't use the microphone. Allow it in the settings of your device or browser.`}
+            </p>
           {:else}
             <span class={cn('text-muted-foreground text-sm mx-4 whitespace-pre-wrap', recording && 'invisible')}>
               <T msg="Hold to record or#press and release to start recording.">

@@ -41,5 +41,12 @@ public class FwDataBridgeConfig
     public string TemplatesFolder { get; set; } = Path.Join(ProgramFolder, "Templates");
     public bool AutoMigrateLcmData { get; set; } = false;
 
+    /// <summary>
+    /// Off: entries come with null <see cref="MiniLcm.Models.Entry.CustomFields"/>, which means "not known".
+    /// The sync and the import read them in any case.
+    /// </summary>
+    public bool ReadCustomFieldValues { get; set; } = true;
+
     public GridifyMapper<ILexEntry> Mapper { get; set; } = EntryFilter.NewMapper(new LexEntryFilterMapProvider());
+    internal GridifyMapper<LexSenseRow> SenseRowMapper { get; } = EntryFilter.NewMapper(new LexSenseRowFilterMapProvider());
 }

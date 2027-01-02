@@ -39,6 +39,8 @@
   <div class="grow flex relative overflow-hidden items-center h-full">
     <Input
       {id}
+      autocorrect="off"
+      dir="auto"
       {...mergeProps(inputProps, {class: 'grow real-input h-full px-2'})}
       variant="ghost"
       placeholder={stringPlaceholder}
@@ -46,7 +48,7 @@
       bind:value
     />
     {#if !value && snippetPlaceholder}
-      <label for={id} class="absolute pointer-events-none text-foreground/50 x-ellipsis whitespace-nowrap px-2">
+      <label for={id} class="absolute pointer-events-none text-muted-foreground x-ellipsis whitespace-nowrap px-2">
         {@render snippetPlaceholder()}
       </label>
     {/if}

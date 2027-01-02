@@ -31,6 +31,18 @@ describe('describeChange', () => {
     expect(facts).toEqual([{kind: 'setHomograph', value: '2'}]);
   });
 
+  it("labels with the project's first writing system that has text, for anything but a word or an example an analysis one", () => {
+    const wsIds = {vernacular: ['seh', 'ar'], analysis: ['en', 'fr', 'ar']};
+    const domain = {'$type': 'AddSemanticDomainChange', SemanticDomain: {Code: '5.2', Name: {ar: 'طعام', fr: 'Nourriture', seh: 'Cakudya'}}};
+    expect(describeChange(changeEntity(domain), wsIds)).toEqual([{kind: 'addItem', entity: 'sense', fieldId: 'semanticDomains', label: '5.2 Nourriture'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {ar: 'بيت', seh: ''}}), wsIds)).toMatchObject([{label: 'بيت'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateEntryChange', LexemeForm: {aa: 'unknown', en: 'house'}}), wsIds)).toMatchObject([{label: 'house'}]);
+    expect(summarizeActivity([{entity: changeEntity(domain), info: {}}], undefined, wsIds).entries[0].fact).toMatchObject({label: '5.2 Nourriture'});
+    expect(describeChange(changeEntity({'$type': 'CreatePublicationChange', Name: {seh: 'Bukhu'}}), wsIds)).toMatchObject([{label: 'Bukhu'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateSenseChange', Gloss: {ar: 'بيت', fr: 'maison'}}), wsIds)).toMatchObject([{label: 'maison'}]);
+    expect(describeChange(changeEntity({'$type': 'CreateExampleSentenceChange', Sentence: {fr: 'La maison', ar: 'بيت'}}), wsIds)).toMatchObject([{label: 'بيت'}]);
+  });
+
   it('tolerates camelCase wire format', () => {
     const facts = describeChange(changeEntity({
       '$type': 'jsonPatch:Sense',
@@ -72,6 +84,14 @@ describe('describeChange', () => {
     expect(facts).toEqual([{kind: 'setField', entity: 'example', fieldId: 'sentence', value: '', audio: true}]);
   });
 
+  it.each(['qaa-Zxxx-x-abc-audio', 'qaa-Zxxx-x-audio-abc'])('knows %s is audio', (ws) => {
+    const facts = describeChange(changeEntity({
+      '$type': 'jsonPatch:ExampleSentence',
+      PatchDocument: [{op: 'remove', path: `/Sentence/${ws}`}],
+    }));
+    expect(facts).toEqual([{kind: 'clearField', entity: 'example', fieldId: 'sentence', audio: true}]);
+  });
+
   it('clears an audio ws without showing the raw audio ws code', () => {
     const facts = describeChange(changeEntity({
       '$type': 'jsonPatch:ExampleSentence',
@@ -109,7 +129,7 @@ describe('describeChange', () => {
       .toEqual([{kind: 'delete', entity: 'entry'}]);
   });
 
-  it('describes a media-resource create/upload/delete (assumed audio — the only resource kind today)', () => {
+  it('describes a media-resource create/upload/delete (assumed audio without a file type)', () => {
     expect(describeChange(changeEntity({'$type': 'create:remote-resource', EntityId: 'r1'})))
       .toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: true}]);
     expect(describeChange(changeEntity({'$type': 'uploaded:RemoteResource', EntityId: 'r1'})))
@@ -118,12 +138,24 @@ describe('describeChange', () => {
       .toEqual([{kind: 'mediaResource', action: 'delete', resourceId: 'r1', audio: true}]);
   });
 
-  it('falls back to a PAST-TENSE humanized type for unrecognized changes', () => {
-    expect(describeChange(changeEntity({'$type': 'SomeFutureChange', EntityId: 'e'})))
-      .toEqual([{kind: 'generic', text: 'Some future'}]);
-    // Leading verb is past-tensed so the fallback matches every other summary's tense.
-    expect(describeChange(changeEntity({'$type': 'create:widget', EntityId: 'e'})))
-      .toEqual([{kind: 'generic', text: 'Created widget'}]);
+  it("doesn't call a picture an audio recording", () => {
+    function of(type: string, mimeType: string) {
+      return describeChange(changeEntity({'$type': type, EntityId: 'r1', metadata: {filename: 'x', mimeType}}));
+    }
+    expect(of('create:remote-resource', 'image/jpeg')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: false}]);
+    expect(of('create:pendingUpload', 'image/jpeg')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: false}]);
+    expect(of('uploaded:RemoteResource', 'image/png')).toEqual([{kind: 'mediaResource', action: 'upload', resourceId: 'r1', audio: false}]);
+    expect(of('create:remote-resource', 'audio/flac')).toEqual([{kind: 'mediaResource', action: 'add', resourceId: 'r1', audio: true}]);
+  });
+
+  it('calls a type this version does not have unknown, never by its class name', () => {
+    for (const type of ['SomeFutureChange', 'create:widget', 'jsonPatch:Widget', 'delete:Widget', 'SetOrderChange:Widget'])
+      expect(describeChange(changeEntity({'$type': type, EntityId: 'e'}))).toEqual([{kind: 'unknown'}]);
+  });
+
+  it('describes a patch of a field that no view has as an edit', () => {
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:Entry', PatchDocument: [{op: 'replace', path: '/SomeFutureField', value: null}]})))
+      .toEqual([{kind: 'edit', entity: 'entry'}]);
   });
 
   it('yields one fact per patch operation', () => {
@@ -147,6 +179,46 @@ describe('describeChange', () => {
       .toEqual([{kind: 'addItem', entity: 'entry', fieldId: 'complexFormTypes', label: 'Compound'}]);
   });
 
+  it('names merges, their undos, and deletes that take merged ones along', () => {
+    const facts = ['Merge:Entry', 'Merge:Sense', 'UndoMerge:Entry', 'UndoMerge:Sense', 'DeleteWithMerged:Entry', 'DeleteWithMerged:Sense']
+      .map(($type) => describeChange(changeEntity({$type, IntoId: 'target'})));
+    expect(facts).toEqual([
+      [{kind: 'merge', entity: 'entry'}],
+      [{kind: 'merge', entity: 'sense'}],
+      [{kind: 'merge', entity: 'entry', undo: true}],
+      [{kind: 'merge', entity: 'sense', undo: true}],
+      [{kind: 'delete', entity: 'entry', withMerged: true}],
+      [{kind: 'delete', entity: 'sense', withMerged: true}],
+    ]);
+  });
+
+  it('describes what happened to a variant link', () => {
+    const facts = ['AddVariantChange', 'delete:Variant', 'jsonPatch:Variant', 'AddVariantTypeChange', 'RemoveVariantTypeChange']
+      .map(type => describeChange(changeEntity({'$type': type, EntityId: 'v'})));
+    expect(facts).toEqual([
+      [{kind: 'variantLink', action: 'add'}],
+      [{kind: 'variantLink', action: 'remove'}],
+      [{kind: 'variantLink', action: 'change'}],
+      [{kind: 'variantType', action: 'add'}],
+      [{kind: 'variantType', action: 'remove'}],
+    ]);
+    expect(facts.map(([fact]) => factCategory(fact))).toEqual(['added', 'removed', 'changed', 'added', 'removed']);
+  });
+
+  it('describes a text in a custom field, named by the resolved target', () => {
+    const text = {Spans: [{Text: 'x', Ws: 'en'}]};
+    for (const type of ['SetCustomFieldText:Entry', 'SetCustomFieldText:Sense', 'SetCustomFieldText:ExampleSentence']) {
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: text}))).toEqual([{kind: 'customFieldText', action: 'set', ws: 'en', value: 'x'}]);
+      expect(describeChange(changeEntity({'$type': type, FieldId: 'f', Ws: 'en', Text: null}))).toEqual([{kind: 'customFieldText', action: 'clear', ws: 'en'}]);
+    }
+  });
+
+  it('never shows the address of a recording in a custom field', () => {
+    const change = (Text: unknown) => changeEntity({'$type': 'SetCustomFieldText:Entry', FieldId: 'f', Ws: 'en-Zxxx-x-audio', Text});
+    expect(describeChange(change({Spans: [{Text: 'sil-media://x/y', Ws: 'en'}]}))).toEqual([{kind: 'customFieldText', action: 'set', audio: true}]);
+    expect(describeChange(change(null))).toEqual([{kind: 'customFieldText', action: 'clear', audio: true}]);
+  });
+
   it('describes removing a publication without a label (id only)', () => {
     expect(describeChange(changeEntity({'$type': 'RemovePublicationChange', PublicationId: 'p', EntityId: 'e'})))
       .toEqual([{kind: 'removeItem', entity: 'entry', fieldId: 'publishIn'}]);
@@ -166,7 +238,12 @@ describe('describeChange', () => {
     expect(describeChange(changeEntity({
       '$type': 'jsonPatch:PartOfSpeech',
       PatchDocument: [{op: 'replace', path: '/Name/en', value: 'Verb'}],
-    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'Name', ws: 'en', value: 'Verb'}]);
+    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'name', ws: 'en', value: 'Verb'}]);
+  });
+
+  it('does not name an internal field of a vocab object', () => {
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:PartOfSpeech', PatchDocument: [{op: 'replace', path: '/Predefined', value: true}]})))
+      .toEqual([{kind: 'editObject', object: 'partOfSpeech'}]);
   });
 
   it('falls back to a generic object edit when a vocab jsonPatch has no decodable ops', () => {
@@ -190,6 +267,10 @@ describe('describeChange', () => {
   it('describes moving a sense or example', () => {
     expect(describeChange(changeEntity({'$type': 'MoveSenseToEntryChange', EntryId: 'x', EntityId: 'e'})))
       .toEqual([{kind: 'moveSense'}]);
+    expect(describeChange(changeEntity({'$type': 'SetParentChange:Sense', ParentId: 'p', EntityId: 'e'})))
+      .toEqual([{kind: 'senseParent', isSubsense: true}]);
+    expect(describeChange(changeEntity({'$type': 'SetParentChange:Sense', ParentId: null, EntityId: 'e'})))
+      .toEqual([{kind: 'senseParent', isSubsense: false}]);
     expect(describeChange(changeEntity({'$type': 'MoveExampleSentenceToSenseChange', SenseId: 'x', EntityId: 'e'})))
       .toEqual([{kind: 'moveExample'}]);
   });
@@ -204,10 +285,26 @@ describe('describeChange', () => {
       .toEqual([{kind: 'createObject', object: 'semanticDomain', label: '5.2 Food'}]);
   });
 
+  it('describes changes of a reversal entry', () => {
+    expect(describeChange(changeEntity({'$type': 'CreateReversalEntryChange', WritingSystem: 'en', Form: {en: 'fruit'}, EntityId: 'r'})))
+      .toEqual([{kind: 'createObject', object: 'reversalEntry', label: 'fruit'}]);
+    for (const type of ['AddReversalSenseChange', 'RemoveReversalSenseChange', 'SetParentChange:ReversalEntry', 'SetOrderChange:ReversalEntry']) {
+      expect(describeChange(changeEntity({'$type': type, EntityId: 'r'}))).toEqual([{kind: 'editObject', object: 'reversalEntry'}]);
+    }
+    expect(describeChange(changeEntity({'$type': 'jsonPatch:ReversalEntry', PatchDocument: [{op: 'replace', path: '/Form/en', value: 'fig'}], EntityId: 'r'})))
+      .toEqual([{kind: 'editObjectField', object: 'reversalEntry', field: 'form', ws: 'en', value: 'fig'}]);
+  });
+
   it('labels an edited custom view with its name, like the create does', () => {
     expect(describeChange(changeEntity({'$type': 'EditCustomViewChange', Name: 'Example sentences (pt)', EntityId: 'v'})))
       .toEqual([{kind: 'editObject', object: 'customView', label: 'Example sentences (pt)'}]);
   });
+
+  it.each([['ReadOnlyEntryFields', ['note']], ['readOnlySenseFields', []], ['readOnlyExampleFields', ['sentence']]])(
+    'says that an edit of a custom view changed %s', (list, fieldIds) => {
+      expect(describeChange(changeEntity({'$type': 'EditCustomViewChange', Name: 'Mine', EntityId: 'v', [list]: fieldIds})))
+        .toEqual([{kind: 'editObject', object: 'customView', label: 'Mine', readOnlyFields: true}]);
+    });
 
   // Handlers whose whole job is picking the right payload property — table-pinned so a wrong-property
   // regression (e.g. reading `publication` where the wire has `newPublication`) can't hide behind the
@@ -225,6 +322,10 @@ describe('describeChange', () => {
       {kind: 'removeItem', entity: 'example', fieldId: 'translations'}],
     [{'$type': 'UpdateTranslationChange', EntityId: 'x'},
       {kind: 'changeField', entity: 'example', fieldId: 'translations'}],
+    [{'$type': 'UpdateTranslationChange', EntityId: 'x', Patch: [{op: 'add', path: '/Text/fr', value: {Spans: [{Ws: 'fr', Text: 'la pluie tombe'}]}}]},
+      {kind: 'setField', entity: 'example', fieldId: 'translations', ws: 'fr', value: 'la pluie tombe'}],
+    [{'$type': 'UpdateTranslationChange', EntityId: 'x', Patch: [{op: 'remove', path: '/Text/fr'}]},
+      {kind: 'clearField', entity: 'example', fieldId: 'translations', ws: 'fr'}],
     [{'$type': 'SetFirstTranslationIdChange', EntityId: 'x'},
       {kind: 'setDefaultTranslation'}],
     [{'$type': 'AddEntryComponentChange', EntityId: 'c'},
@@ -237,13 +338,22 @@ describe('describeChange', () => {
     expect(describeChange(changeEntity({
       '$type': 'jsonPatch:PartOfSpeech',
       PatchDocument: [{op: 'remove', path: '/Name/en'}],
-    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'Name', ws: 'en', cleared: true}]);
+    }))).toEqual([{kind: 'editObjectField', object: 'partOfSpeech', field: 'name', ws: 'en', cleared: true}]);
   });
 
   it('summarizes a comment post as just the comment (the paired thread create is plumbing, not a fact)', () => {
     expect(describeChange(changeEntity({'$type': 'CreateCommentThreadChange', SubjectId: 's', EntityId: 't'}))).toEqual([]);
     expect(describeChange(changeEntity({'$type': 'CreateUserCommentChange', Text: 'looks wrong', EntityId: 'c'})))
       .toEqual([{kind: 'comment', action: 'add', text: 'looks wrong'}]);
+  });
+
+  it('describes the reviewed mark', () => {
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Seen: [], EntityId: 'm'})))
+      .toEqual([{kind: 'reviewMark', action: 'set'}]);
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', EntityId: 'm'})))
+      .toEqual([{kind: 'reviewMark', action: 'set'}]);
+    expect(describeChange(changeEntity({'$type': 'SetReviewMarkChange', EntryId: 'e', Removed: true, EntityId: 'm'})))
+      .toEqual([{kind: 'reviewMark', action: 'remove'}]);
   });
 
   it('describes comment edits and deletions', () => {
@@ -266,17 +376,22 @@ describe('describeChange', () => {
       .toEqual([{kind: 'commentThread', action: 'reopen'}]);
   });
 
-  // Substrate plumbing that intentionally uses the generic humanized fallback (not a user-facing edit).
-  const INTENTIONALLY_GENERIC = new Set<string>([
-    'create:pendingUpload',
-    'set:remote-resource-metadata',
-  ]);
+  it('names the default view, and says when there is none any more', () => {
+    const everyone = '7a82333b-75cd-41cc-ace5-1a9652551cb8';
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', ViewId: 'FieldWorks', EntityId: everyone})))
+      .toEqual([{kind: 'setDefaultView', viewId: 'FieldWorks'}]);
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', viewId: null, entityId: everyone})))
+      .toEqual([{kind: 'setDefaultView', viewId: undefined}]);
+  });
 
-  it('handles every backend change type (generated list) or allows it as intentionally generic', () => {
-    // A patch with no recognized field falls back to generic, so give each entity a field it has
-    const PatchDocument = ['lexemeForm', 'gloss', 'sentence'].map((field) => ({op: 'remove', path: `/${field}/en`}));
-    const unhandled = knownChangeTypes.filter((type) => !INTENTIONALLY_GENERIC.has(type)
-      && describeChange(changeEntity({'$type': type, PatchDocument})).some((fact) => fact.kind === 'generic'));
+  it('does not call a view for somebody else the default view', () => {
+    expect(describeChange(changeEntity({'$type': 'SetViewAssignmentChange', ViewId: 'FieldWorks', Role: 'Editor', EntityId: 'someone'})))
+      .toEqual([{kind: 'editObject', object: 'viewAssignment'}]);
+  });
+
+  it('handles every backend change type (generated list)', () => {
+    const unhandled = knownChangeTypes.filter((type) =>
+      describeChange(changeEntity({'$type': type})).some((fact) => fact.kind === 'unknown'));
     expect(unhandled).toEqual([]);
   });
 
@@ -467,7 +582,7 @@ describe('factCategory', () => {
     expect(factCategory({kind: 'reorder', collection: 'senses'})).toBe('reordered');
     expect(factCategory({kind: 'componentLink', action: 'remove'})).toBe('removed');
     expect(factCategory({kind: 'mediaResource', action: 'delete'})).toBe('removed');
-    expect(factCategory({kind: 'generic', text: 'x'})).toBe('other');
+    expect(factCategory({kind: 'unknown'})).toBe('other');
   });
 });
 
@@ -497,7 +612,7 @@ describe('commitBadge', () => {
       {kind: 'delete', entity: 'sense'},
     ))).toBeUndefined();
     expect(commitBadge({entries: summary({kind: 'setField', entity: 'entry', fieldId: 'lexemeForm', value: 'x'}).entries, remaining: 12})).toBeUndefined();
-    expect(commitBadge(summary({kind: 'generic', text: 'Create remote resource'}))).toBeUndefined();
+    expect(commitBadge(summary({kind: 'unknown'}))).toBeUndefined();
   });
 });
 
@@ -509,7 +624,7 @@ describe('subjectLead', () => {
   const bank = entryName('e1', 'Bank', 2);
 
   it('leads with the entry and its sense', () => {
-    expect(subjectLead(senseEdit, {entry: bank, sense: {label: 'shore', number: 1}}, false)).toEqual({entry: bank, sense: {label: 'shore', number: 1}});
+    expect(subjectLead(senseEdit, {entry: bank, sense: {label: 'shore', number: '1'}}, false)).toEqual({entry: bank, sense: {label: 'shore', number: '1'}});
   });
 
   it('drops the entry under a group header that shows it', () => {
@@ -520,7 +635,7 @@ describe('subjectLead', () => {
   it('shows an unnamed sense only when the fact is about the sense, unless it has a number', () => {
     expect(subjectLead(senseEdit, {entry: bank, sense: {}}, false)).toEqual({entry: bank, sense: {}});
     expect(subjectLead(comment, {entry: bank, sense: {}}, false)).toEqual({entry: bank, sense: undefined});
-    expect(subjectLead(comment, {entry: bank, sense: {number: 2}}, true)).toEqual({entry: undefined, sense: {number: 2}});
+    expect(subjectLead(comment, {entry: bank, sense: {number: '2'}}, true)).toEqual({entry: undefined, sense: {number: '2'}});
   });
 
   it('keeps a sense create on its parent entry', () => {
@@ -530,5 +645,48 @@ describe('subjectLead', () => {
   it('leads with the bare sense when the entry has no headword', () => {
     expect(subjectLead(senseEdit, {entry: entryName('e1'), sense: {label: 'shore'}}, true)).toEqual({bareSense: {label: 'shore'}});
     expect(subjectLead(senseEdit, {entry: entryName('e1'), sense: {}}, false)).toBeUndefined();
+  });
+});
+
+describe('describeChange of a restore', () => {
+  it('says that the entry was restored, not which fields the patch sets', () => {
+    const patchDocument = [{op: 'replace', path: '/DeletedAt', value: null}, {op: 'replace', path: '/HomographNumber', value: 2}];
+    expect(describeChange(changeEntity({$type: 'jsonPatch:Entry', patchDocument}))).toEqual([{kind: 'restoreEntry'}]);
+  });
+
+  it.each([
+    ['setting the deleted mark', 'Entry', '2026-01-02T00:00:00Z'],
+    ['restoring only a sense', 'Sense', null],
+  ])('does not call %s a restored entry', (_, type, value) => {
+    const patchDocument = [{op: 'replace', path: '/DeletedAt', value}];
+    expect(describeChange(changeEntity({$type: `jsonPatch:${type}`, patchDocument}))).not.toContainEqual({kind: 'restoreEntry'});
+  });
+});
+
+describe('summarizeActivity of a restore', () => {
+  const info = {entry: entryName('e', 'apple')};
+  const changes = ['CreateEntryChange', 'CreateSenseChange'].map((type) => ({entity: changeEntity({$type: type}), info}));
+
+  it('is one line naming the entry', () => {
+    const summary = summarizeActivity(changes, {extraMetadata: {RestoredEntry: 'e'}});
+    expect(summary).toEqual({entries: [{fact: {kind: 'restoreEntry'}, info}], remaining: 0});
+    expect(commitBadge(summary)).toEqual({category: 'added', structural: true});
+  });
+
+  it('leaves other commits alone', () => {
+    expect(summarizeActivity(changes, {extraMetadata: {}}).entries).toHaveLength(2);
+  });
+
+  it('does not say that a part was moved, when a restore brings it back later', () => {
+    const late = ['jsonPatch:Sense', 'MoveSenseToEntryChange', 'jsonPatch:ExampleSentence', 'MoveExampleSentenceToSenseChange'].map((type) => ({
+      entity: changeEntity({$type: type, patchDocument: [{op: 'replace', path: '/DeletedAt', value: null}]}), info,
+    }));
+    expect(summarizeActivity(late, {extraMetadata: {RestoredEntry: 'word'}}).entries.map(({fact}) => fact)).toEqual([{kind: 'restorePart', entity: 'sense'}, {kind: 'restorePart', entity: 'example'}]);
+  });
+
+  it.each([['Sense', 'sense'], ['ExampleSentence', 'example']])('is one line naming a restored %s', (type, entity) => {
+    const part = {entity: {...changeEntity({$type: `jsonPatch:${type}`}), entityId: 'part'}, info: {...info, sense: {label: 'fruit'}}};
+    expect(summarizeActivity([part, ...changes], {extraMetadata: {RestoredEntry: 'part'}}))
+      .toEqual({entries: [{fact: {kind: 'restorePart', entity}, info: part.info}], remaining: 0});
   });
 });

@@ -12,6 +12,26 @@ namespace LcmCrdt.Tests;
 public class OpenProjectTests
 {
     [Fact]
+    public async Task SaysWhenAnotherUserSignedIn()
+    {
+        const string file = "another-user.sqlite";
+        if (File.Exists(file)) File.Delete(file);
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddTestLcmCrdtClient();
+        using var host = builder.Build();
+        await using var scope = host.Services.CreateAsyncScope();
+        var projects = scope.ServiceProvider.GetRequiredService<CrdtProjectsService>();
+        var project = await projects.CreateExampleProject("another-user");
+
+        (await projects.UpdateProjectServerInfo(project, "First", "first", UserProjectRole.Editor)).Should().BeTrue();
+        (await projects.UpdateProjectServerInfo(project, "First, renamed", "first", UserProjectRole.Editor)).Should().BeFalse();
+        (await projects.UpdateProjectServerInfo(project, "Second", "second", UserProjectRole.Editor)).Should().BeTrue();
+        project.Data!.LastUserId.Should().Be("second");
+        (await projects.UpdateProjectServerInfo(project, null, null, UserProjectRole.Editor)).Should().BeFalse("nobody is signed in, so it stays theirs");
+        project.Data!.LastUserId.Should().Be("second");
+    }
+
+    [Fact]
     public async Task CanCreateExampleProject()
     {
         var sqliteConnectionString = "exampleproject.sqlite";
@@ -35,7 +55,7 @@ public class OpenProjectTests
             .Contain(["de", "de-Zxxx-x-audio", "de-fonipa"]);
         writingSystems.Analysis.Select(ws => ws.WsId.Code).Should()
             .Contain(["en", "fr"]);
-        writingSystems.Vernacular.Single(ws => ws.WsId == "de").IcuCollationRules.Should().Be(ExampleProjectData.DemoIcuCollationRules);
+        writingSystems.Vernacular.Single(ws => ws.WsId == "de").IcuCollationRules.Should().BeNullOrEmpty();
 
         var entries = await api.GetEntries().ToArrayAsync();
         entries.Select(e => e.LexemeForm["de"]).Should().Contain(
@@ -50,7 +70,55 @@ public class OpenProjectTests
             .Select(e => e.LexemeForm["de"])
             .ToArrayAsync();
         headwords.Should().Equal(
+            "Apfel", "Banane", "Beere", "Erdbeere", "Heidelbeere", "Orange", "Traube");
+
+        await using var dbContext = await asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await dbContext.Database.EnsureDeletedAsync();
+    }
+
+    [Fact]
+    public async Task ANewProjectSortsByTheCollationRulesOfItsVernacular()
+    {
+        const string bBeforeA = "&b < a &B < A";
+        var sqliteConnectionString = "own-collation.sqlite";
+        if (File.Exists(sqliteConnectionString)) File.Delete(sqliteConnectionString);
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddTestLcmCrdtClient();
+        using var host = builder.Build();
+        await using var asyncScope = host.Services.CreateAsyncScope();
+        var crdtProject = await asyncScope.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateProjectFromTemplate(
+            new("OwnCollation", "own-collation", AfterCreate: ExampleProjectData.Seed),
+            vernacularWs: "de",
+            configureVernacular: ws => ws with { IcuCollationRules = bBeforeA });
+        var api = await asyncScope.ServiceProvider.OpenCrdtProject(crdtProject);
+
+        (await api.GetWritingSystems()).Vernacular.Single(ws => ws.WsId == "de").IcuCollationRules.Should().Be(bBeforeA);
+        var headwords = await api
+            .GetEntries(new QueryOptions(new SortOptions(SortField.Headword, "de")))
+            .Select(e => e.LexemeForm["de"])
+            .ToArrayAsync();
+        headwords.Should().Equal(
             "Banane", "Beere", "Apfel", "Erdbeere", "Heidelbeere", "Orange", "Traube");
+
+        await using var dbContext = await asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
+        await dbContext.Database.EnsureDeletedAsync();
+    }
+
+    [Fact]
+    public async Task TheExampleProjectNamesItsLanguages()
+    {
+        if (File.Exists("namedlanguages.sqlite")) File.Delete("namedlanguages.sqlite");
+        var builder = Host.CreateEmptyApplicationBuilder(null);
+        builder.Services.AddTestLcmCrdtClient();
+        using var host = builder.Build();
+        await using var asyncScope = host.Services.CreateAsyncScope();
+        var crdtProject = await asyncScope.ServiceProvider.GetRequiredService<CrdtProjectsService>().CreateExampleProject("NamedLanguages");
+        var api = await asyncScope.ServiceProvider.OpenCrdtProject(crdtProject);
+
+        // Tasks and the page for adding words show the name, not only the abbreviation
+        var writingSystems = await api.GetWritingSystems();
+        writingSystems.Vernacular.Select(ws => ws.Name).Should().Equal("German", "German (A)", "German (IPA)");
+        writingSystems.Analysis.Select(ws => (ws.Name, ws.Abbreviation)).Should().Equal(("English", "Eng"), ("French", "Fra"));
 
         await using var dbContext = await asyncScope.ServiceProvider.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>().CreateDbContextAsync();
         await dbContext.Database.EnsureDeletedAsync();

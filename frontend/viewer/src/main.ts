@@ -12,8 +12,9 @@ import {setupDotnetServiceProvider} from './lib/services/service-provider-dotnet
 import {setupServiceProvider} from '$lib/services/service-provider';
 import {setupBrowserAppServices} from '$lib/services/browser-app-services';
 import {useEventBus} from '$lib/services/event-bus';
-import {setLanguage} from '$lib/i18n';
+import {startLanguage} from '$lib/i18n';
 import {whenFirstScreenReady} from '$lib/first-screen';
+import translatedLocales from 'virtual:translated-locales';
 
 setupServiceProvider();
 setupDotnetServiceProvider();
@@ -27,7 +28,7 @@ window.lexbox.SvelteNavigate = (url: string, options?: { replace?: boolean }) =>
 window.lexbox.WhenFirstScreenReady = whenFirstScreenReady;
 
 // Awaited at the top level, so the host's import() of this module only resolves once the app has mounted.
-await setLanguage('default');
+await startLanguage(translatedLocales);
 mount(App, {
   target: document.getElementById('svelte-app')!,
 });

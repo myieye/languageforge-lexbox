@@ -5,11 +5,15 @@
 
 import type {IExemplarOptions} from './IExemplarOptions';
 import type {IEntryFilter} from './Filtering/IEntryFilter';
+import type {ExtraSearchFields} from './ExtraSearchFields';
 
 export interface IFilterQueryOptions
 {
 	exemplar?: IExemplarOptions;
 	filter?: IEntryFilter;
 	matchDiacritics?: boolean;
+	needsReview?: boolean;
+	searchFields?: ExtraSearchFields;
+	countLimit?: number;
 }
 /* eslint-enable */

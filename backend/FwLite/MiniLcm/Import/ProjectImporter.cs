@@ -6,8 +6,8 @@ namespace MiniLcm.Import;
 
 /// <summary>
 /// Populates <paramref name="importTo"/> from a <see cref="ProjectSnapshot"/> in dependency order
-/// (writing systems → parts of speech → publications → complex-form types → morph types →
-/// semantic domains → entries). Both FwData→CRDT import and template-based project creation funnel
+/// (custom fields → writing systems → parts of speech → publications → complex-form types → variant types →
+/// morph types → semantic domains → entries → reversal entries). Both FwData→CRDT import and template-based project creation funnel
 /// through here, so the ordering and the create-vs-update rules live in exactly one place.
 /// </summary>
 public class ProjectImporter(ILogger<ProjectImporter> logger)
@@ -15,6 +15,12 @@ public class ProjectImporter(ILogger<ProjectImporter> logger)
     public async Task ImportProject(IMiniLcmApi importTo, ProjectSnapshot snapshot)
     {
         logger.LogInformation("Starting project import");
+
+        // Values of a custom field that doesn't exist yet would be ignored.
+        // A sync, because an import that is resumed may find some, and they may have changed.
+        var customFields = snapshot.CustomFieldDefinitions ?? [];
+        logger.LogInformation("Importing/Syncing {Count} custom fields", customFields.Length);
+        await CustomFieldDefinitionSync.Sync(await importTo.GetCustomFieldDefinitions().ToArrayAsync(), customFields, importTo);
 
         await ImportWritingSystems(importTo, snapshot.WritingSystems);
 
@@ -39,6 +45,13 @@ public class ProjectImporter(ILogger<ProjectImporter> logger)
             logger.LogInformation("Imported complex form type {Id}", complexFormType.Id);
         }
 
+        logger.LogInformation("Importing {Count} variant types", snapshot.VariantTypes.Length);
+        foreach (var variantType in snapshot.VariantTypes)
+        {
+            await importTo.CreateVariantType(variantType);
+            logger.LogInformation("Imported variant type {Id}", variantType.Id);
+        }
+
         // Reconcile against the destination's existing morph types: MorphTypeSync updates them in place
         // and creates any missing, but rejects removals — canonical morph types can't be deleted.
         logger.LogInformation("Importing/Syncing {Count} morph types", snapshot.MorphTypes.Length);
@@ -50,6 +63,12 @@ public class ProjectImporter(ILogger<ProjectImporter> logger)
 
         logger.LogInformation("Importing {Count} entries", snapshot.Entries.Length);
         await importTo.BulkCreateEntries(snapshot.Entries.ToAsyncEnumerable());
+
+        if (snapshot.ReversalEntries is { } reversalEntries)
+        {
+            logger.LogInformation("Importing {Count} reversal entries", reversalEntries.Length);
+            await importTo.CreateReversalEntries(reversalEntries);
+        }
 
         logger.LogInformation("Completed project import");
     }

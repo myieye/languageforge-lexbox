@@ -2,6 +2,7 @@ using FwDataMiniLcmBridge.Api;
 using FwDataMiniLcmBridge.Tests.Fixtures;
 using MiniLcm.Models;
 using SIL.LCModel;
+using SIL.LCModel.DomainServices;
 using SIL.LCModel.Infrastructure;
 
 namespace FwDataMiniLcmBridge.Tests.MiniLcmTests;
@@ -83,6 +84,30 @@ public class PartOfSpeechTests(ProjectLoaderFixture fixture) : PartOfSpeechTests
         retrievedEntry!.PartOfSpeechId.Should().BeNull();
     }
 
+    [Fact]
+    public async Task CreatePartOfSpeech_FillsTheAbbreviationFromTheName()
+    {
+        var created = await Api.CreatePartOfSpeech(new PartOfSpeech { Name = { { "en", "Ideophone" } } });
+
+        GetLcmPartOfSpeech(created.Id).Abbreviation.AnalysisDefaultWritingSystem.Text.Should().Be("Ideophone");
+    }
+
+    [Fact]
+    public async Task CreatePartOfSpeech_IsKnownToTheCatalogOfFieldWorks()
+    {
+        // FieldWorks recognizes an item of its catalog by this. One it doesn't recognize it adds again, with the same guid
+        var verbId = new Guid("86ff66f6-0774-407a-a0dc-3eeaf873daf7");
+        await Api.DeletePartOfSpeech(verbId);
+        await Api.CreatePartOfSpeech(new PartOfSpeech { Id = verbId, Name = { { "en", "Verb" } }, Predefined = true });
+        var custom = await Api.CreatePartOfSpeech(new PartOfSpeech { Name = { { "en", "Ideophone" } } });
+
+        GetLcmPartOfSpeech(verbId).CatalogSourceId.Should().Be("Verb");
+        GetLcmPartOfSpeech(custom.Id).CatalogSourceId.Should().BeNullOrEmpty();
+    }
+
+    private IPartOfSpeech GetLcmPartOfSpeech(Guid id) =>
+        ((FwDataMiniLcmApi)BaseApi).Cache.ServiceLocator.GetInstance<IPartOfSpeechRepository>().GetObject(id);
+
     // Nested parts of speech only exist in FwData (CmPossibility.SubPossibilities); MiniLcm sees a flat list.
     private IPartOfSpeech CreateLcmPartOfSpeech(string name, IPartOfSpeech? parent = null)
     {
@@ -100,6 +125,32 @@ public class PartOfSpeechTests(ProjectLoaderFixture fixture) : PartOfSpeechTests
                 pos.Name.set_String(fwApi.Cache.DefaultAnalWs, name);
             });
         return pos!;
+    }
+
+    [Fact]
+    public async Task SetSensePartOfSpeech_KeepsDerivationalToPartOfSpeech()
+    {
+        var fwApi = (FwDataMiniLcmApi)BaseApi;
+        var noun = CreateLcmPartOfSpeech("noun");
+        var verb = CreateLcmPartOfSpeech("verb");
+        var adjective = CreateLcmPartOfSpeech("adjective");
+        var entry = await Api.CreateEntry(new Entry
+        {
+            LexemeForm = { { "en", "ize" } },
+            MorphType = MorphTypeKind.Suffix,
+            Senses = [new Sense { Gloss = { { "en", "make" } } }]
+        });
+        var lexSense = fwApi.EntriesRepository.GetObject(entry.Id).SensesOS.Single();
+        UndoableUnitOfWorkHelper.DoUsingNewOrCurrentUOW("Set derivational MSA",
+            "Revert derivational MSA",
+            fwApi.Cache.ServiceLocator.ActionHandler,
+            () => lexSense.SandboxMSA = new SandboxGenericMSA { MsaType = MsaType.kDeriv, MainPOS = noun, SecondaryPOS = verb });
+
+        await Api.SetSensePartOfSpeech(lexSense.Guid, adjective.Guid);
+
+        var msa = lexSense.MorphoSyntaxAnalysisRA.Should().BeAssignableTo<IMoDerivAffMsa>().Subject;
+        msa.FromPartOfSpeechRA.Should().Be(adjective);
+        msa.ToPartOfSpeechRA.Should().Be(verb);
     }
 
     [Fact]

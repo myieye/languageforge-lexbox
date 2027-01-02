@@ -1,0 +1,10 @@
+new 0min loops 1 bad 0 rss 381 heap 20 nodes 374 errs 0
+new 2min loops 21 bad 0 rss 598 heap 58 nodes 848 errs 0
+new 4min loops 47 bad 3 rss 639 heap 69 nodes 209 errs 0
+new 6min loops 69 bad 3 rss 662 heap 92 nodes 1245 errs 0
+new 8min loops 92 bad 3 rss 589 heap 94 nodes 939 errs 0
+new 10min loops 114 bad 4 rss 600 heap 112 nodes 825 errs 0
+new 12min loops 140 bad 7 rss 623 heap 126 nodes 871 errs 0
+new 14min loops 163 bad 9 rss 671 heap 140 nodes 1182 errs 0
+new 16min loops 189 bad 10 rss 674 heap 152 nodes 988 errs 0
+new end loops 212 bad 13 rss 676 heap 163

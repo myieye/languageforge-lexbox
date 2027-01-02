@@ -13,6 +13,8 @@ using LcmCrdt.Changes;
 using LcmCrdt.Changes.CustomJsonPatches;
 using LcmCrdt.Changes.Comments;
 using LcmCrdt.Changes.Entries;
+using LcmCrdt.Changes.Merging;
+using LcmCrdt.Changes.Dynamic;
 using LcmCrdt.Changes.ExampleSentences;
 using LcmCrdt.Data;
 using LcmCrdt.Objects;
@@ -36,17 +38,38 @@ using MiniLcm.Culture;
 using LcmCrdt.Culture;
 using LcmCrdt.FullTextSearch;
 using LcmCrdt.MediaServer;
+using LcmCrdt.Merging;
 using LcmCrdt.Project;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json.Serialization.Metadata;
 using LcmCrdt.Harmony;
 using LcmCrdt.MiniLcmImp;
-using MiniLcm.Media;
 
 namespace LcmCrdt;
 
 public static class LcmCrdtKernel
 {
+    /// <summary>
+    /// Links authored before this version keep the rules they were added with. It has to be the number of the version
+    /// that these rules are released in, and changes with it if the versions are renumbered.
+    /// </summary>
+    public const int LinksModelVersion = 4;
+
+    /// <summary>Apps before this version gave a new entry its homograph number themselves, and changed no others</summary>
+    public const int HomographsModelVersion = LinksModelVersion;
+
+    /// <summary>
+    /// Apps from this version on take along what they wrote in an entry that was merged meanwhile, see <see cref="Merging.LateEditsOfMerged"/>.
+    /// For an older one, the app that merged does it. If merges are released without that step, this has to be the later version that brings it.
+    /// </summary>
+    public const int LateEditsModelVersion = LinksModelVersion;
+    public const int CustomFieldsModelVersion = 5;
+    public const int ReversalEntriesModelVersion = 6;
+    public const int ReviewedMarkModelVersion = 7;
+    public const int SubsensesModelVersion = 8;
+    public const int ViewAssignmentsModelVersion = 9;
+    public const int ReadOnlyViewFieldsModelVersion = 10;
+
     public static IServiceCollection AddLcmCrdtClient(this IServiceCollection services)
     {
         services.AddLcmCrdtClientCore();
@@ -73,7 +96,8 @@ public static class LcmCrdtKernel
         // Expose it as a Harmony projected-entity interceptor so CRDT writing-system changes (raw-SQL
         // projection, no EF change tracking) invalidate the cached writing-system lists used for collations.
         services.AddSingleton<IProjectedEntityInterceptor>(sp => sp.GetRequiredService<SetupCollationInterceptor>());
-        services.AddDbContextFactory<LcmCrdtDbContext>(ConfigureDbOptions, ServiceLifetime.Scoped);
+        services.AddDbContextFactory<LcmCrdtDbContext, LcmCrdtDbContextFactory>(ConfigureDbOptions, ServiceLifetime.Scoped);
+        services.AddScoped(sp => (LcmCrdtDbContextFactory)sp.GetRequiredService<IDbContextFactory<LcmCrdtDbContext>>());
         services.RemoveAll<LcmCrdtDbContext>();//we don't want to be able to inject these directly as they will leak.
         services.AddOptions<LcmCrdtConfig>().BindConfiguration("LcmCrdt");
 
@@ -98,7 +122,10 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtMorphTypeApi>();
         services.AddScoped<CrdtPartsOfSpeechApi>();
         services.AddScoped<CrdtComplexFormTypesApi>();
+        services.AddScoped<CrdtVariantTypesApi>();
+        services.AddScoped<CrdtVariantApi>();
         services.AddScoped<CrdtEntryApi>();
+        services.AddScoped<CrdtMergeApi>();
         services.AddScoped<CrdtSenseApi>();
         services.AddScoped<CrdtExampleSentenceApi>();
         services.AddScoped<CrdtPictureApi>();
@@ -106,6 +133,10 @@ public static class LcmCrdtKernel
         services.AddScoped<CrdtCustomViewApi>();
         services.AddScoped<CrdtCommentApi>();
         services.AddScoped<CrdtPluginApi>();
+        services.AddScoped<CrdtCustomFieldApi>();
+        services.AddScoped<CrdtReversalEntryApi>();
+        services.AddScoped<CrdtReviewApi>();
+        services.AddScoped<ReviewQueries>();
 
         services.AddScoped<CommitMetadataInterceptor>();
         services.AddScoped<MiniLcmRepositoryFactory>();
@@ -113,6 +144,9 @@ public static class LcmCrdtKernel
         services.AddSingleton<ProjectDataCache>();
         services.AddScoped<CurrentProjectService>();
         services.AddScoped<HistoryService>();
+        services.AddScoped<EntryRestoreService>();
+        services.AddScoped<LateEditsOfMerged>();
+        services.AddScoped<VersionRestoreService>();
         services.AddScoped<LocalCommentReadStatusService>();
         services.AddScoped<LcmMediaService>();
         services.AddScoped<SyncRepository>();
@@ -143,9 +177,24 @@ public static class LcmCrdtKernel
     /// <summary>
     /// Pools are keyed by the exact connection string, so clearing a project's pool must use this string too:
     /// the builder quotes a path with a space, so a hand-built string would name a different (empty) pool.
+    /// Never creates the file: a sync that is still queued or running when its project is deleted would otherwise leave
+    /// an empty file, which counts as a local project and stops it from being downloaded again.
     /// </summary>
-    internal static string DbConnectionString(string dbPath) =>
-        new SqliteConnectionStringBuilder { DataSource = dbPath }.ConnectionString;
+    public static string DbConnectionString(string dbPath) =>
+        new SqliteConnectionStringBuilder { DataSource = dbPath, Mode = SqliteOpenMode.ReadWrite }.ConnectionString;
+
+    /// <summary>
+    /// Creates the empty file for a new project, which <see cref="DbConnectionString"/> can then open.
+    /// </summary>
+    internal static async Task CreateDbFile(string dbPath)
+    {
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        // EF only sets this on files it creates itself
+        command.CommandText = "PRAGMA journal_mode = 'wal'";
+        await command.ExecuteNonQueryAsync();
+    }
 
     public static void ConfigureDbOptions(IServiceProvider provider, DbContextOptionsBuilder builder)
     {
@@ -188,23 +237,23 @@ public static class LcmCrdtKernel
                     .Entity<Sense>().Property(s => s.SemanticDomains).IsExpression(SenseSemanticDomainsExpression(), isColumn: false)
                     .Entity<Entry>().Property(e => e.PublishIn).IsExpression(EntryPublishInExpression(), isColumn: false)
                     .Entity<Entry>().Association(e => e.QueryMorphType(), e => e.MorphType, m => m!.Kind)
-                    .Entity<Entry>().Association(e => EntryQueryHelpers.QueryCommentThreads(e), (e, ct) => e.Id == ct.SubjectId && ct.SubjectType == SubjectType.Entry)
-                    .Entity<Entry>().Association(e => EntryQueryHelpers.QueryOpenCommentThreads(e), (e, ct) => e.Id == ct.SubjectId && ct.SubjectType == SubjectType.Entry && ct.Status == ThreadStatus.Open)
-                    //QueryEntryUnreadComments is needed because otherwise we need to chain QueryCommentThreads and QueryThreadsUnreadComments, which doesn't work in Gridify
-                    .Entity<Entry>().Association(e => EntryQueryHelpers.QueryEntryUnreadComments(e), (e, context) => context.GetTable<CommentThread>().Where(ct => ct.SubjectType == SubjectType.Entry && ct.SubjectId == e.Id)
-                        .SelectMany(ct => EntryQueryHelpers.QueryThreadsUnreadComments(ct)))
-                    .Entity<CommentThread>().Association(c => EntryQueryHelpers.QueryThreadsUnreadComments(c), c => c.Id, uc => uc.CommentThreadId)
+                    .Entity<Sense>().Association(s => EntryQueryHelpers.QueryOnlyThisSense(s), (s, same) => s.Id == same.Id)
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComponentEntry(c), c => c.ComponentEntryId, e => e!.Id)
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComponentSense(c), c => c.ComponentSenseId, s => s!.Id)
                     .Entity<ComplexFormComponent>().Association(c => EntryQueryHelpers.QueryComplexFormEntry(c), c => c.ComplexFormEntryId, e => e!.Id)
-                    .Entity<ComplexFormComponent>().Property(c => c.ComponentHeadword).IsExpression(c => EntryQueryHelpers.QueryComponentEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "componentHeadword")
-                    .Entity<ComplexFormComponent>().Property(c => c.ComplexFormHeadword).IsExpression(c => EntryQueryHelpers.QueryComplexFormEntry(c)!.QueryHeadwordWithTokens(EntryQueryHelpers.DefaultWritingSystem(WritingSystemType.Vernacular)), isColumn: true, alias: "complexFormHeadword")
+                    .Entity<ComplexFormComponent>().Property(c => c.ComponentHeadword).IsExpression(c => EntryQueryHelpers.QueryComponentEntry(c)!.QueryLinkName(), isColumn: true, alias: "componentHeadword")
+                    .Entity<ComplexFormComponent>().Property(c => c.ComplexFormHeadword).IsExpression(c => EntryQueryHelpers.QueryComplexFormEntry(c)!.QueryLinkName(), isColumn: true, alias: "complexFormHeadword")
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryVariantEntry(v), v => v.VariantEntryId, e => e!.Id)
+                    .Entity<Variant>().Association(v => EntryQueryHelpers.QueryMainEntry(v), v => v.MainEntryId, e => e!.Id)
+                    .Entity<Variant>().Property(v => v.VariantHeadword).IsExpression(v => EntryQueryHelpers.QueryVariantEntry(v)!.QueryLinkName(), isColumn: true, alias: "variantHeadword")
+                    .Entity<Variant>().Property(v => v.MainHeadword).IsExpression(v => EntryQueryHelpers.QueryMainEntry(v)!.QueryLinkName(), isColumn: true, alias: "mainHeadword")
                     .Entity<RichString>().Member(r => r.GetPlainText()).IsExpression(r => Json.GetPlainText(r))
                     .Entity<Guid>().Member(g => g.ToString()).IsExpression(g => Json.ToString(g))
                     .Build();
                 mappingSchema.SetConvertExpression((WritingSystemId id) =>
                     new DataParameter { Value = id.Code, DataType = DataType.Text });
                 optionsBuilder.AddCustomOptions(options => options.UseSQLite());
+                ComputedColumnReaders.Register();
 
                 // Register read-relevant interceptors for LinqToDB
                 var sqliteFunctionInterceptor = new CustomSqliteFunctionInterceptor();
@@ -241,20 +290,31 @@ public static class LcmCrdtKernel
     public static void ConfigureCrdt(HarmonyConfig config, bool addRemoteResourceEntity = true)
     {
         config.EnableProjectedTables = true;
+        // Foreign keys between projected tables must be NoAction. Harmony removes references itself (RemoveReference),
+        // and a database cascade also takes rows that the same batch moves to another parent.
         config.ObjectTypeListBuilder
             .CustomAdapter<IObjectWithId, MiniLcmCrdtAdapter>()
             .Add<Entry>(builder =>
             {
+                builder.Ignore(e => e.Merged).Ignore(e => e.FromMerged).Ignore(e => e.MergedHere); // only for replaying history, from the snapshots
                 builder.HasMany(e => e.Components)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComplexFormEntryId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasMany(e => e.ComplexForms)
                     .WithOne()
                     .HasPrincipalKey(entry => entry.Id)
                     .HasForeignKey(c => c.ComponentEntryId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany(e => e.VariantOf)
+                    .WithOne()
+                    .HasForeignKey(v => v.VariantEntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                builder.HasMany(e => e.Variants)
+                    .WithOne()
+                    .HasForeignKey(v => v.MainEntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder
                     .Property(e => e.ComplexFormTypes)
                     .HasColumnType("jsonb")
@@ -270,17 +330,21 @@ public static class LcmCrdtKernel
             })
             .Add<Sense>(builder =>
             {
-                builder.HasMany<ComplexFormComponent>()
+                builder.Ignore(s => s.Merged).Ignore(s => s.FromMerged).Ignore(s => s.MergedHere);
+                // No key for ComplexFormComponent.ComponentSenseId: a newer app can create a sense in a way that this one can't
+                // read and then link it, and a key would fail the whole sync. The other references are null or deleted then.
+                builder.HasMany<Variant>()
                     .WithOne()
-                    .HasForeignKey(c => c.ComponentSenseId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .HasForeignKey(v => v.MainSenseId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<Entry>()
                     .WithMany(e => e.Senses)
-                    .HasForeignKey(sense => sense.EntryId);
+                    .HasForeignKey(sense => sense.EntryId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.HasOne<PartOfSpeech>(sense => sense.PartOfSpeech)
                     .WithMany()
                     .HasForeignKey(sense => sense.PartOfSpeechId)
-                    .OnDelete(DeleteBehavior.SetNull);
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.Property(s => s.SemanticDomains)
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
@@ -294,7 +358,8 @@ public static class LcmCrdtKernel
             {
                 builder.HasOne<Sense>()
                     .WithMany(s => s.ExampleSentences)
-                    .HasForeignKey(e => e.SenseId);
+                    .HasForeignKey(e => e.SenseId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 builder.Property(s => s.Translations)
                     .HasColumnType("jsonb")
                     .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
@@ -343,6 +408,7 @@ public static class LcmCrdtKernel
                     .HasColumnType("jsonb")
                     .HasConversion(writingSystemArrayConverter);
             })
+            .Add<ViewAssignment>()
             .Add<Plugin>(builder =>
             {
                 builder.Property(p => p.MediaUri)
@@ -354,6 +420,15 @@ public static class LcmCrdtKernel
                 builder.Property(p => p.Contexts).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
                 builder.Property(p => p.Requires).HasColumnType("jsonb").HasConversion(tokenArrayConverter);
             })
+            .Add<ReversalEntry>(builder =>
+            {
+                // No foreign keys: the stored parent and senses may be deleted
+                builder.Property(r => r.WritingSystem).UseCollation("NOCASE");
+                builder.Property(r => r.SenseIds)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<Guid>>(json, (JsonSerializerOptions?)null) ?? new());
+            })
             .Add<CommentThread>(builder =>
             {
                 builder.HasIndex(t => new { t.SubjectType, t.SubjectId });
@@ -361,12 +436,22 @@ public static class LcmCrdtKernel
                 builder.HasMany(t => t.Comments)
                     .WithOne()
                     .HasForeignKey(c => c.CommentThreadId)
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.NoAction);
             })
             .Add<UserComment>(builder =>
             {
                 builder.HasIndex(c => c.CommentThreadId);
                 builder.HasIndex(c => c.CreatedAt);
+            })
+            .Add<ReviewMark>(builder =>
+            {
+                builder.HasIndex(m => m.EntryId);
+                builder.Property(m => m.Seen)
+                    .IsRequired(false) // required on Android
+                    .HasColumnType("jsonb")
+                    .HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<Guid[]?, string?>(
+                        list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => json == null ? null : JsonSerializer.Deserialize<Guid[]>(json, (JsonSerializerOptions?)null)));
             })
             .Add<MorphType>()
             .Add<ComplexFormComponent>(builder =>
@@ -387,11 +472,26 @@ public static class LcmCrdtKernel
                     component.ComplexFormEntryId,
                     component.ComponentEntryId
                 }).IsUnique().HasFilter($"{componentSenseId} IS NULL");
-            });
+            })
+            .Add<VariantType>()
+            .Add<Variant>(builder =>
+            {
+                builder.ToTable("Variants");
+                builder.Property(v => v.Types)
+                    .HasColumnType("jsonb")
+                    .HasConversion(list => JsonSerializer.Serialize(list, (JsonSerializerOptions?)null),
+                        json => JsonSerializer.Deserialize<List<VariantTypeRef>>(json, (JsonSerializerOptions?)null) ?? new());
+            })
+            .Add<CustomFieldDefinition>();
 
         // A change type from a newer client is kept as an OpaqueChange and replayed after the upgrade
         // (see model versions below); the default Throw would stop every older client from syncing.
         config.UnknownChangeHandling = UnknownChangeHandling.Fallback;
+
+        // An edit can arrive before the commit that created the object, e.g. when that is still on its author's device. It is
+        // stored, left out, and applied once the other commit is here; the default Throw would fail every sync until then.
+        // This needed no model version, because with Throw such an edit was never stored. Going back to Throw would need one.
+        config.MissingEntityHandling = MissingEntityHandling.Skip;
 
         // Released model versions must never change: list a new or modified change type in a new version.
         // A new change type other than a Delete or JsonPatch change also needs an instance in UseChangesTests.GetAllChanges().
@@ -466,7 +566,73 @@ public static class LcmCrdtKernel
             .Add(2, "Plugins", v => v
                 .Change<CreatePluginChange>()
                 .Change<EditPluginChange>()
-                .Change<DeleteChange<Plugin>>());
+                .Change<DeleteChange<Plugin>>())
+            // no new changes: repairs projects that lost edits an older app stored without being able to read them
+            .AddMajor(3, "Rebuild")
+            // Copies of other entities follow their source: the listed changes copy from current state instead of
+            // their payload (a new link goes to where its sense is), entries reference what they copy, and CopiedDataReactions refresh stale copies.
+            // The reactions and references affect the replay of every change type, so all snapshots are regenerated.
+            // Links added from this version on also have other rules for loops, see AddEntryComponentChange. Variants are new in it.
+            .AddMajor(LinksModelVersion, "Keep copied data in sync", v => v
+                .Change<AddSemanticDomainChange>(invalidateFrom: 0)
+                .Change<ReplaceSemanticDomainChange>(invalidateFrom: 0)
+                .Change<SetPartOfSpeechChange>(invalidateFrom: 0)
+                .Change<CreateSenseChange>(invalidateFrom: 0)
+                .Change<AddPublicationChange>(invalidateFrom: 0)
+                .Change<ReplacePublicationChange>(invalidateFrom: 0)
+                .Change<AddComplexFormTypeChange>(invalidateFrom: 0)
+                .Change<AddEntryComponentChange>(invalidateFrom: 0)
+                .Change<CreateVariantTypeChange>()
+                .Change<JsonPatchChange<VariantType>>()
+                .Change<DeleteChange<VariantType>>()
+                .Change<AddVariantChange>()
+                .Change<JsonPatchChange<Variant>>()
+                .Change<DeleteChange<Variant>>()
+                .Change<AddVariantTypeChange>()
+                .Change<RemoveVariantTypeChange>()
+                .Change<MergeChange<Entry>>()
+                .Change<MergeChange<Sense>>()
+                .Change<UndoMergeChange<Entry>>()
+                .Change<UndoMergeChange<Sense>>()
+                .Change<DeleteWithMergedChange<Entry>>()
+                .Change<DeleteWithMergedChange<Sense>>()
+                //what these add to a merged entry or sense goes where it was merged, also when an older app wrote them
+                .Change<MoveSenseToEntryChange>()
+                .Change<CreateExampleSentenceChange>()
+                .Change<MoveExampleSentenceToSenseChange>()
+                .Change<CreateCommentThreadChange>()
+                //a new entry can leave its homograph number to the replay
+                .Change<CreateEntryChange>())
+            .Add(CustomFieldsModelVersion, "Custom fields", v => v
+                .Change<CreateCustomFieldDefinitionChange>()
+                .Change<EditCustomFieldDefinitionChange>()
+                .Change<DeleteChange<CustomFieldDefinition>>()
+                .Change<SetCustomFieldTextChange<Entry>>()
+                .Change<SetCustomFieldTextChange<Sense>>()
+                .Change<SetCustomFieldTextChange<ExampleSentence>>())
+            .Add(ReversalEntriesModelVersion, "Reversal entries", v => v
+                .Change<CreateReversalEntryChange>()
+                .Change<JsonPatchChange<ReversalEntry>>()
+                .Change<DeleteChange<ReversalEntry>>()
+                .Change<SetReversalEntryParentChange>()
+                .Change<Changes.SetOrderChange<ReversalEntry>>()
+                .Change<AddReversalSenseChange>()
+                .Change<RemoveReversalSenseChange>())
+            .Add(ReviewedMarkModelVersion, "Reviewed mark", v => v
+                .Change<SetReviewMarkChange>())
+            .Add(SubsensesModelVersion, "Subsenses", v => v
+                .Change<SetSenseParentChange>())
+            .Add(ViewAssignmentsModelVersion, "View assignments", v => v
+                .Change<SetViewAssignmentChange>())
+            // no new types: these got the read-only fields, which an older app keeps but doesn't apply
+            .Add(ReadOnlyViewFieldsModelVersion, "Read-only fields in views", v => v
+                .Change<CreateCustomViewChange>()
+                .Change<EditCustomViewChange>());
+
+        // Dynamic changes, see backend/FwLite/AGENTS.md. Changing a reaction needs a new model version.
+        CopiedDataReactions.Register(config.Reactions);
+        HomographReactions.Register(config.Reactions);
+        MergeReactions.Register(config.Reactions);
 
         // Attach the legacy ExampleSentence translation modifier via Harmony's deferred JSON hook.
         // Do NOT read config.JsonSerializerOptions directly here: SIL.Harmony freezes its type registration

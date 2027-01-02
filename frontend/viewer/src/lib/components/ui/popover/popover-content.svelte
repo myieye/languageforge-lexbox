@@ -2,10 +2,12 @@
   import {Popover as PopoverPrimitive} from 'bits-ui';
   import PopoverPortal from './popover-portal.svelte';
   import {cn, type WithoutChildrenOrChild} from '$lib/utils.js';
+  import {focusUnlessInside} from '$lib/utils/open-focus';
   import type {ComponentProps} from 'svelte';
 
   let {
     ref = $bindable(null),
+    onOpenAutoFocus,
     class: className,
     sideOffset = 4,
     align = 'center',
@@ -27,5 +29,6 @@
       className,
     )}
     {...restProps}
+    onOpenAutoFocus={focusUnlessInside(() => ref, onOpenAutoFocus)}
   />
 </PopoverPortal>

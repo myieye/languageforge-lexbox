@@ -15,11 +15,12 @@ namespace MiniLcmWeb;
 public static class GridifyFilterDocs
 {
     /// <summary>
-    /// Field names as they are written in a filter, with <c>[ws]</c> on fields that need a writing system.
+    /// Field names as they are written in a filter, with <c>[ws]</c> on fields that need a writing system
+    /// and <c>[field id]</c> on custom fields.
     /// </summary>
     public static IReadOnlyList<string> Fields { get; } = EntryFilter.NewMapper(new FieldListProvider())
         .GetCurrentMaps()
-        .Select(map => map.To.Parameters.Count > 1 ? $"{map.From}[ws]" : map.From)
+        .Select(map => map.To.Parameters.Count > 1 ? $"{map.From}[{(CustomFieldFilter.IsPath(map.From) ? "field id" : "ws")}]" : map.From)
         .ToArray();
 
     // after Fields: static initializers run in order, and this one reads Fields
@@ -53,14 +54,19 @@ public static class GridifyFilterDocs
             Filters entries with a [Gridify](https://alirezanet.github.io/Gridify/guide/filtering) expression, e.g. `Senses.SemanticDomains.Code^5.2` or `LexemeForm[en]#di*ban,MorphType=Root`.
 
             - Fields marked `[ws]` hold text and take a writing system id, e.g. `LexemeForm[en]` or `Senses.Gloss[fr]`.
+            - `CustomFields` hold text in any writing system and take the id of the custom field, e.g. `Senses.CustomFields[<id>]#di*coast`. `=` finds those without text. A field whose texts aren't known, such as a date or a deleted one, matches nothing.
             - Text operators: `#*` contains, `#^` starts with, `#$` ends with, `#=` equals. They match case and diacritics. Put `i` after the `#` to ignore case, `d` to ignore diacritics (accents, tone marks), or `di` for both, e.g. `#i^` or `#di=`. In a URL, write `#` as `%23`.
             - A text field with no value: `LexemeForm[en]=`. With a value: `LexemeForm[en]!=`.
+            - Several writing systems at once, with spaces between: `Senses.Definition[en fr]=` finds entries with a sense whose definition has no text in either, `Senses.Definition[en fr]!=` those with one that has some. Text operators look at each text. Other comparisons take one writing system.
             - Other fields: `=` equals, `!=` not equals, `^` starts with, `!^` does not start with, `<` `>` `<=` `>=`.
             - Combine with `,` (and) and `|` (or), group with `( )`.
             - Escape `( ) , | \` in values with a backslash, `/i` at the end of a value as `\/i`, and `#` in a value as `\#`. A value that starts with `=`, `!`, `^`, `$`, `<`, `>` or `*` needs that character escaped too.
             - Gridify's `=*`, `^`, `$`, their negations `!*`, `!^`, `!$`, and `/i` are not reliable on text: depending on the project type they ignore the case of ASCII letters only.
             - A text operator never matches a field with no value, and can't be used on a field that isn't text.
             - Collection fields (`Senses`, `Senses.SemanticDomains`, `Senses.ExampleSentences`, `PublishIn`, …) match empty with `=null` or `=[]`, and non-empty with `!=null`.
+            - Only examples with a sentence (or a recording) count: `Senses.ExampleSentences=null` finds senses without one, and `Senses.ExampleSentences.Translations=null` finds sentences without the text of a translation.
+            - `Senses.ExampleSentences.ExistingSentence[ws]` is `Senses.ExampleSentences.Sentence[ws]` for only the examples that have a sentence in some writing system, so `=` finds those that lack this one.
+            - `Senses.ExampleSentences.SentenceTranslation[ws]` is `Senses.ExampleSentences.Translations.Text[ws]` for only the examples that have a sentence, so `=` finds sentences without a translation.
             - Ids are GUIDs, e.g. `Senses.PartOfSpeechId=<id>` (`Senses.PartOfSpeechId=` for senses with none) or `PublishIn.Id=<id>`. `MorphType` takes a morph type name, e.g. `MorphType=Root|MorphType=Stem`.
 
             Fields:
@@ -81,10 +87,17 @@ public static class GridifyFilterDocs
 
         public override Expression<Func<Entry, object?>> EntrySensesSemanticDomains => Field;
         public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsCode => Field;
+        public override Expression<Func<Entry, object?>> EntrySensesSemanticDomainsId => Field;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentences => Field;
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentence => WsField;
         public override Expression<Func<Entry, object?>> EntrySensesExampleSentencesTranslations => Field;
+        public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesExistingSentence => WsField;
+        public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesSentenceTranslation => WsField;
         public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesTranslationsText => WsField;
+        public override Expression<Func<Entry, string, object>> EntryCustomFields => WsField;
+        public override Expression<Func<Entry, string, object>> EntrySensesCustomFields => WsField;
+        public override Expression<Func<Entry, string, object>> EntrySensesExampleSentencesCustomFields => WsField;
+        public override Expression<Func<Entry, object?>> EntrySensesPictures => Field;
         public override Expression<Func<Entry, object?>> EntrySensesPartOfSpeechId => Field;
         public override Expression<Func<Entry, object?>> EntrySenses => Field;
         public override Expression<Func<Entry, string, object>> EntrySensesGloss => WsField;

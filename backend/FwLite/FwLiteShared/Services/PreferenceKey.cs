@@ -12,4 +12,8 @@ public enum PreferenceKey
     AnalyticsOptOut,
     LocalAuthorId,
     LocalAuthorName,
+    SidebarOpen,
+    StartView,
+    PendingOpenProject,
+    InstallReferrerReadFor,
 }

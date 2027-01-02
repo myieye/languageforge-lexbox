@@ -15,7 +15,7 @@
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { t } from 'svelte-i18n-lingui';
   import {useFeatures} from '$lib/services/feature-service';
-  import {isApplePlatform} from '$lib/utils/platform';
+  import {primaryShortcut} from '$lib/utils/platform';
   import {pt} from '$lib/views/view-text';
   import {useViewService} from '$lib/views/view-service.svelte';
   import {usePlatformFeaturesService} from '$lib/services/platform-features-service';
@@ -47,10 +47,11 @@
     // implicitly active (not explicitly inactive and no other instance is active)
     instances[id] === undefined && !Object.values(instances).some(_active => _active));
 
-  const shortcutHint = isApplePlatform() ? '⌘E' : 'Ctrl+E';
+  const shortcutHint = primaryShortcut('E');
 </script>
 
-{#if isActive && features.write}
+<!-- The view decides which fields a new word has -->
+{#if isActive && features.write && viewService.ready}
   <div class="relative z-1" in:receive={{ key: 'new-entry-button' }} out:send={{ key: 'new-entry-button' }}>
     <Tooltip.Root disabled={!platform.features.hasHardwareKeyboard}>
       <Tooltip.Trigger>
@@ -59,7 +60,7 @@
             {#if shortForm}
               <span>{$t`New`}</span>
             {:else}
-              <span>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</span>
+              <span>{pt($t`New entry`, $t`New word`, viewService.currentView)}</span>
             {/if}
           </Button>
         {/snippet}
@@ -68,7 +69,7 @@
         {#if shortForm}
           <span>{$t`New`}</span>
         {:else}
-          <span>{pt($t`New Entry`, $t`New Word`, viewService.currentView)}</span>
+          <span>{pt($t`New entry`, $t`New word`, viewService.currentView)}</span>
         {/if}
         <kbd class="text-background/70 font-sans tracking-widest">{shortcutHint}</kbd>
       </Tooltip.Content>

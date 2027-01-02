@@ -35,6 +35,11 @@ public class NotFoundException(string identifier, string type) : Exception($"Not
         return new($"{id.Code}: {type}", nameof(WritingSystem));
     }
 
+    public static NotFoundException ForWs(WritingSystemId id)
+    {
+        return new(id.Code, nameof(WritingSystem));
+    }
+
     public static NotFoundException ForWs(WritingSystem ws)
     {
         return ForWs(ws.WsId.Code, ws.Type);

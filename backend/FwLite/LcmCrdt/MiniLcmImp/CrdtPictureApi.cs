@@ -3,10 +3,12 @@ using LcmCrdt.Data;
 using LcmCrdt.Harmony;
 using MiniLcm.Exceptions;
 using MiniLcm.SyncHelpers;
+using SIL.Harmony;
+using SIL.Harmony.Changes;
 
 namespace LcmCrdt.MiniLcmImp;
 
-public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter)
+public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeWriter harmonyChangeWriter, DataModel dataModel)
 {
     public async Task<Picture> CreatePicture(Guid entryId,
         Guid senseId,
@@ -14,9 +16,11 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
         BetweenPosition? between = null)
     {
         await VerifySenseBelongsToEntry(entryId, senseId);
-        var change = new CreateSensePictureChange(picture, senseId, between);
-        await harmonyChangeWriter.AddChange(change);
-        return await GetPicture(entryId, senseId, change.PictureId) ?? throw NotFoundException.ForType<Picture>(change.PictureId);
+        await using var repo = await repoFactory.CreateRepoAsync();
+        IChange[] changes = [.. CreateChanges(picture, await repo.GetSense(senseId), senseId, between)];
+        await harmonyChangeWriter.AddChanges(changes);
+        var id = ((CreateSensePictureChange)changes[0]).PictureId;
+        return await GetPicture(entryId, senseId, id) ?? throw NotFoundException.ForType<Picture>(id);
     }
 
     public async Task SubmitCreatePicture(Guid entryId, Guid senseId, Picture picture, BetweenPosition? between = null)
@@ -24,7 +28,22 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
         await using var repo = await repoFactory.CreateRepoAsync();
         // Harmony throws for an edit to a sense that never existed here; a deleted sense still gets the picture, so history keeps it
         if (!await repo.EverExisted(senseId)) return;
-        await harmonyChangeWriter.AddChange(new CreateSensePictureChange(picture, senseId, between));
+        await harmonyChangeWriter.AddChanges(CreateChanges(picture, await repo.GetSense(senseId), senseId, between));
+    }
+
+    /// <summary>
+    /// Every app works out the position of a new picture again when it replays the change: always halfway between the neighbours,
+    /// and at the end when they are gone. So a position that leaves room for more pictures, that isn't taken already,
+    /// or that fits without the neighbours, is written after it, which older apps understand too.
+    /// </summary>
+    internal static IEnumerable<IChange> CreateChanges(Picture picture, Sense? sense, Guid senseId, BetweenPosition? between)
+    {
+        var create = new CreateSensePictureChange(picture, senseId, between);
+        yield return create;
+        // One that is there already isn't created again, so it stays where it is
+        if (sense is null || sense.Pictures.Exists(p => p.Id == create.PictureId)) yield break;
+        var order = OrderPicker.PickFreeOrder(sense.Pictures, between);
+        if (order != OrderPicker.PickOrder(sense.Pictures, create.Between)) yield return new ReorderSensePictureChange(create.PictureId, senseId, order);
     }
 
     private async Task VerifySenseBelongsToEntry(Guid entryId, Guid senseId)
@@ -99,7 +118,8 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
     public async Task SubmitMovePicture(Guid entryId, Guid senseId, Guid pictureId, BetweenPosition between, MoveKind kind = MoveKind.Reorder)
     {
         await using var repo = await repoFactory.CreateRepoAsync();
-        var sense = await repo.GetSense(senseId);
+        // also when the sense is deleted here, for when it is restored
+        var sense = await dataModel.GetLatest<Sense>(senseId);
         if (sense is not null && sense.Pictures.Any(p => p.Id == pictureId))
         {
             await Reorder(sense, pictureId, between);
@@ -115,7 +135,7 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
 
     private async Task Reorder(Sense sense, Guid pictureId, BetweenPosition between)
     {
-        await harmonyChangeWriter.AddChange(new ReorderSensePictureChange(pictureId, sense.Id, OrderPicker.PickOrder(sense.Pictures, between)));
+        await harmonyChangeWriter.AddChange(new ReorderSensePictureChange(pictureId, sense.Id, OrderPicker.PickFreeOrder(sense.Pictures, between, pictureId)));
     }
 
     /// <summary>
@@ -133,7 +153,7 @@ public class CrdtPictureApi(MiniLcmRepositoryFactory repoFactory, HarmonyChangeW
             await harmonyChangeWriter.AddChange(remove);
             return;
         }
-        await harmonyChangeWriter.AddChanges([remove, new CreateSensePictureChange(picture, targetSenseId, between)]);
+        await harmonyChangeWriter.AddChanges([remove, .. CreateChanges(picture, await repo.GetSense(targetSenseId), targetSenseId, between)]);
     }
 
     public async Task DeletePicture(Guid entryId, Guid senseId, Guid pictureId)

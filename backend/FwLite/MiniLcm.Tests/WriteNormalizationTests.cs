@@ -326,22 +326,49 @@ public class WriteNormalizationTests
     }
 
     [Fact]
-    public async Task UpdateEntry_BeforeAfter_NormalizesBothToNfd()
+    public async Task UpdateEntry_BeforeAfter_NormalizesAllToNfd()
     {
         var before = NfcTestData.CreateNfcEntry();
         var after = NfcTestData.CreateNfcEntry();
+        var seen = NfcTestData.CreateNfcEntry();
 
         Entry? capturedBefore = null;
         Entry? capturedAfter = null;
+        Entry? capturedSeen = null;
         Mock.Get(_mockApi)
-            .Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>()))
-            .Callback<Entry, Entry, IMiniLcmApi?>((b, a, _) => { capturedBefore = b; capturedAfter = a; })
+            .Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi>(), It.IsNotNull<Entry>()))
+            .Callback<Entry, Entry, IMiniLcmApi?, Entry?>((b, a, _, s) => { capturedBefore = b; capturedAfter = a; capturedSeen = s; })
             .ReturnsAsync(after);
 
-        await _normalizingApi.UpdateEntry(before, after);
+        await _normalizingApi.UpdateEntry(before, after, api: null, onlyIfStill: seen);
 
         AssertNormalizedToNfd(capturedBefore, before);
         AssertNormalizedToNfd(capturedAfter, after);
+        AssertNormalizedToNfd(capturedSeen, seen);
+    }
+
+    [Fact]
+    public async Task DeleteEntry_NormalizesWhatWasSeen()
+    {
+        var seen = NfcTestData.CreateNfcEntry();
+
+        await _normalizingApi.DeleteEntry(seen.Id, seen);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle(i => i.Method.Name == nameof(IMiniLcmApi.DeleteEntry)).Subject;
+        AssertNormalizedToNfd((Entry)call.Arguments[1]!, seen);
+    }
+
+    [Fact]
+    public async Task MergeEntries_NormalizesAllToNfd()
+    {
+        Entry[] entries = [NfcTestData.CreateNfcEntryWithSenses(), NfcTestData.CreateNfcEntryWithSenses(), NfcTestData.CreateNfcEntryWithSenses()];
+        var combined = new Dictionary<Guid, Guid> { [Guid.NewGuid()] = Guid.NewGuid() };
+
+        await _normalizingApi.MergeEntries(entries[0], entries[1], entries[2], combined);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle(i => i.Method.Name == nameof(IMiniLcmApi.MergeEntries)).Subject;
+        for (var i = 0; i < entries.Length; i++) AssertNormalizedToNfd((Entry)call.Arguments[i]!, entries[i]);
+        call.Arguments[3].Should().Be(combined);
     }
 
     [Fact]
@@ -399,6 +426,70 @@ public class WriteNormalizationTests
     #endregion
 
     #region JsonPatch Tests
+
+    private static readonly RichSpan _text = new() { Text = "ab", Ws = "en" };
+    private static readonly RichSpan _noText = new() { Text = "", Ws = "en", Bold = RichTextToggle.On };
+
+    /// <summary>FieldWorks doesn't keep them, so the next sync would see a difference</summary>
+    [Fact]
+    public void PiecesWithoutText_AreLeftOutOfAText()
+    {
+        StringNormalizer.Normalize(new RichString([_text, _noText])).Spans.Should().Equal(_text);
+        StringNormalizer.Normalize(new RichString([_noText, _text])).Spans.Should().Equal(_text);
+        StringNormalizer.Normalize(new RichString([_text, _noText, _text])).Spans.Should().Equal(_text with { Text = "abab" });
+        // The validators refuse it, so it has to stay recognizable
+        StringNormalizer.Normalize(new RichString([_noText])).IsEmpty.Should().BeTrue();
+    }
+
+    /// <summary>FieldWorks loses them when the project is opened again. Nobody typed the one in the gloss now, so it stays as it is</summary>
+    [Fact]
+    public async Task TextsOfOnlySpace_AreNone()
+    {
+        var sense = new Sense { Id = Guid.NewGuid(), Gloss = { ["en"] = " " } };
+        var before = new Entry { Id = Guid.NewGuid(), LexemeForm = { ["en"] = "a", ["fr"] = "b" }, Senses = [sense] };
+        var after = before.Copy();
+        (after.LexemeForm["en"], after.LexemeForm["fr"], after.CitationForm["en"]) = (" \n", " b ", "\u00a0");
+        Entry[] written = [];
+        Mock.Get(_mockApi).Setup(api => api.UpdateEntry(It.IsAny<Entry>(), It.IsAny<Entry>(), It.IsAny<IMiniLcmApi?>(), It.IsAny<Entry?>()))
+            .Callback<Entry, Entry, IMiniLcmApi?, Entry?>((b, a, _, _) => written = [b, a]);
+
+        await _normalizingApi.UpdateEntry(before, after, null, null);
+
+        written[1].LexemeForm.Values.Should().Equal(new Dictionary<WritingSystemId, string> { ["fr"] = " b " });
+        written[1].CitationForm["en"].Should().Be("\u00a0");
+        written.SelectMany(e => e.Senses).Should().OnlyContain(s => s.Gloss.Values.Count == 0, "only what differs is written");
+    }
+
+    [Fact]
+    public async Task CaptionsWithoutText_AreNone()
+    {
+        Picture? written = null;
+        Mock.Get(_mockApi).Setup(api => api.CreatePicture(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Picture>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, Picture, BetweenPosition?>((_, _, picture, _) => written = picture);
+
+        await _normalizingApi.CreatePicture(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Caption = { ["en"] = new([_noText]), ["fr"] = new([_text]) } });
+
+        written!.Caption.Keys.Should().Equal("fr");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AReferenceWithoutText_IsNone(bool withSpan)
+    {
+        var noText = new RichString(withSpan ? [_noText] : []);
+        List<RichString?> written = [];
+        var mock = Mock.Get(_mockApi);
+        mock.Setup(api => api.CreateExampleSentence(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<ExampleSentence>(), It.IsAny<BetweenPosition?>()))
+            .Callback<Guid, Guid, ExampleSentence, BetweenPosition?>((_, _, example, _) => written.Add(example.Reference));
+        mock.Setup(api => api.UpdateExampleSentence(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UpdateObjectInput<ExampleSentence>>()))
+            .Callback<Guid, Guid, Guid, UpdateObjectInput<ExampleSentence>>((_, _, _, update) => written.Add((RichString?)update.Patch.Operations.Single().Value));
+
+        await _normalizingApi.CreateExampleSentence(Guid.NewGuid(), Guid.NewGuid(), new() { Id = Guid.NewGuid(), Reference = noText });
+        await _normalizingApi.UpdateExampleSentence(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new UpdateObjectInput<ExampleSentence>().Set(e => e.Reference, noText));
+
+        written.Should().HaveCount(2).And.OnlyContain(reference => reference == null);
+    }
 
     [Fact]
     public async Task UpdateEntry_JsonPatch_NormalizesValuesToNfd()
@@ -501,6 +592,61 @@ public class WriteNormalizationTests
         await _normalizingApi.CreateComplexFormComponent(cfc);
 
         AssertNormalizedToNfd(captured, cfc);
+    }
+
+    #endregion
+
+    #region Variant Tests
+
+    [Theory]
+    [InlineData(nameof(IMiniLcmWriteApi.CreateVariant))]
+    [InlineData(nameof(IMiniLcmWriteApi.SubmitCreateVariant))]
+    public async Task CreateVariant_NormalizesToNfd(string method)
+    {
+        var variant = NfcTestData.CreateNfcVariant();
+
+        await (Task)typeof(IMiniLcmWriteApi).GetMethod(method)!.Invoke(_normalizingApi, [variant])!;
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        call.Method.Name.Should().Be(method);
+        AssertNormalizedToNfd((Variant)call.Arguments[0]!, variant);
+    }
+
+    [Fact]
+    public async Task UpdateVariant_BeforeAfter_NormalizesBothToNfd()
+    {
+        var before = NfcTestData.CreateNfcVariant();
+        var after = NfcTestData.CreateNfcVariant();
+
+        await _normalizingApi.UpdateVariant(before, after);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        AssertNormalizedToNfd((Variant)call.Arguments[0]!, before);
+        AssertNormalizedToNfd((Variant)call.Arguments[1]!, after);
+    }
+
+    [Fact]
+    public async Task SubmitUpdateVariant_NormalizesTheCommentToNfd()
+    {
+        var update = new UpdateObjectInput<Variant>();
+        update.Patch.Add(v => v.Comment["en"], new RichString(NfcTestData.Nfc));
+
+        await _normalizingApi.SubmitUpdateVariant(NfcTestData.CreateNfcVariant(), update);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        var patch = (UpdateObjectInput<Variant>)call.Arguments[1]!;
+        AssertAllDecomposed(patch.Patch.Operations.Single().Value.Should().BeOfType<RichString>().Subject);
+    }
+
+    [Fact]
+    public async Task CreateVariantType_NormalizesToNfd()
+    {
+        var variantType = NfcTestData.CreateNfcVariantType();
+
+        await _normalizingApi.CreateVariantType(variantType);
+
+        var call = Mock.Get(_mockApi).Invocations.Should().ContainSingle().Subject;
+        AssertNormalizedToNfd((VariantType)call.Arguments[0]!, variantType);
     }
 
     #endregion
@@ -657,6 +803,8 @@ public class NormalizationAssertTests
         AssertAllDecomposable(NfcTestData.CreateNfcPublication());
         AssertAllDecomposable(NfcTestData.CreateNfcSemanticDomain());
         AssertAllDecomposable(NfcTestData.CreateNfcComplexFormType());
+        AssertAllDecomposable(NfcTestData.CreateNfcVariantType());
+        AssertAllDecomposable(NfcTestData.CreateNfcVariant());
         AssertAllDecomposable(NfcTestData.CreateNfcMorphType());
         AssertAllDecomposable(NfcTestData.CreateNfcTranslation());
         AssertAllDecomposable(NfcTestData.CreateNfcExampleSentence());

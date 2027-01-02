@@ -16,8 +16,10 @@ const PAUSE_MS = 600;
 export type NewEntryMorphTypeDeps = {
   entry: () => IEntry;
   vernacularWsIds: () => string[];
-  /** Classic always shows the picker */
+  /** Views that show the morph type, like Classic */
   alwaysShowPicker: () => boolean;
+  /** The lexeme form isn't offered, so the citation form's markers pick the type. They are stored as typed. */
+  citationFormOnly?: () => boolean;
   morphTypes: Pick<MorphTypesService, 'current' | 'decorate'>;
 };
 
@@ -41,15 +43,15 @@ export class NewEntryMorphType {
   announced = $state<MorphTypeKind>();
 
   #entry = $derived.by(() => this.#deps.entry());
-  #firstForm = $derived.by(() => this.#deps.vernacularWsIds().map(wsId => this.#entry.lexemeForm[wsId]).find(form => form?.trim()) ?? '');
+  #citationFormOnly = $derived.by(() => !!this.#deps.citationFormOnly?.());
+  #firstForm = $derived.by(() => this.#deps.vernacularWsIds()
+    .map(wsId => (this.#citationFormOnly ? this.#entry.citationForm : this.#entry.lexemeForm)[wsId]).find(form => form?.trim()) ?? '');
   #detected = $derived.by(() => findMorphType(this.#firstForm, this.#deps.morphTypes.current));
   #settledKind: Debounced<MorphTypeKind | undefined>;
 
   readonly showPicker = $derived.by(() => this.#deps.alwaysShowPicker() || this.#unusual);
 
-  readonly checks: Record<string, LexemeFormCheck> = $derived.by(() => Object.fromEntries(this.#deps.vernacularWsIds()
-    .filter(wsId => this.#entry.lexemeForm[wsId]?.trim())
-    .map(wsId => [wsId, checkLexemeForm(this.#entry.lexemeForm[wsId], this.#entry.morphType, this.#deps.morphTypes.current)])));
+  readonly checks: Record<string, LexemeFormCheck> = $derived.by(() => this.#check(this.#entry));
 
   readonly blocked = $derived.by(() => Object.values(this.checks).some(check => check.problem && check.problem.kind !== 'leftoverMarker'));
 
@@ -62,11 +64,7 @@ export class NewEntryMorphType {
     .filter(([wsId]) => this.#settledProblems.current[wsId])));
 
   /** The lexeme form as it will be stored: markers stripped */
-  readonly storedLexemeForm = $derived.by(() => {
-    const lexemeForm = {...this.#entry.lexemeForm};
-    for (const [wsId, check] of Object.entries(this.checks)) lexemeForm[wsId] = check.stored;
-    return lexemeForm;
-  });
+  readonly storedLexemeForm = $derived.by(() => this.toStored(this.#entry));
 
   constructor(deps: NewEntryMorphTypeDeps) {
     this.#deps = deps;
@@ -78,7 +76,7 @@ export class NewEntryMorphType {
       if (!detected.valid) return;
       const picked = this.#picked;
       const unmarked = !detected.leading && !detected.trailing;
-      const kind = picked && (picked === MorphTypeKind.Circumfix || unmarked || fitsMorphType(picked, detected.kind))
+      const kind = picked && (picked === MorphTypeKind.Circumfix || this.#citationFormOnly || unmarked || fitsMorphType(picked, detected.kind))
         ? picked : detected.kind;
       const entry = untrack(() => this.#entry);
       if (entry.morphType === kind) return;
@@ -94,6 +92,18 @@ export class NewEntryMorphType {
       this.#unusual = true;
       this.announced = untrack(() => this.#entry.morphType);
     });
+  }
+
+  #check({lexemeForm, morphType}: IEntry): Record<string, LexemeFormCheck> {
+    return Object.fromEntries(this.#deps.vernacularWsIds()
+      .filter(wsId => lexemeForm[wsId]?.trim())
+      .map(wsId => [wsId, checkLexemeForm(lexemeForm[wsId], morphType, this.#deps.morphTypes.current)]));
+  }
+
+  toStored(entry: IEntry): IEntry['lexemeForm'] {
+    const lexemeForm = {...entry.lexemeForm};
+    for (const [wsId, check] of Object.entries(this.#check(entry))) lexemeForm[wsId] = check.stored;
+    return lexemeForm;
   }
 
   /** The user picked a type: hold it and rewrite the markers to match */
@@ -119,9 +129,14 @@ export class NewEntryMorphType {
     return this.showPicker !== before.showPicker || Object.keys(this.shownProblems).some(wsId => !before.problems.includes(wsId));
   }
 
-  reset(): void {
+  get picked(): MorphTypeKind | undefined {
+    return this.#picked;
+  }
+
+  /** `picked` keeps what the user picked before, for a word that comes back */
+  reset(picked?: MorphTypeKind): void {
     this.#unusual = false;
-    this.#picked = undefined;
+    this.#picked = picked;
     this.announced = undefined;
     this.#settledKind.setImmediately(undefined);
     this.#settledProblems.setImmediately({});

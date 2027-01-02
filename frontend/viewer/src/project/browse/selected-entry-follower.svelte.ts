@@ -74,6 +74,15 @@ export class SelectedEntryFollower {
   constructor(deps: FollowerDeps) {
     this.#deps = deps;
 
+    // A list that goes away takes its scroll with it: onscrollend won't come, and its handle can't be read anymore.
+    watch(() => deps.list(), list => {
+      if (!list) return;
+      return () => {
+        clearTimeout(this.#ownScrollCheck);
+        this.#ownScrollPending = false;
+      };
+    });
+
     watch(() => deps.selectedEntryId(), (id, previousId) => {
       // a re-notification of the same id (e.g. a dialog's history pop) isn't a new selection
       if (id === previousId) return;
@@ -97,11 +106,16 @@ export class SelectedEntryFollower {
   }
 
   listenForUserScrollInput(elem: HTMLElement): () => void {
-    const onInput = () => this.#userInputCount++;
+    const onInput = () => this.onUserScroll();
     for (const event of USER_SCROLL_INPUT_EVENTS) elem.addEventListener(event, onInput, {passive: true});
     return () => {
       for (const event of USER_SCROLL_INPUT_EVENTS) elem.removeEventListener(event, onInput);
     };
+  }
+
+  /** Call when the user goes somewhere in the list by other means than input on it, such as picking a letter. */
+  onUserScroll(): void {
+    this.#userInputCount++;
   }
 
   /** Returns false when there was nothing to scroll to. */
@@ -124,6 +138,21 @@ export class SelectedEntryFollower {
       epoch: this.#epoch,
       selectedMayHaveMoved: selectedMayHaveMoved || pendingMove,
     };
+  }
+
+  /**
+   * Call when rows from `firstRow` on moved, appeared or went without a load or data change of `loader`.
+   * Scrolls only when that took the selected entry off screen.
+   */
+  async onRowsMoved(firstRow: number): Promise<void> {
+    if (!this.#ready) return;
+    const previousIndex = this.#selectedIndex;
+    if (previousIndex !== undefined && previousIndex >= 0 && previousIndex < firstRow) return;
+    const wasVisible = !this.#ownScrollPending && this.#rowPosition(previousIndex) === 'visible';
+    const inputCount = this.#userInputCount;
+    const index = await this.#locate();
+    if (index === undefined || index === previousIndex || !wasVisible || inputCount !== this.#userInputCount) return;
+    if (index >= 0 && this.#rowPosition(index) !== 'visible') this.#scrollToRow(index);
   }
 
   onLayoutChange(): void {
