@@ -62,6 +62,25 @@ public sealed class UnreadableFwDataSyncTests : IAsyncLifetime
         await Get<CrdtFwdataProjectSyncService>().Sync(_crdt, FwData, (await Get<ProjectSnapshotService>().GetProjectSnapshot(_project))!);
 
     [Fact]
+    public async Task AMeaningThatOnlyAnotherWordLists_IsNotLost()
+    {
+        var other = await FwData.CreateEntry(new Entry { LexemeForm = { ["en"] = "other" } });
+        FwData.Save();
+        await Get<FwDataFactory>().CloseProjectAsync(_project);
+        var file = XDocument.Load(_project.FilePath);
+        XElement Object(Guid id) => file.Descendants("rt").Single(rt => rt.Attribute("guid")!.Value == id.ToString());
+        var senses = Object(_entry.Id).Element("Senses")!;
+        senses.Remove();
+        Object(other.Id).Add(senses);
+        file.Save(_project.FilePath);
+
+        await Sync();
+
+        foreach (var api in new IMiniLcmApi[] { _crdt, FwData })
+            (await api.GetEntry(other.Id))!.Senses.Should().ContainSingle().Which.Id.Should().Be(_entry.Senses[0].Id);
+    }
+
+    [Fact]
     public async Task AMeaningThatCannotBeRead_KeepsItsTextsOnBothSides_AndSyncsAgainOnceRepaired()
     {
         // Something that a sync brings to FW Lite before it reads the words
