@@ -109,14 +109,15 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
 
         var now = await State(device);
         var restored = Find(now, obj.Id);
-        if (undo) AssertUndone(obj, restored, beforeChange!, version, restore.LeftOut);
+        var shown = WithOldPictureIds(restored, undo ? beforeChange! : version, obj, before);
+        if (undo) AssertUndone(obj, shown, beforeChange!, version, restore.LeftOut);
         else
         {
-            AssertShows(restored, version, now, restore.LeftOut);
+            AssertShows(shown, version, now, restore.LeftOut);
             foreach (var fieldId in CustomTexts(restored).Keys.Except(CustomTexts(version).Keys))
                 (await device.DataModel.GetBeforeCommit<CustomFieldDefinition>(commitId, fieldId))?.DeletedAt.Should().NotBeNull("otherwise it was empty then");
         }
-        AssertShows(restored, restore.Restored, now, []);
+        AssertShows(shown, WithOldPictureIds(restore.Restored, undo ? beforeChange! : version, obj, before), now, []);
 
         // Everything else is as it was: put the old object's own fields back and compare
         Ids(before).Except(Ids(now)).Should().BeEmpty("nothing added since is lost");
@@ -201,6 +202,25 @@ public class RandomVersionRestoreTests(ITestOutputHelper output) : IAsyncLifetim
                 v.Translations.Select(t => Text(t.Text)).Where(t => t != "").Except(a.Translations.Select(t => Text(t.Text))).Should().BeEmpty();
                 break;
         }
+    }
+
+    /// <summary>
+    /// A picture whose meaning was deleted comes back under a new id, because that meaning can come back too.
+    /// Only such a picture gets its old id here: the same file and caption as in the version, and the old one is nowhere.
+    /// </summary>
+    private static IObjectWithId WithOldPictureIds(IObjectWithId restored, IObjectWithId version, IObjectWithId old, Entry[] before)
+    {
+        if (restored is not Sense sense) return restored;
+        sense = (Sense)sense.Copy();
+        var there = before.SelectMany(e => e.Senses).SelectMany(s => s.Pictures).Select(p => p.Id).ToHashSet();
+        foreach (var picture in sense.Pictures.Where(p => !there.Contains(p.Id) && ((Sense)version).Pictures.All(v => v.Id != p.Id)))
+        {
+            var original = ((Sense)version).Pictures.FirstOrDefault(v => !there.Contains(v.Id) && sense.Pictures.All(p => p.Id != v.Id)
+                && v.MediaUri == picture.MediaUri && Text(v.Caption) == Text(picture.Caption));
+            original.Should().NotBeNull($"picture {picture.Id} in sense {old.Id} must be one of the version");
+            picture.Id = original!.Id;
+        }
+        return sense;
     }
 
     /// <summary>Everything in an object that has a value, by name</summary>
