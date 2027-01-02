@@ -2482,11 +2482,25 @@ public partial class FwDataMiniLcmApi(
             () =>
             {
                 if (onlyIfStill is not null) ReplacedValues.ThrowIfNotStill(onlyIfStill, FromLexEntry(lexEntry));
+                ListOnce(lexEntry.AllSenses);
                 lexEntry.KeepMsasWithinTheirEntries();
                 DeleteWithEmptiedVariantRefs(lexEntry, lexEntry.AllSenses);
             });
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Liblcm leaves a second listing behind, and the file can't be read then. With an entry it also deletes senses of other entries that it lists.
+    /// </summary>
+    private void ListOnce(IEnumerable<ILexSense> senses)
+    {
+        _sensesListedTwice ??= LcmHelpers.SenseLists(Cache).SelectMany(list => list.Senses).CountBy(s => s).Where(s => s.Value > 1).Select(s => s.Key).ToHashSet();
+        foreach (var sense in senses.Where(_sensesListedTwice.Contains).Distinct().ToArray())
+            sense.ListOnce();
+    }
+
+    // Only a file brings them, so looking once is enough
+    private HashSet<ILexSense>? _sensesListedTwice;
 
     /// <summary>
     /// liblcm takes a deleted object out of the variant refs that point to it. Like FLEx, this keeps a ref without a target for its types and comment.
@@ -2537,6 +2551,7 @@ public partial class FwDataMiniLcmApi(
                 "Revert merge",
                 () =>
                 {
+                    ListOnce([.. lexSource.AllSenses, .. lexTarget.AllSenses]);
                     new LexEntryMerge(this).Merge(lexSource, lexTarget, lexSenses, chosen);
                     WriteCustomTexts(lexTarget, target, result);
                     foreach (var sense in result.Senses)
@@ -2986,6 +3001,7 @@ public partial class FwDataMiniLcmApi(
             "Revert delete",
             () =>
             {
+                ListOnce([lexSense, .. lexSense.SensesOS]);
                 lexSense.Entry.KeepMsasWithinTheirEntries();
                 PromoteSubsenses(lexSense);
                 DeleteWithEmptiedVariantRefs(lexSense, lexSense.AllSenses);
