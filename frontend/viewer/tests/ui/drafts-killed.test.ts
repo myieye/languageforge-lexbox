@@ -302,7 +302,7 @@ test('of two texts for the same meaning the later one is there, also when the ot
   const [first, second] = [await openProject(context), await openProject(context)];
   await typeMeaning(first, 'zzearlier');
   await typeMeaning(second, 'zzlater');
-  await typeMeaning(first, 'zzotherword', 1);
+  await typeMeaning(first, 'zzotherword', OTHER_WORD);
   await second.close();
   await first.close();
 
