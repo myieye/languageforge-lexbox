@@ -2508,7 +2508,7 @@ msgid "FieldWorks Classic (in Lexbox)"
 msgstr ""
 
 #: src/lib/merge/UndoMergeNote.svelte
-msgid "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number or a date in the same field, one of them can't come back."
+msgid "FieldWorks Classic may have this merge already. After an undo, information that only exists there stays with the other word, such as pronunciations, allomorphs and links from texts. If both words had a number, a date or a choice from a list in the same field, one of them can't come back."
 msgstr ""
 
 #: src/home/HomeView.svelte

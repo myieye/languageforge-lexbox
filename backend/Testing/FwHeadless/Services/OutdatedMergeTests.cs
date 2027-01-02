@@ -396,6 +396,58 @@ public class OutdatedMergeTests(SyncSimulationTemplate template) : IClassFixture
         (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", "corrected in lite"));
     }
 
+    /// <summary>
+    /// The message says how to give up such a merge. Without any record, nothing would send what it has left in FwData.
+    /// A reset of the project deletes the repository, but not the record.
+    /// </summary>
+    [Theory]
+    [InlineData(SendReceiveFault.PullFails, false)]
+    [InlineData(SendReceiveFault.PullFails, true)]
+    [InlineData(SendReceiveFault.PushFails, false)]
+    [InlineData(SendReceiveFault.PushFails, true)]
+    [InlineData(SendReceiveFault.AnswerLost, false)]
+    [InlineData(SendReceiveFault.AnswerLost, true)]
+    public async Task AnUnreadableRecord_CanBeGivenUp_WithoutLosingWhatLiteChanged(SendReceiveFault fault, bool deleteRepo)
+    {
+        await using var simulation = await template.StartSimulation();
+        await LeaveAMerge(simulation, fault);
+        await File.WriteAllTextAsync(StatePath(simulation), """{"Id":"0a1b""");
+        if (deleteRepo) simulation.DeleteRepo();
+        var message = (await simulation.Invoking(s => s.Sync()).Should().ThrowAsync<UnreadablePendingMergeException>()).Which.Message;
+        message.Should().Contain(UnreadablePendingMergeException.GiveUp);
+
+        await File.WriteAllTextAsync(StatePath(simulation), UnreadablePendingMergeException.GiveUp);
+        await SyncSuccessfully(simulation);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses("one", "fieldworks one"));
+        SetAside(simulation).Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// A known limit: FW Lite's edit is only in the project file that is deleted, while the new snapshot says that FieldWorks has it.
+    /// So the older value from the repository looks like an edit in FieldWorks. The docs tell admins to sync first.
+    /// </summary>
+    [Theory]
+    [InlineData(SendReceiveFault.PullFails, false, false)]
+    [InlineData(SendReceiveFault.PullFails, true, false)]
+    [InlineData(SendReceiveFault.PushFails, true, false)]
+    [InlineData(SendReceiveFault.PullFails, false, true)]
+    [InlineData(SendReceiveFault.PullFails, true, true)]
+    [InlineData(SendReceiveFault.PushFails, true, true)]
+    public async Task WhatWasNotSent_IsReverted_IfTheRepoIsDeletedBeforeTheNextSync(SendReceiveFault fault, bool discarded, bool syncedFirst)
+    {
+        await using var simulation = await template.StartSimulation();
+        await LeaveAMerge(simulation, fault);
+        if (discarded) (await simulation.RegenerateSnapshot(discardPendingMerge: true)).Result.Should().BeOfType<Ok>();
+        else await WhileRolledBack(simulation, () => SyncSuccessfully(simulation));
+        if (syncedFirst) await SyncSuccessfully(simulation, times: 1);
+        simulation.DeleteRepo();
+
+        await SyncSuccessfully(simulation);
+
+        (await simulation.GlossesEverywhere()).Should().AllBeEquivalentTo(new SyncSimulation.Glosses(syncedFirst ? "one" : Initial, "fieldworks one"));
+    }
+
     /// <summary>Such a sync can't work until an admin regenerates the snapshot. An old snapshot in its place would cost edits without anyone noticing.</summary>
     [Fact]
     public async Task AHalfWrittenProjectSnapshot_IsNotReplacedWithTheOutdatedOne()

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using MiniLcm.Culture;
 using MiniLcm.Models;
 using SIL.Extensions;
@@ -47,9 +48,33 @@ internal static class LcmHelpers
 
     /// <summary>
     /// The senses and subsenses, each once and only in its own entry. A FLEx file can list one twice, also in an entry that it was moved out of.
-    /// Liblcm keeps that, until FLEx Bridge splits the file for the next Send/Receive.
+    /// Liblcm keeps that, until FLEx Bridge splits the file for the next Send/Receive. One that its own entry doesn't list is read where it is listed.
     /// </summary>
-    internal static IEnumerable<ILexSense> SensesOnce(this ILexEntry entry) => entry.AllSenses.Where(sense => sense.Entry == entry).Distinct();
+    internal static IEnumerable<ILexSense> SensesOnce(this ILexEntry entry) =>
+        entry.AllSenses.Where(sense => sense.Entry == entry || sense.Entry?.AllSenses.Contains(sense) != true).Distinct();
+
+    internal static IEnumerable<(ICmObject Owner, int Flid, ILcmOwningSequence<ILexSense> Senses)> SenseLists(LcmCache cache) =>
+    [
+        .. cache.ServiceLocator.GetInstance<ILexEntryRepository>().AllInstances().Select(e => ((ICmObject)e, LexEntryTags.kflidSenses, e.SensesOS)),
+        .. cache.ServiceLocator.GetInstance<ILexSenseRepository>().AllInstances().Select(s => ((ICmObject)s, LexSenseTags.kflidSenses, s.SensesOS)),
+    ];
+
+    /// <summary>Leaves only the first listing in the sense's owner. Does nothing if the owner doesn't list it.</summary>
+    internal static void ListOnce(this ILexSense sense)
+    {
+        var lists = SenseLists(sense.Cache).Where(list => list.Senses.Contains(sense)).ToArray();
+        var own = lists.SingleOrDefault(list => list.Owner == sense.Owner).Senses;
+        if (own is null) return;
+        var index = own.IndexOf(sense);
+        foreach (var (owner, flid, senses) in lists)
+        {
+            // Liblcm's public ways to take a sense out of a list delete it, or list it somewhere else
+            var unlist = owner.GetType().GetMethod("RemoveOwnee", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            for (var extra = senses.Count(s => s == sense) - (senses == own ? 1 : 0); extra > 0; extra--)
+                unlist.Invoke(owner, [flid, sense]);
+        }
+        own.Insert(index, sense);
+    }
 
     internal static string LexEntryHeadwordOrUnknown(this ILexEntry entry, int? ws = null, bool applyMorphTokens = true)
     {
